@@ -1,0 +1,58 @@
+{
+  "java.compile.nullAnalysis.mode": "disabled",
+  "editor.fontFamily": "'JetBrains Mono',Consolas, 'Courier New', monospace",
+  "explorer.fileNesting.enabled": true,
+  "editor.defaultFormatter": "esbenp.prettier-vscode",
+  "editor.indentSize": 2,
+  "editor.detectIndentation": false,
+  "editor.tabSize": 2,
+  "editor.insertSpaces": true,
+  "[java]": {
+    "editor.defaultFormatter": "redhat.java"
+  },
+  "[xml]": {
+    "editor.formatOnSave": true,
+    "editor.defaultFormatter": "redhat.vscode-xml",
+    "editor.tabSize": 2,
+    "editor.indentSize": 2,
+    "editor.insertSpaces": true,
+    "editor.detectIndentation": false
+  },
+  "editor.formatOnPaste": true,
+  "editor.formatOnSave": true,
+  "editor.codeActions.triggerOnFocusChange": true,
+  "editor.codeActionsOnSave": {
+    "source.organizeImports": "always"
+  },
+  "editor.columnSelection": false,
+  "java.configuration.updateBuildConfiguration": "interactive",
+  "files.exclude": {
+    "**/target": true
+  },
+  "java.templates.typeComment": [
+    "/**",
+    " * ",
+    " * @author zhangxiaofeng",
+    " * @create ${date} ${time}",
+    " */"
+  ],
+  "xml.format.splitAttributes": "preserve",
+  "xml.format.splitAttributesIndentSize": 2,
+  "xml.format.legacy": false,
+  "xml.format.preserveAttributeLineBreaks": true,
+  "xml.format.enabled": true,
+  "xml.format.preservedNewlines": 1,
+  "xml.format.joinCommentLines": true,
+  "xml.format.preserveSpace": [
+    "select",
+    "update",
+    "insert",
+    "delete",
+    "where",
+    "if",
+    "set"
+  ],
+  "xml.format.preserveEmptyContent": true,
+  "xml.format.joinContentLines": false,
+  "java.debug.settings.onBuildFailureProceed": true
+}
