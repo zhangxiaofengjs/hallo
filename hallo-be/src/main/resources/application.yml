@@ -9,10 +9,10 @@ spring:
   cache:
     type: simple
   datasource:
-    url: jdbc:mysql://localhost:3306/hallo?useUnicode=true&characterEncoding=utf-8&useSSL=false&serverTimezone=Asia/Shanghai
-    username: root
-    password: root
-    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:postgresql://localhost:5432/hallo
+    username: postgre
+    password: postgre
+    driver-class-name: org.postgresql.Driver
   jackson:
     # 设置时区为上海
     time-zone: Asia/Shanghai
