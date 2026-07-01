@@ -1,4 +1,4 @@
-import { UserGroupType, UserStatus } from '@/types/user'
+import { UserGroupEnum, UserStatusEnum } from '@/enums/userEnum'
 
 class I8nService {
   constructor() {}
@@ -8,13 +8,14 @@ class I8nService {
   }
 
   TEXT_MAP = {
-    [UserStatus.ONLINE]: '在线',
-    [UserStatus.OFFLINE]: '离线',
-    [UserStatus.AWAY]: '离开',
-    [UserStatus.BUSY]: '忙碌',
-    [UserGroupType.FAVORITE]: '收藏',
-    [UserGroupType.GROUP]: '分组',
-    [UserGroupType.FRIEND]: '联系人',
+    [UserStatusEnum.ONLINE]: '在线',
+    [UserStatusEnum.OFFLINE]: '离线',
+    [UserStatusEnum.AWAY]: '离开',
+    [UserStatusEnum.BUSY]: '忙碌',
+    [UserStatusEnum.CANCELED]: '已注销',
+    [UserGroupEnum.FAVORITE]: '收藏',
+    [UserGroupEnum.GROUP]: '分组',
+    [UserGroupEnum.FRIEND]: '联系人',
   } as const
 
   /**
@@ -22,7 +23,7 @@ class I8nService {
    * @param status 用户状态
    * @returns 对应的中文文本
    */
-  text = (status: undefined | null | UserStatus | UserGroupType): string => {
+  text = (status: undefined | null | UserStatusEnum | UserGroupEnum): string => {
     if (status === undefined || status === null) {
       return ''
     }

@@ -15,7 +15,7 @@ class WebSocketService {
       this.userUid = userUid
       this.handleMessage = handleMessage
 
-      const socket = new SockJS('http://localhost:8000/hallo/ws')
+      const socket = new SockJS('http://localhost:8080/hallo/ws')
       this.stompClient = new Client({
         webSocketFactory: () => socket,
         debug: function (str) {

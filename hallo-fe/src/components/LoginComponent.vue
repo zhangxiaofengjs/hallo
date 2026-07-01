@@ -56,7 +56,7 @@
   @import '@styles/variables.less';
 
   .login-card {
-    max-width: 400px;
+    width: 400px;
     margin: 2rem auto;
     padding: 1rem;
   }

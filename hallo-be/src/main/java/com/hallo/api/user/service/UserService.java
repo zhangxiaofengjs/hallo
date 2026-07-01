@@ -1,0 +1,222 @@
+package com.hallo.api.user.service;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+
+import org.springframework.beans.BeanUtils;
+import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
+import com.hallo.api.common.enums.UserType;
+import com.hallo.api.common.dto.User;
+import com.hallo.api.common.dto.request.UserRequest;
+import com.hallo.api.common.enums.UserGroupType;
+import com.hallo.api.common.mapper.GroupMapper;
+import com.hallo.api.common.mapper.parameter.GroupParameter;
+import com.hallo.api.common.models.GroupModel;
+import com.hallo.api.shared.mapper.model.UserRepositoryModel;
+
+import com.hallo.api.shared.repository.UserRepository;
+import com.hallo.api.user.mapper.UserFriendMapper;
+import com.hallo.api.user.mapper.UserGroupMapper;
+import com.hallo.api.user.mapper.model.UserModel;
+import com.hallo.api.user.mapper.parameter.UserFriendParameter;
+import com.hallo.api.user.mapper.parameter.UserGroupParameter;
+import com.hallo.api.user.models.UserGroup;
+import com.hallo.fw.config.HalloConfig;
+import com.hallo.fw.context.LoginUserContext;
+import com.hallo.fw.context.SecurityContext;
+import com.hallo.fw.exception.BizException;
+import com.hallo.fw.util.FWList;
+
+import lombok.RequiredArgsConstructor;
+
+@Service
+@RequiredArgsConstructor
+public class UserService {
+  private final UserRepository userRepository;
+
+  private final LoginUserContext loginUserContext;
+
+  private final UserGroupMapper userGroupMapper;
+
+  private final GroupMapper groupMapper;
+
+  private final UserFriendMapper userFriendMapper;
+
+  private final HalloConfig halloConfig;
+
+  private static final Set<String> ALLOWED_EXTENSIONS = Set.of(".jpg", ".jpeg", ".png", ".gif", ".webp");
+
+
+  /**
+   * 取得当前用户的群组和联系人
+   * 
+   * @param userId
+   * @return
+   */
+  public List<UserGroup> getLoginUserGroups() {
+    Integer userId = SecurityContext.getLoginUserId();
+
+    List<UserGroup> result = new ArrayList<>();
+
+    // 取得收藏的联系人或者群组
+    UserGroup favUserGroup = new UserGroup();
+    favUserGroup.setType(UserGroupType.FAVORITE);
+    favUserGroup.setUsers(FWList.create());
+    result.add(favUserGroup);
+    // TODO
+
+    // 取得群组
+    UserGroupParameter gp = new UserGroupParameter();
+    gp.setUserId(userId);
+    List<GroupModel> groups = userGroupMapper.getGroupList(gp);
+
+    UserGroup userGroup = new UserGroup();
+    userGroup.setType(UserGroupType.GROUP);
+    userGroup.setUsers(FWList.create());
+    result.add(userGroup);
+
+    groups.stream().map(g -> User.from(g)).forEach(userGroup.getUsers()::add);
+
+    // 取得联系人
+    UserFriendParameter parameter = new UserFriendParameter();
+    parameter.setUserId(userId);
+    List<UserModel> users = userFriendMapper.getFriendList(parameter);
+
+    UserGroup friendUserGroup = new UserGroup();
+    friendUserGroup.setType(UserGroupType.FRIEND);
+    friendUserGroup.setUsers(FWList.create());
+    result.add(friendUserGroup);
+
+    users.stream().map(c -> User.from(c)).forEach(friendUserGroup.getUsers()::add);
+
+    return result;
+  }
+
+  /**
+   * 取得当前登录用户信息
+   * 
+   * @param userId
+   * @return
+   */
+  public User getLoginUser() {
+    UserRepositoryModel user = userRepository.getUserById(SecurityContext.getLoginUserId());
+    if (user == null) {
+      BizException.throwException("指定用户不存在:{}", SecurityContext.getLoginUserId());
+    }
+    UserModel dto = new UserModel();
+    BeanUtils.copyProperties(user, dto);
+
+    return User.from(dto);
+  }
+
+  /**
+   * 取得用户或组信息
+   * 
+   * @param userId
+   * @param request
+   * @return
+   */
+  public User getUser(UserRequest request) {
+    if (request.getType() == UserType.USER) {
+      UserRepositoryModel user = userRepository.getUserByUid(request.getUid());
+      if (user == null) {
+        BizException.throwException("指定用户不存在:{}", request.getUid());
+      }
+      UserModel dto = new UserModel();
+      BeanUtils.copyProperties(user, dto);
+      return User.from(dto);
+    } else if (request.getType() == UserType.GROUP) {
+      GroupParameter groupParameter = new GroupParameter();
+      groupParameter.setUid(request.getUid());
+      List<GroupModel> groupList = groupMapper.getGroupList(groupParameter);
+      if (groupList.size() == 0) {
+        BizException.throwException("指定群组不存在:{}", request.getUid());
+      }
+      return User.from(groupList.get(0));
+    } else {
+      return BizException.throwException("指定类型不存在:{}", request.getType());
+    }
+  }
+
+  /**
+   * 获取系统默认头像列表
+   */
+  public List<String> getDefaultAvatars() {
+    return halloConfig.getDefaultAvatars();
+  }
+
+  /**
+   * 更新当前用户头像（选择系统默认头像）
+   */
+  public User updateAvatar(String avatar) {
+    if (avatar == null || avatar.trim().isEmpty()) {
+      BizException.throwException("头像地址不能为空");
+    }
+    if (!getDefaultAvatars().contains(avatar)) {
+      BizException.throwException("不支持的头像地址");
+    }
+
+    Integer userId = SecurityContext.getLoginUserId();
+    String uid = SecurityContext.getLoginUserUid();
+    userRepository.updateAvatarById(userId, avatar);
+    loginUserContext.clearUserCache(uid);
+    return getLoginUser();
+  }
+
+  /**
+   * 上传并更新当前用户头像
+   */
+  public User uploadAvatar(MultipartFile file) {
+    if (file == null || file.isEmpty()) {
+      BizException.throwException("请选择要上传的头像文件");
+    }
+    if (file.getSize() > halloConfig.getMaxSize()) {
+      BizException.throwException("头像文件大小不能超过2MB");
+    }
+
+    String extension = getAllowedExtension(file.getOriginalFilename());
+    if (extension == null) {
+      BizException.throwException("仅支持 jpg、jpeg、png、gif、webp 格式的图片");
+    }
+
+    Integer userId = SecurityContext.getLoginUserId();
+    String uid = SecurityContext.getLoginUserUid();
+    String filename = uid + extension;
+    String avatarUploadDir = halloConfig.getUploadAvatarsDir();
+    Path uploadDir = Paths.get(avatarUploadDir);
+
+    try {
+      Files.createDirectories(uploadDir);
+      Path target = uploadDir.resolve(filename);
+      file.transferTo(target.toFile());
+    } catch (IOException e) {
+      return BizException.throwException("头像上传失败");
+    }
+
+    String avatarUrl = halloConfig.getUploadAvatarsUrlPrefix() + filename;
+    userRepository.updateAvatarById(userId, avatarUrl);
+    loginUserContext.clearUserCache(uid);
+    return getLoginUser();
+  }
+
+  private String getAllowedExtension(String filename) {
+    if (filename == null || filename.trim().isEmpty()) {
+      return null;
+    }
+    String lowerName = filename.toLowerCase(Locale.ROOT);
+    for (String extension : ALLOWED_EXTENSIONS) {
+      if (lowerName.endsWith(extension)) {
+        return extension;
+      }
+    }
+    return null;
+  }
+
+}

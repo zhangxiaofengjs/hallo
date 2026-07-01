@@ -4,7 +4,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
-import com.hallo.api.response.User;
+import com.hallo.api.common.dto.User;
 
 import jakarta.servlet.http.HttpServletRequest;
 

@@ -1,0 +1,167 @@
+package com.hallo.api.system.user.service;
+
+import java.util.Comparator;
+import java.util.List;
+import java.util.stream.Collectors;
+import org.springframework.beans.BeanUtils;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.hallo.api.common.dto.request.UserRequest;
+import com.hallo.api.common.enums.UserStatus;
+import com.hallo.api.shared.mapper.model.UserRepositoryModel;
+import com.hallo.api.shared.mapper.parameter.UserRepositoryParam;
+import com.hallo.api.shared.repository.GroupRepository;
+import com.hallo.api.shared.repository.UserRepository;
+import com.hallo.api.system.user.dto.request.UpdateUseRequest;
+import com.hallo.api.system.user.dto.response.SystemUserResponse;
+import com.hallo.fw.config.PasswordEncoder;
+import com.hallo.fw.context.SecurityContext;
+import com.hallo.fw.exception.BizException;
+import com.hallo.fw.util.FWList;
+import com.hallo.fw.util.FWString;
+
+import lombok.RequiredArgsConstructor;
+
+@Service
+@RequiredArgsConstructor
+public class SystemUserService {
+    private final UserRepository userRepository;
+
+    private final GroupRepository groupRepository;
+    
+    private final PasswordEncoder passwordEncoder;
+
+    // 取得所有用户
+    public List<SystemUserResponse> getUserList(String nickname) {
+        UserRepositoryParam parameter = new UserRepositoryParam();
+        parameter.setNickname(nickname);
+        List<UserRepositoryModel> userList = userRepository.getUserList(parameter);
+        List<SystemUserResponse> targetList = userList.stream()
+        .map(source -> {
+            SystemUserResponse target = new SystemUserResponse();
+            BeanUtils.copyProperties(source, target);
+            return target;
+        })
+        .sorted(Comparator.comparing(SystemUserResponse::getAccount))
+        .collect(Collectors.toList());
+        return targetList;
+    }
+
+    public void addUser(UpdateUseRequest request) {
+        if (FWString.isNullOrEmpty(request.getAccount())) {
+            BizException.throwException("账户不能为空");
+        }
+        if (FWString.isNullOrEmpty(request.getNickname())) {
+            BizException.throwException("姓名不能为空");
+        }
+        if(!FWString.isNullOrEmpty(request.getMail())){
+            if (!FWString.isEmail(request.getMail())) {
+                BizException.throwException("邮箱格式不正确");
+            }
+        }
+        if (request.getRole() == null) {
+            BizException.throwException("用户权限不能为空");
+        }
+
+        String account = request.getAccount().trim();
+        String nickname = request.getNickname().trim();
+
+        UserRepositoryParam parameter = new UserRepositoryParam();
+        parameter.setAccount(account);
+        if (!userRepository.getUserList(parameter).isEmpty()) {
+            BizException.throwException("账户已存在:{}", account);
+        }
+
+        UserRepositoryModel user = new UserRepositoryModel();
+        user.setAccount(account);
+        user.setNickname(nickname);
+        user.setMail(request.getMail());
+        user.setPassword(passwordEncoder.encode("123"));
+        user.setStatus(UserStatus.OFFLINE);
+        user.setRole(request.getRole());
+        user.setCreatedUserId(SecurityContext.getLoginUserId());
+        user.setUpdatedUserId(SecurityContext.getLoginUserId());
+        userRepository.add(user);
+    }
+
+    /**
+     * 更新用户信息
+     *
+     * @param request
+     */
+    public void updateUser(UpdateUseRequest request) {
+        if (FWString.isNullOrEmpty(request.getUid())) {
+            BizException.throwException("用户标识不能为空");
+        }
+        if (FWString.isNullOrEmpty(request.getAccount())) {
+            BizException.throwException("账户不能为空");
+        }
+        if (FWString.isNullOrEmpty(request.getNickname())) {
+            BizException.throwException("姓名不能为空");
+        }
+        if (!FWString.isNullOrEmpty(request.getMail())) {
+            if (!FWString.isEmail(request.getMail())) {
+                BizException.throwException("邮箱格式不正确");
+            }
+        }
+        if (request.getRole() == null) {
+            BizException.throwException("用户权限不能为空");
+        }
+        UserRepositoryModel userDB = userRepository.getUserByUid(request.getUid());
+        if (userDB == null) {
+            BizException.throwException("指定用户不存在:{}", request.getUid());
+        }
+
+        String newAccount = request.getAccount().trim();
+        UserRepositoryModel userDto = new UserRepositoryModel(); 
+        if (!newAccount.equals(userDB.getAccount())) {
+            UserRepositoryParam parameter = new UserRepositoryParam();
+            parameter.setAccount(newAccount);
+            if (!FWList.isEmpty(userRepository.getUserList(parameter))) {
+                BizException.throwException("账户已存在:{}", newAccount);
+            }
+            userDto.setAccount(newAccount);
+        }
+        userDto.setId(userDB.getId());
+        userDto.setNickname(request.getNickname().trim());
+        userDto.setMail(request.getMail().trim());
+        userDto.setRole(request.getRole());
+        userDto.setUpdatedUserId(SecurityContext.getLoginUserId());
+        userRepository.update(userDto);
+    }
+
+     /**
+   * 注销用户（软删除）：
+   * 1) 用户状态置为已注销
+   * 2) 退出所有群聊（删除用户-群关系）
+   * 3) 保留所有历史聊天消息
+   */
+  @Transactional(rollbackFor = Exception.class)
+  public void deleteUser(UserRequest request) {
+    if (request.getUid() == null) {
+      BizException.throwException("用户标识不能为空");
+    }
+
+    UserRepositoryModel user = userRepository.getUserByUid(request.getUid());
+    if (user == null) {
+      BizException.throwException("指定用户不存在:{}", request.getUid());
+    }
+    Integer targetUserId = user.getId();
+    Integer loginUserId = SecurityContext.getLoginUserId();
+
+    if (targetUserId != null && targetUserId == loginUserId ) {
+      BizException.throwException("不允许注销当前登录用户");
+    }
+
+    if (user.getStatus() == UserStatus.CANCELED) {
+      return;
+    }
+    //更新用户状态
+    userRepository.updateStatusById(targetUserId, UserStatus.CANCELED);
+    //注销用户自动解绑群组
+    groupRepository.removeUserFromGroup(targetUserId);
+  }
+
+    
+}

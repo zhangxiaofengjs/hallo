@@ -1,7 +1,15 @@
 import httpService from '@/utils/httpService'
-import type { User, UserGroup, UserGroupResponse, UserResponse } from '@/types/user'
+import type {
+  User,
+  UserGroup,
+  UserGroupResponse,
+  UserResponse,
+  UserListResponse,
+  UserForm,
+} from '@/types/user'
+import type { HttpResponse } from '@/types'
 import BizError from '@/types/error'
-
+import { AxiosHeaders } from 'axios'
 class UserService {
   constructor() {}
 
@@ -43,6 +51,89 @@ class UserService {
       return BizError.error(response.message)
     }
     return response.data
+  }
+
+  /**
+   * 获取用户列表
+   */
+  getUserList = async (nickname?: string): Promise<User[]> => {
+    const response = await httpService.get<UserListResponse>(`/system/user/list`, {
+      params: {
+        nickname,
+      },
+      headers: AxiosHeaders.from({}),
+    })
+    if (!response.success) {
+      return BizError.error(response.message)
+    }
+    return response.data
+  }
+
+  /**
+   * 新增用户
+   */
+  addUser = async (params: UserForm): Promise<void> => {
+    const response = await httpService.post<HttpResponse<null>>(`/system/user/add`, params)
+    if (!response.success) {
+      return BizError.error(response.message)
+    }
+  }
+
+  /**
+   * 更新用户
+   */
+  updateUser = async (params: UserForm): Promise<void> => {
+    const response = await httpService.post<HttpResponse<null>>(`/system/user/update`, params)
+    if (!response.success) {
+      return BizError.error(response.message)
+    }
+  }
+
+  /**
+   * 获取系统默认头像列表
+   */
+  getDefaultAvatars = async (): Promise<string[]> => {
+    const response = await httpService.get<HttpResponse<string[]>>(`/user/default-avatars`)
+    if (!response.success) {
+      return BizError.error(response.message)
+    }
+    return response.data
+  }
+
+  /**
+   * 选择系统默认头像
+   */
+  updateAvatar = async (avatar: string): Promise<User> => {
+    const response = await httpService.post<UserResponse>(`/user/avatar`, { avatar })
+    if (!response.success) {
+      return BizError.error(response.message)
+    }
+    return response.data
+  }
+
+  /**
+   * 上传自定义头像
+   */
+  uploadAvatar = async (file: File): Promise<User> => {
+    const formData = new FormData()
+    formData.append('file', file)
+    const response = await httpService.post<UserResponse>(`/user/avatar/upload`, formData)
+    if (!response.success) {
+      return BizError.error(response.message)
+    }
+    return response.data
+  }
+
+  /**
+   * 删除用户
+   */
+  deleteUser = async (uid: string): Promise<void> => {
+    const response = await httpService.post<HttpResponse<null>>(`/system/user/delete`, {
+      uid,
+    })
+    if (!response.success) {
+      return BizError.error(response.message)
+    }
   }
 }
 

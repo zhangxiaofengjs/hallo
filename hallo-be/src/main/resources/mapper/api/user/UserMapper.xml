@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hallo.api.user.mapper.UserMapper">
+  <resultMap id="userResultMap" type="com.hallo.api.user.mapper.model.UserModel">
+    <id column="c_id" property="id" />
+    <result column="c_uid" property="uid" />
+    <result column="c_account" property="account" />
+    <result column="c_password" property="password" />
+    <result column="c_nickname" property="nickname" />
+    <result column="c_avatar" property="avatar" />
+    <result column="c_mail" property="mail" />
+    <result column="c_status" property="status" />
+    <result column="c_role" property="role" />
+  </resultMap>
+
+  <select id="getUserList" resultMap="userResultMap">
+    SELECT
+      c_id,
+      c_uid,
+      c_account,
+      c_password,
+      c_nickname,
+      c_avatar,
+      c_mail,
+      c_status,
+      c_role
+    FROM
+      t_user
+    <where>
+      <if test="id != null"> c_id = #{id} </if>
+      <if test="uid != null"> c_uid = #{uid} </if>
+      <if test="account != null"> c_account = #{account} </if>
+      <if test="nickname != null and nickname != ''"> 
+        c_nickname LIKE CONCAT('%', #{nickname}, '%') escape '/'
+      </if>
+    </where>
+  </select>
+
+  <insert id="insertUser" parameterType="com.hallo.api.user.mapper.model.UserModel" useGeneratedKeys="true" keyProperty="id">
+    INSERT INTO t_user (
+      c_uid,
+      c_account,
+      c_password,
+      c_nickname,
+      c_mail,
+      c_status,
+      c_role,
+      c_created_user_id,
+      c_updated_user_id
+    ) VALUES (
+      #{uid},
+      #{account},
+      #{password},
+      #{nickname},
+      #{mail},
+      #{status},
+      #{role},
+      #{createdUserId},
+      #{updatedUserId}
+    )
+  </insert>
+
+  <update id="updateUser" parameterType="com.hallo.api.user.mapper.model.UserModel">
+    UPDATE t_user
+    <set>
+      <if test="nickname != null"> c_nickname = #{nickname}, </if>
+      <if test="mail != null"> c_mail = #{mail}, </if>
+      <if test="role != null"> c_role = #{role}, </if>
+      <if test="status != null"> c_status = #{status}, </if>
+      <if test="updatedUserId != null"> c_updated_user_id = #{updatedUserId}, </if>
+    </set>
+    WHERE c_uid = #{uid}
+  </update>
+</mapper>

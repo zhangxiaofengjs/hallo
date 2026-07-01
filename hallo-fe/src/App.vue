@@ -1,5 +1,8 @@
 <template>
-  <RouterView />
+  <v-app>
+    <RouterView />
+  </v-app>
+  
 
   <!-- 全局错误对话框 -->
   <!-- <ErrorDialogComponent

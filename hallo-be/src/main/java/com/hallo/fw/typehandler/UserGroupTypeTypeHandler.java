@@ -1,6 +1,6 @@
 package com.hallo.fw.typehandler;
 
-import com.hallo.api.response.UserGroupType;
+import com.hallo.api.common.enums.UserGroupType;
 
 /**
  * UserGroupType 枚举类型处理器

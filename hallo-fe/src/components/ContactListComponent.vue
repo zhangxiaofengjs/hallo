@@ -49,10 +49,7 @@
           </div>
         </template>
         <v-list-item-title v-text="user.nickname" class="text-truncate"></v-list-item-title>
-        <v-list-item-subtitle
-          v-text="user.nickname + ' ' + user.nickname"
-          class="text-truncate d-block"
-        ></v-list-item-subtitle>
+        <v-list-item-subtitle class="text-truncate d-block">这里显示个性标签</v-list-item-subtitle>
         <template v-slot:append>
           <v-badge
             v-if="user.unread"
@@ -72,12 +69,13 @@
 <script lang="ts" setup>
   import userService from '@/services/userService'
   import type { User, UserGroup } from '@/types/user'
-  import { UserStatus, UserType } from '@/types/user'
+
   import colorService from '@/utils/toolService'
   import i8nService from '@/utils/i8nService'
   import { computed, onMounted, ref } from 'vue'
   import { useRouter } from 'vue-router'
   import HMsgDialog from '@/components/MsgDialogComponent.vue'
+  import { UserEnum, UserStatusEnum } from '@/enums/userEnum'
 
   const router = useRouter()
   const searchKeyword = ref('')
@@ -121,18 +119,18 @@
    * @param user
    */
   const getStatusColor = (user: User) => {
-    if (user.type === UserType.GROUP) {
+    if (user.type === UserEnum.GROUP) {
       return '#00000000'
     }
 
     switch (user.status) {
-      case UserStatus.ONLINE:
+      case UserStatusEnum.ONLINE:
         return 'success'
-      case UserStatus.AWAY:
+      case UserStatusEnum.AWAY:
         return 'warning'
-      case UserStatus.BUSY:
+      case UserStatusEnum.BUSY:
         return 'error'
-      case UserStatus.OFFLINE:
+      case UserStatusEnum.OFFLINE:
       default:
         return '#a1a1a1'
     }

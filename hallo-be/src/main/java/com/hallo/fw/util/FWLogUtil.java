@@ -1,0 +1,35 @@
+package com.hallo.fw.util;
+
+import java.io.PrintWriter;
+import java.io.StringWriter;
+
+import lombok.extern.slf4j.Slf4j;
+
+/**
+ * @author zhangxiaofeng@hyron.com
+ * @date 2023/07/06
+ */
+@Slf4j
+public class FWLogUtil {
+	public static void error(Exception e) {
+		StringWriter sw = new StringWriter();
+		PrintWriter pw = new PrintWriter(sw);
+		e.printStackTrace(pw);
+
+		pw.flush();
+		sw.flush();
+
+		String err = sw.toString();
+		FWLogUtil.error(err);
+	}
+
+	public static void error(String err) {
+		System.err.println("error:" + err);
+		log.error(err);
+	}
+
+	public static void info(String info) {
+		System.err.println("info:" + info);
+		log.info(info);
+	}
+}

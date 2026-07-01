@@ -1,7 +1,5 @@
 package com.hallo.fw.typehandler;
-
-import com.hallo.api.response.UserStatus;
-
+import com.hallo.api.common.enums.UserStatus;
 /**
  * UserStatus 枚举类型处理器
  * 

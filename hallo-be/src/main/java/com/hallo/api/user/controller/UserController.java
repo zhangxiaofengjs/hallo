@@ -1,0 +1,92 @@
+package com.hallo.api.user.controller;
+
+import java.util.List;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
+import com.hallo.api.common.dto.User;
+import com.hallo.api.common.dto.request.UserRequest;
+import com.hallo.api.common.dto.response.HttpResponse;
+import com.hallo.api.user.dto.request.UpdateAvatarRequest;
+import com.hallo.api.user.models.UserGroup;
+import com.hallo.api.user.service.UserService;
+import com.hallo.fw.annotation.SafeResponse;
+import lombok.RequiredArgsConstructor;
+
+/**
+ * 
+ * @author zhangxiaofeng
+ * @create 2025年9月28日 16:10:04
+ */
+@RestController
+@RequestMapping("/api/user")
+@SafeResponse
+@RequiredArgsConstructor
+public class UserController {
+  private final UserService userService;
+
+  /**
+   * 获取登录 用户的信息
+   * 
+   * @return
+   */
+  @GetMapping("login-user")
+  public HttpResponse loginUser() {
+    User user = userService.getLoginUser();
+    return HttpResponse.success(user);
+  }
+
+  /**
+   * 获取登录用户的群组和联系人
+   * 
+   * @return
+   */
+  @GetMapping("login-user-groups")
+  public HttpResponse loginUserGroups() {
+    List<UserGroup> userGroups = userService.getLoginUserGroups();
+    return HttpResponse.success(userGroups);
+  }
+
+  /**
+   * 获取用户或组信息
+   * 
+   * @param request
+   * @return
+   */
+  @RequestMapping("/user")
+  public HttpResponse user(@RequestBody UserRequest request) {
+    User user = userService.getUser(request);
+    return HttpResponse.success(user);
+  }
+
+  /**
+   * 获取系统默认头像列表
+   */
+  @GetMapping("/default-avatars")
+  public HttpResponse defaultAvatars() {
+    return HttpResponse.success(userService.getDefaultAvatars());
+  }
+
+  /**
+   * 选择系统默认头像
+   */
+  @PostMapping("/avatar")
+  public HttpResponse updateAvatar(@RequestBody UpdateAvatarRequest request) {
+    User user = userService.updateAvatar(request.getAvatar());
+    return HttpResponse.success(user);
+  }
+
+  /**
+   * 上传自定义头像
+   */
+  @PostMapping("/avatar/upload")
+  public HttpResponse uploadAvatar(@RequestParam("file") MultipartFile file) {
+    User user = userService.uploadAvatar(file);
+    return HttpResponse.success(user);
+  }
+  
+}

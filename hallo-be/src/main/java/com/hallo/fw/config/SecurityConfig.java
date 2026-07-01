@@ -2,7 +2,6 @@ package com.hallo.fw.config;
 
 import java.util.Arrays;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -23,7 +22,6 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 @EnableWebSecurity
 public class SecurityConfig {
 
-  @Autowired
   private CustomAuthenticationEntryPoint customAuthenticationEntryPoint;
 
   @Bean
@@ -31,7 +29,7 @@ public class SecurityConfig {
     http
         .csrf(AbstractHttpConfigurer::disable) // 禁用CSRF保护
         .authorizeHttpRequests(authz -> authz
-            .requestMatchers("/api/**", "/ws/**").permitAll() // 允许所有/api路径的访问
+            .requestMatchers("/api/**", "/ws/**", "/static/**", "/user-avatars/**").permitAll() // 允许所有/api路径的访问
             .anyRequest().authenticated() // 其他请求需要认证
         )
         .cors(cors -> cors.configurationSource(corsConfigurationSource())) // 配置CORS

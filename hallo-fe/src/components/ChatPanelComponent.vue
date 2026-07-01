@@ -3,9 +3,6 @@
     <!-- 聊天头部 -->
     <v-card flat :loading="isLoadingMessage" class="d-flex flex-column h-100">
       <v-card-title class="pa-2 d-flex align-center flex-grow-0 flex-shrink-0">
-        <v-avatar size="48" class="mr-3" color="grey-lighten-1">
-          <v-img :src="props.user?.avatar" :alt="props.user?.nickname" />
-        </v-avatar>
         <div class="flex-grow-1">
           <div class="text-h6 text-left text-truncate">{{ props.user?.nickname }}</div>
           <div
@@ -24,79 +21,149 @@
         class="pa-0 overflow-y-auto flex-1-1-0 h-scrollbar"
       >
         <v-list class="pa-0">
-          <v-list-item class="pl-2 pr-2 pt-1 pb-1" v-for="message in messages" :key="message.id">
-            <div class="d-flex flex-row">
-              <div class="pr-2">
-                <v-avatar
-                  :color="toolService.getAvatarColor(message.from.uid)"
-                  :text="message.from.nickname?.substring(0, 1) || ''"
-                  :image="message.from.avatar"
-                  class="text-h6"
-                ></v-avatar>
-              </div>
-              <v-card flat class="flex-grow-1">
-                <v-card-subtitle class="pl-2 pr-2">
-                  <span class="text-body-2 font-weight-bold">
-                    {{ message.from.nickname }}
-                  </span>
-                  <span class="text-caption ml-1 text-grey">{{ message.timestamp }}</span>
-                  <v-icon
-                    v-if="message.sendStatus !== undefined"
-                    :icon="
-                      message.sendStatus === SendStatus.SENDING
-                        ? 'mdi-sync'
-                        : message.sendStatus === SendStatus.SEND_SUCCESS
-                          ? 'mdi-check-circle'
-                          : 'mdi-close-circle'
-                    "
-                    :class="{ rotating: message.sendStatus === SendStatus.SENDING }"
-                    color="grey-lighten-1"
-                    size="small"
-                  />
-                </v-card-subtitle>
-                <v-card-text class="pt-1 pl-2 pr-2 pb-1">
-                  <div class="text-body-2">{{ message.content }}</div>
-                </v-card-text>
-                <v-card-actions class="message-action">
-                  <v-btn
-                    icon="mdi-reply"
-                    density="compact"
-                    size="small"
-                    variant="plain"
-                    color="grey-lighten-1"
-                  />
-                  <v-btn
-                    icon="mdi-emoticon-plus"
-                    density="compact"
-                    size="small"
-                    variant="plain"
-                    color="grey-lighten-1"
-                  />
-                </v-card-actions>
-              </v-card>
+          <template v-for="item in displayItems" :key="item.key">
+            <!-- 日期分割线 -->
+            <div
+              v-if="item.type === 'date-separator'"
+              class="d-flex align-center justify-center py-3"
+            >
+              <span class="date-separator-text">{{ formatDateLabel(item.date) }}</span>
             </div>
-          </v-list-item>
+            <!-- 消息项 -->
+            <v-list-item v-else class="pl-2 pr-2 pt-1 pb-1">
+              <!-- 自己发送的消息（右对齐） -->
+              <div
+                v-if="item.message.from.uid === loginUser?.uid"
+                class="d-flex align-start justify-end message-row"
+              >
+                <div class="d-flex flex-column align-end flex-grow-1">
+                  <v-card flat class="message-card message-sent">
+                    <v-card-text class="pt-1 pl-3 pr-3 pb-1">
+                      <div class="text-body-2">{{ item.message.content }}</div>
+                      <div class="d-flex justify-end align-center mt-1">
+                        <span class="text-caption text-grey">{{ item.message.timestamp }}</span>
+                        <v-icon
+                          v-if="item.message.sendStatus !== undefined"
+                          :icon="
+                            item.message.sendStatus === SendStatus.SENDING
+                              ? 'mdi-sync'
+                              : item.message.sendStatus === SendStatus.SEND_SUCCESS
+                                ? 'mdi-check-circle'
+                                : 'mdi-close-circle'
+                          "
+                          :class="{ rotating: item.message.sendStatus === SendStatus.SENDING }"
+                          color="grey-lighten-1"
+                          size="x-small"
+                          class="ml-1"
+                        />
+                      </div>
+                    </v-card-text>
+                  </v-card>
+                  <div class="message-hover-actions pt-1">
+                    <v-btn
+                      icon="mdi-share"
+                      density="compact"
+                      variant="plain"
+                      color="grey-lighten-1"
+                    />
+                    <v-btn
+                      icon="mdi-emoticon-plus"
+                      density="compact"
+                      size="small"
+                      variant="plain"
+                      color="grey-lighten-1"
+                      @click="showEmojiPicker = true"
+                    />
+                  </div>
+                </div>
+                <div class="pl-2">
+                  <v-avatar
+                    :color="toolService.getAvatarColor(item.message.from.uid)"
+                    :text="item.message.from.nickname?.substring(0, 1) || ''"
+                    :image="loginUser?.avatar"
+                    size="36"
+                    class="text-h6"
+                  ></v-avatar>
+                </div>
+              </div>
+              <!-- 对方发送的消息（左对齐） -->
+              <div v-else class="d-flex align-start message-row">
+                <div class="pr-2">
+                  <v-avatar
+                    :color="toolService.getAvatarColor(item.message.from.uid)"
+                    :text="item.message.from.nickname?.substring(0, 1) || ''"
+                    :image="item.message.from.avatar"
+                    size="36"
+                    class="text-h6"
+                  ></v-avatar>
+                </div>
+                <div class="d-flex flex-column flex-grow-1">
+                  <v-card flat class="message-card message-received">
+                    <v-card-subtitle class="pl-2 pr-2 pb-0">
+                      <span class="text-body-2 font-weight-bold">
+                        {{ item.message.from.nickname }}
+                      </span>
+                    </v-card-subtitle>
+                    <v-card-text class="pt-1 pl-3 pr-3 pb-1">
+                      <div class="text-body-2">{{ item.message.content }}</div>
+                      <div class="d-flex justify-end mt-1">
+                        <span class="text-caption text-grey">{{ item.message.timestamp }}</span>
+                      </div>
+                    </v-card-text>
+                  </v-card>
+                  <div class="message-hover-actions pt-1 align-self-end">
+                    <v-btn
+                      icon="mdi-share-forward"
+                      density="compact"
+                      size="x-small"
+                      variant="plain"
+                      color="grey-lighten-1"
+                    />
+                    <v-btn
+                      icon="mdi-emoticon-plus"
+                      density="compact"
+                      size="x-small"
+                      variant="plain"
+                      color="grey-lighten-1"
+                      @click="showEmojiPicker = true"
+                    />
+                  </div>
+                </div>
+              </div>
+            </v-list-item>
+          </template>
         </v-list>
       </v-card-text>
       <v-divider></v-divider>
       <!-- 消息输入区 -->
-      <v-card-actions class="flex-grow-0 flex-shrink-0">
-        <div class="d-flex align-center w-100">
-          <v-text-field
-            v-model="messageInput"
-            placeholder="输入消息..."
-            variant="outlined"
+      <v-sheet color="grey-lighten-4">
+        <v-card-actions class="flex-grow-0 flex-shrink-0">
+          <v-btn
+            icon="mdi-emoticon-plus"
             density="compact"
-            hide-details
-            class="flex-grow-1"
-            @keyup.enter="sendMessage"
+            color="primary"
+            @click="showEmojiPicker = true"
           />
-          <v-btn :icon="'mdi-send'" color="primary" class="ml-0" @click="sendMessage" />
-        </div>
-      </v-card-actions>
+          <div class="d-flex align-center w-100">
+            <v-text-field
+              v-model="messageInput"
+              bg-color="white"
+              placeholder="输入消息..."
+              variant="outlined"
+              density="compact"
+              hide-details
+              class="flex-grow-1"
+              @keyup.enter="sendMessage"
+            />
+            <v-btn :icon="'mdi-send'" color="primary" class="ml-0" @click="sendMessage" />
+          </div>
+        </v-card-actions>
+      </v-sheet>
     </v-card>
   </v-container>
   <h-msg-dialog ref="msgDlgRef"></h-msg-dialog>
+  <!-- 表情包 -->
+  <emoji-picker v-model="showEmojiPicker" @select="handleEmojiSelect" />
 </template>
 
 <script lang="ts" setup>
@@ -107,21 +174,61 @@
   import messageService from '@/services/messageService'
   import { SendStatus, type Message } from '@/types/message'
   import toolService from '@/utils/toolService'
+  import { storeToRefs } from 'pinia'
   import { useLoginUserStore } from '@/stores/loginUserStore'
   import { useWebSocketStore } from '@/stores/websocketStore'
-  import type { VCardText } from 'vuetify/components'
+  import { type VCardText } from 'vuetify/components'
   import HMsgDialog from '@/components/MsgDialogComponent.vue'
+  import EmojiPicker from '@/components/EmojiPickerComponent.vue'
 
   const props = defineProps<{
     user: User | undefined
   }>()
 
-  const { user: loginUser } = useLoginUserStore()
+  const loginUserStore = useLoginUserStore()
+  const { user: loginUser } = storeToRefs(loginUserStore)
   const websocketStore = useWebSocketStore()
   const msgDlgRef = ref<InstanceType<typeof HMsgDialog>>()
 
+  // 表情选择器显示状态
+  const showEmojiPicker = ref(false)
+
+  // 选中表情后插入到输入框
+  const handleEmojiSelect = (emoji: string) => {
+    const current = messageInput.value || ''
+    messageInput.value = current + emoji
+  }
+
   // 当前的消息列表
   const messages = ref<Message[]>([])
+
+  // 日期分割线类型
+  type DateSeparatorItem = { type: 'date-separator'; date: string; key: string }
+  type MessageItem = { type: 'message'; message: Message; key: string }
+  type DisplayItem = DateSeparatorItem | MessageItem
+
+  // 带日期分割线的消息列表
+  const displayItems = computed<DisplayItem[]>(() => {
+    const items: DisplayItem[] = []
+    let lastDate = ''
+
+    for (const message of messages.value) {
+      const date = message.timestamp?.substring(0, 10) // 'YYYY-MM-DD'
+      if (date && date !== lastDate) {
+        items.push({ type: 'date-separator', date, key: `date-${date}` })
+        lastDate = date
+      }
+      items.push({ type: 'message', message, key: `msg-${message.uid || message.id}` })
+    }
+
+    return items
+  })
+
+  // 格式化日期标签：2026-06-23 → 2026年6月23日
+  const formatDateLabel = (dateStr: string): string => {
+    const [year, month, day] = dateStr.split('-')
+    return `${year}年${parseInt(month)}月${parseInt(day)}日`
+  }
 
   // 取消订阅函数
   let unsubscribeMessage: (() => void) | null = null
@@ -157,7 +264,7 @@
     const message: Message = {
       id: 0,
       uid: toolService.getUuid(),
-      from: loginUser!,
+      from: loginUser.value!,
       to: props.user!,
       content: content,
       timestamp: new Date().toISOString().slice(0, 19).replace('T', ' '),
@@ -209,8 +316,10 @@
   const handleReceivedMessage = (message: Message) => {
     // 只处理与当前聊天对象相关的消息
     if (
-      (props.user && message.from.uid === props.user.uid && message.to.uid === loginUser?.uid) ||
-      (message.from.uid === loginUser?.uid && message.to.uid === props.user?.uid)
+      (props.user &&
+        message.from.uid === props.user.uid &&
+        message.to.uid === loginUser.value?.uid) ||
+      (message.from.uid === loginUser.value?.uid && message.to.uid === props.user?.uid)
     ) {
       // 检查消息是否已存在（避免重复添加）
       const existingMessage = messages.value.find((m) => m.uid === message.uid)
@@ -260,9 +369,25 @@
 </script>
 
 <style scoped>
-  .message-action {
-    min-height: 12px;
-    max-height: 12px;
+  .message-hover-actions {
+    opacity: 0;
+    transition: opacity 0.2s ease;
+  }
+
+  .message-row:hover .message-hover-actions {
+    opacity: 1;
+  }
+
+  .message-card {
+    border-radius: 12px;
+  }
+
+  .message-sent {
+    background-color: #e3fded;
+  }
+
+  .message-received {
+    background-color: #f5f5f5;
   }
 
   .rotating {
@@ -276,5 +401,13 @@
     to {
       transform: rotate(360deg);
     }
+  }
+
+  .date-separator-text {
+    font-size: 12px;
+    color: #999;
+    background-color: #f0f0f0;
+    padding: 4px 12px;
+    border-radius: 4px;
   }
 </style>

@@ -4,7 +4,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.HandlerInterceptor;
 
-import com.hallo.api.response.User;
+import com.hallo.api.common.dto.User;
 import com.hallo.fw.config.JwtUtil;
 import com.hallo.fw.context.LoginUserContext;
 import com.hallo.fw.context.SecurityContext;

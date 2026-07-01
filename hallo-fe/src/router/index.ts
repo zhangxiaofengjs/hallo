@@ -36,6 +36,11 @@ const routes = [
       },
     ],
   },
+  {
+    path: '/system',
+    name: 'system',
+    component: () => import('@/views/system/SystemView.vue'),
+  },
 ]
 
 const router = createRouter({

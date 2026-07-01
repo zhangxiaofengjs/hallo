@@ -1,29 +1,28 @@
 package com.hallo.fw.context;
 
-import java.util.List;
-
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.BeanUtils;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Component;
 
-import com.hallo.api.mapper.UserMapper;
-import com.hallo.api.mapper.model.UserModel;
-import com.hallo.api.mapper.parameter.UserParameter;
-import com.hallo.api.response.User;
-import com.hallo.fw.util._List;
+import com.hallo.api.common.dto.User;
+import com.hallo.api.shared.mapper.model.UserRepositoryModel;
+import com.hallo.api.shared.repository.UserRepository;
+import com.hallo.api.user.mapper.model.UserModel;
+
+import lombok.RequiredArgsConstructor;
 
 /**
- * 
+ *
  * @author zhangxiaofeng
  * @create 2025年10月11日 14:24:08
  */
 @Component
+@RequiredArgsConstructor
 public class LoginUserContext {
   private static final String CACHE_KEY = "login-user-cache";
 
-  @Autowired
-  private UserMapper userMapper;
+  private final UserRepository userRepository;
 
   /**
    * 从缓存中获取用户信息
@@ -34,14 +33,14 @@ public class LoginUserContext {
   public User getUser(String uid) {
     // 当缓存中没有时，会执行这个方法从数据库查询
     System.out.println("从数据库查询用户信息: " + uid);
-    UserParameter parameter = new UserParameter();
-    parameter.setUid(uid);
-    List<UserModel> users = userMapper.getUserList(parameter);
+    UserRepositoryModel user = userRepository.getUserByUid(uid);
 
-    if (_List.isEmpty(users)) {
+    if (user == null) {
       return null;
     }
-    return User.from(users.get(0));
+    UserModel dto = new UserModel();
+    BeanUtils.copyProperties(user, dto);
+    return User.from(dto);
   }
 
   /**
