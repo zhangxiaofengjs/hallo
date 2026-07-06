@@ -17,7 +17,7 @@
   </v-card>
 </template>
 
-<script lang="ts" setup name="LoginComponent">
+<script lang="ts" setup name="LoginView">
   import loginService from '@/services/loginService'
   import { useLoginUserStore } from '@/stores/loginUserStore'
   import logService from '@/utils/logService'

@@ -1,6 +1,6 @@
 import { createVNode, render, getCurrentInstance } from 'vue'
 
-import Dialog from '@/components/common/Dialog.vue'
+import Dialog from '@/components/DialogComponent.vue'
 //阻断式操作：显示时通常会遮罩背景，阻止其他交互。
 //通常带有“确认”和“取消”两个按钮。
 //回调机制支持 Promise 或事件绑定。

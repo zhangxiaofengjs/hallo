@@ -5,7 +5,7 @@
 <script lang="ts" setup>
   import { ref, watch } from 'vue'
   import { useRouter } from 'vue-router'
-  import HChatPanel from '@/components/ChatPanelComponent.vue'
+  import HChatPanel from '@/views/chat/ChatPanelView.vue'
   import type { User } from '@/types/user'
   import userService from '@/services/userService'
   import errorService from '@/utils/logService'

@@ -125,6 +125,19 @@ class UserService {
   }
 
   /**
+   * 更新个性签名
+   */
+  updateSignature = async (personalSignature: string): Promise<User> => {
+    const response = await httpService.post<UserResponse>(`/user/signature`, {
+      personalSignature,
+    })
+    if (!response.success) {
+      return BizError.error(response.message)
+    }
+    return response.data
+  }
+
+  /**
    * 删除用户
    */
   deleteUser = async (uid: string): Promise<void> => {

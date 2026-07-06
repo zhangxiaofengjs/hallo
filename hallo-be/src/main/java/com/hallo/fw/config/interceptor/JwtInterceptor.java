@@ -1,17 +1,15 @@
 package com.hallo.fw.config.interceptor;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.HandlerInterceptor;
-
 import com.hallo.api.common.dto.User;
 import com.hallo.fw.config.JwtUtil;
 import com.hallo.fw.context.LoginUserContext;
 import com.hallo.fw.context.SecurityContext;
-
 import io.jsonwebtoken.Claims;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import lombok.RequiredArgsConstructor;
 
 /**
  * 
@@ -19,10 +17,10 @@ import jakarta.servlet.http.HttpServletResponse;
  * @create 2025年10月11日 13:55:00
  */
 @Component
+@RequiredArgsConstructor
 public class JwtInterceptor implements HandlerInterceptor {
   // 注入UserContext以使用其缓存功能
-  @Autowired
-  private LoginUserContext loginUserContext;
+  private final LoginUserContext loginUserContext;
 
   @Override
   public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws Exception {

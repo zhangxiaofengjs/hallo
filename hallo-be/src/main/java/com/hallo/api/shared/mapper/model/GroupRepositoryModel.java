@@ -1,4 +1,4 @@
-package com.hallo.api.common.models;
+package com.hallo.api.shared.mapper.model;
 
 import lombok.Data;
 
@@ -9,7 +9,7 @@ import lombok.Data;
  * @date
  */
 @Data
-public class GroupModel {
+public class GroupRepositoryModel {
   private Integer id;
   private String uid;
   private String name;

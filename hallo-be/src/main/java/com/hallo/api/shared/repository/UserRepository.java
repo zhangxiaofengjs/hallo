@@ -91,4 +91,12 @@ public class UserRepository{
         update(user);
     }
 
+    public void updateSignatureById(Integer id, String personalSignature) {
+        UserRepositoryModel user = new UserRepositoryModel();
+        user.setId(id);
+        user.setPersonalSignature(personalSignature);
+        user.setUpdatedUserId(SecurityContext.getLoginUserId());
+        update(user);
+    }
+
 }

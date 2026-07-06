@@ -17,4 +17,5 @@ public class SystemUserResponse {
   private UserStatus status;
   private UserType type;
   private UserRoleType role;
+  private String personalSignature;
 }

@@ -27,7 +27,9 @@
               v-if="item.type === 'date-separator'"
               class="d-flex align-center justify-center py-3"
             >
-              <span class="date-separator-text">{{ formatDateLabel(item.date) }}</span>
+              <span class="date-separator-text">
+                {{ formatDate(item.date, 'yyyy年MM月dd日') }}
+              </span>
             </div>
             <!-- 消息项 -->
             <v-list-item v-else class="pl-2 pr-2 pt-1 pb-1">
@@ -61,12 +63,14 @@
                   </v-card>
                   <div class="message-hover-actions pt-1">
                     <v-btn
+                      class="emoji-trigger-icon"
                       icon="mdi-share"
                       density="compact"
                       variant="plain"
                       color="grey-lighten-1"
                     />
                     <v-btn
+                      class="emoji-trigger-icon"
                       icon="mdi-emoticon-plus"
                       density="compact"
                       size="small"
@@ -97,36 +101,34 @@
                     class="text-h6"
                   ></v-avatar>
                 </div>
-                <div class="d-flex flex-column flex-grow-1">
-                  <v-card flat class="message-card message-received">
-                    <v-card-subtitle class="pl-2 pr-2 pb-0">
-                      <span class="text-body-2 font-weight-bold">
-                        {{ item.message.from.nickname }}
-                      </span>
-                    </v-card-subtitle>
-                    <v-card-text class="pt-1 pl-3 pr-3 pb-1">
-                      <div class="text-body-2">{{ item.message.content }}</div>
-                      <div class="d-flex justify-end mt-1">
-                        <span class="text-caption text-grey">{{ item.message.timestamp }}</span>
-                      </div>
-                    </v-card-text>
-                  </v-card>
-                  <div class="message-hover-actions pt-1 align-self-end">
-                    <v-btn
-                      icon="mdi-share-forward"
-                      density="compact"
-                      size="x-small"
-                      variant="plain"
-                      color="grey-lighten-1"
-                    />
-                    <v-btn
-                      icon="mdi-emoticon-plus"
-                      density="compact"
-                      size="x-small"
-                      variant="plain"
-                      color="grey-lighten-1"
-                      @click="showEmojiPicker = true"
-                    />
+                <div class="d-flex flex-column align-start flex-grow-1">
+                  <div class="received-bubble-wrapper">
+                    <v-card flat class="message-card message-received">
+                      <v-card-text class="pt-1 pl-3 pr-3 pb-1">
+                        <div class="text-body-2">{{ item.message.content }}</div>
+                        <div class="d-flex justify-end mt-1">
+                          <span class="text-caption text-grey">{{ item.message.timestamp }}</span>
+                        </div>
+                      </v-card-text>
+                    </v-card>
+                    <div class="message-hover-actions pt-1 align-self-end">
+                      <v-btn
+                        class="emoji-trigger-icon"
+                        icon="mdi-share"
+                        density="compact"
+                        variant="plain"
+                        color="grey-lighten-1"
+                      />
+                      <v-btn
+                        class="emoji-trigger-icon"
+                        icon="mdi-emoticon-plus"
+                        density="compact"
+                        size="small"
+                        variant="plain"
+                        color="grey-lighten-1"
+                        @click="showEmojiPicker = true"
+                      />
+                    </div>
                   </div>
                 </div>
               </div>
@@ -139,6 +141,7 @@
       <v-sheet color="grey-lighten-4">
         <v-card-actions class="flex-grow-0 flex-shrink-0">
           <v-btn
+            class="emoji-trigger-icon"
             icon="mdi-emoticon-plus"
             density="compact"
             color="primary"
@@ -166,7 +169,8 @@
   <emoji-picker v-model="showEmojiPicker" @select="handleEmojiSelect" />
 </template>
 
-<script lang="ts" setup>
+<script lang="ts" setup scoped>
+  import '@styles/common.less'
   import { ref, watch, onMounted, onUnmounted, computed, nextTick } from 'vue'
   import { type User } from '@/types/user'
   import i8nService from '@/utils/i8nService'
@@ -180,6 +184,7 @@
   import { type VCardText } from 'vuetify/components'
   import HMsgDialog from '@/components/MsgDialogComponent.vue'
   import EmojiPicker from '@/components/EmojiPickerComponent.vue'
+  import { formatDate, today } from '@/utils/dateService'
 
   const props = defineProps<{
     user: User | undefined
@@ -220,15 +225,8 @@
       }
       items.push({ type: 'message', message, key: `msg-${message.uid || message.id}` })
     }
-
     return items
   })
-
-  // 格式化日期标签：2026-06-23 → 2026年6月23日
-  const formatDateLabel = (dateStr: string): string => {
-    const [year, month, day] = dateStr.split('-')
-    return `${year}年${parseInt(month)}月${parseInt(day)}日`
-  }
 
   // 取消订阅函数
   let unsubscribeMessage: (() => void) | null = null
@@ -267,7 +265,7 @@
       from: loginUser.value!,
       to: props.user!,
       content: content,
-      timestamp: new Date().toISOString().slice(0, 19).replace('T', ' '),
+      timestamp: today('yyyy-MM-dd HH:mm:ss'),
       sendStatus: SendStatus.SENDING,
     }
 
@@ -384,10 +382,17 @@
 
   .message-sent {
     background-color: #e3fded;
+    max-width: 75%;
   }
 
   .message-received {
     background-color: #f5f5f5;
+  }
+
+  .received-bubble-wrapper {
+    display: flex;
+    flex-direction: column;
+    max-width: 75%;
   }
 
   .rotating {

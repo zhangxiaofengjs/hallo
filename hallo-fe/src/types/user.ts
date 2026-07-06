@@ -18,6 +18,7 @@ export interface User {
   status?: UserStatusEnum
   unread?: number
   role?: UserRoleEnum
+  personalSignature?: string
 }
 
 export interface UserForm {

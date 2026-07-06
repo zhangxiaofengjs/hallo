@@ -63,10 +63,12 @@
       </v-list-item>
     </template>
   </v-list>
+
   <h-msg-dialog ref="msgDlgRef"></h-msg-dialog>
 </template>
 
 <script lang="ts" setup>
+  import '@styles/common.less'
   import userService from '@/services/userService'
   import type { User, UserGroup } from '@/types/user'
 

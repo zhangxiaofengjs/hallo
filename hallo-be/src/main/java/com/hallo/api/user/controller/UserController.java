@@ -12,6 +12,7 @@ import com.hallo.api.common.dto.User;
 import com.hallo.api.common.dto.request.UserRequest;
 import com.hallo.api.common.dto.response.HttpResponse;
 import com.hallo.api.user.dto.request.UpdateAvatarRequest;
+import com.hallo.api.user.dto.request.UpdateSignatureRequest;
 import com.hallo.api.user.models.UserGroup;
 import com.hallo.api.user.service.UserService;
 import com.hallo.fw.annotation.SafeResponse;
@@ -88,5 +89,14 @@ public class UserController {
     User user = userService.uploadAvatar(file);
     return HttpResponse.success(user);
   }
-  
+
+  /**
+   * 更新个性签名
+   */
+  @PostMapping("/signature")
+  public HttpResponse updateSignature(@RequestBody UpdateSignatureRequest request) {
+    User user = userService.updatePersonalSignature(request.getPersonalSignature());
+    return HttpResponse.success(user);
+  }
+
 }

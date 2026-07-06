@@ -4,7 +4,7 @@ import java.util.List;
 
 import org.apache.ibatis.annotations.Mapper;
 
-import com.hallo.api.common.models.GroupModel;
+import com.hallo.api.user.mapper.model.GroupModel;
 import com.hallo.api.user.mapper.parameter.UserGroupParameter;
 
 
@@ -19,5 +19,5 @@ import com.hallo.api.user.mapper.parameter.UserGroupParameter;
 public interface UserGroupMapper {
   List<GroupModel> getGroupList(UserGroupParameter gp);
 
-  int deleteByUserId(Integer userId);
+  //int deleteByUserId(Integer userId);
 }

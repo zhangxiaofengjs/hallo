@@ -104,8 +104,6 @@
   interface Props {
     user?: User | null
     modelValue: boolean
-    //onSubmit: (data: UserFormData) => Promise<void>
-    //onCancel: () => void
   }
 
   const props = defineProps<Props>()
@@ -152,20 +150,9 @@
     formData.value = createDefaultFormData()
   }
 
-  // watch(
-  //   // getter 函数
-  //   () => props.user,
-  //   (user) => {
-  //     syncFormData(user)
-  //   },
-  //   { immediate: true }
-  // )
-
   watch(visible, (currentVisible) => {
     if (currentVisible) {
       syncFormData(props.user)
-      //formRef.value?.resetValidation()
-      //formValid.value = false
     }
   })
 

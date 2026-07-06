@@ -1,6 +1,6 @@
 <template>
   <v-layout class="h-100">
-    <v-navigation-drawer permanent :width="drawerWidth">
+    <v-navigation-drawer permanent :width="drawerWidth" class="left-panel">
       <v-container fluid class="h-100 pa-0 d-flex flex-column">
         <h-user-info class="flex-grow-0 flex-shrink-0" />
         <h-user-status class="flex-grow-0 flex-shrink-0 ma-2" />
@@ -18,8 +18,8 @@
 
 <script lang="ts" setup>
   import { ref, onUnmounted } from 'vue'
-  import HUserInfo from './UserInfoComponent.vue'
-  import HUserStatus from './UserStatusComponent.vue'
+  import HUserInfo from '@/views/user/UserInfoView.vue'
+  import HUserStatus from '@/views/user/UserStatusView.vue'
 
   const MIN_WIDTH = 220
   const MAX_WIDTH = 420
@@ -57,6 +57,10 @@
 
 <style lang="less" scoped>
   @import '@styles/variables.less';
+
+  .left-panel {
+    background: linear-gradient(135deg, #e3f2fd 50%, #bbdefb 90%, #90caf9 100%) !important;
+  }
 
   .drawer-resize-handle {
     position: absolute;

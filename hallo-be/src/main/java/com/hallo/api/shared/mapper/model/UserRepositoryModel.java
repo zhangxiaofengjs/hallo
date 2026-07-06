@@ -15,6 +15,7 @@ public class UserRepositoryModel {
   private String mail;
   private UserStatus status;
   private UserRoleType role;
+  private String personalSignature;
   private Integer createdUserId;
   private Integer updatedUserId;
 }

@@ -1,4 +1,4 @@
-package com.hallo.api.common.mapper.parameter;
+package com.hallo.api.shared.mapper.parameter;
 
 import lombok.Data;
 
@@ -8,7 +8,7 @@ import lombok.Data;
  * @create 2025年9月28日 18:54:17
  */
 @Data
-public class GroupParameter {
+public class GroupRepositoryParam {
   private Integer id;
   private String uid;
 }

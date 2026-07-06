@@ -16,15 +16,15 @@ import com.hallo.api.common.enums.UserType;
 import com.hallo.api.common.dto.User;
 import com.hallo.api.common.dto.request.UserRequest;
 import com.hallo.api.common.enums.UserGroupType;
-import com.hallo.api.common.mapper.GroupMapper;
-import com.hallo.api.common.mapper.parameter.GroupParameter;
-import com.hallo.api.common.models.GroupModel;
 import com.hallo.api.shared.mapper.model.UserRepositoryModel;
-
+import com.hallo.api.shared.repository.GroupRepository;
 import com.hallo.api.shared.repository.UserRepository;
 import com.hallo.api.user.mapper.UserFriendMapper;
 import com.hallo.api.user.mapper.UserGroupMapper;
+import com.hallo.api.user.mapper.model.GroupModel;
 import com.hallo.api.user.mapper.model.UserModel;
+import com.hallo.api.shared.mapper.model.GroupRepositoryModel;
+import com.hallo.api.shared.mapper.parameter.GroupRepositoryParam;
 import com.hallo.api.user.mapper.parameter.UserFriendParameter;
 import com.hallo.api.user.mapper.parameter.UserGroupParameter;
 import com.hallo.api.user.models.UserGroup;
@@ -45,7 +45,7 @@ public class UserService {
 
   private final UserGroupMapper userGroupMapper;
 
-  private final GroupMapper groupMapper;
+  private final GroupRepository groupRepository;
 
   private final UserFriendMapper userFriendMapper;
 
@@ -133,13 +133,15 @@ public class UserService {
       BeanUtils.copyProperties(user, dto);
       return User.from(dto);
     } else if (request.getType() == UserType.GROUP) {
-      GroupParameter groupParameter = new GroupParameter();
+      GroupRepositoryParam groupParameter = new GroupRepositoryParam();
       groupParameter.setUid(request.getUid());
-      List<GroupModel> groupList = groupMapper.getGroupList(groupParameter);
+      List<GroupRepositoryModel> groupList = groupRepository.getGroupList(groupParameter);
       if (groupList.size() == 0) {
         BizException.throwException("指定群组不存在:{}", request.getUid());
       }
-      return User.from(groupList.get(0));
+      GroupModel group = new GroupModel();
+      BeanUtils.copyProperties(groupList.get(0), group);
+      return User.from(group);
     } else {
       return BizException.throwException("指定类型不存在:{}", request.getType());
     }
@@ -202,6 +204,21 @@ public class UserService {
 
     String avatarUrl = halloConfig.getUploadAvatarsUrlPrefix() + filename;
     userRepository.updateAvatarById(userId, avatarUrl);
+    loginUserContext.clearUserCache(uid);
+    return getLoginUser();
+  }
+
+  /**
+   * 更新当前用户个性签名
+   */
+  public User updatePersonalSignature(String personalSignature) {
+    if (personalSignature != null && personalSignature.length() > 100) {
+      BizException.throwException("个性签名不能超过100个字符");
+    }
+
+    Integer userId = SecurityContext.getLoginUserId();
+    String uid = SecurityContext.getLoginUserUid();
+    userRepository.updateSignatureById(userId, personalSignature);
     loginUserContext.clearUserCache(uid);
     return getLoginUser();
   }

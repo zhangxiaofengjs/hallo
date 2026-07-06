@@ -1,5 +1,5 @@
 import { createVNode, getCurrentInstance, render, type AppContext } from 'vue'
-import Toast from '@/components/common/Toast.vue'
+import Toast from '@/components/ToastComponent.vue'
 
 // 轻量级消息提示
 //非阻断式：不会打断用户当前操作。

@@ -1,12 +1,12 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import MainLayout from '@/components/MainLayoutComponent.vue'
+import MainLayout from '@/views/layout/MainLayoutView.vue'
 
 const routes = [
   {
     // 登录路由
     path: '/login',
     name: 'login',
-    component: () => import('@/views/LoginView.vue'),
+    component: () => import('@/views/login/LoginView.vue'),
   },
   {
     path: '/',
@@ -18,8 +18,8 @@ const routes = [
         path: '',
         name: 'hp',
         components: {
-          contactList: () => import('@/views/ContactListView.vue'),
-          chat: () => import('@/views/HomepageView.vue'),
+          contactList: () => import('@/views/chat/ContactListView.vue'),
+          chat: () => import('@/views/homepage/HomePageView.vue'),
         },
       },
       {
@@ -27,8 +27,8 @@ const routes = [
         path: 'chat/:type/:uid',
         name: 'chat',
         components: {
-          contactList: () => import('@/views/ContactListView.vue'),
-          chat: () => import('@/views/ChatView.vue'),
+          contactList: () => import('@/views/chat/ContactListView.vue'),
+          chat: () => import('@/views/chat/ChatView.vue'),
         },
         props: {
           chat: true, // 将路由参数传递给 ChatView.vue

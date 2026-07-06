@@ -11,7 +11,7 @@ import com.hallo.api.common.dto.request.UserRequest;
 import com.hallo.api.common.enums.UserStatus;
 import com.hallo.api.shared.mapper.model.UserRepositoryModel;
 import com.hallo.api.shared.mapper.parameter.UserRepositoryParam;
-import com.hallo.api.shared.repository.GroupRepository;
+import com.hallo.api.shared.repository.UserGroupRepository;
 import com.hallo.api.shared.repository.UserRepository;
 import com.hallo.api.system.user.dto.request.UpdateUseRequest;
 import com.hallo.api.system.user.dto.response.SystemUserResponse;
@@ -27,10 +27,10 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class SystemUserService {
     private final UserRepository userRepository;
-
-    private final GroupRepository groupRepository;
     
     private final PasswordEncoder passwordEncoder;
+
+    private final UserGroupRepository userGroupRepository;
 
     // 取得所有用户
     public List<SystemUserResponse> getUserList(String nickname) {
@@ -160,7 +160,7 @@ public class SystemUserService {
     //更新用户状态
     userRepository.updateStatusById(targetUserId, UserStatus.CANCELED);
     //注销用户自动解绑群组
-    groupRepository.removeUserFromGroup(targetUserId);
+    userGroupRepository.removeUserFromGroup(targetUserId);
   }
 
     

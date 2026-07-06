@@ -3,42 +3,40 @@ package com.hallo.api.message.service;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.stream.Collectors;
-
 import org.springframework.beans.BeanUtils;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import com.hallo.api.common.dto.Message;
 import com.hallo.api.common.dto.User;
 import com.hallo.api.common.dto.request.UserRequest;
 import com.hallo.api.common.enums.UserType;
-import com.hallo.api.common.mapper.GroupMapper;
-import com.hallo.api.common.mapper.parameter.GroupParameter;
-import com.hallo.api.common.models.GroupModel;
 
 import com.hallo.api.message.mapper.GroupMessageMapper;
 import com.hallo.api.message.mapper.UserMessageMapper;
 import com.hallo.api.message.mapper.model.MessageModel;
 import com.hallo.api.message.mapper.parameter.MessageParameter;
+import com.hallo.api.shared.mapper.model.GroupRepositoryModel;
 import com.hallo.api.shared.mapper.model.UserRepositoryModel;
+import com.hallo.api.shared.mapper.parameter.GroupRepositoryParam;
+import com.hallo.api.shared.repository.GroupRepository;
 import com.hallo.api.shared.repository.UserRepository;
+import com.hallo.api.user.mapper.model.GroupModel;
 import com.hallo.api.user.mapper.model.UserModel;
 import com.hallo.fw.context.SecurityContext;
 import com.hallo.fw.exception.BizException;
 
+import lombok.RequiredArgsConstructor;
+
 @Service
+@RequiredArgsConstructor
 public class MessageService {
-  @Autowired
-  private UserMessageMapper userMessageMapper;
+  private final UserMessageMapper userMessageMapper;
 
-  @Autowired
-  private GroupMessageMapper groupMessageMapper;
+  private final GroupMessageMapper groupMessageMapper;
 
-  @Autowired
-  private GroupMapper groupMapper;
+  private final GroupRepository groupRepository;
 
-  @Autowired
-  private UserRepository userRepository;
+  private final UserRepository userRepository;
 
   /**
    * 取得当前用户与指定用户的消息记录
@@ -75,14 +73,16 @@ public class MessageService {
         return message;
       }).collect(Collectors.toList());
     } else if (request.getType() == UserType.GROUP) {
-      GroupParameter groupParameter = new GroupParameter();
+      GroupRepositoryParam groupParameter = new GroupRepositoryParam();
       groupParameter.setUid(request.getUid());
-      List<GroupModel> groupList = groupMapper.getGroupList(groupParameter);
+      List<GroupRepositoryModel> groupList = groupRepository.getGroupList(groupParameter);
       if (groupList.size() == 0) {
         return BizException.throwException("指定用户不存在:{}", request.getUid());
       }
-
-      GroupModel group = groupList.get(0);
+      
+      GroupRepositoryModel groupRepository = groupList.get(0);
+      GroupModel group = new GroupModel();
+      BeanUtils.copyProperties(groupRepository, group);
 
       MessageParameter parameter = new MessageParameter();
       parameter.setTo(group.getId());

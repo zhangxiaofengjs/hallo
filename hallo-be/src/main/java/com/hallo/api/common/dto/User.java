@@ -4,7 +4,7 @@ package com.hallo.api.common.dto;
 import com.hallo.api.common.enums.UserRoleType;
 import com.hallo.api.common.enums.UserStatus;
 import com.hallo.api.common.enums.UserType;
-import com.hallo.api.common.models.GroupModel;
+import com.hallo.api.user.mapper.model.GroupModel;
 import com.hallo.api.user.mapper.model.UserModel;
 
 import lombok.Data;
@@ -28,6 +28,7 @@ public class User {
   private UserStatus status;
   private UserType type;
   private UserRoleType role;
+  private String personalSignature;
 
   public static User from(UserModel user) {
     return new User()
@@ -39,7 +40,8 @@ public class User {
         .setType(UserType.USER)
         .setMail(user.getMail())
         .setStatus(user.getStatus())
-        .setRole(user.getRole());
+        .setRole(user.getRole())
+        .setPersonalSignature(user.getPersonalSignature());
   }
 
   public static User from(GroupModel g) {

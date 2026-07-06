@@ -1,8 +1,12 @@
 package com.hallo.api.shared.repository;
 
+import java.util.List;
+
 import org.springframework.stereotype.Repository;
 
 import com.hallo.api.shared.mapper.GroupRepositoryMapper;
+import com.hallo.api.shared.mapper.model.GroupRepositoryModel;
+import com.hallo.api.shared.mapper.parameter.GroupRepositoryParam;
 
 import lombok.RequiredArgsConstructor;
 
@@ -12,14 +16,14 @@ public class GroupRepository {
     private final GroupRepositoryMapper groupRepositoryMapper;
 
     /**
-   * 根据用户ID解绑群聊
+   * 查询群聊
    * 
-   * @param uid
+   * @param parameter
    * @return
    */
-    public void removeUserFromGroup(Integer userId){
-        groupRepositoryMapper.removeUserFromGroup(userId);
-    } 
-
+    public List<GroupRepositoryModel> getGroupList(GroupRepositoryParam parameter){
+        List<GroupRepositoryModel> groups = groupRepositoryMapper.getGroupList(parameter);
+        return groups;
+    }
 
 }

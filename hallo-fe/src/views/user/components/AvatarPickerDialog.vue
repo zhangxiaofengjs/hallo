@@ -12,7 +12,11 @@
             :key="avatar"
             size="56"
             :image="avatar"
-            :class="['avatar-option', { 'avatar-option--selected': selectedAvatar === avatar }]"
+            :class="[
+              'avatar-option',
+              'avatar-clickable',
+              { 'avatar-option--selected': selectedAvatar === avatar },
+            ]"
             @click="handleSelectDefault(avatar)"
           />
         </div>
@@ -24,6 +28,7 @@
             variant="flat"
             color="primary"
             size="small"
+            class="avatar-clickable"
             @click="triggerFileInput"
           />
           <input
@@ -40,7 +45,7 @@
             @mouseenter="previewHovered = true"
             @mouseleave="previewHovered = false"
           >
-            <v-avatar size="48" :image="previewUrl" class="avatar-preview" />
+            <v-avatar size="56" :image="previewUrl" class="avatar-preview" />
             <v-btn
               v-show="previewHovered"
               icon="mdi-close-circle"
@@ -83,7 +88,6 @@
 <script setup lang="ts">
   import { computed, ref, watch } from 'vue'
   import userService from '@/services/userService'
-  import { AVATAR_MAX_SIZE } from '@/constants/avatarConstant'
   import { useToast } from '@/composables/useToast'
   import type BizError from '@/types/error'
   import type { User } from '@/types/user'
@@ -171,12 +175,6 @@
       return
     }
 
-    if (file.size > AVATAR_MAX_SIZE) {
-      toast.error('头像文件大小不能超过2MB')
-      input.value = ''
-      return
-    }
-
     selectedAvatar.value = undefined
     uploadFile.value = file
     previewUrl.value = URL.createObjectURL(file)
@@ -219,6 +217,7 @@
 </script>
 
 <style scoped lang="less">
+  @import '@styles/common.less';
   .avatar-option {
     cursor: pointer;
     border: 2px solid #e0e0e0;

@@ -1,15 +1,14 @@
 package com.hallo.fw.config;
 
 import javax.sql.DataSource;
-
-
 import org.apache.ibatis.session.SqlSessionFactory;
 import org.mybatis.spring.SqlSessionFactoryBean;
 import org.mybatis.spring.annotation.MapperScan;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
+
+import lombok.RequiredArgsConstructor;
 
 /**
  * mybatis 配置类
@@ -19,9 +18,9 @@ import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
  */
 @Configuration
 @MapperScan("com.hallo.**.mapper")
+@RequiredArgsConstructor
 public class MybatisConfig {
-  @Autowired
-  private DataSource dataSource;
+  private final DataSource dataSource;
 
   /**
    * 配置 SqlSessionFactory
