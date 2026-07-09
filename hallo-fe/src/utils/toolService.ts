@@ -1,3 +1,5 @@
+import { UserEnum, UserStatusEnum } from '@/enums/userEnum'
+import type { User } from '@/types/user'
 import { v4 as uuidv4 } from 'uuid'
 
 class ToolService {
@@ -14,6 +16,28 @@ class ToolService {
       .reduce((acc, char) => acc + char.charCodeAt(0), 0)
     const color = `rgb(${asciiSum % 256}, ${(asciiSum * 2) % 256}, ${(asciiSum * 3) % 256})`
     return color
+  }
+
+  /**
+   * 取得状态指示的小圆点颜色
+   * @param user
+   */
+  public getStatusColor(user: User): string {
+    if (user.type === UserEnum.GROUP) {
+      return '#00000000'
+    }
+
+    switch (user.status) {
+      case UserStatusEnum.ONLINE:
+        return 'success'
+      case UserStatusEnum.AWAY:
+        return 'warning'
+      case UserStatusEnum.BUSY:
+        return 'error'
+      case UserStatusEnum.OFFLINE:
+      default:
+        return '#a1a1a1'
+    }
   }
 
   public getUuid(): string {

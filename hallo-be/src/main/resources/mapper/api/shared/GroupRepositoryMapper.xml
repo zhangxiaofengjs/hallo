@@ -10,19 +10,40 @@
   </resultMap>
 
   <select id="getGroupList" resultMap="groupResultMap">
-    SELECT 
+    SELECT
       g.c_id AS group_id,
       g.c_uid AS group_uid,
       g.c_name AS group_name,
       g.c_avatar AS group_avatar,
       g.c_description AS group_description
-    FROM 
+    FROM
       t_group g
     <where>
       <if test="id != null"> g.c_id = #{id} </if>
       <if test="uid != null"> g.c_uid = #{uid} </if>
-    </where> 
-    ORDER BY 
+    </where>
+    ORDER BY
       g.c_name ASC
   </select>
+
+  <insert id="add" parameterType="com.hallo.api.shared.mapper.model.GroupRepositoryModel" useGeneratedKeys="true" keyProperty="id">
+    INSERT INTO t_group (
+      c_name,
+      c_description,
+      c_avatar,
+      c_created_user_id,
+      c_updated_user_id
+    ) VALUES (
+      #{name},
+      #{description},
+      #{avatar},
+      #{createdUserId},
+      #{updatedUserId}
+    )
+  </insert>
+
+  <delete id="delete">
+    DELETE FROM t_group
+    WHERE c_id = #{groupId}
+  </delete>
 </mapper>

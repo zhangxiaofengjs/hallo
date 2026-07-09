@@ -40,7 +40,7 @@ public class MessageService {
 
   /**
    * 取得当前用户与指定用户的消息记录
-   * 
+   *
    * @param request
    * @return
    */
@@ -77,9 +77,9 @@ public class MessageService {
       groupParameter.setUid(request.getUid());
       List<GroupRepositoryModel> groupList = groupRepository.getGroupList(groupParameter);
       if (groupList.size() == 0) {
-        return BizException.throwException("指定用户不存在:{}", request.getUid());
+        return BizException.throwException("指定群组不存在:{}", request.getUid());
       }
-      
+
       GroupRepositoryModel groupRepository = groupList.get(0);
       GroupModel group = new GroupModel();
       BeanUtils.copyProperties(groupRepository, group);
@@ -91,7 +91,12 @@ public class MessageService {
       return messageList.stream().map(m -> {
         Message message = new Message();
         message.setId(m.getId());
-        message.setFrom(SecurityContext.getLoginUser());
+        UserRepositoryModel user = userRepository.getUserById(m.getFromId());
+        if (user != null) {
+          UserModel dto = new UserModel();
+          BeanUtils.copyProperties(user, dto);
+          message.setFrom(User.from(dto));
+        }
         message.setTo(User.from(group));
         message.setContent(m.getContent());
         message.setTimestamp(m.getTimestamp());
@@ -104,7 +109,7 @@ public class MessageService {
 
   /**
    * 保存消息
-   * 
+   *
    * @param message
    */
   public void save(Message message) {

@@ -1,17 +1,19 @@
 <template>
-  <v-text-field
-    v-model="searchKeyword"
-    class="pt-0 pl-2 pb-2 flex-grow-0 flex-shrink-0"
-    label="查找联系人"
-    placeholder="输入姓名、昵称或邮件"
-    prepend-inner-icon="mdi-magnify"
-    color="primary"
-    variant="plain"
-    hide-details
-    clearable
-    density="compact"
-    single-line
-  ></v-text-field>
+  <div class="d-flex align-center">
+    <v-text-field
+      v-model="searchKeyword"
+      class="pt-0 pl-2 pb-2 flex-grow-1 flex-shrink-0"
+      label="查找联系人"
+      placeholder="输入姓名、昵称或邮件"
+      prepend-inner-icon="mdi-magnify"
+      color="primary"
+      variant="plain"
+      hide-details
+      clearable
+      density="compact"
+      single-line
+    ></v-text-field>
+  </div>
   <v-divider></v-divider>
   <v-list
     :lines="false"
@@ -19,78 +21,149 @@
     class="text-left flex-grow-1 overflow-auto h-scrollbar"
   >
     <template v-for="userGroup in filteredUserGroups" :key="userGroup.type">
-      <v-list-subheader>
-        {{ i8nService.text(userGroup.type) }}
-      </v-list-subheader>
-      <v-list-item
-        v-for="user in userGroup.users"
-        :key="user.uid"
-        @click="handleContactClick(user)"
-        :value="user"
-        color="primary"
+      <div
+        class="d-flex align-center justify-space-between py-2 pl-4 pr-2 group-subheader"
+        @click="toggleGroupCollapse(userGroup.type)"
       >
-        <template v-slot:prepend>
-          <div class="d-flex align-center">
-            <!-- 状态指示器 -->
+        <div class="d-flex align-center group-subheader-left">
+          <v-icon
+            :icon="collapsedGroups[userGroup.type] ? 'mdi-chevron-right' : 'mdi-chevron-down'"
+            size="18"
+            class="mr-2 group-subheader-chevron"
+          />
+          <v-icon
+            :icon="getGroupIcon(userGroup.type)"
+            size="18"
+            class="mr-2 group-subheader-icon"
+          />
+          <span>{{ i8nService.text(userGroup.type) }}</span>
+        </div>
+        <v-icon
+          v-if="userGroup.type === 'group'"
+          class="icon-hover-primary"
+          @click.stop="showAddGroupDialog = true"
+        >
+          mdi-account-multiple-plus
+        </v-icon>
+      </div>
+      <template v-if="!collapsedGroups[userGroup.type]">
+        <v-list-item
+          v-for="user in userGroup.users"
+          :key="user.uid"
+          @click="handleContactClick(user)"
+          :value="user"
+          color="primary"
+        >
+          <template v-slot:prepend>
+            <div class="d-flex align-center">
+              <!-- 状态指示器 -->
+              <v-badge
+                dot
+                :color="colorService.getStatusColor(user)"
+                location="bottom right"
+                offset-x="6"
+                offset-y="0"
+              >
+                <v-avatar
+                  :color="colorService.getAvatarColor(user.uid)"
+                  :text="user.nickname?.substring(0, 1)"
+                  :image="user.avatar"
+                  class="mr-2 text-h6"
+                ></v-avatar>
+              </v-badge>
+            </div>
+          </template>
+          <v-list-item-title v-text="user.nickname" class="text-truncate"></v-list-item-title>
+          <v-list-item-subtitle class="text-truncate d-block">这里显示个性标签</v-list-item-subtitle>
+          <template v-slot:append>
             <v-badge
-              dot
-              :color="getStatusColor(user)"
-              location="bottom right"
-              offset-x="6"
-              offset-y="0"
-            >
-              <v-avatar
-                :color="colorService.getAvatarColor(user.uid)"
-                :text="user.nickname?.substring(0, 1)"
-                :image="user.avatar"
-                class="mr-2 text-h6"
-              ></v-avatar>
-            </v-badge>
-          </div>
-        </template>
-        <v-list-item-title v-text="user.nickname" class="text-truncate"></v-list-item-title>
-        <v-list-item-subtitle class="text-truncate d-block">这里显示个性标签</v-list-item-subtitle>
-        <template v-slot:append>
-          <v-badge
-            v-if="user.unread"
-            bordered
-            location="top right"
-            color="error"
-            class="mr-2"
-            :content="user.unread"
-          ></v-badge>
-        </template>
-      </v-list-item>
+              v-if="user.unread"
+              bordered
+              location="top right"
+              color="error"
+              class="mr-2"
+              :content="user.unread"
+            ></v-badge>
+          </template>
+        </v-list-item>
+      </template>
     </template>
   </v-list>
 
   <h-msg-dialog ref="msgDlgRef"></h-msg-dialog>
+
+  <v-dialog v-model="showAddGroupDialog" max-width="400" persistent>
+    <v-card>
+      <v-card-title>添加群组</v-card-title>
+      <v-divider></v-divider>
+      <v-card-text>
+        <v-text-field
+          v-model="newGroupName"
+          placeholder="请输入群组名称"
+          variant="outlined"
+          hide-details
+          density="compact"
+          @keyup.enter="handleAddGroup"
+        ></v-text-field>
+      </v-card-text>
+      <v-divider></v-divider>
+      <v-card-actions>
+        <v-spacer></v-spacer>
+        <v-btn color="grey" variant="flat" size="small" @click="showAddGroupDialog = false">
+          取消
+        </v-btn>
+        <v-btn color="primary" variant="flat" size="small" @click="handleAddGroup">确定</v-btn>
+      </v-card-actions>
+    </v-card>
+  </v-dialog>
 </template>
 
 <script lang="ts" setup>
   import '@styles/common.less'
   import userService from '@/services/userService'
+  import groupService from '@/services/groupService'
   import type { User, UserGroup } from '@/types/user'
 
   import colorService from '@/utils/toolService'
   import i8nService from '@/utils/i8nService'
-  import { computed, onMounted, ref } from 'vue'
+  import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
   import { useRouter } from 'vue-router'
   import HMsgDialog from '@/components/MsgDialogComponent.vue'
-  import { UserEnum, UserStatusEnum } from '@/enums/userEnum'
 
   const router = useRouter()
   const searchKeyword = ref('')
+  const showAddGroupDialog = ref(false)
+  const newGroupName = ref('')
 
   const userGroups = ref<UserGroup[]>([])
   const msgDlgRef = ref<InstanceType<typeof HMsgDialog>>()
+  const collapsedGroups = ref<Record<string, boolean>>({})
 
-  onMounted(async () => {
+  const toggleGroupCollapse = (type: string) => {
+    collapsedGroups.value[type] = !collapsedGroups.value[type]
+  }
+
+  const loadContacts = async () => {
     try {
-      // 查询当前用户信息
       userGroups.value = await userService.getLoginUserGroups()
     } catch (error: any) {
       msgDlgRef.value?.showError(error)
+    }
+  }
+
+  onMounted(() => {
+    loadContacts()
+    window.addEventListener('refresh-contacts', loadContacts)
+  })
+
+  onUnmounted(() => {
+    window.removeEventListener('refresh-contacts', loadContacts)
+  })
+
+  // 添加群组关闭时清空输入
+  watch(showAddGroupDialog, (val) => {
+    if (!val) {
+      newGroupName.value = ''
     }
   })
 
@@ -117,28 +190,6 @@
   })
 
   /**
-   * 取得状态指示的小圆点颜色
-   * @param user
-   */
-  const getStatusColor = (user: User) => {
-    if (user.type === UserEnum.GROUP) {
-      return '#00000000'
-    }
-
-    switch (user.status) {
-      case UserStatusEnum.ONLINE:
-        return 'success'
-      case UserStatusEnum.AWAY:
-        return 'warning'
-      case UserStatusEnum.BUSY:
-        return 'error'
-      case UserStatusEnum.OFFLINE:
-      default:
-        return '#a1a1a1'
-    }
-  }
-
-  /**
    * 选择联系人时的动作
    * @param user
    */
@@ -148,8 +199,64 @@
       path: `/chat/${user.type}/${user.uid}`,
     })
   }
+
+  /**
+   * 添加群组
+   */
+  const handleAddGroup = async () => {
+    const name = newGroupName.value.trim()
+    try {
+      await groupService.addGroup(name)
+      userGroups.value = await userService.getLoginUserGroups()
+      showAddGroupDialog.value = false
+    } catch (error: any) {
+      msgDlgRef.value?.showError(error)
+    }
+  }
+
+  const getGroupIcon = (type: string) => {
+    switch (type) {
+      case 'favorite':
+        return 'mdi-star'
+      case 'group':
+        return 'mdi-account-group'
+      case 'friend':
+        return 'mdi-account'
+      default:
+        return 'mdi-folder'
+    }
+  }
+
 </script>
 
 <style lang="less" scoped>
   @import '@styles/variables.less';
+
+  .group-subheader {
+    font-size: 15px;
+    font-weight: 500;
+    color: rgba(var(--v-theme-on-surface), 0.6);
+    background-color: rgba(var(--v-theme-on-surface), 0.04);
+    border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.08);
+    cursor: pointer;
+    user-select: none;
+
+    .group-subheader-chevron {
+      display: none;
+    }
+
+    .group-subheader-icon {
+      display: inline-flex;
+    }
+
+    &:hover {
+      .group-subheader-chevron {
+        display: inline-flex;
+      }
+
+      .group-subheader-icon {
+        display: none;
+      }
+    }
+  }
 </style>

@@ -134,7 +134,7 @@ public class SystemUserService {
      /**
    * 注销用户（软删除）：
    * 1) 用户状态置为已注销
-   * 2) 退出所有群聊（删除用户-群关系）
+   * 2) 退出所有群组（删除用户-群关系）
    * 3) 保留所有历史聊天消息
    */
   @Transactional(rollbackFor = Exception.class)
@@ -160,7 +160,7 @@ public class SystemUserService {
     //更新用户状态
     userRepository.updateStatusById(targetUserId, UserStatus.CANCELED);
     //注销用户自动解绑群组
-    userGroupRepository.removeUserFromGroup(targetUserId);
+    userGroupRepository.removeUserFromAllGroups(targetUserId);
   }
 
     

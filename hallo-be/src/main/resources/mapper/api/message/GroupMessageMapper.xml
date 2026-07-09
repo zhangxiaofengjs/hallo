@@ -19,7 +19,7 @@
     FROM
     t_group_message
     <where>
-      <if test="from != null"> 
+      <if test="from != null">
         and c_from_id=#{from}
       </if>
       <if test="to != null">
@@ -36,7 +36,7 @@
         c_to_id,
         c_content,
         c_created_user_id,
-        c_updated_user_id,
+        c_updated_user_id
       )
     VALUES
     (

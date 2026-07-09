@@ -73,7 +73,7 @@
             <template #prepend-inner>
               <v-icon
                 icon="mdi-emoticon-outline"
-                class="emoji-trigger-icon"
+                class="icon-hover-gold"
                 @click.stop="emojiPickerVisible = !emojiPickerVisible"
               />
             </template>

@@ -68,6 +68,7 @@ COMMENT ON TABLE t_group IS '群组信息表';
 COMMENT ON COLUMN t_group.c_id IS '群组ID';
 COMMENT ON COLUMN t_group.c_uid IS '业务UID';
 COMMENT ON COLUMN t_group.c_name IS '群组名称';
+COMMENT ON COLUMN t_group.c_avatar IS '头像URL';
 COMMENT ON COLUMN t_group.c_description IS '群组描述';
 COMMENT ON COLUMN t_group.c_created_user_id IS '创建者ID';
 COMMENT ON COLUMN t_group.c_updated_user_id IS '更新者ID';

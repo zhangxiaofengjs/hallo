@@ -1,7 +1,26 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.hallo.api.shared.mapper.UserGroupRepositoryMapper">
+  <insert id="addUserToGroup" parameterType="com.hallo.api.shared.mapper.model.UserGroupRepositoryModel" useGeneratedKeys="true" keyProperty="id">
+    INSERT INTO t_user_group (
+      c_user_id,
+      c_group_id,
+      c_created_user_id,
+      c_updated_user_id
+    ) VALUES (
+      #{userId},
+      #{groupId},
+      #{createdUserId},
+      #{updatedUserId}
+    )
+  </insert>
+
   <delete id="removeUserFromGroup">
+    DELETE FROM t_user_group
+    WHERE c_group_id = #{groupId} AND c_user_id = #{userId}
+  </delete>
+
+  <delete id="removeUserFromAllGroups">
     DELETE FROM t_user_group
     WHERE c_user_id = #{userId}
   </delete>

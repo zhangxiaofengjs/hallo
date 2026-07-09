@@ -14,7 +14,7 @@ class I8nService {
     [UserStatusEnum.BUSY]: '忙碌',
     [UserStatusEnum.CANCELED]: '已注销',
     [UserGroupEnum.FAVORITE]: '收藏',
-    [UserGroupEnum.GROUP]: '分组',
+    [UserGroupEnum.GROUP]: '群组',
     [UserGroupEnum.FRIEND]: '联系人',
   } as const
 

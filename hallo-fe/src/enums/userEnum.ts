@@ -10,12 +10,12 @@ export enum UserStatusEnum {
 // 联系人列表组类型
 export enum UserGroupEnum {
   FAVORITE = 'favorite', // 收藏
-  GROUP = 'group', // 分组
+  GROUP = 'group', // 群组
   FRIEND = 'friend', // 好友
 }
 
 export enum UserEnum {
-  GROUP = 'group', // 分组
+  GROUP = 'group', // 群组
   USER = 'user', // 好友
 }
 

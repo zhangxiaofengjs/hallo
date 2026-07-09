@@ -15,4 +15,6 @@ public class GroupModel {
   private String name;
   private String description;
   private String avatar;
+  private Integer createdUserId;
+  private Integer updatedUserId;
 }

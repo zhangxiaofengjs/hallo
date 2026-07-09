@@ -21,7 +21,11 @@ public class BizException extends RuntimeException {
    * @throws BizException 业务异常
    */
   public static <T> T throwException(String msg, Object... args) {
-    String message = String.format(msg, args);
+    String message = msg;
+    if (args != null && args.length > 0) {
+      message = msg.replace("{}", "%s");
+      message = String.format(message, args);
+    }
     throw new BizException(message);
   }
 }

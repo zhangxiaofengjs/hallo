@@ -104,6 +104,11 @@ class HttpService {
   public post<T = any>(url: string, data?: any, config?: InternalAxiosRequestConfig): Promise<T> {
     return this.instance.post<T>(url, data, config).then((response) => response.data)
   }
+
+  // DELETE请求
+  public delete<T = any>(url: string, config?: InternalAxiosRequestConfig): Promise<T> {
+    return this.instance.delete<T>(url, config).then((response) => response.data)
+  }
 }
 
 const httpSevice = new HttpService()
