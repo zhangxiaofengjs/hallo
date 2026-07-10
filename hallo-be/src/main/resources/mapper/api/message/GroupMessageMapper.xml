@@ -17,7 +17,7 @@
       c_content,
       c_created_time
     FROM
-    t_group_message
+      t_group_message
     <where>
       <if test="from != null">
         and c_from_id=#{from}
@@ -25,7 +25,28 @@
       <if test="to != null">
         and c_to_id=#{to}
       </if>
+      <choose>
+        <when test="forward">
+          <if test="anchorId != null">
+            and c_id &gt; #{anchorId}
+          </if>
+        </when>
+        <otherwise>
+          <if test="anchorId != null">
+            and c_id &lt; #{anchorId}
+          </if>
+        </otherwise>
+      </choose>
     </where>
+    <choose>
+      <when test="forward">
+        ORDER BY c_id ASC
+      </when>
+      <otherwise>
+        ORDER BY c_id DESC
+      </otherwise>
+    </choose>
+    LIMIT #{limit}
   </select>
   <insert id="add" parameterType="com.hallo.api.message.mapper.model.MessageModel" useGeneratedKeys="true"
     keyProperty="id">

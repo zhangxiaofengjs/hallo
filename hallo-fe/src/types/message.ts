@@ -4,6 +4,18 @@ import type { User } from './user'
 // 后端交互返回值定义
 export interface MessageResponse extends HttpResponse<Message[]> {}
 
+// 消息请求参数
+export interface MessageRequest {
+  uid: string
+  type: string
+  /** 锚点消息ID，从此ID开始向前或向后加载。为null时从最新/最旧端开始。 */
+  anchorId?: number | null
+  /** true=向前（加载更新的消息），false=向后（加载更早的消息） */
+  forward?: boolean
+  /** 每次加载的消息条数，默认10 */
+  limit?: number
+}
+
 // 消息类型
 export interface Message {
   id: number

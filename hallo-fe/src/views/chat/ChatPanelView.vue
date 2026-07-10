@@ -30,7 +30,13 @@
       <v-card-text
         ref="messageListContainerRef"
         class="pa-0 overflow-y-auto flex-1-1-0 h-scrollbar"
+        @scroll="handleScroll"
       >
+        <!-- 顶部状态提示：始终占位，避免出现/消失时页面抖动 -->
+        <div class="d-flex justify-center align-center" style="min-height: 36px;">
+          <span v-show="isLoadingOlder" class="loading-indicator-text">消息加载中...</span>
+          <span v-show="!hasMoreOlder && hasTriedLoadOlder && !isLoadingOlder" class="loading-indicator-text">消息已到顶部</span>
+        </div>
         <v-list class="pa-0">
           <template v-for="item in displayItems" :key="item.key">
             <!-- 日期分割线 -->
@@ -146,6 +152,10 @@
             </v-list-item>
           </template>
         </v-list>
+        <!-- 加载更新消息的指示器 -->
+        <div v-if="isLoadingNewer" class="d-flex justify-center py-4">
+          <span class="loading-indicator-text">消息加载中...</span>
+        </div>
       </v-card-text>
       <v-divider></v-divider>
       <!-- 消息输入区 -->
@@ -522,6 +532,14 @@
   // 是否正在加载消息
   const isLoadingMessage = ref<boolean>(false)
 
+  // 分页相关状态
+  const PAGE_SIZE = 10
+  const hasMoreOlder = ref(true)
+  const hasMoreNewer = ref(false)
+  const isLoadingOlder = ref(false)
+  const isLoadingNewer = ref(false)
+  const hasTriedLoadOlder = ref(false)
+
   // 滚动区域
   const messageListContainerRef = ref<VCardText>()
 
@@ -578,12 +596,27 @@
       if (props.user?.uid) {
         isLoadingMessage.value = true
 
-        // 取得消息列表
+        // 重置分页状态
+        hasMoreOlder.value = true
+        hasMoreNewer.value = false
+        isLoadingOlder.value = false
+        isLoadingNewer.value = false
+        hasTriedLoadOlder.value = false
+
+        // 取得消息列表（默认加载最新10条，后端返回DESC需要反转）
         try {
-          messages.value = await messageService.getLoginUserMessages(
-            props.user?.uid,
-            props.user?.type
-          )
+          const result = await messageService.getLoginUserMessages({
+            uid: props.user.uid,
+            type: props.user.type,
+            forward: false,
+            limit: PAGE_SIZE,
+          })
+          // 后端 forward=false 时 ORDER BY c_id DESC，反转后按时间正序显示
+          messages.value = result.reverse()
+
+          if (messages.value.length < PAGE_SIZE) {
+            hasMoreOlder.value = false
+          }
 
           isLoadingMessage.value = false
 
@@ -641,6 +674,120 @@
       unsubscribeMessage = null
     }
   })
+
+  // 获取有效的锚点ID（跳过尚未持久化的消息，id=0）
+  const getOldestMessageId = (): number | null => {
+    for (const m of messages.value) {
+      if (m.id > 0) return m.id
+    }
+    return null
+  }
+
+  const getNewestMessageId = (): number | null => {
+    for (let i = messages.value.length - 1; i >= 0; i--) {
+      if (messages.value[i].id > 0) return messages.value[i].id
+    }
+    return null
+  }
+
+  // 加载更早的消息（向前滚动）
+  const loadOlderMessages = async () => {
+    if (isLoadingOlder.value || !hasMoreOlder.value || !props.user) return
+
+    hasTriedLoadOlder.value = true
+    const anchorId = getOldestMessageId()
+    isLoadingOlder.value = true
+
+    try {
+      const olderMessages = await messageService.getLoginUserMessages({
+        uid: props.user.uid,
+        type: props.user.type,
+        anchorId: anchorId,
+        forward: false,
+        limit: PAGE_SIZE,
+      })
+
+      if (olderMessages.length < PAGE_SIZE) {
+        hasMoreOlder.value = false
+      }
+
+      if (olderMessages.length > 0) {
+        // 保存当前滚动高度，用于恢复滚动位置
+        const container = messageListContainerRef.value?.$el as HTMLDivElement
+        const prevScrollHeight = container?.scrollHeight || 0
+
+        // 后端返回 DESC 顺序（最新在前），需要反转后插入到列表头部
+        messages.value = [...olderMessages.reverse(), ...messages.value]
+
+        // 恢复滚动位置，避免页面跳动
+        await nextTick()
+        if (container) {
+          container.scrollTop = container.scrollHeight - prevScrollHeight
+        }
+      }
+    } catch (error: any) {
+      msgDlgRef.value?.showError(error)
+    } finally {
+      isLoadingOlder.value = false
+    }
+  }
+
+  // 加载更新的消息（向后滚动）
+  const loadNewerMessages = async () => {
+    if (isLoadingNewer.value || !hasMoreNewer.value || !props.user) return
+
+    const anchorId = getNewestMessageId()
+    if (!anchorId) return
+
+    isLoadingNewer.value = true
+
+    try {
+      const newerMessages = await messageService.getLoginUserMessages({
+        uid: props.user.uid,
+        type: props.user.type,
+        anchorId: anchorId,
+        forward: true,
+        limit: PAGE_SIZE,
+      })
+
+      if (newerMessages.length < PAGE_SIZE) {
+        hasMoreNewer.value = false
+      }
+
+      if (newerMessages.length > 0) {
+        // 后端返回 ASC 顺序（最旧在前），直接追加到列表尾部
+        messages.value = [...messages.value, ...newerMessages]
+        await nextTick()
+      }
+    } catch (error: any) {
+      msgDlgRef.value?.showError(error)
+    } finally {
+      isLoadingNewer.value = false
+    }
+  }
+
+  // 滚动事件处理
+  let scrollTimer: ReturnType<typeof setTimeout> | null = null
+  const handleScroll = () => {
+    if (scrollTimer) return
+    scrollTimer = setTimeout(() => {
+      scrollTimer = null
+      const container = messageListContainerRef.value?.$el as HTMLDivElement
+      if (!container) return
+
+      const threshold = 50 // 距离边缘的阈值（px）
+
+      // 滚动到顶部附近 → 加载更早的消息
+      if (container.scrollTop <= threshold) {
+        loadOlderMessages()
+      }
+
+      // 滚动到底部附近 → 加载更新的消息
+      if (container.scrollTop + container.clientHeight >= container.scrollHeight - threshold) {
+        loadNewerMessages()
+      }
+    }, 350) // 350ms 防抖
+  }
 
   // 滚动到底部
   const scrollToBottom = (animate: boolean = true) => {
@@ -711,5 +858,12 @@
     background-color: #f0f0f0;
     padding: 4px 12px;
     border-radius: 4px;
+  }
+
+  .loading-indicator-text {
+    font-style: italic;
+    color: #bbb;
+    font-size: 12px;
+    user-select: none;
   }
 </style>

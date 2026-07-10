@@ -8,9 +8,9 @@ import org.springframework.stereotype.Service;
 
 import com.hallo.api.common.dto.Message;
 import com.hallo.api.common.dto.User;
-import com.hallo.api.common.dto.request.UserRequest;
 import com.hallo.api.common.enums.UserType;
 
+import com.hallo.api.message.dto.request.MessageRequest;
 import com.hallo.api.message.mapper.GroupMessageMapper;
 import com.hallo.api.message.mapper.UserMessageMapper;
 import com.hallo.api.message.mapper.model.MessageModel;
@@ -38,13 +38,16 @@ public class MessageService {
 
   private final UserRepository userRepository;
 
+  /** 默认每次加载消息条数 */
+  private static final int DEFAULT_LIMIT = 10;
+
   /**
    * 取得当前用户与指定用户的消息记录
    *
    * @param request
    * @return
    */
-  public List<Message> getLoginUserMessages(UserRequest request) {
+  public List<Message> getLoginUserMessages(MessageRequest request) {
     if (request.getType() == UserType.USER) {
       UserRepositoryModel user = userRepository.getUserByUid(request.getUid());
 
@@ -54,6 +57,9 @@ public class MessageService {
       MessageParameter parameter = new MessageParameter();
       parameter.setFrom(SecurityContext.getLoginUserId());
       parameter.setTo(user.getId());
+      parameter.setForward(request.isForward());
+      parameter.setAnchorId(request.getAnchorId());
+      parameter.setLimit(request.getLimit() > 0 ? request.getLimit() : DEFAULT_LIMIT);
       List<MessageModel> messageList = userMessageMapper.getMessageList(parameter);
       UserModel dto = new UserModel();
       BeanUtils.copyProperties(user, dto);
@@ -86,6 +92,9 @@ public class MessageService {
 
       MessageParameter parameter = new MessageParameter();
       parameter.setTo(group.getId());
+      parameter.setForward(request.isForward());
+      parameter.setAnchorId(request.getAnchorId());
+      parameter.setLimit(request.getLimit() > 0 ? request.getLimit() : DEFAULT_LIMIT);
       List<MessageModel> messageList = groupMessageMapper.getMessageList(parameter);
 
       return messageList.stream().map(m -> {

@@ -1,17 +1,20 @@
-import type { Message, MessageResponse } from '@/types/message'
+import type { Message, MessageRequest, MessageResponse } from '@/types/message'
 import httpService from '@/utils/httpService'
 import BizError from '@/types/error'
 
 class MessageService {
   /**
-   *
-   * @param contactId 获取联系人的消息
+   * 获取联系人的消息（支持分页）
+   * @param request 消息请求参数
    * @returns
    */
-  getLoginUserMessages = async (uid: string, type: string): Promise<Message[]> => {
+  getLoginUserMessages = async (request: MessageRequest): Promise<Message[]> => {
     const response = await httpService.post<MessageResponse>(`/message/login-user-messages`, {
-      uid,
-      type,
+      uid: request.uid,
+      type: request.type,
+      anchorId: request.anchorId ?? null,
+      forward: request.forward ?? false,
+      limit: request.limit ?? 10,
     })
     if (!response.success) {
       return BizError.error(response.message)

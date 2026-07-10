@@ -3,7 +3,7 @@ package com.hallo.api.message.mapper.parameter;
 import lombok.Data;
 
 /**
- * 
+ *
  * @author zhangxiaofeng
  * @create 2025年9月28日 18:54:17
  */
@@ -11,4 +11,19 @@ import lombok.Data;
 public class MessageParameter {
   private Integer from;
   private Integer to;
+
+  /**
+   * 锚点消息ID，从此ID开始向前或向后加载。为null时从最新/最旧端开始。
+   */
+  private Integer anchorId;
+
+  /**
+   * true=向前（加载更新的消息），false=向后（加载更早的消息）
+   */
+  private boolean forward;
+
+  /**
+   * 每次加载的消息条数，默认10
+   */
+  private int limit;
 }
