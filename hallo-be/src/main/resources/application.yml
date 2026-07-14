@@ -1,6 +1,6 @@
 # 服务器配置
 server:
-  port: 8000
+  port: 8080
   servlet:
     context-path: /hallo
 
@@ -32,4 +32,3 @@ hallo:
     default-dir: avatars/
     upload-dir: c:/hallo/avatars
     upload-Prefix: /hallo/user-avatars/
-    max-size: 2097152

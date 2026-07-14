@@ -6,6 +6,8 @@ CREATE TABLE IF NOT EXISTS t_user (
     c_nickname character varying(50),
     c_avatar character varying(255),
     c_mail character varying(128),
+    c_personal_signature character varying,
+    c_personal_status character varying(50),
     c_status smallint DEFAULT 0 NOT NULL,
     c_role smallint NOT NULL DEFAULT 0,
     c_created_user_id integer NOT NULL,
@@ -22,6 +24,8 @@ COMMENT ON COLUMN t_user.c_nickname IS '昵称';
 COMMENT ON COLUMN t_user.c_password IS '密码';
 COMMENT ON COLUMN t_user.c_avatar IS '头像URL';
 COMMENT ON COLUMN t_user.c_mail IS '邮箱';
+COMMENT ON COLUMN t_user.c_personal_signature IS '个性签名';
+COMMENT ON COLUMN t_user.c_personal_status IS '个性状态';
 COMMENT ON COLUMN t_user.c_status IS '状态';
 COMMENT ON COLUMN t_user.c_role IS '用户权限';
 COMMENT ON COLUMN t_user.c_created_user_id IS '创建者ID';
@@ -105,7 +109,7 @@ CREATE TABLE IF NOT EXISTS t_user_message
     c_updated_user_id integer NOT NULL,
     c_created_time timestamp without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
     c_updated_time timestamp without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP
-)
+);
 
 CREATE TABLE IF NOT EXISTS t_group_message
 (
@@ -117,8 +121,7 @@ CREATE TABLE IF NOT EXISTS t_group_message
     c_updated_user_id integer NOT NULL,
     c_created_time timestamp without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
     c_updated_time timestamp without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP
-)
-
+);
 
 -- 统一的更新时间触发函数
 CREATE OR REPLACE FUNCTION set_updated_time()

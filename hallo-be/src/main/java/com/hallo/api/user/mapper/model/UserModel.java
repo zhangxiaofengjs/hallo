@@ -18,6 +18,7 @@ public class UserModel {
   private UserStatus status;
   private UserRoleType role;
   private String personalSignature;
+  private String personalStatus;
   private Integer createdUserId;
   private Integer updatedUserId;
 }

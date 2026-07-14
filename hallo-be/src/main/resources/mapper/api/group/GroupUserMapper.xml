@@ -12,6 +12,7 @@
     <result column="c_status" property="status" />
     <result column="c_role" property="role" />
     <result column="c_personal_signature" property="personalSignature" />
+    <result column="c_personal_status" property="personalStatus" />
   </resultMap>
 
   <select id="getUsersByGroupId" resultMap="userResultMap">
@@ -25,7 +26,8 @@
       u.c_mail,
       u.c_status,
       u.c_role,
-      u.c_personal_signature
+      u.c_personal_signature,
+      u.c_personal_status
     FROM t_user_group ug
     INNER JOIN t_user u ON ug.c_user_id = u.c_id
     WHERE ug.c_group_id = #{groupId}

@@ -91,11 +91,11 @@ public class UserController {
   }
 
   /**
-   * 更新个性签名
+   * 更新个性状态
    */
   @PostMapping("/signature")
   public HttpResponse updateSignature(@RequestBody UpdateSignatureRequest request) {
-    User user = userService.updatePersonalSignature(request.getPersonalSignature());
+    User user = userService.updatePersonalSignature(request.getPersonalSignature(), request.getPersonalStatus());
     return HttpResponse.success(user);
   }
 

@@ -9,6 +9,8 @@
     <result column="c_mail" property="mail" />
     <result column="c_avatar" property="avatar" />
     <result column="c_status" property="status" />
+    <result column="c_personal_signature" property="personalSignature" />
+    <result column="c_personal_status" property="personalStatus" />
   </resultMap>
 
   <select id="getFriendList" resultMap="userResultMap"> 
@@ -19,7 +21,9 @@
       c_nickname,
       c_avatar,
       c_mail,
-      c_status
+      c_status,
+      c_personal_signature,
+      c_personal_status
     FROM
       t_user 
     WHERE c_id IN

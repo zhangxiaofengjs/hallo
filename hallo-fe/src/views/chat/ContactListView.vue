@@ -73,8 +73,30 @@
               </v-badge>
             </div>
           </template>
-          <v-list-item-title v-text="user.nickname" class="text-truncate"></v-list-item-title>
-          <v-list-item-subtitle class="text-truncate d-block">这里显示个性标签</v-list-item-subtitle>
+          <v-list-item-title class="text-truncate">
+            {{ user.nickname }}
+            <!-- 表情状态：tooltip显示文字 -->
+            <v-tooltip
+              v-if="user.personalStatus"
+              :text="user.personalSignature || ''"
+              :disabled="!user.personalSignature"
+              location="bottom"
+            >
+              <template v-slot:activator="{ props }">
+                <span v-bind="props" class="contact-emoji-status">{{ user.personalStatus }}</span>
+              </template>
+            </v-tooltip>
+            <!-- 仅文字、无表情：显示默认图标 -->
+            <v-tooltip
+              v-else-if="user.personalSignature"
+              :text="user.personalSignature"
+              location="bottom"
+            >
+              <template v-slot:activator="{ props }">
+                <v-icon v-bind="props" icon="mdi-chat-processing" size="22px" class="contact-text-icon text-medium-emphasis" />
+              </template>
+            </v-tooltip>
+          </v-list-item-title>
           <template v-slot:append>
             <v-badge
               v-if="user.unread"
@@ -231,6 +253,20 @@
 
 <style lang="less" scoped>
   @import '@styles/variables.less';
+
+  .contact-emoji-status {
+    font-size: 16px;
+    line-height: 1;
+    cursor: default;
+    flex-shrink: 0;
+    margin-left: 4px;
+    vertical-align: baseline;
+  }
+
+  .contact-text-icon {
+    margin-left: 4px;
+    vertical-align: baseline;
+  }
 
   .group-subheader {
     font-size: 15px;

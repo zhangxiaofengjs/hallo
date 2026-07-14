@@ -11,12 +11,13 @@
         @click="avatarDialogVisible = true"
       ></v-avatar>
 
-      <div class="flex-grow-1">
-        <div class="text-h6 text-left">{{ user?.nickname }}</div>
+      <div class="flex-grow-1 user-info-center">
+        <div class="text-h6 text-left text-truncate">{{ user?.nickname }}</div>
         <!-- 个性签名 -->
-        <div v-if="user?.status !== undefined" class="signature-row" @click="openSignatureDialog">
-          <span class="text-caption text-medium-emphasis signature-text">
-            {{ user?.personalSignature || '这家伙什么都没有留下...' }}
+        <div class="signature-row" @click="openSignatureDialog">
+          <span v-if="user?.personalStatus" class="signature-emoji">{{ user.personalStatus }}</span>
+          <span class="text-medium-emphasis signature-text">
+            {{ user?.personalSignature || '说点什么吧...' }}
           </span>
           <v-icon icon="mdi-pencil" size="14" class="signature-edit-icon" />
         </div>
@@ -47,55 +48,12 @@
     />
 
     <!-- 编辑个性签名对话框 -->
-    <v-dialog v-model="signatureDialogVisible" max-width="420">
-      <v-card>
-        <v-card-title class="d-flex align-center pa-3">
-          <span class="text-subtitle-1">编辑个性签名</span>
-          <v-spacer />
-          <v-btn
-            icon="mdi-close"
-            variant="text"
-            size="small"
-            @click="signatureDialogVisible = false"
-          />
-        </v-card-title>
-        <v-divider />
-        <v-card-text class="pa-4">
-          <v-textarea
-            v-model="editingSignature"
-            variant="outlined"
-            placeholder="更新你的状态吧"
-            :maxlength="100"
-            rows="3"
-            no-resize
-            hide-details
-          >
-            <template #prepend-inner>
-              <v-icon
-                icon="mdi-emoticon-outline"
-                class="icon-hover-gold"
-                @click.stop="emojiPickerVisible = !emojiPickerVisible"
-              />
-            </template>
-          </v-textarea>
-          <div class="d-flex align-center justify-space-between mt-1">
-            <span class="text-caption text-medium-emphasis" />
-            <span class="text-caption text-medium-emphasis">{{ editingSignature.length }}/100</span>
-          </div>
-        </v-card-text>
-        <v-divider />
-        <v-card-actions class="pa-3">
-          <v-spacer />
-          <v-btn variant="flat" color="grey" size="small" @click="signatureDialogVisible = false">
-            取消
-          </v-btn>
-          <v-btn variant="flat" color="primary" size="small" @click="saveSignature">保存</v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
-
-    <!-- 表情选择器 -->
-    <EmojiPickerComponent v-model="emojiPickerVisible" @select="onEmojiSelect" />
+    <SignatureDialog
+      v-model="signatureDialogVisible"
+      :current-signature="user?.personalSignature"
+      :current-personal-status="user?.personalStatus"
+      @success="handleSignatureUpdated"
+    />
   </v-card>
 </template>
 
@@ -108,9 +66,8 @@
 
   import colorService from '@/utils/toolService'
   import AvatarPickerDialog from '@/views/user/components/AvatarPickerDialog.vue'
-  import EmojiPickerComponent from '@/components/EmojiPickerComponent.vue'
-  import userService from '@/services/userService'
   import { storeToRefs } from 'pinia'
+  import SignatureDialog from '@/views/user/components/SignatureDialog.vue'
 
   // 用户
   const loginUserStore = useLoginUserStore()
@@ -120,35 +77,18 @@
 
   // 个性签名编辑
   const signatureDialogVisible = ref(false)
-  const emojiPickerVisible = ref(false)
-  const editingSignature = ref('')
 
   const openSignatureDialog = () => {
-    editingSignature.value = user.value?.personalSignature || ''
     signatureDialogVisible.value = true
   }
 
-  const onEmojiSelect = (emoji: string) => {
-    editingSignature.value += emoji
-  }
-
-  const saveSignature = async () => {
-    const newSignature = editingSignature.value.trim()
-    if (newSignature === (user.value?.personalSignature || '')) {
-      signatureDialogVisible.value = false
-      return
-    }
-    try {
-      const updatedUser = await userService.updateSignature(newSignature)
-      if (loginUserStore.user) {
-        loginUserStore.setUser({
-          ...loginUserStore.user,
-          personalSignature: updatedUser.personalSignature,
-        })
-      }
-      signatureDialogVisible.value = false
-    } catch {
-      // 更新失败时静默处理
+  const handleSignatureUpdated = (updatedUser: User) => {
+    if (loginUserStore.user) {
+      loginUserStore.setUser({
+        ...loginUserStore.user,
+        personalSignature: updatedUser.personalSignature,
+        personalStatus: updatedUser.personalStatus,
+      })
     }
   }
 
@@ -194,23 +134,36 @@
     width: 20px !important;
   }
 
+  .user-info-center {
+    min-width: 0;
+    overflow: hidden;
+  }
+
   .signature-row {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     gap: 4px;
     cursor: pointer;
+    overflow: hidden;
+
+    .signature-emoji {
+      font-size: 16px;
+      line-height: 1;
+      flex-shrink: 0;
+    }
 
     .signature-text {
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
-      max-width: 140px;
+      font-size: small;
     }
 
     .signature-edit-icon {
       opacity: 0;
       transition: opacity 0.15s;
       flex-shrink: 0;
+      align-self: center;
       color: rgba(0, 0, 0, 0.6);
     }
 

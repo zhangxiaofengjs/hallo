@@ -211,14 +211,16 @@ public class UserService {
   /**
    * 更新当前用户个性签名
    */
-  public User updatePersonalSignature(String personalSignature) {
-    if (personalSignature != null && personalSignature.length() > 100) {
-      BizException.throwException("个性签名不能超过100个字符");
-    }
-
+  public User updatePersonalSignature(String personalSignature, String personalStatus) {
     Integer userId = SecurityContext.getLoginUserId();
     String uid = SecurityContext.getLoginUserUid();
-    userRepository.updateSignatureById(userId, personalSignature);
+
+    UserRepositoryModel user = new UserRepositoryModel();
+    user.setId(userId);
+    user.setPersonalSignature(personalSignature);
+    user.setPersonalStatus(personalStatus);
+    user.setUpdatedUserId(SecurityContext.getLoginUserId());
+    userRepository.update(user);
     loginUserContext.clearUserCache(uid);
     return getLoginUser();
   }

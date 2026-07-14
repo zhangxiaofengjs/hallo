@@ -12,6 +12,7 @@
     <result column="c_status" property="status" />
     <result column="c_role" property="role" />
     <result column="c_personal_signature" property="personalSignature" />
+    <result column="c_personal_status" property="personalStatus" />
   </resultMap>
 
   <select id="getUserList" resultMap="userResultMap">
@@ -25,7 +26,8 @@
       c_mail,
       c_status,
       c_role,
-      c_personal_signature
+      c_personal_signature,
+      c_personal_status
     FROM
       t_user
     <where>
@@ -48,6 +50,7 @@
       c_status,
       c_role,
       c_personal_signature,
+      c_personal_status,
       c_created_user_id,
       c_updated_user_id
     ) VALUES (
@@ -59,6 +62,7 @@
       #{status},
       #{role},
       #{personalSignature},
+      #{personalStatus},
       #{createdUserId},
       #{updatedUserId}
     )
@@ -72,6 +76,7 @@
       <if test="role != null"> c_role = #{role}, </if>
       <if test="status != null"> c_status = #{status}, </if>
       <if test="personalSignature != null"> c_personal_signature = #{personalSignature}, </if>
+      <if test="personalStatus != null"> c_personal_status = #{personalStatus}, </if>
       <if test="updatedUserId != null"> c_updated_user_id = #{updatedUserId}, </if>
     </set>
     WHERE c_uid = #{uid}

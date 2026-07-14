@@ -127,9 +127,10 @@ class UserService {
   /**
    * 更新个性签名
    */
-  updateSignature = async (personalSignature: string): Promise<User> => {
+  updateSignature = async (personalSignature: string, personalStatus?: string): Promise<User> => {
     const response = await httpService.post<UserResponse>(`/user/signature`, {
       personalSignature,
+      personalStatus,
     })
     if (!response.success) {
       return BizError.error(response.message)
