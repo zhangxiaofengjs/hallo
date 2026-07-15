@@ -7,13 +7,8 @@ import org.apache.ibatis.annotations.Mapper;
 import com.hallo.api.message.mapper.model.MessageModel;
 import com.hallo.api.message.mapper.parameter.MessageParameter;
 
-
-
 /**
- * 组表
- * 
- * @author zhangxiaofeng
- * @date 2025年10月02日 18:53:32
+ * @author zhouzhichao
  */
 @Mapper
 public interface GroupMessageMapper {

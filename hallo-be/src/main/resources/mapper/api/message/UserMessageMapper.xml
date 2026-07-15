@@ -5,7 +5,10 @@
     <id column="c_id" property="id" />
     <result column="c_from_id" property="fromId" />
     <result column="c_to_id" property="toId" />
+    <result column="c_message_type" property="messageType" />
     <result column="c_content" property="content" />
+    <result column="c_quote_id" property="quoteId" />
+    <result column="c_status" property="status" />
     <result column="c_created_time" property="timestamp" />
   </resultMap>
 
@@ -14,22 +17,31 @@
       c_id,
       c_from_id,
       c_to_id,
+      c_message_type,
       c_content,
+      c_quote_id,
+      c_status,
       c_created_time
     FROM
       t_user_message
     <where>
-      and ((c_from_id=#{from} and c_to_id=#{to})
-      or (c_from_id=#{to} and c_to_id=#{from}))
+      AND ((c_from_id = #{from} AND c_to_id = #{to})
+        OR (c_from_id = #{to} AND c_to_id = #{from}))
+      <if test="messageType != null">
+        AND c_message_type = #{messageType}
+      </if>
+      <if test="status != null">
+        AND c_status = #{status}
+      </if>
       <choose>
         <when test="forward">
           <if test="anchorId != null">
-            and c_id &gt; #{anchorId}
+            AND c_id &gt; #{anchorId}
           </if>
         </when>
         <otherwise>
           <if test="anchorId != null">
-            and c_id &lt; #{anchorId}
+            AND c_id &lt; #{anchorId}
           </if>
         </otherwise>
       </choose>
@@ -44,6 +56,7 @@
     </choose>
     LIMIT #{limit}
   </select>
+
   <insert id="add" parameterType="com.hallo.api.message.mapper.model.MessageModel" useGeneratedKeys="true"
     keyProperty="id">
     INSERT INTO
@@ -51,7 +64,10 @@
       (
         c_from_id,
         c_to_id,
+        c_message_type,
         c_content,
+        c_quote_id,
+        c_status,
         c_created_user_id,
         c_updated_user_id
       )
@@ -59,7 +75,10 @@
     (
       #{fromId},
       #{toId},
+      #{messageType},
       #{content},
+      #{quoteId},
+      #{status},
       #{createdUserId},
       #{updatedUserId}
     )

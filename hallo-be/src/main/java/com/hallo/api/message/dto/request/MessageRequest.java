@@ -18,7 +18,7 @@ public class MessageRequest {
   /**
    * 锚点消息ID，从此ID开始向前或向后加载。为null时从最新/最旧端开始。
    */
-  private Integer anchorId;
+  private Long anchorId;
 
   /**
    * true=向前（加载更新的消息），false=向后（加载更早的消息）

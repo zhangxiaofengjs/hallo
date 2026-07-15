@@ -2,22 +2,27 @@ package com.hallo.api.message.mapper.model;
 
 import java.time.LocalDateTime;
 
+import com.hallo.api.common.enums.MessageType;
+
 import lombok.Data;
 import lombok.experimental.Accessors;
 
 /**
  * 消息模型
- * 
+ *
  * @author zhangxiaofeng
  * @date 2025年10月02日 18:53:32
  */
 @Data
 @Accessors(chain = true)
 public class MessageModel {
-  private Integer id;
+  private Long id;
   private Integer fromId;
   private Integer toId;
+  private MessageType messageType;
   private String content;
+  private Long quoteId;
+  private Integer status;
   private LocalDateTime timestamp;
   private Integer createdUserId;
   private Integer updatedUserId;
