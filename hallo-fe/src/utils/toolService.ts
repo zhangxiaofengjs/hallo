@@ -43,6 +43,16 @@ class ToolService {
   public getUuid(): string {
     return uuidv4()
   }
+
+  /**
+   * 将文本中的URL转换为可点击的链接标签
+   * @param text
+   */
+  public linkifyContent(text: string): string {
+    if (!text) return ''
+    const urlRegex = /(https?:\/\/[^\s<>]+)/g
+    return text.replace(urlRegex, '<a href="$1" target="_blank" rel="noopener noreferrer" class="content-link">$1</a>')
+  }
 }
 
 export default new ToolService()

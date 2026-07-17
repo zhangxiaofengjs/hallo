@@ -1,0 +1,137 @@
+import { ref } from 'vue'
+import type { User } from '@/types/user'
+import { UserGroupEnum, UserStatusEnum } from '@/enums/userEnum'
+import userService from '@/services/userService'
+import groupService from '@/services/groupService'
+
+interface UseGroupUsersOptions {
+  groupUid: () => string | undefined
+  loginUserUid: () => string | undefined
+  showError: (error: any) => void
+  onSelfRemoved?: () => void
+}
+
+export function useUsers(options: UseGroupUsersOptions) {
+  const { groupUid, loginUserUid, showError, onSelfRemoved } = options
+
+  const showUsersDialog = ref(false)
+  const groupUsers = ref<User[]>([])
+  const showUserListDialog = ref(false)
+  const allUsers = ref<User[]>([])
+  const userOnlineCount = ref(0)
+  const userTotalCount = ref(0)
+
+  /**
+   * 根据用户列表更新在线/总数统计
+   * @param users
+   */
+  function updateUserStatus(users: User[]) {
+    userOnlineCount.value = users.filter((m) => m.status === UserStatusEnum.ONLINE).length
+    userTotalCount.value = users.length
+  }
+
+  /**
+   * 加载群成员在线状态统计
+   * @returns
+   */
+  async function loadUserStatus() {
+    const uid = groupUid()
+    if (!uid) return
+    try {
+      const users = await groupService.getGroupUsers(uid)
+      updateUserStatus(users)
+    } catch (error: any) {
+      showError(error)
+    }
+  }
+
+  /**
+   * 打开群成员一览对话框
+   * @returns
+   */
+  async function openUsersDialog() {
+    const uid = groupUid()
+    if (!uid) return
+    try {
+      groupUsers.value = await groupService.getGroupUsers(uid)
+      updateUserStatus(groupUsers.value)
+      showUsersDialog.value = true
+    } catch (error: any) {
+      showError(error)
+    }
+  }
+
+  /**
+   * 打开添加成员对话框（加载联系人并过滤掉已有成员）
+   */
+  async function showAddUserToGroupDialog() {
+    try {
+      const groups = await userService.getLoginUserGroups()
+      const existingUids = new Set(groupUsers.value.map((m) => m.uid))
+      allUsers.value = groups
+        .filter((g) => g.type == UserGroupEnum.FRIEND)
+        .flatMap((g) => g.users)
+        .filter((u) => u.uid !== loginUserUid() && !existingUids.has(u.uid))
+      showUserListDialog.value = true
+    } catch (error: any) {
+      showError(error)
+    }
+  }
+
+  /**
+   * 将选中的联系人添加到当前群组
+   * @param selectedUids
+   * @returns
+   */
+  async function handleAddUsersToGroup(selectedUids: string[]) {
+    const uid = groupUid()
+    if (!uid) return
+    try {
+      await groupService.addUsersToGroup(uid, selectedUids)
+      showUserListDialog.value = false
+      groupUsers.value = await groupService.getGroupUsers(uid)
+      updateUserStatus(groupUsers.value)
+    } catch (error: any) {
+      showError(error)
+    }
+  }
+
+  /**
+   * 移除群成员
+   * @param user
+   * @returns
+   */
+  async function handleRemoveGroupUser(user: User) {
+    const uid = groupUid()
+    if (!uid) return
+    try {
+      const groupDeleted = await groupService.removeGroupUser(uid, user.uid)
+      // 如果移除的是自己，或者群组被删除
+      if (user.uid === loginUserUid() || groupDeleted) {
+        showUsersDialog.value = false
+        onSelfRemoved?.()
+        return
+      }
+      groupUsers.value = groupUsers.value.filter((m) => m.uid !== user.uid)
+      updateUserStatus(groupUsers.value)
+    } catch (error: any) {
+      showError(error)
+    }
+  }
+
+  return {
+    showUsersDialog,
+    groupUsers,
+    showUserListDialog,
+    allUsers,
+    userOnlineCount,
+    userTotalCount,
+
+    updateUserStatus,
+    loadUserStatus,
+    openUsersDialog,
+    showAddUserToGroupDialog,
+    handleAddUsersToGroup,
+    handleRemoveGroupUser,
+  }
+}

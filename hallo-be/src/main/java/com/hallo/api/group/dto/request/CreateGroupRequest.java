@@ -3,6 +3,6 @@ package com.hallo.api.group.dto.request;
 import lombok.Data;
 
 @Data
-public class AddGroupRequest {
+public class CreateGroupRequest {
     private String name;
 }

@@ -1,12 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.hallo.api.shared.mapper.GroupRepositoryMapper">
-<resultMap id="groupResultMap" type="com.hallo.api.shared.mapper.model.GroupRepositoryModel">
+    <resultMap id="groupResultMap" type="com.hallo.api.shared.mapper.model.GroupRepositoryModel">
     <id column="group_id" property="id" />
     <result column="group_uid" property="uid" />
     <result column="group_name" property="name" />
     <result column="group_avatar" property="avatar" />
     <result column="group_description" property="description" />
+    <result column="group_created_user_id" property="createdUserId" />
+    <result column="group_updated_user_id" property="updatedUserId" />
   </resultMap>
 
   <select id="getGroupList" resultMap="groupResultMap">
@@ -15,7 +17,9 @@
       g.c_uid AS group_uid,
       g.c_name AS group_name,
       g.c_avatar AS group_avatar,
-      g.c_description AS group_description
+      g.c_description AS group_description,
+      g.c_created_user_id AS group_created_user_id,
+      g.c_updated_user_id AS group_updated_user_id
     FROM
       t_group g
     <where>

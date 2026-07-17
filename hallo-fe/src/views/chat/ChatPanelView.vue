@@ -9,23 +9,37 @@
             v-if="props.user?.status !== undefined"
             class="text-caption text-medium-emphasis text-left"
           >
-            <template v-if="props.user?.type === UserEnum.GROUP">
+            <template v-if="isGroup">
               [在线]{{ userOnlineCount }}/{{ userTotalCount }}
             </template>
             <span v-else>[{{ i8nService.text(props.user?.status) }}]</span>
           </div>
         </div>
         <v-btn
-          v-if="props.user?.type === UserEnum.GROUP"
+          v-if="isGroup"
           class="icon-hover-gold"
           icon="mdi-account-group"
           color="primary"
           variant="text"
-          @click="openGroupUsersDialog"
+          @click="openUsersDialog"
+        />
+        <v-btn
+          v-if="isGroup"
+          class="icon-hover-gold"
+          icon="mdi-bullhorn"
+          color="primary"
+          variant="text"
+          @click="openAnnouncementListDialog"
         />
         <v-btn icon="mdi-web" variant="text" />
       </v-card-title>
       <v-divider></v-divider>
+      <!-- 群公告横幅 -->
+      <GroupAnnouncementBanner
+        :items="unreadAnnouncements"
+        @view="handleViewAnnouncement"
+        @read="handleReadAnnouncement"
+      />
       <!-- 消息列表 -->
       <v-card-text
         ref="messageListContainerRef"
@@ -190,147 +204,56 @@
   <emoji-picker v-model="showEmojiPicker" @select="handleEmojiSelect" />
 
   <!-- 群成员一览对话框 -->
-  <v-dialog v-model="showGroupUsersDialog" max-width="500" persistent>
-    <v-card>
-      <v-card-title class="font-weight-bold">群成员</v-card-title>
-      <v-divider></v-divider>
-      <v-card-text class="pb-2">
-        <v-text-field
-          v-model="groupUserSearchKeyword"
-          label="查找成员"
-          placeholder="输入姓名、昵称或邮件"
-          prepend-inner-icon="mdi-magnify"
-          variant="outlined"
-          density="compact"
-          hide-details
-          clearable
-          single-line
-        />
-        <div class="d-flex align-center mt-4 mb-2 pl-4 add-user-row" @click="showAddUserToGroupDialog">
-          <v-avatar color="primary" variant="tonal" size="40">
-            <v-icon icon="mdi-account-plus" color="primary" />
-          </v-avatar>
-          <span class="font-weight-bold ml-2">添加成员</span>
-        </div>
-      </v-card-text>
-      <v-divider></v-divider>
-      <v-card-text class="overflow-y-auto pt-2 pb-2" style="max-height: 50vh">
-        <v-list v-if="filteredGroupUsers.length > 0" density="compact">
-          <v-list-item v-for="user in filteredGroupUsers" :key="user.uid">
-            <template v-slot:prepend>
-              <div class="d-flex align-center">
-                <v-badge
-                  dot
-                  :color="toolService.getStatusColor(user)"
-                  location="bottom right"
-                  offset-x="6"
-                  offset-y="0"
-                >
-                  <v-avatar
-                    :color="toolService.getAvatarColor(user.uid)"
-                    :text="user.nickname?.substring(0, 1) || ''"
-                    :image="user.avatar"
-                    class="mr-2 text-h6"
-                  />
-                </v-badge>
-              </div>
-            </template>
-            <v-list-item-title v-text="user.nickname" class="text-truncate"></v-list-item-title>
-            <template v-slot:append>
-              <v-btn
-                color="primary"
-                variant="flat"
-                size="small"
-                @click="handleRemoveGroupUser(user)"
-              >
-                移除
-              </v-btn>
-            </template>
-          </v-list-item>
-        </v-list>
-        <div v-else class="text-center text-medium-emphasis py-4">
-          {{ groupUserSearchKeyword ? '未找到匹配的成员' : '暂无成员' }}
-        </div>
-      </v-card-text>
-      <v-divider></v-divider>
-      <v-card-actions>
-        <v-spacer />
-        <v-btn color="grey" variant="flat" size="small" @click="showGroupUsersDialog = false">
-          关闭
-        </v-btn>
-      </v-card-actions>
-    </v-card>
-  </v-dialog>
+  <GroupUsersDialog
+    v-model="showUsersDialog"
+    :users="groupUsers"
+    @add="showAddUserToGroupDialog"
+    @remove="handleRemoveGroupUser"
+  />
 
-  <!-- 联系人一览对话框（添加成员） -->
-  <v-dialog v-model="showUserListDialog" max-width="500" persistent>
-    <v-card>
-      <v-card-title class="font-weight-bold">联系人一览</v-card-title>
-      <v-divider></v-divider>
-      <v-card-text>
-        <v-text-field
-          v-model="searchKeyword"
-          label="查找联系人"
-          placeholder="输入姓名、昵称或邮件"
-          prepend-inner-icon="mdi-magnify"
-          variant="outlined"
-          density="compact"
-          hide-details
-          clearable
-          single-line
-        />
-      </v-card-text>
-      <v-card-text class="overflow-y-auto pt-2 pb-2" style="max-height: 50vh">
-        <v-list v-if="filteredUsers.length > 0" class="mt-2" density="compact">
-          <v-list-item
-            v-for="user in filteredUsers"
-            :key="user.uid"
-            :ripple="false"
-            @click="toggleUserSelection(user)"
-          >
-            <template v-slot:prepend>
-              <div class="d-flex align-center">
-                <v-checkbox
-                  :model-value="isSelected(user)"
-                  hide-details
-                  density="compact"
-                  class="mr-2"
-                />
-                <v-badge
-                  dot
-                  :color="toolService.getStatusColor(user)"
-                  location="bottom right"
-                  offset-x="6"
-                  offset-y="0"
-                >
-                  <v-avatar
-                    :color="toolService.getAvatarColor(user.uid)"
-                    :text="user.nickname?.substring(0, 1) || ''"
-                    :image="user.avatar"
-                    class="mr-2 text-h6"
-                  />
-                </v-badge>
-              </div>
-            </template>
-            <v-list-item-title class="ml-2">{{ user.nickname }}</v-list-item-title>
-          </v-list-item>
-        </v-list>
-        <div v-else class="text-center text-medium-emphasis py-4">
-          {{ searchKeyword ? '未找到匹配的联系人' : '暂无可用联系人' }}
-        </div>
-      </v-card-text>
-      <v-divider></v-divider>
-      <v-card-actions>
-        <v-spacer />
-        <v-btn color="grey" variant="flat" size="small" @click="showUserListDialog = false">
-          取消
-        </v-btn>
-        <v-btn color="primary" variant="flat" size="small" @click="handleAddUsersToGroup">
-          确定
-        </v-btn>
-      </v-card-actions>
-    </v-card>
-  </v-dialog>
+  <!-- 添加成员对话框 -->
+  <GroupAddUsersDialog
+    v-model="showUserListDialog"
+    :users="allUsers"
+    @confirm="handleAddUsersToGroup"
+  />
+
+  <!-- 单条公告查看对话框 -->
+  <GroupAnnouncementDetailDialog
+    v-model="showAnnouncementDetailDialog"
+    :item="selectedAnnouncement"
+    @update="handleUpdateAnnouncement"
+    @delete="handleDeleteAnnouncement"
+    @pin="handleTogglePin"
+  />
+
+  <!-- 公告列表对话框 -->
+  <GroupAnnouncementListDialog
+    v-model="showAnnouncementListDialog"
+    :items="announcements"
+    @create-click="handleCreateClick"
+    @update="handleUpdateAnnouncement"
+    @delete="handleDeleteAnnouncement"
+    @pin="handleTogglePin"
+    @read="handleReadAnnouncement"
+    @read-all="handleReadAll"
+    @read-status="handleShowReadStatus"
+    @view="handleViewAnnouncement"
+    @close="handleCloseAnnouncementListDialog"
+  />
+
+  <!-- 新建公告弹窗 -->
+  <GroupAnnouncementCreateDialog
+    v-model="showCreateDialog"
+    @confirm="handleCreateAnnouncement"
+  />
+
+  <!-- 已读状态明细弹窗 -->
+  <GroupAnnouncementReadStatusDialog
+    v-model="showReadStatusDialog"
+    :group-uid="props.user?.uid || ''"
+    :announcement-id="readStatusAnnouncementId"
+  />
 </template>
 
 <script lang="ts" setup scoped>
@@ -338,12 +261,10 @@
   import { ref, watch, onMounted, onUnmounted, computed, nextTick } from 'vue'
   import { useRouter } from 'vue-router'
   import { type User } from '@/types/user'
-  import { UserEnum, UserGroupEnum, UserStatusEnum } from '@/enums/userEnum'
+  import { UserEnum } from '@/enums/userEnum'
   import i8nService from '@/utils/i8nService'
   import errorService from '@/utils/logService'
   import messageService from '@/services/messageService'
-  import userService from '@/services/userService'
-  import groupService from '@/services/groupService'
   import { SendStatus, type Message } from '@/types/message'
   import toolService from '@/utils/toolService'
   import { storeToRefs } from 'pinia'
@@ -352,7 +273,16 @@
   import { type VCardText } from 'vuetify/components'
   import HMsgDialog from '@/components/MsgDialogComponent.vue'
   import EmojiPicker from '@/components/EmojiPickerComponent.vue'
+  import GroupAnnouncementBanner from '@/views/chat/components/group/AnnouncementBanner.vue'
+  import GroupAnnouncementListDialog from '@/views/chat/components/group/AnnouncementListDialog.vue'
+  import GroupAnnouncementDetailDialog from '@/views/chat/components/group/AnnouncementDetailDialog.vue'
+  import GroupAnnouncementReadStatusDialog from '@/views/chat/components/group/AnnouncementReadStatusDialog.vue'
+  import GroupAnnouncementCreateDialog from '@/views/chat/components/group/AnnouncementCreateDialog.vue'
+  import GroupUsersDialog from '@/views/chat/components/group/UsersDialog.vue'
+  import GroupAddUsersDialog from '@/views/chat/components/group/AddUsersDialog.vue'
   import { formatDate, today } from '@/utils/dateService'
+  import { useUsers as useGroupUsers } from '@/views/chat/composables/group/useUsers'
+  import { useAnnouncements as useGroupAnnouncements } from '@/views/chat/composables/group/useAnnouncements'
 
   const props = defineProps<{
     user: User | undefined
@@ -363,6 +293,8 @@
   const websocketStore = useWebSocketStore()
   const msgDlgRef = ref<InstanceType<typeof HMsgDialog>>()
 
+  const isGroup = computed(() => props.user?.type === UserEnum.GROUP)
+
   // 表情选择器显示状态
   const showEmojiPicker = ref(false)
 
@@ -372,135 +304,57 @@
     messageInput.value = current + emoji
   }
 
-  // 群成员一览对话框
-  const showGroupUsersDialog = ref(false)
-  const groupUsers = ref<User[]>([])
-  const groupUserSearchKeyword = ref('')
-
-  // 过滤后的群成员
-  const filteredGroupUsers = computed(() => {
-    if (!groupUserSearchKeyword.value) return groupUsers.value
-    const keyword = groupUserSearchKeyword.value.toLowerCase()
-    return groupUsers.value.filter(
-      (u) =>
-        u.nickname?.toLowerCase().includes(keyword) ||
-        u.account?.toLowerCase().includes(keyword) ||
-        u.mail?.toLowerCase().includes(keyword)
-    )
-  })
-
-  // 联系人一览对话框（添加成员）
-  const showUserListDialog = ref(false)
-  const searchKeyword = ref('')
-  const allUsers = ref<User[]>([])
-  const selectedUsers = ref<string[]>([])
-
-  // 打开添加成员对话框时加载联系人（过滤掉已是群成员的用户）
-  const showAddUserToGroupDialog = async () => {
-    try {
-      const groups = await userService.getLoginUserGroups()
-      const existingUids = new Set(groupUsers.value.map((m) => m.uid))
-      allUsers.value = groups
-        .filter((g) => g.type == UserGroupEnum.FRIEND)
-        .flatMap((g) => g.users)
-        .filter((u) => u.uid !== loginUser.value?.uid && !existingUids.has(u.uid))
-      selectedUsers.value = []
-      searchKeyword.value = ''
-      showUserListDialog.value = true
-    } catch (error: any) {
-      msgDlgRef.value?.showError(error)
-    }
-  }
-
-  // 过滤后的联系人
-  const filteredUsers = computed(() => {
-    if (!searchKeyword.value) return allUsers.value
-    const keyword = searchKeyword.value.toLowerCase()
-    return allUsers.value.filter(
-      (u) =>
-        u.nickname?.toLowerCase().includes(keyword) ||
-        u.account?.toLowerCase().includes(keyword) ||
-        u.mail?.toLowerCase().includes(keyword)
-    )
-  })
-
-  // 切换联系人选中状态
-  const toggleUserSelection = (user: User) => {
-    const index = selectedUsers.value.indexOf(user.uid)
-    if (index >= 0) {
-      selectedUsers.value.splice(index, 1)
-    } else {
-      selectedUsers.value.push(user.uid)
-    }
-  }
-
-  // 判断联系人是否已选中
-  const isSelected = (user: User): boolean => {
-    return selectedUsers.value.includes(user.uid)
-  }
-
-  // 添加选中联系人到当前群组
-  const handleAddUsersToGroup = async () => {
-    try {
-      await groupService.addUsersToGroup(props.user!.uid, selectedUsers.value)
-      showUserListDialog.value = false
-      // 刷新群成员列表
-      groupUsers.value = await groupService.getGroupUsers(props.user!.uid)
-      updateUserStatus(groupUsers.value)
-    } catch (error: any) {
-      msgDlgRef.value?.showError(error)
-    }
-  }
-
-  // 群成员在线/总数统计
-  const userOnlineCount = ref(0)
-  const userTotalCount = ref(0)
-
-  const updateUserStatus = (users: User[]) => {
-    userOnlineCount.value = users.filter((m) => m.status === UserStatusEnum.ONLINE).length
-    userTotalCount.value = users.length
-  }
-
-  // 加载群成员统计
-  const loadUserStatus = async () => {
-    try {
-      const users = await groupService.getGroupUsers(props.user!.uid)
-      updateUserStatus(users)
-    } catch (error: any) {
-      msgDlgRef.value?.showError(error)
-    }
-  }
-
-  // 查看群成员
-  const openGroupUsersDialog = async () => {
-    try {
-      groupUsers.value = await groupService.getGroupUsers(props.user!.uid)
-      updateUserStatus(groupUsers.value)
-      groupUserSearchKeyword.value = ''
-      showGroupUsersDialog.value = true
-    } catch (error: any) {
-      msgDlgRef.value?.showError(error)
-    }
-  }
-
   const router = useRouter()
 
-  // 移除群成员
-  const handleRemoveGroupUser = async (user: User) => {
-    try {
-      const groupDeleted = await groupService.removeGroupUser(props.user!.uid, user.uid)
-      if (user.uid === loginUser.value?.uid || groupDeleted) {
-        showGroupUsersDialog.value = false
-        window.dispatchEvent(new CustomEvent('refresh-contacts'))
-        router.push('/')
-        return
-      }
-      groupUsers.value = groupUsers.value.filter((m) => m.uid !== user.uid)
-      updateUserStatus(groupUsers.value)
-    } catch (error: any) {
-      msgDlgRef.value?.showError(error)
-    }
-  }
+  // ========== 群成员 ==========
+  const {
+    showUsersDialog,
+    groupUsers,
+    showUserListDialog,
+    allUsers,
+    userOnlineCount,
+    userTotalCount,
+    loadUserStatus,
+    openUsersDialog,
+    showAddUserToGroupDialog,
+    handleAddUsersToGroup,
+    handleRemoveGroupUser,
+  } = useGroupUsers({
+    groupUid: () => props.user?.uid,
+    loginUserUid: () => loginUser.value?.uid,
+    showError: (error: any) => msgDlgRef.value?.showError(error),
+    onSelfRemoved: () => {
+      window.dispatchEvent(new CustomEvent('refresh-contacts'))
+      router.push('/')
+    },
+  })
+
+  // ========== 群公告 ==========
+  const {
+    showAnnouncementListDialog,
+    showAnnouncementDetailDialog,
+    selectedAnnouncement,
+    unreadAnnouncements,
+    announcements,
+    showCreateDialog,
+    showReadStatusDialog,
+    readStatusAnnouncementId,
+    handleShowReadStatus,
+    loadUnreadAnnouncements,
+    handleViewAnnouncement,
+    handleReadAnnouncement,
+    openAnnouncementListDialog,
+    handleCloseAnnouncementListDialog,
+    handleReadAll,
+    handleCreateClick,
+    handleCreateAnnouncement,
+    handleUpdateAnnouncement,
+    handleDeleteAnnouncement,
+    handleTogglePin,
+  } = useGroupAnnouncements({
+    groupUid: () => props.user?.uid,
+    showError: (error: any) => msgDlgRef.value?.showError(error),
+  })
 
   // 当前的消息列表
   const messages = ref<Message[]>([])
@@ -622,9 +476,10 @@
 
           scrollToBottom(false)
 
-          // 如果是群组，加载成员统计
-          if (props.user?.type === UserEnum.GROUP) {
+          // 如果是群组，加载成员统计和群公告
+          if (isGroup.value) {
             loadUserStatus()
+            loadUnreadAnnouncements()
           }
         } catch (error: any) {
           msgDlgRef.value?.showError(error)
@@ -827,10 +682,6 @@
 
   .message-received {
     background-color: #f5f5f5;
-  }
-
-  .add-user-row {
-    cursor: pointer;
   }
 
   .received-bubble-wrapper {

@@ -6,6 +6,5 @@ import lombok.Data;
 
 @Data
 public class AddUsersToGroupRequest {
-    private String groupUid;
     private List<String> userUids;
 }
