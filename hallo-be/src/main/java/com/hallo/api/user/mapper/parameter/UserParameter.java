@@ -13,4 +13,7 @@ public class UserParameter {
   private String uid;
   private String account;
   private String nickname;
+  private Integer excludeUserId;
+  private String keyword;
+  private Integer excludeStatus;
 }

@@ -139,6 +139,31 @@ class UserService {
   }
 
   /**
+   * 获取所有用户（排除自身），支持关键词搜索
+   */
+  getAllUsers = async (keyword?: string): Promise<User[]> => {
+    const response = await httpService.get<UserListResponse>(`/user/all`, {
+      params: { keyword: keyword || '' },
+    })
+    if (!response.success) {
+      return BizError.error(response.message)
+    }
+    return response.data
+  }
+
+  /**
+   * 批量添加好友
+   */
+  addFriends = async (userUids: string[]): Promise<void> => {
+    const response = await httpService.post<HttpResponse<null>>(`/user/friend/add`, {
+      userUids,
+    })
+    if (!response.success) {
+      return BizError.error(response.message)
+    }
+  }
+
+  /**
    * 删除用户
    */
   deleteUser = async (uid: string): Promise<void> => {

@@ -45,6 +45,13 @@
         >
           mdi-account-multiple-plus
         </v-icon>
+        <v-icon
+          v-if="userGroup.type === 'friend'"
+          class="icon-hover-primary"
+          @click.stop="showContactOverviewDialog = true"
+        >
+          mdi-account-plus
+        </v-icon>
       </div>
       <template v-if="!collapsedGroups[userGroup.type]">
         <v-list-item
@@ -114,6 +121,12 @@
 
   <h-msg-dialog ref="msgDlgRef"></h-msg-dialog>
 
+  <contact-overview-dialog
+    v-model="showContactOverviewDialog"
+    mode="addFriend"
+    @confirm="handleAddFriends"
+  ></contact-overview-dialog>
+
   <v-dialog v-model="showAddGroupDialog" max-width="400" persistent>
     <v-card>
       <v-card-title>添加群组</v-card-title>
@@ -151,10 +164,12 @@
   import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
   import { useRouter } from 'vue-router'
   import HMsgDialog from '@/components/MsgDialogComponent.vue'
+  import ContactOverviewDialog from '@/components/ContactOverviewDialog.vue'
 
   const router = useRouter()
   const searchKeyword = ref('')
   const showAddGroupDialog = ref(false)
+  const showContactOverviewDialog = ref(false)
   const newGroupName = ref('')
 
   const userGroups = ref<UserGroup[]>([])
@@ -231,6 +246,17 @@
       await groupService.addGroup(name)
       userGroups.value = await userService.getLoginUserGroups()
       showAddGroupDialog.value = false
+    } catch (error: any) {
+      msgDlgRef.value?.showError(error)
+    }
+  }
+
+  const handleAddFriends = async (users: User[]) => {
+    try {
+      const uids = users.map((u) => u.uid)
+      await userService.addFriends(uids)
+      userGroups.value = await userService.getLoginUserGroups()
+      window.dispatchEvent(new CustomEvent('refresh-contacts'))
     } catch (error: any) {
       msgDlgRef.value?.showError(error)
     }

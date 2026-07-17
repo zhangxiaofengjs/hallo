@@ -20,6 +20,8 @@ export interface User {
   role?: UserRoleEnum
   personalSignature?: string
   personalStatus?: string
+  nicknameInitial?: string
+  nicknameKey?: string
 }
 
 export interface UserForm {

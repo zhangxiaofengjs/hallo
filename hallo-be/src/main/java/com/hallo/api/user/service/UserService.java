@@ -12,6 +12,7 @@ import java.util.Set;
 import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
+import com.hallo.api.common.enums.UserStatus;
 import com.hallo.api.common.enums.UserType;
 import com.hallo.api.common.dto.User;
 import com.hallo.api.common.dto.request.UserRequest;
@@ -21,12 +22,14 @@ import com.hallo.api.shared.repository.GroupRepository;
 import com.hallo.api.shared.repository.UserRepository;
 import com.hallo.api.user.mapper.UserFriendMapper;
 import com.hallo.api.user.mapper.UserGroupMapper;
+import com.hallo.api.user.mapper.UserMapper;
 import com.hallo.api.user.mapper.model.GroupModel;
 import com.hallo.api.user.mapper.model.UserModel;
 import com.hallo.api.shared.mapper.model.GroupRepositoryModel;
 import com.hallo.api.shared.mapper.parameter.GroupRepositoryParam;
 import com.hallo.api.user.mapper.parameter.UserFriendParameter;
 import com.hallo.api.user.mapper.parameter.UserGroupParameter;
+import com.hallo.api.user.mapper.parameter.UserParameter;
 import com.hallo.api.user.models.UserGroup;
 import com.hallo.fw.config.HalloConfig;
 import com.hallo.fw.context.LoginUserContext;
@@ -48,6 +51,8 @@ public class UserService {
   private final GroupRepository groupRepository;
 
   private final UserFriendMapper userFriendMapper;
+
+  private final UserMapper userMapper;
 
   private final HalloConfig halloConfig;
 
@@ -144,6 +149,53 @@ public class UserService {
       return User.from(group);
     } else {
       return BizException.throwException("指定类型不存在:{}", request.getType());
+    }
+  }
+
+  /**
+   * 取得所有用户（排除自身和已注销用户），支持关键词搜索
+   */
+  public List<User> getAllUsers(String keyword) {
+    Integer loginUserId = SecurityContext.getLoginUserId();
+
+    UserParameter parameter = new UserParameter();
+    parameter.setExcludeUserId(loginUserId);
+    parameter.setExcludeStatus(UserStatus.CANCELED.getValue());
+    if (keyword != null && !keyword.trim().isEmpty()) {
+      parameter.setKeyword(keyword.trim());
+    }
+
+    List<UserModel> userList = userMapper.getUserList(parameter);
+    return userList.stream()
+        .map(User::from)
+        .collect(java.util.stream.Collectors.toList());
+  }
+
+  /**
+   * 批量添加好友
+   */
+  public void addFriends(List<String> userUids) {
+    Integer loginUserId = SecurityContext.getLoginUserId();
+    if (userUids == null || userUids.isEmpty()) {
+      return;
+    }
+
+    for (String friendUid : userUids) {
+      UserRepositoryModel friendUser = userRepository.getUserByUid(friendUid);
+      if (friendUser == null) {
+        continue;
+      }
+
+      UserFriendParameter parameter = new UserFriendParameter();
+      // A → B
+      parameter.setUserId(loginUserId);
+      parameter.setFriendId(friendUser.getId());
+      userFriendMapper.insertFriend(parameter);
+
+      // B → A（互相好友）
+      parameter.setUserId(friendUser.getId());
+      parameter.setFriendId(loginUserId);
+      userFriendMapper.insertFriend(parameter);
     }
   }
 

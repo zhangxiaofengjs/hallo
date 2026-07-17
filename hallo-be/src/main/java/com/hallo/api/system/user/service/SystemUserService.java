@@ -20,6 +20,7 @@ import com.hallo.fw.context.SecurityContext;
 import com.hallo.fw.exception.BizException;
 import com.hallo.fw.util.FWList;
 import com.hallo.fw.util.FWString;
+import com.hallo.fw.util.FWPinyinUtil;
 
 import lombok.RequiredArgsConstructor;
 
@@ -82,6 +83,8 @@ public class SystemUserService {
         user.setRole(request.getRole());
         user.setCreatedUserId(SecurityContext.getLoginUserId());
         user.setUpdatedUserId(SecurityContext.getLoginUserId());
+        user.setNicknameInitial(FWPinyinUtil.getNicknameInitial(nickname));
+        user.setNicknameKey(FWPinyinUtil.getNicknameKey(nickname));
         userRepository.add(user);
     }
 
@@ -124,7 +127,12 @@ public class SystemUserService {
             userDto.setAccount(newAccount);
         }
         userDto.setId(userDB.getId());
-        userDto.setNickname(request.getNickname().trim());
+        String newNickname = request.getNickname().trim();
+        userDto.setNickname(newNickname);
+        if (!newNickname.equals(userDB.getNickname())) {
+          userDto.setNicknameInitial(FWPinyinUtil.getNicknameInitial(newNickname));
+          userDto.setNicknameKey(FWPinyinUtil.getNicknameKey(newNickname));
+        }
         userDto.setMail(request.getMail().trim());
         userDto.setRole(request.getRole());
         userDto.setUpdatedUserId(SecurityContext.getLoginUserId());

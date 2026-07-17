@@ -11,6 +11,7 @@ import org.springframework.web.multipart.MultipartFile;
 import com.hallo.api.common.dto.User;
 import com.hallo.api.common.dto.request.UserRequest;
 import com.hallo.api.common.dto.response.HttpResponse;
+import com.hallo.api.user.dto.request.AddFriendRequest;
 import com.hallo.api.user.dto.request.UpdateAvatarRequest;
 import com.hallo.api.user.dto.request.UpdateSignatureRequest;
 import com.hallo.api.user.models.UserGroup;
@@ -53,8 +54,32 @@ public class UserController {
   }
 
   /**
+   * 获取所有用户（排除自身和已注销），支持关键词搜索
+   *
+   * @param keyword 搜索关键词（昵称/邮箱）
+   * @return
+   */
+  @GetMapping("/all")
+  public HttpResponse allUsers(@RequestParam(defaultValue = "") String keyword) {
+    List<User> users = userService.getAllUsers(keyword);
+    return HttpResponse.success(users);
+  }
+
+  /**
+   * 批量添加好友
+   *
+   * @param request
+   * @return
+   */
+  @PostMapping("/friend/add")
+  public HttpResponse addFriends(@RequestBody AddFriendRequest request) {
+    userService.addFriends(request.getUserUids());
+    return HttpResponse.success(null);
+  }
+
+  /**
    * 获取用户或组信息
-   * 
+   *
    * @param request
    * @return
    */

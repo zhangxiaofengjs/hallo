@@ -10,4 +10,6 @@ import lombok.Data;
 @Data
 public class UserFriendParameter {
   private Integer userId;
+  private Integer friendId;
+  private String friendUid;
 }

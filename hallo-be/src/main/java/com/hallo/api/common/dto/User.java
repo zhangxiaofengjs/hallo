@@ -30,6 +30,8 @@ public class User {
   private UserRoleType role;
   private String personalSignature;
   private String personalStatus;
+  private String nicknameInitial;
+  private String nicknameKey;
 
   public static User from(UserModel user) {
     return new User()
@@ -43,7 +45,9 @@ public class User {
         .setStatus(user.getStatus())
         .setRole(user.getRole())
         .setPersonalSignature(user.getPersonalSignature())
-        .setPersonalStatus(user.getPersonalStatus());
+        .setPersonalStatus(user.getPersonalStatus())
+        .setNicknameInitial(user.getNicknameInitial())
+        .setNicknameKey(user.getNicknameKey());
   }
 
   public static User from(GroupModel g) {

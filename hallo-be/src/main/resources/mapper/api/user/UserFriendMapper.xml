@@ -13,10 +13,10 @@
     <result column="c_personal_status" property="personalStatus" />
   </resultMap>
 
-  <select id="getFriendList" resultMap="userResultMap"> 
-    SELECT  
-      c_id, 
-      c_uid, 
+  <select id="getFriendList" resultMap="userResultMap">
+    SELECT
+      c_id,
+      c_uid,
       c_account,
       c_nickname,
       c_avatar,
@@ -25,19 +25,33 @@
       c_personal_signature,
       c_personal_status
     FROM
-      t_user 
+      t_user
     WHERE c_id IN
     (
-      SELECT 
+      SELECT
         uf.c_friend_id
       FROM
         t_user_friend as uf
       LEFT JOIN
         t_user as u ON u.c_id = uf.c_user_id
-      WHERE 
+      WHERE
         u.c_id = #{userId}
     )
     ORDER BY
       c_nickname ASC
   </select>
+
+  <insert id="insertFriend" parameterType="com.hallo.api.user.mapper.parameter.UserFriendParameter">
+    INSERT INTO t_user_friend (
+      c_user_id,
+      c_friend_id,
+      c_created_user_id,
+      c_updated_user_id
+    ) VALUES (
+      #{userId},
+      #{friendId},
+      #{userId},
+      #{userId}
+    )
+  </insert>
 </mapper>

@@ -13,6 +13,8 @@
     <result column="c_role" property="role" />
     <result column="c_personal_signature" property="personalSignature" />
     <result column="c_personal_status" property="personalStatus" />
+    <result column="c_nickname_initial" property="nicknameInitial" />
+    <result column="c_nickname_key" property="nicknameKey" />
   </resultMap>
 
   <select id="getUserList" resultMap="userResultMap">
@@ -27,17 +29,32 @@
       c_status,
       c_role,
       c_personal_signature,
-      c_personal_status
+      c_personal_status,
+      c_nickname_initial,
+      c_nickname_key
     FROM
       t_user
     <where>
-      <if test="id != null"> c_id = #{id} </if>
-      <if test="uid != null"> c_uid = #{uid} </if>
-      <if test="account != null"> c_account = #{account} </if>
-      <if test="nickname != null and nickname != ''"> 
-        c_nickname LIKE CONCAT('%', #{nickname}, '%') escape '/'
+      <if test="id != null"> AND c_id = #{id} </if>
+      <if test="uid != null"> AND c_uid = #{uid} </if>
+      <if test="account != null"> AND c_account = #{account} </if>
+      <if test="nickname != null and nickname != ''">
+        AND c_nickname LIKE CONCAT('%', #{nickname}, '%') escape '/'
       </if>
+      <if test="keyword != null and keyword != ''">
+        AND (c_nickname LIKE CONCAT('%', #{keyword}, '%') escape '/' OR c_mail LIKE CONCAT('%', #{keyword}, '%') escape '/')
+      </if>
+      <if test="excludeUserId != null"> AND c_id != #{excludeUserId} </if>
+      <if test="excludeStatus != null"> AND c_status != #{excludeStatus} </if>
     </where>
+    ORDER BY
+      CASE
+        WHEN c_nickname_initial IS NULL OR c_nickname_initial = '' THEN 4
+        WHEN c_nickname_initial <![CDATA[>=]]> 'A' AND c_nickname_initial <![CDATA[<=]]> 'Z' THEN 1
+        WHEN c_nickname_initial = '#' THEN 3
+        ELSE 2
+      END,
+      c_nickname_key ASC
   </select>
 
   <insert id="insertUser" parameterType="com.hallo.api.user.mapper.model.UserModel" useGeneratedKeys="true" keyProperty="id">

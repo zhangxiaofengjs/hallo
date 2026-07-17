@@ -17,6 +17,8 @@ public class UserRepositoryModel {
   private UserRoleType role;
   private String personalSignature;
   private String personalStatus;
+  private String nicknameInitial;
+  private String nicknameKey;
   private Integer createdUserId;
   private Integer updatedUserId;
 }
