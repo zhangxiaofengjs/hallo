@@ -29,6 +29,7 @@ export default defineConfig({
     },
   },
   server: {
+    host: '0.0.0.0', // 允许外部IP访问
     proxy: {
       '/api': {
         target: `${BACKEND_BASE_URL}${CONTEXT_PATH}`,
@@ -38,6 +39,7 @@ export default defineConfig({
       '/hallo': {
         target: BACKEND_BASE_URL,
         changeOrigin: true,
+        ws: true, // 支持 WebSocket 代理，确保远程访问时消息通信正常
       },
       '/file': {
         target: `${BACKEND_BASE_URL}${CONTEXT_PATH}`,

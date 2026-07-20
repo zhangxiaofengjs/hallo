@@ -15,7 +15,8 @@ class WebSocketService {
       this.userUid = userUid
       this.handleMessage = handleMessage
 
-      const socket = new SockJS('http://localhost:8080/hallo/ws')
+      // 通过 Vite 代理转发到后端，确保远程访问时也能正常连接
+      const socket = new SockJS('/hallo/ws')
       this.stompClient = new Client({
         webSocketFactory: () => socket,
         debug: function (str) {
