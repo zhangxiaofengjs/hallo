@@ -20,7 +20,7 @@
   import { useLoginUserStore } from '@/stores/loginUserStore'
   import { useWebSocketStore } from '@/stores/websocketStore'
   import loginService from './services/loginService'
-  import logService from './utils/logService'
+  import logService from './utils/logUtil'
 
   const loginUserStore = useLoginUserStore()
   const websocketStore = useWebSocketStore()

@@ -1,7 +1,7 @@
 import { ref, computed, nextTick, onUnmounted } from 'vue'
 import type { User } from '@/types/user'
 import type { Message, FileAttachment } from '@/types/message'
-import { MessageType, SendStatus } from '@/types/message'
+import { MessageType, SendStatus } from '@/enums/messageEnum'
 import fileService from '@/services/fileService'
 import toolService from '@/utils/toolUtil'
 import { isImage } from '@/utils/fileUtil'
