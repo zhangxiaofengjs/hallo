@@ -96,6 +96,14 @@ export const useWebSocketStore = defineStore('websocket', () => {
     return websocketService.sendMessage(message)
   }
 
+  // 发送已读回执
+  const sendReadReceipt = (fromUid: string, toUid: string) => {
+    if (connectionStatus.value !== ConnectionStatus.CONNECTED) {
+      throw new Error('WebSocket 未连接')
+    }
+    websocketService.sendReadReceipt(fromUid, toUid)
+  }
+
   // 重连
   const reconnect = () => {
     logService.log('1s后 重连 WebSocket 连接')
@@ -128,6 +136,7 @@ export const useWebSocketStore = defineStore('websocket', () => {
     initConnection,
     disconnect,
     sendMessage,
+    sendReadReceipt,
     reconnect,
     cleanup,
     subscribeMessage,

@@ -79,8 +79,7 @@ public class ChatController {
   public void markAsRead(@Payload ChatMessage chatMessage) {
     // 标记消息为已读
     if (chatMessage.getType() == ChatMessage.MessageType.READ) {
-      // 这里可以添加标记消息为已读的逻辑
-
+      messageService.markAsRead(chatMessage.getFromId(), chatMessage.getToId());
       // 发送已读通知给发送者
       messagingTemplate.convertAndSendToUser(
           chatMessage.getToId().toString(),

@@ -27,6 +27,7 @@ public class Message {
   private String content;
   private Long quoteId;
   private Integer status;
+  private Integer read;
 
   /** 文件信息（messageType 为 IMAGE/FILE 时由服务端填充） */
   private FileInfo file;

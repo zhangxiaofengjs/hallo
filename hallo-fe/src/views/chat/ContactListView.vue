@@ -60,6 +60,7 @@
           @click="handleContactClick(user)"
           :value="user"
           color="primary"
+          :class="{ 'unread-item': user.unread }"
         >
           <template v-slot:prepend>
             <div class="d-flex align-center">
@@ -100,19 +101,21 @@
               location="bottom"
             >
               <template v-slot:activator="{ props }">
-                <v-icon v-bind="props" icon="mdi-chat-processing" size="22px" class="contact-text-icon text-medium-emphasis" />
+                <v-icon
+                  v-bind="props"
+                  icon="mdi-chat-processing"
+                  size="22px"
+                  class="contact-text-icon text-medium-emphasis"
+                />
               </template>
             </v-tooltip>
           </v-list-item-title>
           <template v-slot:append>
-            <v-badge
-              v-if="user.unread"
-              bordered
-              location="top right"
-              color="error"
-              class="mr-2"
-              :content="user.unread"
-            ></v-badge>
+            <transition name="badge-pop">
+              <span v-if="user.unread" class="unread-badge">
+                {{ user.unread > 99 ? '99+' : user.unread }}
+              </span>
+            </transition>
           </template>
         </v-list-item>
       </template>
@@ -162,11 +165,23 @@
   import colorService from '@/utils/toolUtil'
   import i8nService from '@/utils/i8nUtil'
   import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
-  import { useRouter } from 'vue-router'
+  import { useRouter, useRoute } from 'vue-router'
+  import { storeToRefs } from 'pinia'
+  import { useLoginUserStore } from '@/stores/loginUserStore'
+  import { useWebSocketStore } from '@/stores/websocketStore'
+  import type { Message } from '@/types/message'
+  import { UserEnum, UserGroupEnum } from '@/enums/userEnum'
   import HMsgDialog from '@/components/MsgDialogComponent.vue'
   import ContactOverviewDialog from '@/components/ContactOverviewDialog.vue'
 
   const router = useRouter()
+  const route = useRoute()
+  const loginUserStore = useLoginUserStore()
+  const { user: loginUser } = storeToRefs(loginUserStore)
+  const websocketStore = useWebSocketStore()
+
+  // 当前正在聊天的联系人
+  const activeChatUid = computed(() => route.params.uid as string | undefined)
   const searchKeyword = ref('')
   const showAddGroupDialog = ref(false)
   const showContactOverviewDialog = ref(false)
@@ -188,14 +203,74 @@
     }
   }
 
+  // 接收到消息时更新未读数和排序
+  const handleIncomingMessage = (message: Message) => {
+    // 单聊
+    if (message.to.type === UserEnum.USER) {
+      // 判断这条消息是不是当前登录用户自己发的
+      const isSelfSent = message.from.uid === loginUser.value?.uid
+
+      // 获取聊天对象
+      const contactUid = isSelfSent ? message.to.uid : message.from.uid
+
+      // 判断是否正在和对方聊天
+      const isActiveChat = !isSelfSent && contactUid === activeChatUid.value
+
+      for (const group of userGroups.value) {
+        if (group.type === UserGroupEnum.FRIEND) {
+          const contact = group.users.find((u) => u.uid === contactUid)
+          if (contact) {
+            if (!isSelfSent && !isActiveChat) {
+              contact.unread = (contact.unread || 0) + 1
+            }
+            contact.lastMessageTime = message.timestamp
+            // 按最后消息时间降序重排
+            group.users.sort((a, b) => {
+              const ta = a.lastMessageTime || ''
+              const tb = b.lastMessageTime || ''
+              return tb.localeCompare(ta)
+            })
+            break
+          }
+        }
+      }
+    }
+  }
+
+  let unsubscribeMessage: (() => void) | null = null
+
   onMounted(() => {
     loadContacts()
     window.addEventListener('refresh-contacts', loadContacts)
+    unsubscribeMessage = websocketStore.subscribeMessage(handleIncomingMessage)
   })
 
   onUnmounted(() => {
     window.removeEventListener('refresh-contacts', loadContacts)
+    if (unsubscribeMessage) {
+      unsubscribeMessage()
+      unsubscribeMessage = null
+    }
   })
+
+  // 进入聊天时清除该联系人的未读数
+  watch(
+    () => route.params.uid,
+    (uid) => {
+      if (uid) {
+        for (const group of userGroups.value) {
+          // 单聊
+          if (group.type === UserGroupEnum.FRIEND) {
+            const contact = group.users.find((u) => u.uid === uid)
+            if (contact) {
+              contact.unread = 0
+              break
+            }
+          }
+        }
+      }
+    }
+  )
 
   // 添加群组关闭时清空输入
   watch(showAddGroupDialog, (val) => {
@@ -292,6 +367,67 @@
   .contact-text-icon {
     margin-left: 4px;
     vertical-align: baseline;
+  }
+
+  .unread-item {
+    position: relative;
+  }
+
+  .unread-item::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 8px;
+    bottom: 8px;
+    width: 3px;
+    background: #f3543e;
+    border-radius: 0 2px 2px 0;
+  }
+
+  .unread-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 26px;
+    height: 20px;
+    padding: 0 7px;
+    background: #f3543e;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    border-radius: 10px;
+    line-height: 1;
+    letter-spacing: 0.3px;
+  }
+
+  .badge-pop-enter-active {
+    animation: pop-in 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .badge-pop-leave-active {
+    animation: pop-out 0.2s ease-in;
+  }
+
+  @keyframes pop-in {
+    0% {
+      transform: scale(0);
+      opacity: 0;
+    }
+    100% {
+      transform: scale(1);
+      opacity: 1;
+    }
+  }
+
+  @keyframes pop-out {
+    0% {
+      transform: scale(1);
+      opacity: 1;
+    }
+    100% {
+      transform: scale(0);
+      opacity: 0;
+    }
   }
 
   .group-subheader {

@@ -5,9 +5,13 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
@@ -17,6 +21,8 @@ import com.hallo.api.common.enums.UserType;
 import com.hallo.api.common.dto.User;
 import com.hallo.api.common.dto.request.UserRequest;
 import com.hallo.api.common.enums.UserGroupType;
+import com.hallo.api.user.dto.UserMessageInfo;
+import com.hallo.api.user.mapper.UserMessageInfoMapper;
 import com.hallo.api.shared.mapper.model.UserRepositoryModel;
 import com.hallo.api.shared.repository.GroupRepository;
 import com.hallo.api.shared.repository.UserRepository;
@@ -54,6 +60,7 @@ public class UserService {
 
   private final UserMapper userMapper;
 
+  private final UserMessageInfoMapper userMessageInfoMapper;
   private final HalloConfig halloConfig;
 
   private static final Set<String> ALLOWED_EXTENSIONS = Set.of(".jpg", ".jpeg", ".png", ".gif", ".webp");
@@ -94,12 +101,31 @@ public class UserService {
     parameter.setUserId(userId);
     List<UserModel> users = userFriendMapper.getFriendList(parameter);
 
+    // 批量查询联系人的未读数和最后消息时间
+    List<Integer> contactIds = users.stream().map(UserModel::getId).collect(Collectors.toList());
+    Map<Integer, UserMessageInfo> infoMap = new HashMap<>();
+    if (!contactIds.isEmpty()) {
+      List<UserMessageInfo> infoList = userMessageInfoMapper.getUserMessageInfoList(userId, contactIds);
+      if (infoList != null) {
+        for (UserMessageInfo info : infoList) {
+          infoMap.put(info.getContactId(), info);
+        }
+      }
+    }
+
     UserGroup friendUserGroup = new UserGroup();
     friendUserGroup.setType(UserGroupType.FRIEND);
     friendUserGroup.setUsers(FWList.create());
     result.add(friendUserGroup);
 
-    users.stream().map(c -> User.from(c)).forEach(friendUserGroup.getUsers()::add);
+    users.stream().map(c -> {
+      User u = User.from(c);
+      UserMessageInfo info = infoMap.get(c.getId());
+      u.setUnread(info != null ? info.getUnread() : 0);
+      u.setLastMessageTime(info != null ? info.getLastMessageTime() : null);
+      return u;
+    }).sorted(Comparator.comparing(User::getLastMessageTime, Comparator.nullsLast(Comparator.reverseOrder())))
+        .forEach(friendUserGroup.getUsers()::add);
 
     return result;
   }

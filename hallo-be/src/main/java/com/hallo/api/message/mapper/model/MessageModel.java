@@ -23,6 +23,7 @@ public class MessageModel {
   private String content;
   private Long quoteId;
   private Integer status;
+  private Integer read;
   private LocalDateTime timestamp;
   private Integer createdUserId;
   private Integer updatedUserId;

@@ -1,6 +1,9 @@
 package com.hallo.api.common.dto;
 
 
+import java.time.LocalDateTime;
+
+import com.fasterxml.jackson.annotation.JsonFormat;
 import com.hallo.api.common.enums.UserRoleType;
 import com.hallo.api.common.enums.UserStatus;
 import com.hallo.api.common.enums.UserType;
@@ -32,6 +35,10 @@ public class User {
   private String personalStatus;
   private String nicknameInitial;
   private String nicknameKey;
+  private Integer unread;
+
+  @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+  private LocalDateTime lastMessageTime;
 
   public static User from(UserModel user) {
     return new User()

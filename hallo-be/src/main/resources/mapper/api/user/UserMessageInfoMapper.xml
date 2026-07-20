@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hallo.api.user.mapper.UserMessageInfoMapper">
+
+  <select id="getUserMessageInfoList" resultType="com.hallo.api.user.dto.UserMessageInfo">
+    SELECT
+      sub.contact_id AS contactId,
+      COALESCE(SUM(CASE WHEN sub.c_to_id = #{userId} AND sub.c_read = 0 THEN 1 ELSE 0 END), 0) AS unread,
+      MAX(sub.c_created_time) AS lastMessageTime
+    FROM (
+      SELECT
+        CASE WHEN t.c_from_id = #{userId} THEN t.c_to_id ELSE t.c_from_id END AS contact_id,
+        t.c_to_id,
+        t.c_read,
+        t.c_created_time
+      FROM t_user_message t
+      WHERE (t.c_from_id = #{userId} AND t.c_to_id IN
+        <foreach collection="contactIds" item="contactId" open="(" separator="," close=")">
+          #{contactId}
+        </foreach>)
+         OR (t.c_to_id = #{userId} AND t.c_from_id IN
+        <foreach collection="contactIds" item="contactId" open="(" separator="," close=")">
+          #{contactId}
+        </foreach>)
+    ) sub
+    GROUP BY sub.contact_id
+  </select>
+
+</mapper>

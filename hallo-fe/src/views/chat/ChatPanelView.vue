@@ -648,6 +648,11 @@
             loadUserStatus()
             loadUnreadAnnouncements()
           }
+
+          // 进入聊天时发送已读回执（单聊）
+          if (!isGroup.value && loginUser.value) {
+            websocketStore.sendReadReceipt(loginUser.value.uid, props.user.uid)
+          }
         } catch (error: any) {
           msgDlgRef.value?.showError(error)
           isLoadingMessage.value = false

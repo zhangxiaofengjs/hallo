@@ -79,6 +79,20 @@ class WebSocketUtil {
     }
   }
 
+  // 发送已读回执
+  public sendReadReceipt(fromUid: string, toUid: string) {
+    if (this.stompClient && this.stompClient.connected) {
+      this.stompClient.publish({
+        destination: '/server/chat.read',
+        body: JSON.stringify({
+          type: 'READ',
+          fromId: fromUid,
+          toId: toUid,
+        }),
+      })
+    }
+  }
+
   public online(userUid: string) {
     if (this.stompClient && this.stompClient.connected) {
       this.stompClient.publish({

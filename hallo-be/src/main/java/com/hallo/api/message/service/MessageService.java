@@ -142,6 +142,7 @@ public class MessageService {
       message.setContent(m.getContent());
       message.setQuoteId(m.getQuoteId());
       message.setStatus(m.getStatus());
+      message.setRead(m.getRead());
       message.setTimestamp(m.getTimestamp());
       if (m.getFromId().equals(other.getId())) {
         message.setFrom(User.from(other));
@@ -155,6 +156,30 @@ public class MessageService {
 
     enrichFileInfo(messages);
     return messages;
+  }
+
+  /**
+   * 标记消息已读(单聊)
+   *
+   * @param fromUid
+   * @param toUid
+   */
+  public void markAsRead(String fromUid, String toUid) {
+    if (fromUid == null || toUid == null) {
+      return;
+    }
+
+    UserRepositoryModel fromUser = userRepository.getUserByUid(fromUid);
+    if (fromUser == null) {
+      BizException.throwException("指定用户不存在:{}", fromUid);
+    }
+
+    UserRepositoryModel toUser = userRepository.getUserByUid(toUid);
+    if (toUser == null) {
+      BizException.throwException("指定用户不存在:{}", toUid);
+    }
+
+    userMessageMapper.markAsRead(fromUser.getId(), toUser.getId());
   }
 
   /**
@@ -177,6 +202,7 @@ public class MessageService {
         .setContent(content)
         .setQuoteId(message.getQuoteId())
         .setStatus(message.getStatus() != null ? message.getStatus() : 0)
+        .setRead(0)
         .setTimestamp(LocalDateTime.now())
         .setCreatedUserId(message.getFrom().getId())
         .setUpdatedUserId(message.getFrom().getId());
