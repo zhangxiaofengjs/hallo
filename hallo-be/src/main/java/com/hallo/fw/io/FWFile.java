@@ -13,10 +13,10 @@ import java.io.OutputStream;
 import java.io.PrintWriter;
 import java.nio.file.Files;
 import java.nio.file.Paths;
-import java.util.UUID;
 
 import com.hallo.fw.exception.BizException;
 import com.hallo.fw.util.FWLogUtil;
+import com.hallo.fw.util.FWPath;
 
 
 /**
@@ -44,15 +44,11 @@ public class FWFile {
 	 * @return
 	 */
 	public static String getTempFileName() {
-		return getTempFileName(null);
+		return FWPath.getTempFileName();
 	}
 
 	public static String getTempFileName(String suffix) {
-		String tempName = UUID.randomUUID().toString();
-		if (suffix != null) {
-			tempName += suffix;
-		}
-		return tempName;
+		return FWPath.getTempFileName(suffix);
 	}
 
 	/**

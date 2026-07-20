@@ -4,6 +4,9 @@ import { fileURLToPath } from 'url'
 import AutoImport from 'unplugin-auto-import/vite'
 import Components from 'unplugin-vue-components/vite'
 
+const BACKEND_BASE_URL = 'http://localhost:8080';
+const CONTEXT_PATH = '/hallo';
+
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [
@@ -28,12 +31,16 @@ export default defineConfig({
   server: {
     proxy: {
       '/api': {
-        target: 'http://localhost:8080/hallo',
+        target: `${BACKEND_BASE_URL}${CONTEXT_PATH}`,
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/api/, '/api'),
       },
       '/hallo': {
-        target: 'http://localhost:8080',
+        target: BACKEND_BASE_URL,
+        changeOrigin: true,
+      },
+      '/file': {
+        target: `${BACKEND_BASE_URL}${CONTEXT_PATH}`,
         changeOrigin: true,
       },
     },

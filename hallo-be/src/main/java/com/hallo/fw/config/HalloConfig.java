@@ -11,6 +11,7 @@ import org.springframework.core.io.support.ResourcePatternResolver;
 import org.springframework.stereotype.Component;
 
 import com.hallo.fw.exception.BizException;
+import com.hallo.fw.util.FWPath;
 
 import lombok.Data;
 
@@ -39,9 +40,7 @@ public class HalloConfig {
 
     public String getDefaultAvatarUrlPrefix() {
         String dir = defaultDir != null ? defaultDir : "avatars/";
-        if (!dir.endsWith("/")) {
-            dir += "/";
-        }
+        dir = FWPath.ensureTrailingSlash(dir);
         return "/hallo/static/" + dir;
     }
 
@@ -50,9 +49,7 @@ public class HalloConfig {
      */
     public String getDefaultAvatarLocationPattern() {
         String dir = getDefaultDir();
-        if (!dir.endsWith("/")) {
-            dir += "/";
-        }
+        dir = FWPath.ensureTrailingSlash(dir);
         return "classpath:/static/" + dir + "*";
     }
 

@@ -4,6 +4,7 @@ import java.time.LocalDateTime;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.hallo.api.common.enums.MessageType;
+import com.hallo.api.file.dto.FileInfo;
 
 import lombok.Data;
 
@@ -26,6 +27,9 @@ public class Message {
   private String content;
   private Long quoteId;
   private Integer status;
+
+  /** 文件信息（messageType 为 IMAGE/FILE 时由服务端填充） */
+  private FileInfo file;
 
   @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
   private LocalDateTime timestamp;

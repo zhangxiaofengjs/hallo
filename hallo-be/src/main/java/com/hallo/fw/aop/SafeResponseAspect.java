@@ -11,12 +11,11 @@ import com.hallo.api.common.dto.response.HttpResponse;
 import com.hallo.fw.exception.BizException;
 
 import jakarta.servlet.http.HttpServletRequest;
-import lombok.extern.slf4j.Slf4j;
+import com.hallo.fw.util.FWLogUtil;
 
 /**
  * SafeResponse注解的切面处理类
  */
-@Slf4j
 @Aspect
 @Component
 public class SafeResponseAspect {
@@ -34,16 +33,17 @@ public class SafeResponseAspect {
       // 执行目标方法
       Object result = joinPoint.proceed();
 
-      log.info("请求处理成功: {} - {}", requestURI, method);
+      FWLogUtil.info(String.format("请求处理成功: %s - %s", requestURI, method));
 
       return result;
     } catch (BizException e) {
       // 处理自定义异常
-      log.error("业务异常: {} - {} - {}", requestURI, method, e.getMessage());
+      FWLogUtil.error(String.format("业务异常: %s - %s - %s", requestURI, method, e.getMessage()));
       return HttpResponse.error(e.getMessage());
     } catch (Exception e) {
       // 处理其他异常
-      log.error("系统异常: {} - {} - {}", requestURI, method, e.getMessage(), e);
+      FWLogUtil.error(String.format("系统异常: %s - %s - %s", requestURI, method, e.getMessage()));
+      FWLogUtil.error(e);
       return HttpResponse.error("系统异常，请联系管理员");
     }
   }

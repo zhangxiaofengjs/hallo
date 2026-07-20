@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hallo.api.shared.mapper.FileRepositoryMapper">
+    <resultMap id="fileResultMap" type="com.hallo.api.shared.mapper.model.FileRepositoryModel">
+        <id column="c_id" property="id" />
+        <result column="c_uid" property="uid" />
+        <result column="c_user_id" property="userId" />
+        <result column="c_file_name" property="fileName" />
+        <result column="c_relative_path" property="relativePath" />
+        <result column="c_file_size" property="fileSize" />
+        <result column="c_mime_type" property="mimeType" />
+        <result column="c_created_time" property="createdTime" />
+        <result column="c_updated_time" property="updatedTime" />
+        <result column="c_created_user_id" property="createdUserId" />
+        <result column="c_updated_user_id" property="updatedUserId" />
+    </resultMap>
+
+    <select id="list" resultMap="fileResultMap">
+        SELECT
+            c_id,
+            c_uid,
+            c_user_id,
+            c_file_name,
+            c_relative_path,
+            c_file_size,
+            c_mime_type,
+            c_created_time,
+            c_updated_time,
+            c_created_user_id,
+            c_updated_user_id
+        FROM t_file
+        <where>
+            <if test="ids != null and ids.size() > 0">
+                c_id IN
+                <foreach collection="ids" item="id" open="(" separator="," close=")">
+                    #{id}
+                </foreach>
+            </if>
+            <if test="uids != null and uids.size() > 0">
+                c_uid IN
+                <foreach collection="uids" item="uid" open="(" separator="," close=")">
+                    #{uid}
+                </foreach>
+            </if>
+            <if test="createdBefore != null">
+                c_created_time <![CDATA[<]]> #{createdBefore}
+            </if>
+        </where>
+    </select>
+
+    <insert id="add" parameterType="com.hallo.api.shared.mapper.model.FileRepositoryModel" useGeneratedKeys="true"
+        keyProperty="id">
+        INSERT INTO t_file
+        (
+            c_uid,
+            c_user_id,
+            c_file_name,
+            c_relative_path,
+            c_file_size,
+            c_mime_type,
+            c_created_user_id,
+            c_updated_user_id
+        )
+        VALUES
+        (
+            #{uid},
+            #{userId},
+            #{fileName},
+            #{relativePath},
+            #{fileSize},
+            #{mimeType},
+            #{createdUserId},
+            #{updatedUserId}
+        )
+    </insert>
+
+    <delete id="deleteById">
+        DELETE FROM t_file WHERE c_id = #{id}
+    </delete>
+</mapper>

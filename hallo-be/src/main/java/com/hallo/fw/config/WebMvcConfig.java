@@ -8,20 +8,22 @@ import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 import com.hallo.fw.config.interceptor.JwtInterceptor;
+import com.hallo.fw.util.FWPath;
 
 import lombok.RequiredArgsConstructor;
 
 @Configuration
 @RequiredArgsConstructor
 public class WebMvcConfig implements WebMvcConfigurer {
-  // @Override 全局的CORS配置，允许所有路径的跨域请求
-  // public void addCorsMappings(CorsRegistry registry) {
-  // registry.addMapping("/**").allowedOrigins("*");
-  // }
   private final JwtInterceptor jwtInterceptor;
+
+  private final FileConfig fileConfig;
 
   @Value("${hallo.avatar.upload-dir:${user.home}/.hallo/avatars}")
   private String avatarUploadDir;
+
+  @Value("${hallo.file.url-prefix:/file/}")
+  private String fileUrlPrefix;
 
   @Override
   public void addInterceptors(InterceptorRegistry registry) {
@@ -35,12 +37,12 @@ public class WebMvcConfig implements WebMvcConfigurer {
       registry.addResourceHandler("/static/**")
               .addResourceLocations("classpath:/static/")
               .setCachePeriod(2592000); // 30天缓存
-      
-      String uploadLocation = "file:" + avatarUploadDir.replace("\\", "/");
-      if (!uploadLocation.endsWith("/")) {
-        uploadLocation += "/";
-      }
+
       registry.addResourceHandler("/user-avatars/**")
-              .addResourceLocations(uploadLocation);
+              .addResourceLocations(FWPath.toResourceLocation(avatarUploadDir));
+
+      // 文件静态资源映射，url-prefix 由 YAML 统一管理
+      registry.addResourceHandler(FWPath.toResourcePattern(fileUrlPrefix))
+              .addResourceLocations(FWPath.toResourceLocation(fileConfig.getUploadDir()));
   }
 }

@@ -2,6 +2,7 @@ package com.hallo.fw.config;
 
 import java.util.Arrays;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -12,9 +13,11 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
+import com.hallo.fw.util.FWPath;
+
 /**
  * 安全配置类
- * 
+ *
  * @author zhangxiaofeng
  * @create 2025年10月11日 13:42:21
  */
@@ -24,12 +27,15 @@ public class SecurityConfig {
 
   private CustomAuthenticationEntryPoint customAuthenticationEntryPoint;
 
+  @Value("${hallo.file.url-prefix:/file/}")
+  private String fileUrlPrefix;
+
   @Bean
   public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
     http
         .csrf(AbstractHttpConfigurer::disable) // 禁用CSRF保护
         .authorizeHttpRequests(authz -> authz
-            .requestMatchers("/api/**", "/ws/**", "/static/**", "/user-avatars/**").permitAll() // 允许所有/api路径的访问
+            .requestMatchers("/api/**", "/ws/**", "/static/**", "/user-avatars/**", FWPath.toResourcePattern(fileUrlPrefix)).permitAll()
             .anyRequest().authenticated() // 其他请求需要认证
         )
         .cors(cors -> cors.configurationSource(corsConfigurationSource())) // 配置CORS

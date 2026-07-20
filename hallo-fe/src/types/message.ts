@@ -16,19 +16,41 @@ export interface MessageRequest {
   limit?: number
 }
 
-// 消息类型
-export interface Message {
-  id: number
-  uid?: string
-  from: User
-  to: User
-  content: string
-  timestamp: string
-  sendStatus?: SendStatus
+export enum MessageType {
+  TEXT = 0,
+  IMAGE = 1,
+  FILE = 2,
+  VIDEO = 3,
+  AUDIO = 4,
 }
 
 export enum SendStatus {
   SENDING = 0,
   SEND_SUCCESS = 1,
   SEND_FAIL = 2,
+}
+
+/** 文件/图片附件元数据 */
+export interface FileAttachment {
+  fileUid?: string
+  url: string
+  fileName: string
+  fileSize: number
+  mimeType: string
+}
+
+// 消息类型
+export interface Message {
+  id: number
+  uid?: string
+  from: User
+  to: User
+  messageType: MessageType
+  content: string
+  quoteId?: number
+  status?: number
+  timestamp: string
+  sendStatus?: SendStatus
+  /** 文件信息（IMAGE/FILE 消息由服务端填充） */
+  file?: FileAttachment
 }

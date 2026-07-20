@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hallo.api.shared.mapper.SystemConfigMapper">
+    <resultMap id="configResultMap" type="com.hallo.api.shared.mapper.model.SystemConfigModel">
+        <id column="c_id" property="id" />
+        <result column="c_key" property="key" />
+        <result column="c_value" property="value" />
+        <result column="c_comment" property="comment" />
+        <result column="c_created_user_id" property="createdUserId" />
+        <result column="c_updated_user_id" property="updatedUserId" />
+        <result column="c_created_time" property="createdTime" />
+        <result column="c_updated_time" property="updatedTime" />
+    </resultMap>
+
+    <select id="findByKey" resultMap="configResultMap">
+        SELECT c_id,
+               c_key,
+               c_value,
+               c_comment,
+               c_created_user_id,
+               c_updated_user_id,
+               c_created_time,
+               c_updated_time
+        FROM t_system_config
+        WHERE c_key = #{key}
+    </select>
+</mapper>

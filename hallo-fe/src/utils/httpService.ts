@@ -1,5 +1,6 @@
 import axios, {
   type AxiosInstance,
+  type AxiosRequestConfig,
   type InternalAxiosRequestConfig,
   type AxiosResponse,
   AxiosError,
@@ -35,7 +36,7 @@ class HttpService {
         return config
       },
       (error: AxiosError) => {
-        // 对请求错误做些什么
+        //请求错误
         return Promise.reject(error)
       }
     )
@@ -48,7 +49,7 @@ class HttpService {
         return response
       },
       (error: AxiosError) => {
-        // 对响应错误做些什么
+        // 对响应错误
         if (error.response) {
           // 服务器返回了错误状态码
           switch (error.response.status) {
@@ -113,6 +114,11 @@ class HttpService {
   // DELETE请求
   public delete<T = any>(url: string, config?: InternalAxiosRequestConfig): Promise<T> {
     return this.instance.delete<T>(url, config).then((response) => response.data)
+  }
+
+  // upload请求
+  public upload<T = any>(url: string, data?: any, config?: AxiosRequestConfig): Promise<T> {
+    return this.instance.post<T>(url, data, config).then((response) => response.data)
   }
 }
 

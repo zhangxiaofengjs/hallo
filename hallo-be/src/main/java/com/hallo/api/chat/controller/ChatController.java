@@ -30,6 +30,9 @@ public class ChatController {
     // 保存消息到数据库
     messageService.save(message);
 
+    // 补充文件信息（接收方需要 file.url 来展示图片/文件卡片）
+    messageService.enrichFileInfo(message);
+
     // 发送消息给接收者
     // messagingTemplate.convertAndSendTo1User(
     // chatMessage.getReceiverId().toString(),
@@ -51,7 +54,7 @@ public class ChatController {
 
   /**
    * 上线
-   * 
+   *
    * @param chatMessage
    */
   @MessageMapping("/status")
