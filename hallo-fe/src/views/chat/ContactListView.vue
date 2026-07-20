@@ -159,8 +159,8 @@
   import groupService from '@/services/groupService'
   import type { User, UserGroup } from '@/types/user'
 
-  import colorService from '@/utils/toolService'
-  import i8nService from '@/utils/i8nService'
+  import colorService from '@/utils/toolUtil'
+  import i8nService from '@/utils/i8nUtil'
   import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
   import { useRouter } from 'vue-router'
   import HMsgDialog from '@/components/MsgDialogComponent.vue'

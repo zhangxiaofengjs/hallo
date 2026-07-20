@@ -85,8 +85,8 @@
 <script lang="ts" setup>
 import { ref, watch, nextTick } from 'vue'
 import type { Announcement } from '@/types/announcement'
-import toolService from '@/utils/toolService'
-import { formatDate } from '@/utils/dateService'
+import toolService from '@/utils/toolUtil'
+import { formatDate } from '@/utils/dateUtil'
 
 const props = defineProps<{
   modelValue: boolean

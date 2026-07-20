@@ -1,6 +1,6 @@
 import { globalErrorDialog } from '@/composables/useErrorDialog'
 
-class LogService {
+class LogUtil {
   constructor(private debug: boolean = true) {}
 
   /**
@@ -42,4 +42,4 @@ class LogService {
   }
 }
 
-export default new LogService()
+export default new LogUtil()

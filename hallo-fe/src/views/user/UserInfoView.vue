@@ -64,7 +64,7 @@
   import { type User } from '@/types/user'
   import { useRouter } from 'vue-router'
 
-  import colorService from '@/utils/toolService'
+  import colorService from '@/utils/toolUtil'
   import AvatarPickerDialog from '@/views/user/components/AvatarPickerDialog.vue'
   import { storeToRefs } from 'pinia'
   import SignatureDialog from '@/views/user/components/SignatureDialog.vue'

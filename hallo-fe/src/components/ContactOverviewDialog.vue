@@ -162,8 +162,8 @@ import { computed, ref, watch, nextTick } from 'vue'
 import type { User } from '@/types/user'
 import { UserStatusEnum, UserGroupEnum } from '@/enums/userEnum'
 import userService from '@/services/userService'
-import toolService from '@/utils/toolService'
-import i8nService from '@/utils/i8nService'
+import toolService from '@/utils/toolUtil'
+import i8nService from '@/utils/i8nUtil'
 
 
 interface Props {

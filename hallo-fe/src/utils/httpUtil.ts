@@ -5,10 +5,10 @@ import axios, {
   type AxiosResponse,
   AxiosError,
 } from 'axios'
-import errorService from './logService'
+import errorService from './logUtil'
 import { useLoginUserStore } from '@/stores/loginUserStore'
 
-class HttpService {
+class HttpUtil {
   private instance: AxiosInstance
 
   constructor() {
@@ -122,5 +122,5 @@ class HttpService {
   }
 }
 
-const httpSevice = new HttpService()
-export default httpSevice
+const httpUtil = new HttpUtil()
+export default httpUtil

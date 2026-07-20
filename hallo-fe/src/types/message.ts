@@ -1,5 +1,6 @@
 import type { HttpResponse } from '.'
 import type { User } from './user'
+import { MessageType, SendStatus } from '@/enums/messageEnum'
 
 // 后端交互返回值定义
 export interface MessageResponse extends HttpResponse<Message[]> {}
@@ -14,20 +15,6 @@ export interface MessageRequest {
   forward?: boolean
   /** 每次加载的消息条数，默认10 */
   limit?: number
-}
-
-export enum MessageType {
-  TEXT = 0,
-  IMAGE = 1,
-  FILE = 2,
-  VIDEO = 3,
-  AUDIO = 4,
-}
-
-export enum SendStatus {
-  SENDING = 0,
-  SEND_SUCCESS = 1,
-  SEND_FAIL = 2,
 }
 
 /** 文件/图片附件元数据 */

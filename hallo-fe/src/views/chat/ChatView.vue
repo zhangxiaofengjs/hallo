@@ -8,7 +8,7 @@
   import HChatPanel from '@/views/chat/ChatPanelView.vue'
   import type { User } from '@/types/user'
   import userService from '@/services/userService'
-  import errorService from '@/utils/logService'
+  import errorService from '@/utils/logUtil'
 
   const props = defineProps<{
     type: string

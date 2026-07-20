@@ -1,4 +1,4 @@
-import httpService from '@/utils/httpService'
+import httpService from '@/utils/httpUtil'
 import type { HttpResponse } from '@/types'
 import type { User } from '@/types/user'
 import type { Announcement, AnnouncementReadStatus } from '@/types/announcement'

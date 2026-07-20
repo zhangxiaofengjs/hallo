@@ -2,9 +2,9 @@ import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import type { Message } from '@/types/message'
 import type { User } from '@/types/user'
-import websocketService from '@/utils/websocketService'
-import { ConnectionStatus } from '@/types/websocket'
-import logService from '@/utils/logService'
+import websocketService from '@/utils/websocketUtil'
+import { ConnectionStatus } from '@/enums/websocketEnum'
+import logService from '@/utils/logUtil'
 
 // 消息订阅回调函数类型
 type MessageSubscriber = (message: Message) => void

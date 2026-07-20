@@ -17,7 +17,7 @@
 <script setup lang="ts">
   import { computed } from 'vue'
   import { useWebSocketStore } from '@/stores/websocketStore'
-  import { ConnectionStatus } from '@/types/websocket'
+  import { ConnectionStatus } from '@/enums/websocketEnum'
 
   const websocketStore = useWebSocketStore()
 

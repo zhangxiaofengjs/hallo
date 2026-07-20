@@ -2,7 +2,7 @@ import { UserEnum, UserStatusEnum } from '@/enums/userEnum'
 import type { User } from '@/types/user'
 import { v4 as uuidv4 } from 'uuid'
 
-class ToolService {
+class ToolUtil {
   constructor() {}
 
   public getAvatarColor(uid: string): string {
@@ -55,4 +55,4 @@ class ToolService {
   }
 }
 
-export default new ToolService()
+export default new ToolUtil()

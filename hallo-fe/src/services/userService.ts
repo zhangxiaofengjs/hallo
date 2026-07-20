@@ -1,4 +1,4 @@
-import httpService from '@/utils/httpService'
+import httpService from '@/utils/httpUtil'
 import type {
   User,
   UserGroup,

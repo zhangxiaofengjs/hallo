@@ -72,7 +72,7 @@
 <script lang="ts" setup>
 import { ref, computed, watch } from 'vue'
 import type { User } from '@/types/user'
-import toolService from '@/utils/toolService'
+import toolService from '@/utils/toolUtil'
 
 const props = defineProps<{
   modelValue: boolean

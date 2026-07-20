@@ -20,7 +20,7 @@
 <script lang="ts" setup name="LoginView">
   import loginService from '@/services/loginService'
   import { useLoginUserStore } from '@/stores/loginUserStore'
-  import logService from '@/utils/logService'
+  import logService from '@/utils/logUtil'
   import { ref } from 'vue'
   import { useRouter } from 'vue-router'
 

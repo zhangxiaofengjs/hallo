@@ -36,12 +36,12 @@
       <choose>
         <when test="forward">
           <if test="anchorId != null">
-            AND c_id &gt; #{anchorId}
+            AND c_id <![CDATA[>]]> #{anchorId}
           </if>
         </when>
         <otherwise>
           <if test="anchorId != null">
-            AND c_id &lt; #{anchorId}
+            AND c_id <![CDATA[<]]> #{anchorId}
           </if>
         </otherwise>
       </choose>

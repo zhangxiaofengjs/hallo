@@ -3,9 +3,9 @@ import type { User } from '@/types/user'
 import type { Message, FileAttachment } from '@/types/message'
 import { MessageType, SendStatus } from '@/types/message'
 import fileService from '@/services/fileService'
-import toolService from '@/utils/toolService'
+import toolService from '@/utils/toolUtil'
 import { isImage } from '@/utils/fileUtil'
-import { today } from '@/utils/dateService'
+import { today } from '@/utils/dateUtil'
 import { useToast } from '@/composables/useToast'
 
 export interface PendingFile {

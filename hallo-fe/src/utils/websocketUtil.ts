@@ -2,7 +2,7 @@ import SockJS from 'sockjs-client'
 import { Client, type StompSubscription } from '@stomp/stompjs'
 import type { Message } from '@/types/message'
 
-class WebSocketService {
+class WebSocketUtil {
   private stompClient: Client | null = null
   private messageSubscription: StompSubscription | null = null
   private topicSubscription: StompSubscription | null = null
@@ -106,5 +106,5 @@ class WebSocketService {
   }
 }
 
-const webSocketService = new WebSocketService()
+const webSocketService = new WebSocketUtil()
 export default webSocketService

@@ -1,6 +1,6 @@
 import { UserGroupEnum, UserStatusEnum } from '@/enums/userEnum'
 
-class I8nService {
+class I8nUtil {
   constructor() {}
 
   public getI8n(key: string): string {
@@ -31,4 +31,4 @@ class I8nService {
   }
 }
 
-export default new I8nService()
+export default new I8nUtil()
