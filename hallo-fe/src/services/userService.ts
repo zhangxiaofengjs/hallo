@@ -144,6 +144,7 @@ class UserService {
   getAllUsers = async (keyword?: string): Promise<User[]> => {
     const response = await httpService.get<UserListResponse>(`/user/all`, {
       params: { keyword: keyword || '' },
+      headers: AxiosHeaders.from({}),
     })
     if (!response.success) {
       return BizError.error(response.message)
