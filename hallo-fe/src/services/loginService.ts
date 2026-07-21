@@ -1,5 +1,4 @@
 import httpService from '@/utils/httpUtil'
-import type { User, UserResponse } from '@/types/user'
 import BizError from '@/types/error'
 import type { LoginResponse, UserLogin } from '@/types/login'
 
