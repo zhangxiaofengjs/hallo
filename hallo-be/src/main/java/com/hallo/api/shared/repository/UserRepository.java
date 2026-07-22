@@ -1,6 +1,7 @@
 package com.hallo.api.shared.repository;
 
 import com.hallo.fw.context.SecurityContext;
+import com.hallo.fw.util.FWList;
 
 import lombok.RequiredArgsConstructor;
 
@@ -23,11 +24,11 @@ public class UserRepository{
 		}
         List<UserRepositoryModel> userList = userRepositoryMapper.getUserList(param);
         return userList;
-    } 
+    }
 
     /**
    * 根据UID查询用户信息
-   * 
+   *
    * @param uid
    * @return
    */
@@ -43,11 +44,11 @@ public class UserRepository{
 
     /**
    * 根据ID查询用户信息
-   * 
+   *
    * @param uid
    * @return
    */
-     public UserRepositoryModel getUserById(Integer id){
+    public UserRepositoryModel getUserById(Integer id) {
         UserRepositoryParam parameter = new UserRepositoryParam();
         parameter.setId(id);
         List<UserRepositoryModel> users = getUserList(parameter);
@@ -57,13 +58,26 @@ public class UserRepository{
         return null;
     }
 
+    /**
+     * 根据ID列表批量查询用户
+     *
+     * @param ids
+     * @return
+     */
+    public List<UserRepositoryModel> getUserListByIds(List<Integer> ids) {
+        if (FWList.isEmpty(ids)) {
+            return FWList.create();
+        }
+        return userRepositoryMapper.getUserListByIds(ids);
+    }
+
     public void add(UserRepositoryModel user) {
         userRepositoryMapper.add(user);
     }
 
     /**
    * 更新用户信息
-   * 
+   *
    * @param 用户对象
    */
     public void update(UserRepositoryModel user){
@@ -72,7 +86,7 @@ public class UserRepository{
 
     /**
    * 更新用户信息
-   * 
+   *
    * @param 用户对象
    */
     public void updateStatusById(Integer id, UserStatus status){

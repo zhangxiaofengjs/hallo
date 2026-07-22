@@ -1,6 +1,25 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.hallo.api.shared.mapper.UserGroupRepositoryMapper">
+  <resultMap id="userGroupResultMap" type="com.hallo.api.shared.mapper.model.UserGroupRepositoryModel">
+    <id column="c_id" property="id" />
+    <result column="c_user_id" property="userId" />
+    <result column="c_group_id" property="groupId" />
+    <result column="c_created_user_id" property="createdUserId" />
+    <result column="c_updated_user_id" property="updatedUserId" />
+  </resultMap>
+
+  <select id="getByGroupId" resultMap="userGroupResultMap">
+    SELECT
+      c_id,
+      c_user_id,
+      c_group_id,
+      c_created_user_id,
+      c_updated_user_id
+    FROM t_user_group
+    WHERE c_group_id = #{groupId}
+  </select>
+
   <insert id="addUserToGroup" parameterType="com.hallo.api.shared.mapper.model.UserGroupRepositoryModel" useGeneratedKeys="true" keyProperty="id">
     INSERT INTO t_user_group (
       c_user_id,

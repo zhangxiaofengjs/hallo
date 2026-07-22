@@ -24,10 +24,13 @@ import com.hallo.fw.util.FWPath;
 
 import com.hallo.api.message.dto.request.MessageRequest;
 import com.hallo.api.message.mapper.GroupMessageMapper;
+import com.hallo.api.shared.repository.UserGroupRepository;
+
 import com.hallo.api.message.mapper.UserMessageMapper;
 import com.hallo.api.message.mapper.model.MessageModel;
 import com.hallo.api.message.mapper.parameter.MessageParameter;
 import com.hallo.api.shared.mapper.model.GroupRepositoryModel;
+import com.hallo.api.shared.mapper.model.UserGroupRepositoryModel;
 import com.hallo.api.shared.mapper.model.UserRepositoryModel;
 import com.hallo.api.shared.mapper.parameter.GroupRepositoryParam;
 import com.hallo.api.shared.repository.GroupRepository;
@@ -45,6 +48,8 @@ public class MessageService {
   private final UserMessageMapper userMessageMapper;
 
   private final GroupMessageMapper groupMessageMapper;
+
+  private final UserGroupRepository userGroupRepository;
 
   private final GroupRepository groupRepository;
 
@@ -81,7 +86,7 @@ public class MessageService {
     GroupRepositoryParam groupParam = new GroupRepositoryParam();
     groupParam.setUid(request.getUid());
     List<GroupRepositoryModel> groupList = groupRepository.getGroupList(groupParam);
-    if (groupList.isEmpty()) {
+    if (FWList.isEmpty(groupList)) {
       return BizException.throwException("指定群组不存在:{}", request.getUid());
     }
     GroupModel group = new GroupModel();
@@ -159,12 +164,12 @@ public class MessageService {
   }
 
   /**
-   * 标记消息已读(单聊)
+   * 标记单聊消息已读
    *
    * @param fromUid
    * @param toUid
    */
-  public void markAsRead(String fromUid, String toUid) {
+  public void markUserMessageAsRead(String fromUid, String toUid) {
     if (fromUid == null || toUid == null) {
       return;
     }
@@ -180,6 +185,83 @@ public class MessageService {
     }
 
     userMessageMapper.markAsRead(fromUser.getId(), toUser.getId());
+  }
+
+  /**
+   * 标记群聊消息已读
+   *
+   * @param groupUid
+   * @param userUid
+   */
+  public void markGroupMessageAsRead(String groupUid, String userUid) {
+    if (groupUid == null || userUid == null) {
+      return;
+    }
+
+    GroupRepositoryParam groupParam = new GroupRepositoryParam();
+    groupParam.setUid(groupUid);
+    List<GroupRepositoryModel> groupList = groupRepository.getGroupList(groupParam);
+    if (FWList.isEmpty(groupList)) {
+      BizException.throwException("指定群组不存在:{}", groupUid);
+    }
+
+    Long maxMessageId = groupMessageMapper.getMaxMessageId(groupList.get(0).getId());
+    if (maxMessageId != null && maxMessageId > 0) {
+      markGroupMessageAsRead(groupUid, userUid, maxMessageId);
+    }
+  }
+
+  /**
+   * 更新用户在某群聊中的最后已读消息
+   *
+   * @param groupUid
+   * @param userUid
+   * @param lastReadMessageId
+   */
+  public void markGroupMessageAsRead(String groupUid, String userUid, Long lastReadMessageId) {
+    if (groupUid == null || userUid == null || lastReadMessageId == null) {
+      return;
+    }
+
+    GroupRepositoryParam groupParam = new GroupRepositoryParam();
+    groupParam.setUid(groupUid);
+    List<GroupRepositoryModel> groupList = groupRepository.getGroupList(groupParam);
+    if (FWList.isEmpty(groupList)) {
+      BizException.throwException("指定群组不存在:{}", groupUid);
+    }
+
+    UserRepositoryModel user = userRepository.getUserByUid(userUid);
+    if (user == null) {
+      BizException.throwException("指定用户不存在:{}", userUid);
+    }
+
+    groupMessageMapper.upsertLastRead(groupList.get(0).getId(), user.getId(), lastReadMessageId);
+  }
+
+  /**
+   * 获取群成员uid列表
+   *
+   * @param groupUid
+   * @return
+   */
+  public List<String> getGroupUserUids(String groupUid) {
+    GroupRepositoryParam groupParam = new GroupRepositoryParam();
+    groupParam.setUid(groupUid);
+    List<GroupRepositoryModel> groupList = groupRepository.getGroupList(groupParam);
+    if (FWList.isEmpty(groupList)) {
+      return BizException.throwException("指定群组不存在:{}", groupUid);
+    }
+
+    Integer groupId = groupList.get(0).getId();
+    List<Integer> userIds = userGroupRepository.getByGroupId(groupId).stream()
+        .map(UserGroupRepositoryModel::getUserId)
+        .collect(Collectors.toList());
+    if (FWList.isEmpty(userIds)) {
+      return java.util.Collections.emptyList();
+    }
+    return userRepository.getUserListByIds(userIds).stream()
+        .map(UserRepositoryModel::getUid)
+        .collect(Collectors.toList());
   }
 
   /**
@@ -208,6 +290,8 @@ public class MessageService {
         .setUpdatedUserId(message.getFrom().getId());
     if (message.getTo().getType() == UserType.GROUP) {
       groupMessageMapper.add(m);
+      // 发送者自己默认已读
+      groupMessageMapper.upsertLastRead(m.getToId(), m.getFromId(), m.getId());
     } else {
       userMessageMapper.add(m);
     }

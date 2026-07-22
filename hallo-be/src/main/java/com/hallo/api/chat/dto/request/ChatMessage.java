@@ -13,6 +13,8 @@ public class ChatMessage {
   private String toId;
   private String content;
   private String timestamp;
+  private String targetType;
+  private Long lastReadMessageId;
 
   // 消息类型枚举
   public enum MessageType {
@@ -20,6 +22,7 @@ public class ChatMessage {
     JOIN, // 用户加入通知
     LEAVE, // 用户离开通知
     TYPING, // 用户正在输入
-    READ // 消息已读通知
+    READ, // 消息已读通知
+    VIEW // 用户进入/离开聊天界面
   }
 }

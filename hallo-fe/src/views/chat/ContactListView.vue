@@ -210,10 +210,8 @@
     if (message.to.type === UserEnum.USER) {
       // 判断这条消息是不是当前登录用户自己发的
       const isSelfSent = message.from.uid === loginUser.value?.uid
-
       // 获取聊天对象
       const contactUid = isSelfSent ? message.to.uid : message.from.uid
-
       // 判断是否正在和对方聊天
       const isActiveChat = !isSelfSent && contactUid === activeChatUid.value
 
@@ -225,6 +223,32 @@
               contact.unread = (contact.unread || 0) + 1
             }
             contact.lastMessageTime = message.timestamp
+            // 按最后消息时间降序重排
+            group.users.sort((a, b) => {
+              const ta = a.lastMessageTime || ''
+              const tb = b.lastMessageTime || ''
+              return tb.localeCompare(ta)
+            })
+            break
+          }
+        }
+      }
+    }
+    // 群聊
+    else if (message.to.type === UserEnum.GROUP) {
+      // 判断这条消息是不是当前登录用户自己发的
+      const isSelfSent = message.from.uid === loginUser.value?.uid
+      // 判断是否正在和对方聊天
+      const isActiveChat = message.to.uid === activeChatUid.value
+
+      for (const group of userGroups.value) {
+        if (group.type === UserGroupEnum.GROUP) {
+          const g = group.users.find((u) => u.uid === message.to.uid)
+          if (g) {
+            if (!isSelfSent && !isActiveChat) {
+              g.unread = (g.unread || 0) + 1
+            }
+            g.lastMessageTime = message.timestamp
             // 按最后消息时间降序重排
             group.users.sort((a, b) => {
               const ta = a.lastMessageTime || ''
@@ -254,7 +278,7 @@
     }
   })
 
-  // 进入聊天时清除该联系人的未读数
+  // 进入聊天时清除该联系人或群组的未读数
   watch(
     () => route.params.uid,
     (uid) => {
@@ -265,6 +289,14 @@
             const contact = group.users.find((u) => u.uid === uid)
             if (contact) {
               contact.unread = 0
+              break
+            }
+          }
+          // 群聊
+          else if (group.type === UserGroupEnum.GROUP) {
+            const g = group.users.find((u) => u.uid === uid)
+            if (g) {
+              g.unread = 0
               break
             }
           }

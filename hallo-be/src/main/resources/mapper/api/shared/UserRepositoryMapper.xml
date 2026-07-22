@@ -44,6 +44,28 @@
     </where>
   </select>
 
+  <select id="getUserListByIds" resultMap="userResultMap">
+    SELECT
+      c_id,
+      c_uid,
+      c_account,
+      c_password,
+      c_nickname,
+      c_avatar,
+      c_mail,
+      c_status,
+      c_role,
+      c_personal_signature,
+      c_personal_status,
+      c_nickname_initial,
+      c_nickname_key
+    FROM t_user
+    WHERE c_id IN
+    <foreach collection="ids" item="id" open="(" separator="," close=")">
+      #{id}
+    </foreach>
+  </select>
+
   <insert id="add" parameterType="com.hallo.api.shared.mapper.model.UserRepositoryModel" useGeneratedKeys="true" keyProperty="id">
     INSERT INTO t_user (
       c_account,

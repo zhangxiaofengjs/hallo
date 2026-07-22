@@ -97,11 +97,17 @@ export const useWebSocketStore = defineStore('websocket', () => {
   }
 
   // 发送已读回执
-  const sendReadReceipt = (fromUid: string, toUid: string) => {
-    if (connectionStatus.value !== ConnectionStatus.CONNECTED) {
-      throw new Error('WebSocket 未连接')
+  const sendReadReceipt = (fromUid: string, toUid: string, targetType: string, lastReadMessageId?: number) => {
+    if (connectionStatus.value === ConnectionStatus.CONNECTED) {
+      websocketService.sendReadReceipt(fromUid, toUid, targetType, lastReadMessageId)
     }
-    websocketService.sendReadReceipt(fromUid, toUid)
+  }
+
+  // 发送进入/离开聊天界面通知
+  const sendViewNotification = (chatUid: string, action: 'enter' | 'leave') => {
+    if (connectionStatus.value === ConnectionStatus.CONNECTED) {
+      websocketService.sendViewNotification(chatUid, action)
+    }
   }
 
   // 重连
@@ -137,6 +143,7 @@ export const useWebSocketStore = defineStore('websocket', () => {
     disconnect,
     sendMessage,
     sendReadReceipt,
+    sendViewNotification,
     reconnect,
     cleanup,
     subscribeMessage,

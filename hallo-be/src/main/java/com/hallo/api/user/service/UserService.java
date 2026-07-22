@@ -21,7 +21,9 @@ import com.hallo.api.common.enums.UserType;
 import com.hallo.api.common.dto.User;
 import com.hallo.api.common.dto.request.UserRequest;
 import com.hallo.api.common.enums.UserGroupType;
+import com.hallo.api.user.dto.GroupMessageInfo;
 import com.hallo.api.user.dto.UserMessageInfo;
+import com.hallo.api.user.mapper.GroupMessageInfoMapper;
 import com.hallo.api.user.mapper.UserMessageInfoMapper;
 import com.hallo.api.shared.mapper.model.UserRepositoryModel;
 import com.hallo.api.shared.repository.GroupRepository;
@@ -61,6 +63,7 @@ public class UserService {
   private final UserMapper userMapper;
 
   private final UserMessageInfoMapper userMessageInfoMapper;
+  private final GroupMessageInfoMapper groupMessageInfoMapper;
   private final HalloConfig halloConfig;
 
   private static final Set<String> ALLOWED_EXTENSIONS = Set.of(".jpg", ".jpeg", ".png", ".gif", ".webp");
@@ -68,7 +71,7 @@ public class UserService {
 
   /**
    * 取得当前用户的群组和联系人
-   * 
+   *
    * @param userId
    * @return
    */
@@ -82,7 +85,6 @@ public class UserService {
     favUserGroup.setType(UserGroupType.FAVORITE);
     favUserGroup.setUsers(FWList.create());
     result.add(favUserGroup);
-    // TODO
 
     // 取得群组
     UserGroupParameter gp = new UserGroupParameter();
@@ -95,6 +97,27 @@ public class UserService {
     result.add(userGroup);
 
     groups.stream().map(g -> User.from(g)).forEach(userGroup.getUsers()::add);
+
+    // 批量查询群组的未读数和最后消息时间
+    List<Integer> groupIds = groups.stream().map(GroupModel::getId).collect(Collectors.toList());
+    Map<Integer, GroupMessageInfo> groupInfoMap = new HashMap<>();
+    if (!groupIds.isEmpty()) {
+      List<GroupMessageInfo> groupInfoList = groupMessageInfoMapper.getGroupMessageInfoList(userId, groupIds);
+      if (groupInfoList != null) {
+        for (GroupMessageInfo info : groupInfoList) {
+          groupInfoMap.put(info.getGroupId(), info);
+        }
+      }
+    }
+
+    // 设置群组未读数和最后消息时间，并按最后消息时间降序排列
+    for (int i = 0; i < userGroup.getUsers().size(); i++) {
+      User u = userGroup.getUsers().get(i);
+      GroupMessageInfo info = groupInfoMap.get(u.getId());
+      u.setUnread(info != null ? info.getUnread() : 0);
+      u.setLastMessageTime(info != null ? info.getLastMessageTime() : null);
+    }
+    userGroup.getUsers().sort(Comparator.comparing(User::getLastMessageTime, Comparator.nullsLast(Comparator.reverseOrder())));
 
     // 取得联系人
     UserFriendParameter parameter = new UserFriendParameter();
@@ -132,7 +155,7 @@ public class UserService {
 
   /**
    * 取得当前登录用户信息
-   * 
+   *
    * @param userId
    * @return
    */
@@ -149,7 +172,7 @@ public class UserService {
 
   /**
    * 取得用户或组信息
-   * 
+   *
    * @param userId
    * @param request
    * @return

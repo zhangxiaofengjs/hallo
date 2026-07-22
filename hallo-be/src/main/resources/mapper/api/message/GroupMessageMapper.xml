@@ -87,4 +87,29 @@
       #{updatedUserId}
     )
   </insert>
+
+  <insert id="upsertLastRead">
+    INSERT INTO t_group_message_read (
+      c_user_id,
+      c_group_id,
+      c_last_read_message_id,
+      c_created_user_id,
+      c_updated_user_id
+    ) VALUES (
+      #{userId},
+      #{groupId},
+      #{lastReadMessageId},
+      #{userId},
+      #{userId}
+    )
+    ON CONFLICT (c_user_id, c_group_id) DO UPDATE SET
+      c_last_read_message_id = GREATEST(t_group_message_read.c_last_read_message_id, EXCLUDED.c_last_read_message_id),
+      c_updated_user_id = EXCLUDED.c_updated_user_id
+  </insert>
+
+  <select id="getMaxMessageId" resultType="java.lang.Long">
+    SELECT COALESCE(MAX(c_id), 0)
+    FROM t_group_message
+    WHERE c_to_id = #{groupId}
+  </select>
 </mapper>

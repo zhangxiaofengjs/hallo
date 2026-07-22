@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hallo.api.user.mapper.GroupMessageInfoMapper">
+
+  <select id="getGroupMessageInfoList" resultType="com.hallo.api.user.dto.GroupMessageInfo">
+    SELECT
+      gm.c_to_id AS groupId,
+      COUNT(gm.c_id) FILTER (WHERE gm.c_id <![CDATA[ > ]]> COALESCE(gmr.c_last_read_message_id, 0)) AS unread,
+      MAX(gm.c_created_time) AS lastMessageTime
+    FROM t_group_message gm
+    LEFT JOIN t_group_message_read gmr
+      ON gm.c_to_id = gmr.c_group_id AND gmr.c_user_id = #{userId}
+    WHERE gm.c_to_id IN
+    <foreach collection="groupIds" item="groupId" open="(" separator="," close=")">
+      #{groupId}
+    </foreach>
+    GROUP BY gm.c_to_id
+  </select>
+
+</mapper>

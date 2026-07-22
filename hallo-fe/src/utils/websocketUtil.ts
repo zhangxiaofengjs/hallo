@@ -80,7 +80,7 @@ class WebSocketUtil {
   }
 
   // 发送已读回执
-  public sendReadReceipt(fromUid: string, toUid: string) {
+  public sendReadReceipt(fromUid: string, toUid: string, targetType: string, lastReadMessageId?: number) {
     if (this.stompClient && this.stompClient.connected) {
       this.stompClient.publish({
         destination: '/server/chat.read',
@@ -88,6 +88,8 @@ class WebSocketUtil {
           type: 'READ',
           fromId: fromUid,
           toId: toUid,
+          targetType: targetType,
+          lastReadMessageId: lastReadMessageId,
         }),
       })
     }
@@ -101,6 +103,21 @@ class WebSocketUtil {
       })
     } else {
       console.error('STOMP client is not connected')
+    }
+  }
+
+  // 发送进入/离开聊天界面通知
+  public sendViewNotification(chatUid: string, action: 'enter' | 'leave') {
+    if (this.stompClient && this.stompClient.connected) {
+      this.stompClient.publish({
+        destination: '/server/chat.view',
+        body: JSON.stringify({
+          type: 'VIEW',
+          fromId: this.userUid,
+          toId: chatUid,
+          content: action,
+        }),
+      })
     }
   }
 

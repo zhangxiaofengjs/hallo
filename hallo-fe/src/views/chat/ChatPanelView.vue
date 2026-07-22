@@ -528,6 +528,26 @@
 
   // 取消订阅函数
   let unsubscribeMessage: (() => void) | null = null
+  // 防抖的已读回执，300ms 内的多次调用合并为一次
+  let readReceiptTimer: ReturnType<typeof setTimeout> | null = null
+  const sendReadReceiptDebounced = (lastReadMessageId?: number) => {
+    if (!props.user?.uid || !loginUser.value) return
+    const targetType = isGroup.value ? 'group' : 'user'
+    if (readReceiptTimer) clearTimeout(readReceiptTimer)
+    readReceiptTimer = setTimeout(() => {
+      websocketStore.sendReadReceipt(props.user!.uid, loginUser.value!.uid, targetType, lastReadMessageId)
+      readReceiptTimer = null
+    }, 300)
+  }
+  // 获取当前消息列表中最后一条已持久化消息的 ID
+  const getLastPersistedMessageId = (): number | undefined => {
+    for (let i = messages.value.length - 1; i >= 0; i--) {
+      if (messages.value[i].id > 0) return messages.value[i].id
+    }
+    return undefined
+  }
+  // 上一次浏览的聊天UID（用于通知服务端离开/进入）
+  let previousUserUid: string | null = null
   // 是否正在加载消息
   const isLoadingMessage = ref<boolean>(false)
   // 分页相关状态
@@ -620,6 +640,11 @@
   watch(
     () => [props.user],
     async () => {
+      // 离开上一个聊天界面
+      if (previousUserUid && previousUserUid !== props.user?.uid) {
+        websocketStore.sendViewNotification(previousUserUid, 'leave')
+      }
+
       if (props.user?.uid) {
         isLoadingMessage.value = true
         // 重置分页状态
@@ -649,14 +674,22 @@
             loadUnreadAnnouncements()
           }
 
-          // 进入聊天时发送已读回执（单聊）
-          if (!isGroup.value && loginUser.value) {
-            websocketStore.sendReadReceipt(loginUser.value.uid, props.user.uid)
+          // 进入聊天时发送已读回执
+          if (loginUser.value) {
+            sendReadReceiptDebounced(getLastPersistedMessageId())
+          }
+
+          // 通知服务端进入新聊天界面
+          if (previousUserUid !== props.user.uid) {
+            websocketStore.sendViewNotification(props.user.uid, 'enter')
+            previousUserUid = props.user.uid
           }
         } catch (error: any) {
           msgDlgRef.value?.showError(error)
           isLoadingMessage.value = false
         }
+      } else {
+        previousUserUid = null
       }
     },
     {
@@ -665,13 +698,18 @@
   )
   // 处理收到的 WebSocket 消息
   const handleReceivedMessage = (message: Message) => {
-    // 只处理与当前聊天对象相关的消息
-    if (
+    // 判断是否是当前聊天相关的消息
+    const isRelevantMessage =
+      // 单聊：对方→我
       (props.user &&
         message.from.uid === props.user.uid &&
         message.to.uid === loginUser.value?.uid) ||
-      (message.from.uid === loginUser.value?.uid && message.to.uid === props.user?.uid)
-    ) {
+      // 单聊/群聊：我→对方
+      (message.from.uid === loginUser.value?.uid && message.to.uid === props.user?.uid) ||
+      // 群聊：群成员→群
+      (isGroup.value && message.to.uid === props.user?.uid)
+
+    if (isRelevantMessage) {
       // 检查消息是否已存在（避免重复添加）
       const existingMessage = messages.value.find((m) => m.uid === message.uid)
       if (existingMessage) {
@@ -683,6 +721,10 @@
         messages.value.push(message)
         // 自动滚动到底部
         scrollToBottom()
+        // 收到对方消息时自动发送已读回执
+        if (message.from.uid !== loginUser.value?.uid && loginUser.value) {
+          sendReadReceiptDebounced(message.id > 0 ? message.id : undefined)
+        }
       }
     }
   }
@@ -692,10 +734,20 @@
     unsubscribeMessage = websocketStore.subscribeMessage(handleReceivedMessage)
   })
   onUnmounted(() => {
+    // 通知服务端离开当前聊天界面
+    if (previousUserUid) {
+      websocketStore.sendViewNotification(previousUserUid, 'leave')
+      previousUserUid = null
+    }
     // 组件卸载时取消订阅
     if (unsubscribeMessage) {
       unsubscribeMessage()
       unsubscribeMessage = null
+    }
+    // 清理防抖定时器
+    if (readReceiptTimer) {
+      clearTimeout(readReceiptTimer)
+      readReceiptTimer = null
     }
   })
   // 获取有效的锚点ID（跳过尚未持久化的消息，id=0）
