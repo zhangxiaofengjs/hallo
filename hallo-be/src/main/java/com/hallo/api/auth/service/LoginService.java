@@ -61,7 +61,7 @@ public class LoginService {
       parameter.setAccount(request.getAccount());
       List<UserRepositoryModel> userList = userRepository.getUserList(parameter);
       if (userList.size() == 0) {
-        return BizException.throwException("不存在的用户，请联系管理员");
+        return BizException.throwException("账号或密码不正确");
       }
       UserRepositoryModel user = userList.get(0);
       UserModel dto = new UserModel();
@@ -71,7 +71,7 @@ public class LoginService {
       }
 
       if (!passwordEncoder.matches(request.getPassword(), dto.getPassword())) {
-        return BizException.throwException("密码不正确");
+        return BizException.throwException("账号或密码不正确");
       }
 
       // 发行新的token

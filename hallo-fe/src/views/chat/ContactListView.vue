@@ -73,10 +73,11 @@
                 offset-y="0"
               >
                 <v-avatar
+                  size="32"
                   :color="colorService.getAvatarColor(user.uid)"
                   :text="user.nickname?.substring(0, 1)"
                   :image="user.avatar"
-                  class="mr-2 text-h6"
+                  class="mr-2"
                 ></v-avatar>
               </v-badge>
             </div>

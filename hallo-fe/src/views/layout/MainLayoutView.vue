@@ -59,7 +59,8 @@
   @import '@styles/variables.less';
 
   .left-panel {
-    background: linear-gradient(135deg, #e3f2fd 50%, #bbdefb 90%, #90caf9 100%) !important;
+    background: #e3f2fd !important;
+    border-right: 1px solid #e8e8ea !important;
   }
 
   .drawer-resize-handle {
