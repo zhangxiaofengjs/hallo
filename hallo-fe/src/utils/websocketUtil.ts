@@ -6,6 +6,7 @@ class WebSocketUtil {
   private stompClient: Client | null = null
   private messageSubscription: StompSubscription | null = null
   private topicSubscription: StompSubscription | null = null
+  private eventsSubscription: StompSubscription | null = null
   private userUid: string | null = null
   private handleMessage: ((message: Message) => void) | null = null
 
@@ -49,6 +50,18 @@ class WebSocketUtil {
                 this.handleMessage(message)
               }
             })
+          }
+          // 订阅统一事件通道（好友变化、群组变化等）
+          if (this.stompClient) {
+            this.eventsSubscription = this.stompClient.subscribe(
+              `/user/${this.userUid}/events`,
+              (messageOutput) => {
+                if (this.handleMessage) {
+                  const message = JSON.parse(messageOutput.body)
+                  this.handleMessage(message)
+                }
+              }
+            )
           }
         }
 
@@ -128,6 +141,9 @@ class WebSocketUtil {
     }
     if (this.topicSubscription) {
       this.topicSubscription.unsubscribe()
+    }
+    if (this.eventsSubscription) {
+      this.eventsSubscription.unsubscribe()
     }
     if (this.stompClient) {
       this.stompClient.deactivate()

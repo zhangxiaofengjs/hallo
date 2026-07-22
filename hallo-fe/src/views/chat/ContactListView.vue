@@ -82,7 +82,7 @@
               </v-badge>
             </div>
           </template>
-          <v-list-item-title class="text-truncate">
+          <v-list-item-title class="text-truncate" style="font-size: 14px;">
             {{ user.nickname }}
             <!-- 表情状态：tooltip显示文字 -->
             <v-tooltip
@@ -117,6 +117,33 @@
                 {{ user.unread > 99 ? '99+' : user.unread }}
               </span>
             </transition>
+            <v-menu
+              v-if="userGroup.type === 'friend'"
+              location="end"
+              :close-on-content-click="true"
+              offset="4"
+            >
+              <template v-slot:activator="{ props: menuProps }">
+                <v-btn
+                  v-bind="menuProps"
+                  icon="mdi-dots-horizontal"
+                  variant="text"
+                  size="small"
+                  density="comfortable"
+                  class="contact-menu-trigger"
+                  @click.stop
+                />
+              </template>
+              <v-list density="compact" class="py-1" min-width="90">
+                <div
+                  class="contact-menu-delete-item d-flex align-center px-2 py-2"
+                  @click="handleDeleteContact(user)"
+                >
+                  <v-icon icon="mdi-account-remove" size="16" color="error" class="mr-1" />
+                  <span style="font-size: 13px; color: rgb(var(--v-theme-error));">删除</span>
+                </div>
+              </v-list>
+            </v-menu>
           </template>
         </v-list-item>
       </template>
@@ -172,6 +199,9 @@
   import { useWebSocketStore } from '@/stores/websocketStore'
   import type { Message } from '@/types/message'
   import { UserEnum, UserGroupEnum } from '@/enums/userEnum'
+  import { EventTypeEnum } from '@/enums/eventTypeEnum'
+  import { useShowYesNoDialog } from '@/composables/useComDialog'
+  import { useToast } from '@/composables/useToast'
   import HMsgDialog from '@/components/MsgDialogComponent.vue'
   import ContactOverviewDialog from '@/components/ContactOverviewDialog.vue'
 
@@ -199,8 +229,26 @@
   const loadContacts = async () => {
     try {
       userGroups.value = await userService.getLoginUserGroups()
+      // 同步有效会话 uid 到 store（用于导航守卫）
+      const uids = userGroups.value.flatMap((g) => g.users.map((u) => u.uid))
+      loginUserStore.setSessionUids(uids)
+      // 刷新后守卫因 sessionUids=null 放行的场景：当前活跃聊天已失效则跳回首页
+      if (activeChatUid.value && !loginUserStore.sessionUids?.has(activeChatUid.value)) {
+        router.push({ path: '/', replace: true })
+      }
     } catch (error: any) {
       msgDlgRef.value?.showError(error)
+    }
+  }
+
+  // 接收到 WebSocket 事件时更新联系人列表（好友增删等）
+  const handleEventMessage = (message: any) => {
+    if (message.eventType === EventTypeEnum.FRIEND_REMOVED || message.eventType === EventTypeEnum.FRIEND_ADDED) {
+      loadContacts()
+      // 如果正在与被删联系人聊天，关闭右侧聊天界面
+      if (message.eventType === EventTypeEnum.FRIEND_REMOVED && activeChatUid.value === message.friendUid) {
+        router.push('/')
+      }
     }
   }
 
@@ -263,11 +311,13 @@
   }
 
   let unsubscribeMessage: (() => void) | null = null
+  let unsubscribeEvent: (() => void) | null = null
 
   onMounted(() => {
     loadContacts()
     window.addEventListener('refresh-contacts', loadContacts)
     unsubscribeMessage = websocketStore.subscribeMessage(handleIncomingMessage)
+    unsubscribeEvent = websocketStore.subscribeMessage(handleEventMessage)
   })
 
   onUnmounted(() => {
@@ -275,6 +325,10 @@
     if (unsubscribeMessage) {
       unsubscribeMessage()
       unsubscribeMessage = null
+    }
+    if (unsubscribeEvent) {
+      unsubscribeEvent()
+      unsubscribeEvent = null
     }
   })
 
@@ -368,6 +422,30 @@
     } catch (error: any) {
       msgDlgRef.value?.showError(error)
     }
+  }
+
+  const dialog = useShowYesNoDialog()
+  const toast = useToast()
+
+  const handleDeleteContact = (user: User) => {
+    dialog.useShowYesNoDialog({
+      title: '删除联系人',
+      message: `确定要删除联系人"${user.nickname}"吗？（聊天记录仍会保留。）`,
+      onConfirm: async () => {
+        try {
+          await userService.removeFriend(user.uid)
+          userGroups.value = await userService.getLoginUserGroups()
+          window.dispatchEvent(new CustomEvent('refresh-contacts'))
+          // 如果正在与该联系人聊天，关闭右侧聊天界面
+          if (activeChatUid.value === user.uid) {
+            router.push('/')
+          }
+          toast.success('联系人已删除')
+        } catch (error: any) {
+          msgDlgRef.value?.showError(error)
+        }
+      },
+    })
   }
 
   const getGroupIcon = (type: string) => {
@@ -489,5 +567,25 @@
         display: none;
       }
     }
+  }
+
+  .contact-menu-trigger {
+    opacity: 0;
+    transition: opacity 0.15s;
+  }
+
+  .v-list-item:hover .contact-menu-trigger {
+    opacity: 1;
+  }
+
+  .contact-menu-delete-item {
+    margin: 0 4px;
+    border-radius: 8px;
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .contact-menu-delete-item:hover {
+    background-color: rgba(var(--v-theme-error), 0.08);
   }
 </style>

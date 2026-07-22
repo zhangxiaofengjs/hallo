@@ -5,31 +5,45 @@ import type { User } from '@/types/user'
 export const useLoginUserStore = defineStore('login-user', () => {
   const KEY_LOGIN_USER = 'login-user'
   const KEY_LOGIN_TOKEN = 'login-token'
+  const KEY_SESSION_UIDS = 'session-uids'
 
   // 状态
   const user = ref<User>()
   const loginToken = ref<string>()
+  // 当前所有有效会话 uid 集合（好友 + 群组，用于导航守卫校验）
+  // null = 首次登录尚未加载；localStorage 有缓存则刷新后立即可用，消除闪白
+  const sessionUids = ref<Set<string> | null>(null)
+
+  const persistSessionUids = () => {
+    if (sessionUids.value) {
+      localStorage.setItem(KEY_SESSION_UIDS, JSON.stringify([...sessionUids.value]))
+    }
+  }
 
   const setLoginToken = (token: string) => {
     loginToken.value = token
-    // 保存到本地存储
     localStorage.setItem(KEY_LOGIN_TOKEN, token)
   }
 
   // 操作方法
   const setUser = (u: User) => {
     user.value = u
-    // 保存到本地存储
     localStorage.setItem(KEY_LOGIN_USER, JSON.stringify(u))
   }
 
   const clearUser = () => {
-    if (user.value) {
-      user.value = undefined
-    }
+    user.value = undefined
+    // 登出时清除会话列表
+    sessionUids.value = null
+    localStorage.removeItem(KEY_SESSION_UIDS)
   }
 
-  // 从本地存储恢复用户信息
+  const setSessionUids = (uids: string[]) => {
+    sessionUids.value = new Set(uids)
+    persistSessionUids()
+  }
+
+  // 从本地存储恢复用户信息和会话列表
   const restoreUser = () => {
     loginToken.value = localStorage.getItem(KEY_LOGIN_TOKEN) || ''
 
@@ -42,6 +56,16 @@ export const useLoginUserStore = defineStore('login-user', () => {
         clearUser()
       }
     }
+
+    // 恢复会话 uid 列表（有缓存则立即可用，无缓存保持 null 等 loadContacts 填充）
+    const savedSessionUids = localStorage.getItem(KEY_SESSION_UIDS)
+    if (savedSessionUids) {
+      try {
+        sessionUids.value = new Set(JSON.parse(savedSessionUids))
+      } catch (error) {
+        console.error('Failed to restore session uids from localStorage:', error)
+      }
+    }
   }
 
   // 初始化时恢复用户信息
@@ -51,10 +75,12 @@ export const useLoginUserStore = defineStore('login-user', () => {
     // 状态
     user,
     loginToken,
+    sessionUids,
     // 方法
     setUser,
     setLoginToken,
     clearUser,
     restoreUser,
+    setSessionUids,
   }
 })

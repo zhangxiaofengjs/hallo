@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import MainLayout from '@/views/layout/MainLayoutView.vue'
+import { useLoginUserStore } from '@/stores/loginUserStore'
 
 const routes = [
   {
@@ -46,6 +47,22 @@ const routes = [
 const router = createRouter({
   history: createWebHistory(),
   routes,
+})
+
+// 导航守卫：阻止跳转到已不存在的会话（被删除的好友/群组等）
+// sessionUids 持久化到 localStorage，刷新后立即可用不闪白；首次登录为 null 则放行
+router.beforeEach((to, _from, next) => {
+  if (to.name === 'chat') {
+    const loginUserStore = useLoginUserStore()
+    const uid = to.params.uid as string | undefined
+    
+    if (uid && loginUserStore.sessionUids !== null && !loginUserStore.sessionUids.has(uid)) {
+      // replace: true 替换当前历史条目而非追加，保持后退/前进链的连续性
+      next({ path: '/', replace: true })
+      return
+    }
+  }
+  next()
 })
 
 export default router

@@ -14,10 +14,12 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.springframework.beans.BeanUtils;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 import com.hallo.api.common.enums.UserStatus;
 import com.hallo.api.common.enums.UserType;
+import com.hallo.api.common.enums.EventType;
 import com.hallo.api.common.dto.User;
 import com.hallo.api.common.dto.request.UserRequest;
 import com.hallo.api.common.enums.UserGroupType;
@@ -65,6 +67,7 @@ public class UserService {
   private final UserMessageInfoMapper userMessageInfoMapper;
   private final GroupMessageInfoMapper groupMessageInfoMapper;
   private final HalloConfig halloConfig;
+  private final SimpMessagingTemplate messagingTemplate;
 
   private static final Set<String> ALLOWED_EXTENSIONS = Set.of(".jpg", ".jpeg", ".png", ".gif", ".webp");
 
@@ -221,10 +224,11 @@ public class UserService {
   }
 
   /**
-   * 批量添加好友
+   * 批量添加好友（双向）
    */
   public void addFriends(List<String> userUids) {
     Integer loginUserId = SecurityContext.getLoginUserId();
+    String loginUserUid = SecurityContext.getLoginUserUid();
     if (userUids == null || userUids.isEmpty()) {
       return;
     }
@@ -245,7 +249,41 @@ public class UserService {
       parameter.setUserId(friendUser.getId());
       parameter.setFriendId(loginUserId);
       userFriendMapper.insertFriend(parameter);
+
+      // Notify both parties
+      Map<String, String> payload = Map.of("eventType", EventType.FRIEND_ADDED.name());
+      messagingTemplate.convertAndSendToUser(loginUserUid, "/events", payload);
+      messagingTemplate.convertAndSendToUser(friendUid, "/events", payload);
     }
+  }
+
+  /**
+   * 删除好友（双向删除）
+   */
+  public void removeFriend(String friendUid) {
+    Integer loginUserId = SecurityContext.getLoginUserId();
+    String loginUserUid = SecurityContext.getLoginUserUid();
+
+    UserRepositoryModel friendUser = userRepository.getUserByUid(friendUid);
+    if (friendUser == null) {
+      return;
+    }
+
+    // Delete both directions: me → them, them → me
+    UserFriendParameter parameter = new UserFriendParameter();
+    parameter.setUserId(loginUserId);
+    parameter.setFriendId(friendUser.getId());
+    userFriendMapper.deleteFriend(parameter);
+
+    parameter.setUserId(friendUser.getId());
+    parameter.setFriendId(loginUserId);
+    userFriendMapper.deleteFriend(parameter);
+
+    // Notify both parties via point-to-point WebSocket
+    Map<String, String> payloadToSelf = Map.of("eventType", EventType.FRIEND_REMOVED.name(), "friendUid", friendUid);
+    Map<String, String> payloadToFriend = Map.of("eventType", EventType.FRIEND_REMOVED.name(), "friendUid", loginUserUid);
+    messagingTemplate.convertAndSendToUser(loginUserUid, "/events", payloadToSelf);
+    messagingTemplate.convertAndSendToUser(friendUid, "/events", payloadToFriend);
   }
 
   /**

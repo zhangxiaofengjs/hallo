@@ -54,4 +54,10 @@
       #{userId}
     )
   </insert>
+
+  <delete id="deleteFriend" parameterType="com.hallo.api.user.mapper.parameter.UserFriendParameter">
+    DELETE FROM t_user_friend
+    WHERE c_user_id = #{userId}
+      AND c_friend_id = #{friendId}
+  </delete>
 </mapper>

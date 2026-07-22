@@ -18,4 +18,6 @@ public interface UserFriendMapper {
   List<UserModel> getFriendList(UserFriendParameter parameter);
 
   int insertFriend(UserFriendParameter parameter);
+
+  int deleteFriend(UserFriendParameter parameter);
 }

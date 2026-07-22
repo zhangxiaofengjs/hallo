@@ -165,6 +165,16 @@ class UserService {
   }
 
   /**
+   * 删除好友（双向删除）
+   */
+  removeFriend = async (userUid: string): Promise<void> => {
+    const response = await httpService.delete<HttpResponse<null>>(`/user/friend/remove/${userUid}`)
+    if (!response.success) {
+      return BizError.error(response.message)
+    }
+  }
+
+  /**
    * 删除用户
    */
   deleteUser = async (uid: string): Promise<void> => {
