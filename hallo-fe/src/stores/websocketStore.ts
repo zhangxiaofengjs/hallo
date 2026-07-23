@@ -6,8 +6,9 @@ import websocketService from '@/utils/websocketUtil'
 import { ConnectionStatus } from '@/enums/websocketEnum'
 import logService from '@/utils/logUtil'
 
-// 消息订阅回调函数类型
+// 消息/事件订阅回调函数类型
 type MessageSubscriber = (message: Message) => void
+type EventSubscriber = (event: any) => void
 
 export const useWebSocketStore = defineStore('websocket', () => {
   // 状态
@@ -17,24 +18,38 @@ export const useWebSocketStore = defineStore('websocket', () => {
   // 连接错误信息
   const connectionError = ref<string | null>(null)
 
-  // 消息订阅者列表
+  // 消息订阅者列表（聊天消息）
   const messageSubscribers = ref<Set<MessageSubscriber>>(new Set())
+  // 事件订阅者列表（好友变化、群组变化等系统事件）
+  const eventSubscribers = ref<Set<EventSubscriber>>(new Set())
 
-  // 消息分发函数
+  // 聊天消息分发函数
   const distributeMessage = (message: Message) => {
     logService.log('收到 WebSocket 消息:', message)
 
-    // 通知所有订阅者
     messageSubscribers.value.forEach((subscriber) => {
       try {
         subscriber(message)
       } catch (error: any) {
-        logService.error('消息订阅者处理失败:', error)
+        logService.error(error, false, '消息订阅者处理失败')
       }
     })
   }
 
-  // 订阅消息
+  // 系统事件分发函数
+  const distributeEvent = (event: any) => {
+    logService.log('收到 WebSocket 事件:', event)
+
+    eventSubscribers.value.forEach((subscriber) => {
+      try {
+        subscriber(event)
+      } catch (error: any) {
+        logService.error(error, false, '事件订阅者处理失败')
+      }
+    })
+  }
+
+  // 订阅聊天消息
   const subscribeMessage = (callback: MessageSubscriber) => {
     messageSubscribers.value.add(callback)
     logService.log('添加消息订阅者，当前订阅者数量:', messageSubscribers.value.size)
@@ -43,6 +58,18 @@ export const useWebSocketStore = defineStore('websocket', () => {
     return () => {
       messageSubscribers.value.delete(callback)
       logService.log('移除消息订阅者，当前订阅者数量:', messageSubscribers.value.size)
+    }
+  }
+
+  // 订阅系统事件
+  const subscribeEvent = (callback: EventSubscriber) => {
+    eventSubscribers.value.add(callback)
+    logService.log('添加事件订阅者，当前订阅者数量:', eventSubscribers.value.size)
+
+    // 返回取消订阅函数
+    return () => {
+      eventSubscribers.value.delete(callback)
+      logService.log('移除事件订阅者，当前订阅者数量:', eventSubscribers.value.size)
     }
   }
 
@@ -60,7 +87,7 @@ export const useWebSocketStore = defineStore('websocket', () => {
 
       logService.log('初始化 WebSocket 连接:' + u.uid)
 
-      await websocketService.init(u.uid, distributeMessage)
+      await websocketService.init(u.uid, distributeMessage, distributeEvent)
 
       connectionStatus.value = ConnectionStatus.CONNECTED
       logService.log('WebSocket 连接成功')
@@ -83,6 +110,7 @@ export const useWebSocketStore = defineStore('websocket', () => {
       connectionError.value = null
       // 清空所有订阅者
       messageSubscribers.value.clear()
+      eventSubscribers.value.clear()
     } catch (error: any) {
       logService.error('断开 WebSocket 连接失败:', error)
     }
@@ -147,5 +175,6 @@ export const useWebSocketStore = defineStore('websocket', () => {
     reconnect,
     cleanup,
     subscribeMessage,
+    subscribeEvent,
   }
 })

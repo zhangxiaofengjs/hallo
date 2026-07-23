@@ -8,13 +8,19 @@ class WebSocketUtil {
   private topicSubscription: StompSubscription | null = null
   private eventsSubscription: StompSubscription | null = null
   private userUid: string | null = null
-  private handleMessage: ((message: Message) => void) | null = null
+  private onMessage: ((message: Message) => void) | null = null
+  private onEvent: ((event: any) => void) | null = null
 
   // 初始化WebSocket连接
-  public init(userUid: string, handleMessage: (message: Message) => void): Promise<void> {
+  public init(
+    userUid: string,
+    onMessage: (message: Message) => void,
+    onEvent: (event: any) => void,
+  ): Promise<void> {
     return new Promise((resolve, reject) => {
       this.userUid = userUid
-      this.handleMessage = handleMessage
+      this.onMessage = onMessage
+      this.onEvent = onEvent
 
       // 通过 Vite 代理转发到后端，确保远程访问时也能正常连接
       const socket = new SockJS('/hallo/ws')
@@ -36,18 +42,18 @@ class WebSocketUtil {
           this.messageSubscription = this.stompClient.subscribe(
             `/user/${this.userUid}/message`,
             (messageOutput) => {
-              if (this.handleMessage) {
+              if (this.onMessage) {
                 const message = JSON.parse(messageOutput.body) as Message
-                this.handleMessage(message)
+                this.onMessage(message)
               }
             }
           )
           // 订阅广播消息
           if (this.stompClient) {
             this.topicSubscription = this.stompClient.subscribe('/topic', (messageOutput) => {
-              if (this.handleMessage) {
+              if (this.onMessage) {
                 const message = JSON.parse(messageOutput.body) as Message //TODO 广播消息解析为独有格式
-                this.handleMessage(message)
+                this.onMessage(message)
               }
             })
           }
@@ -56,9 +62,9 @@ class WebSocketUtil {
             this.eventsSubscription = this.stompClient.subscribe(
               `/user/${this.userUid}/events`,
               (messageOutput) => {
-                if (this.handleMessage) {
-                  const message = JSON.parse(messageOutput.body)
-                  this.handleMessage(message)
+                if (this.onEvent) {
+                  const event = JSON.parse(messageOutput.body)
+                  this.onEvent(event)
                 }
               }
             )

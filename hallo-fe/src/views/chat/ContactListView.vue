@@ -317,7 +317,7 @@
     loadContacts()
     window.addEventListener('refresh-contacts', loadContacts)
     unsubscribeMessage = websocketStore.subscribeMessage(handleIncomingMessage)
-    unsubscribeEvent = websocketStore.subscribeMessage(handleEventMessage)
+    unsubscribeEvent = websocketStore.subscribeEvent(handleEventMessage)
   })
 
   onUnmounted(() => {
