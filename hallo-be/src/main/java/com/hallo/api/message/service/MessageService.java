@@ -1,6 +1,7 @@
 package com.hallo.api.message.service;
 
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -107,7 +108,7 @@ public class MessageService {
       message.setContent(m.getContent());
       message.setQuoteId(m.getQuoteId());
       message.setStatus(m.getStatus());
-      message.setTimestamp(m.getTimestamp());
+      message.setTimestamp(toEpochMs(m.getTimestamp()));
       UserRepositoryModel sender = userRepository.getUserById(m.getFromId());
       if (sender != null) {
         UserModel dto = new UserModel();
@@ -148,7 +149,7 @@ public class MessageService {
       message.setQuoteId(m.getQuoteId());
       message.setStatus(m.getStatus());
       message.setRead(m.getRead());
-      message.setTimestamp(m.getTimestamp());
+      message.setTimestamp(toEpochMs(m.getTimestamp()));
       if (m.getFromId().equals(other.getId())) {
         message.setFrom(User.from(other));
         message.setTo(SecurityContext.getLoginUser());
@@ -295,8 +296,15 @@ public class MessageService {
     } else {
       userMessageMapper.add(m);
     }
-    // 更新消息ID
+    // 更新消息ID，并用服务器时间覆盖前端时间戳
     message.setId(m.getId());
+    message.setTimestamp(toEpochMs(m.getTimestamp()));
+  }
+
+  /** LocalDateTime → epoch 毫秒（使用 JVM 系统默认时区） */
+  private static Long toEpochMs(LocalDateTime dt) {
+    if (dt == null) return null;
+    return dt.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
   }
 
   /**

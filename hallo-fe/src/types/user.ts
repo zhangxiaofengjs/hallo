@@ -22,7 +22,7 @@ export interface User {
   personalStatus?: string
   nicknameInitial?: string
   nicknameKey?: string
-  lastMessageTime?: string
+  lastMessageTime?: number
 }
 
 export interface UserForm {

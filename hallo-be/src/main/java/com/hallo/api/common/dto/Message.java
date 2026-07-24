@@ -1,8 +1,5 @@
 package com.hallo.api.common.dto;
 
-import java.time.LocalDateTime;
-
-import com.fasterxml.jackson.annotation.JsonFormat;
 import com.hallo.api.common.enums.MessageType;
 import com.hallo.api.file.dto.FileInfo;
 
@@ -32,6 +29,6 @@ public class Message {
   /** 文件信息（messageType 为 IMAGE/FILE 时由服务端填充） */
   private FileInfo file;
 
-  @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
-  private LocalDateTime timestamp;
+  /** 消息时间戳（epoch 毫秒） */
+  private Long timestamp;
 }

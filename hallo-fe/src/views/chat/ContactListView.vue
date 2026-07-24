@@ -273,9 +273,9 @@
             contact.lastMessageTime = message.timestamp
             // 按最后消息时间降序重排
             group.users.sort((a, b) => {
-              const ta = a.lastMessageTime || ''
-              const tb = b.lastMessageTime || ''
-              return tb.localeCompare(ta)
+              const ta = a.lastMessageTime || 0
+              const tb = b.lastMessageTime || 0
+              return tb - ta
             })
             break
           }
@@ -299,9 +299,9 @@
             g.lastMessageTime = message.timestamp
             // 按最后消息时间降序重排
             group.users.sort((a, b) => {
-              const ta = a.lastMessageTime || ''
-              const tb = b.lastMessageTime || ''
-              return tb.localeCompare(ta)
+              const ta = a.lastMessageTime || 0
+              const tb = b.lastMessageTime || 0
+              return tb - ta
             })
             break
           }

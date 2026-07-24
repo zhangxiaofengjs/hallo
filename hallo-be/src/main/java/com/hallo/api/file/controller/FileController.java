@@ -24,7 +24,7 @@ public class FileController {
 
     @PostMapping("/upload")
     public HttpResponse upload(@RequestParam("file") MultipartFile file) {
-        if (file == null || file.isEmpty()) {
+        if (file == null) {
             return HttpResponse.error("请选择要上传的文件");
         }
         String userUid = SecurityContext.getLoginUserUid();

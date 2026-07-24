@@ -69,28 +69,47 @@
         </div>
         <v-list class="pa-0">
           <template v-for="item in displayItems" :key="item.key">
-            <!-- 日期分割线 -->
+            <!-- 时间分割线 -->
             <div
-              v-if="item.type === 'date-separator'"
-              class="d-flex align-center justify-center py-3"
+              v-if="item.type === 'time-separator'"
+              class="d-flex align-center justify-center py-2"
             >
-              <span class="date-separator-text">
-                {{ formatDate(item.date, 'yyyy年MM月dd日') }}
-              </span>
+              <span class="date-separator-text">{{ item.time }}</span>
             </div>
             <!-- 消息项 -->
-            <v-list-item v-else class="pl-2 pr-2 pt-1 pb-1">
+            <v-list-item
+              v-else
+              class="pl-2 pr-2 pt-1 pb-1"
+            >
               <!-- 自己发送的消息（右对齐） -->
               <div
                 v-if="item.message.from.uid === loginUser?.uid"
                 class="d-flex align-start justify-end message-row"
+                :class="{ 'message-grouped': item.grouped }"
               >
                 <div class="d-flex flex-column align-end flex-grow-1">
                   <v-card flat class="message-card message-sent">
-                    <v-card-text class="pt-1 pl-3 pr-3 pb-1">
+                    <v-card-text class="pt-2 pl-3 pr-3 pb-2">
                       <!-- TEXT 消息 -->
-                      <div v-if="item.message.messageType === MessageType.TEXT" class="text-body-2">
+                      <div
+                        v-if="item.message.messageType === MessageType.TEXT"
+                        class="text-body-2 message-text"
+                      >
                         {{ item.message.content }}
+                        <v-icon
+                          v-if="item.message.sendStatus !== undefined"
+                          :icon="
+                            item.message.sendStatus === SendStatus.SENDING
+                              ? 'mdi-sync'
+                              : item.message.sendStatus === SendStatus.SEND_SUCCESS
+                                ? 'mdi-check-circle'
+                                : 'mdi-close-circle'
+                          "
+                          :class="{ rotating: item.message.sendStatus === SendStatus.SENDING }"
+                          color="grey-lighten-1"
+                          size="x-small"
+                          class="ml-1"
+                        />
                       </div>
                       <!-- IMAGE 消息 -->
                       <MessageImageBubble
@@ -107,71 +126,49 @@
                       <div v-else class="text-body-2 text-grey">
                         {{ item.message.content }}
                       </div>
-                      <div class="d-flex justify-end align-center mt-1">
-                        <span class="text-caption text-grey">{{ item.message.timestamp }}</span>
-                        <v-icon
-                          v-if="item.message.sendStatus !== undefined"
-                          :icon="
-                            item.message.sendStatus === SendStatus.SENDING
-                              ? 'mdi-sync'
-                              : item.message.sendStatus === SendStatus.SEND_SUCCESS
-                                ? 'mdi-check-circle'
-                                : 'mdi-close-circle'
-                          "
-                          :class="{ rotating: item.message.sendStatus === SendStatus.SENDING }"
-                          color="grey-lighten-1"
-                          size="x-small"
-                          class="ml-1"
-                        />
-                      </div>
                     </v-card-text>
                   </v-card>
-                  <div class="message-hover-actions pt-1">
-                    <v-btn
-                      class="icon-hover-gold"
-                      icon="mdi-share"
-                      density="compact"
-                      variant="plain"
-                      color="grey-lighten-1"
-                    />
-                    <v-btn
-                      class="icon-hover-gold"
-                      icon="mdi-emoticon-plus"
-                      density="compact"
-                      size="small"
-                      variant="plain"
-                      color="grey-lighten-1"
-                      @click="showEmojiPicker = true"
-                    />
-                  </div>
                 </div>
                 <div class="pl-2">
                   <v-avatar
+                    v-if="!item.grouped"
                     :color="toolService.getAvatarColor(item.message.from.uid)"
                     :text="item.message.from.nickname?.substring(0, 1) || ''"
                     :image="loginUser?.avatar"
-                    size="36"
+                    size="33"
                     class="text-h6"
                   ></v-avatar>
+                  <!-- 分组后续消息：保留占位，维持对齐 -->
+                  <div v-else style="width: 33px; height: 33px;"></div>
                 </div>
               </div>
               <!-- 对方发送的消息（左对齐） -->
-              <div v-else class="d-flex align-start message-row">
+              <div v-else class="d-flex align-start message-row" :class="{ 'message-grouped': item.grouped }">
                 <div class="pr-2">
                   <v-avatar
+                    v-if="!item.grouped"
                     :color="toolService.getAvatarColor(item.message.from.uid)"
                     :text="item.message.from.nickname?.substring(0, 1) || ''"
                     :image="item.message.from.avatar"
-                    size="36"
+                    size="33"
                     class="text-h6"
                   ></v-avatar>
+                  <!-- 分组后续消息：保留占位，维持对齐 -->
+                  <div v-else style="width: 33px; height: 33px;"></div>
                 </div>
                 <div class="d-flex flex-column align-start flex-grow-1">
+                  <!-- 群聊：对方名字左对齐（分组第一条消息） -->
+                  <div v-if="isGroup && !item.grouped" class="text-caption text-grey mb-1 mt-n1">
+                    {{ item.message.from.nickname }}
+                  </div>
                   <div class="received-bubble-wrapper">
                     <v-card flat class="message-card message-received">
-                      <v-card-text class="pt-1 pl-3 pr-3 pb-1">
+                      <v-card-text class="pt-2 pl-3 pr-3 pb-2">
                         <!-- TEXT 消息 -->
-                        <div v-if="item.message.messageType === MessageType.TEXT" class="text-body-2">
+                        <div
+                          v-if="item.message.messageType === MessageType.TEXT"
+                          class="text-body-2 message-text"
+                        >
                           {{ item.message.content }}
                         </div>
                         <!-- IMAGE 消息 -->
@@ -189,29 +186,8 @@
                         <div v-else class="text-body-2 text-grey">
                           {{ item.message.content }}
                         </div>
-                        <div class="d-flex justify-end mt-1">
-                          <span class="text-caption text-grey">{{ item.message.timestamp }}</span>
-                        </div>
                       </v-card-text>
                     </v-card>
-                    <div class="message-hover-actions pt-1 align-self-end">
-                      <v-btn
-                        class="icon-hover-gold"
-                        icon="mdi-share"
-                        density="compact"
-                        variant="plain"
-                        color="grey-lighten-1"
-                      />
-                      <v-btn
-                        class="icon-hover-gold"
-                        icon="mdi-emoticon-plus"
-                        density="compact"
-                        size="small"
-                        variant="plain"
-                        color="grey-lighten-1"
-                        @click="showEmojiPicker = true"
-                      />
-                    </div>
                   </div>
                 </div>
               </div>
@@ -223,58 +199,16 @@
           <span class="loading-indicator-text">消息加载中...</span>
         </div>
       </v-card-text>
-      <v-divider></v-divider>
       <!-- 消息输入区 -->
-      <v-sheet color="grey-lighten-4">
-        <!-- 待发送文件预览 -->
-        <PendingFilePreview
-          :files="pendingFiles"
-          @remove="removePendingFile"
-        />
-        <v-card-actions class="flex-grow-0 flex-shrink-0">
-          <v-btn
-            class="icon-hover-gold"
-            icon="mdi-emoticon-plus"
-            density="compact"
-            color="primary"
-            @click="showEmojiPicker = true"
-          />
-          <v-btn
-            class="icon-hover-gold"
-            icon="mdi-paperclip"
-            density="compact"
-            color="primary"
-            @click="triggerFileInput"
-          />
-          <input
-            ref="fileInputRef"
-            type="file"
-            style="display: none"
-            @change="handleFileSelected"
-          />
-          <div class="d-flex align-center w-100">
-            <v-text-field
-              ref="messageTextField"
-              v-model="messageInput"
-              bg-color="white"
-              placeholder="输入消息"
-              variant="outlined"
-              density="compact"
-              hide-details
-              class="flex-grow-1"
-              @keyup.enter="sendMessage"
-              @paste="handlePaste"
-            />
-            <v-btn :icon="'mdi-send'" color="primary" class="ml-0" @click="sendMessage" />
-          </div>
-        </v-card-actions>
-        <v-progress-linear
-          v-if="uploading"
-          v-model="uploadProgress"
-          color="primary"
-          height="3"
-        />
-      </v-sheet>
+      <ChatInputArea
+        v-model="messageInput"
+        :pending-files="pendingFiles"
+        :uploading="uploading"
+        :upload-progress="uploadProgress"
+        @send="sendMessage"
+        @file-add="addPendingFiles"
+        @file-remove="removePendingFile"
+      />
     </v-card>
   </v-container>
   <image-lightbox
@@ -343,7 +277,7 @@
   import errorService from '@/utils/logUtil'
   import messageService from '@/services/messageService'
   import groupService from '@/services/groupService'
-  import { type FileAttachment, type Message } from '@/types/message'
+  import { type Message } from '@/types/message'
   import { MessageType, SendStatus } from '@/enums/messageEnum'
   import toolService from '@/utils/toolUtil'
   import { storeToRefs } from 'pinia'
@@ -360,13 +294,13 @@
   import GroupAnnouncementReadStatusDialog from '@/views/chat/components/group/AnnouncementReadStatusDialog.vue'
   import GroupAnnouncementCreateDialog from '@/views/chat/components/group/AnnouncementCreateDialog.vue'
   import GroupUsersDialog from '@/views/chat/components/group/UsersDialog.vue'
-  import { formatDate, today } from '@/utils/dateUtil'
+  import { useMessageDisplay } from '@/views/chat/composables/useMessageDisplay'
   import { useUsers as useGroupUsers } from '@/views/chat/composables/group/useUsers'
   import { useAnnouncements as useGroupAnnouncements } from '@/views/chat/composables/group/useAnnouncements'
-  import { useFileUpload, resolveAttachment } from '@/views/chat/composables/file/useFileUpload'
+  import { useFileUpload } from '@/views/chat/composables/file/useFileUpload'
   import MessageImageBubble from '@/views/chat/components/file/MessageImageBubble.vue'
   import MessageFileCard from '@/views/chat/components/file/MessageFileCard.vue'
-  import PendingFilePreview from '@/views/chat/components/file/PendingFilePreview.vue'
+  import ChatInputArea from '@/views/chat/components/ChatInputArea.vue'
   const props = defineProps<{
     user: User | undefined
   }>()
@@ -374,8 +308,7 @@
   const { user: loginUser } = storeToRefs(loginUserStore)
   const websocketStore = useWebSocketStore()
   const msgDlgRef = ref<InstanceType<typeof HMsgDialog>>()
-  const messageTextField = ref<any>()
-
+  
   // 文件上传（composable）
   const {
     fileInputRef,
@@ -383,10 +316,8 @@
     uploading,
     uploadProgress,
     isDragover,
-    triggerFileInput,
+    addPendingFiles,
     removePendingFile,
-    handleFileSelected,
-    handlePaste,
     handleDragOver,
     handleDragLeave,
     handleDrop,
@@ -395,12 +326,6 @@
   } = useFileUpload(
     () => props.user,
     () => loginUser.value,
-    {
-      focusInput: () => {
-        const inputEl = (messageTextField.value?.$el as HTMLElement)?.querySelector('input') as HTMLInputElement
-        inputEl?.focus()
-      },
-    },
   )
   const isGroup = computed(() => props.user?.type === UserEnum.GROUP)
   // 表情选择器显示状态
@@ -476,34 +401,12 @@
     groupUid: () => props.user?.uid,
     showError: (error: any) => msgDlgRef.value?.showError(error),
   })
-  // 当前的消息列表
+  // 当前的消息列表（原始数据，用于查找、图片灯箱等）
   const messages = ref<Message[]>([])
-  // 日期分割线类型
-  type DateSeparatorItem = { type: 'date-separator'; date: string; key: string }
-  type MessageItem = { type: 'message'; message: Message; key: string; attachment: FileAttachment | null }
-  type DisplayItem = DateSeparatorItem | MessageItem
-  // 带日期分割线的消息列表
-  const displayItems = computed<DisplayItem[]>(() => {
-    const items: DisplayItem[] = []
-    let lastDate = ''
-    for (const message of messages.value) {
-      const date = message.timestamp?.substring(0, 10) // 'YYYY-MM-DD'
-      if (date && date !== lastDate) {
-        items.push({ type: 'date-separator', date, key: `date-${date}` })
-        lastDate = date
-      }
-      const isMedia =
-        message.messageType === MessageType.IMAGE ||
-        message.messageType === MessageType.FILE
-      items.push({
-        type: 'message',
-        message,
-        key: `msg-${message.uid || message.id}`,
-        attachment: isMedia ? resolveAttachment(message) : null,
-      })
-    }
-    return items
-  })
+
+  // 时间分割线 + 视觉分组的显示列表（增量更新）
+  const { displayItems, replaceAll, appendMessage, prependMessages, appendMessages, updateMessage } =
+    useMessageDisplay()
 
   const showLightbox = ref(false)
   const lightboxImages = ref<Message[]>([])
@@ -551,7 +454,7 @@
   // 是否正在加载消息
   const isLoadingMessage = ref<boolean>(false)
   // 分页相关状态
-  const PAGE_SIZE = 10
+  const PAGE_SIZE = 20
   const hasMoreOlder = ref(true)
   const hasMoreNewer = ref(false)
   const isLoadingOlder = ref(false)
@@ -592,6 +495,7 @@
           uploadProgress.value = 0
           const fileMessage = await uploadSingleFile(pendingFiles.value[i])
           messages.value.push(fileMessage)
+          appendMessage(fileMessage)
           await websocketStore.sendMessage(fileMessage)
           processed.push(i)
         } catch (e) {
@@ -623,10 +527,11 @@
           to: props.user!,
           messageType: MessageType.TEXT,
           content: content,
-          timestamp: today('yyyy-MM-dd HH:mm:ss'),
+          timestamp: Date.now(),
           sendStatus: SendStatus.SENDING,
         }
         messages.value.push(textMessage)
+        appendMessage(textMessage)
         await websocketStore.sendMessage(textMessage)
       } catch (error) {
         errorService.error(error)
@@ -653,7 +558,7 @@
         isLoadingOlder.value = false
         isLoadingNewer.value = false
         hasTriedLoadOlder.value = false
-        // 取得消息列表（默认加载最新10条，后端返回DESC需要反转）
+        // 取得消息列表（默认加载最新20条，后端返回DESC需要反转）
         try {
           const result = await messageService.getLoginUserMessages({
             uid: props.user.uid,
@@ -663,6 +568,7 @@
           })
           // 后端 forward=false 时 ORDER BY c_id DESC，反转后按时间正序显示
           messages.value = result.reverse()
+          replaceAll(messages.value)
           if (messages.value.length < PAGE_SIZE) {
             hasMoreOlder.value = false
           }
@@ -713,12 +619,15 @@
       // 检查消息是否已存在（避免重复添加）
       const existingMessage = messages.value.find((m) => m.uid === message.uid)
       if (existingMessage) {
-        // 更新消息ID和时间戳
+        // 更新消息ID和时间戳（服务器回执）
         existingMessage.id = message.id
         existingMessage.timestamp = message.timestamp
         existingMessage.sendStatus = SendStatus.SEND_SUCCESS
+        // 增量更新 displayItems 中对应项
+        updateMessage(existingMessage)
       } else {
         messages.value.push(message)
+        appendMessage(message)
         // 自动滚动到底部
         scrollToBottom()
         // 收到对方消息时自动发送已读回执
@@ -728,10 +637,26 @@
       }
     }
   }
+  // 监听消息容器高度变化（输入框增高时容器缩小，保持在底部）
+  let resizeObserver: ResizeObserver | null = null
+
   // 组件挂载后恢复滚动位置或滚动到底部，并订阅消息
   onMounted(() => {
     // 订阅 WebSocket 消息
     unsubscribeMessage = websocketStore.subscribeMessage(handleReceivedMessage)
+
+    // 监听消息容器高度变化：输入框增高 → 容器缩小 → 若用户在底部则自动滚到底部
+    nextTick(() => {
+      const container = messageListContainerRef.value?.$el as HTMLDivElement
+      if (container) {
+        resizeObserver = new ResizeObserver(() => {
+          if (isUserNearBottom.value) {
+            scrollToBottom(false)
+          }
+        })
+        resizeObserver.observe(container)
+      }
+    })
   })
   onUnmounted(() => {
     // 通知服务端离开当前聊天界面
@@ -748,6 +673,11 @@
     if (readReceiptTimer) {
       clearTimeout(readReceiptTimer)
       readReceiptTimer = null
+    }
+    // 清理 ResizeObserver
+    if (resizeObserver) {
+      resizeObserver.disconnect()
+      resizeObserver = null
     }
   })
   // 获取有效的锚点ID（跳过尚未持久化的消息，id=0）
@@ -784,8 +714,10 @@
         // 保存当前滚动高度，用于恢复滚动位置
         const container = messageListContainerRef.value?.$el as HTMLDivElement
         const prevScrollHeight = container?.scrollHeight || 0
-        // 后端返回 DESC 顺序（最新在前），需要反转后插入到列表头部
-        messages.value = [...olderMessages.reverse(), ...messages.value]
+        // 后端返回 DESC 顺序（最新在前），反转后按时间正序插入头部
+        const ascending = olderMessages.reverse()
+        messages.value = [...ascending, ...messages.value]
+        prependMessages(ascending)
         // 恢复滚动位置，避免页面跳动
         await nextTick()
         if (container) {
@@ -818,6 +750,7 @@
       if (newerMessages.length > 0) {
         // 后端返回 ASC 顺序（最旧在前），直接追加到列表尾部
         messages.value = [...messages.value, ...newerMessages]
+        appendMessages(newerMessages)
         await nextTick()
       }
     } catch (error: any) {
@@ -828,6 +761,7 @@
   }
   // 滚动事件处理
   let scrollTimer: ReturnType<typeof setTimeout> | null = null
+  const isUserNearBottom = ref(true)
   const handleScroll = () => {
     if (scrollTimer) return
     scrollTimer = setTimeout(() => {
@@ -835,12 +769,15 @@
       const container = messageListContainerRef.value?.$el as HTMLDivElement
       if (!container) return
       const threshold = 50 // 距离边缘的阈值（px）
+      // 记录用户是否在底部附近（用于输入框高度变化时判断是否需要自动滚动）
+      isUserNearBottom.value =
+        container.scrollTop + container.clientHeight >= container.scrollHeight - threshold
       // 滚动到顶部附近 → 加载更早的消息
       if (container.scrollTop <= threshold) {
         loadOlderMessages()
       }
       // 滚动到底部附近 → 加载更新的消息
-      if (container.scrollTop + container.clientHeight >= container.scrollHeight - threshold) {
+      if (isUserNearBottom.value) {
         loadNewerMessages()
       }
     }, 350) // 350ms 防抖
@@ -868,6 +805,10 @@
   }
   .message-row:hover .message-hover-actions {
     opacity: 1;
+  }
+  .message-text {
+    white-space: pre-wrap;
+    word-break: break-word;
   }
   .message-card {
     border-radius: 12px;

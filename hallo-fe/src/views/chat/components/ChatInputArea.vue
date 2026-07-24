@@ -1,0 +1,265 @@
+<template>
+  <div class="chat-input-wrapper px-3 pb-3 pt-1">
+    <v-sheet class="chat-input-card" rounded="lg" border>
+      <!-- 待发送文件预览 -->
+      <PendingFilePreview
+        v-if="pendingFiles.length > 0"
+        :files="pendingFiles"
+        @remove="(index: number) => $emit('file-remove', index)"
+      />
+
+      <!-- 多行输入框 -->
+      <v-textarea
+        ref="textareaRef"
+        v-model="inputText"
+        auto-grow
+        rows="1"
+        max-rows="5"
+        hide-details
+        variant="plain"
+        placeholder="输入消息"
+        class="chat-textarea px-4"
+        bg-color="transparent"
+        @keydown.enter.exact.prevent="$emit('send')"
+        @paste="handlePaste"
+      />
+
+      <!-- 底部工具栏 -->
+      <div class="d-flex align-center px-3 pb-2">
+        <!-- 文件选择器（+ / x 切换） -->
+        <v-btn
+          :icon="filePickerOpen ? 'mdi-close' : 'mdi-plus'"
+          density="comfortable"
+          size="28px"
+          variant="tonal"
+          color="grey-darken-1"
+          class="toolbar-btn icon-hover-primary"
+          @click="toggleFilePicker"
+        />
+        <input
+          ref="fileInputRef"
+          type="file"
+          multiple
+          style="display: none"
+          @change="onFileSelected"
+        />
+
+        <!-- 表情按钮 -->
+        <v-btn
+          icon="mdi-emoticon-outline"
+          density="comfortable"
+          variant="text"
+          color="grey-darken-1"
+          class="toolbar-btn ml-1 icon-hover-primary"
+          @click="showEmojiPicker = true"
+        />
+
+        <v-spacer />
+
+        <!-- 发送按钮 -->
+        <v-btn
+          icon="mdi-send"
+          color="grey-darken-1"
+          density="compact"
+          variant="text"
+          class="send-btn icon-hover-primary"
+          @click="$emit('send')"
+        />
+      </div>
+
+      <!-- 上传进度条 -->
+      <v-progress-linear
+        v-if="uploading"
+        :model-value="uploadProgress"
+        color="primary"
+        height="2"
+        class="upload-bar"
+      />
+    </v-sheet>
+
+    <!-- 表情选择器 -->
+    <EmojiPicker v-model="showEmojiPicker" @select="onEmojiSelect" />
+  </div>
+</template>
+
+<script lang="ts" setup>
+import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
+import type { PendingFile } from '@/views/chat/composables/file/useFileUpload'
+import PendingFilePreview from '@/views/chat/components/file/PendingFilePreview.vue'
+import EmojiPicker from '@/components/EmojiPickerComponent.vue'
+
+const props = defineProps<{
+  modelValue: string
+  pendingFiles: PendingFile[]
+  uploading: boolean
+  uploadProgress: number
+}>()
+
+const emit = defineEmits<{
+  'update:modelValue': [value: string]
+  send: []
+  'file-add': [files: FileList | File[]]
+  'file-remove': [index: number]
+}>()
+
+// ========== v-model 双向绑定 ==========
+const inputText = computed({
+  get: () => props.modelValue,
+  set: (val: string) => emit('update:modelValue', val),
+})
+
+// ========== 文件选择器 + / x 切换 ==========
+const filePickerOpen = ref(false)
+const fileInputRef = ref<HTMLInputElement>()
+
+const toggleFilePicker = () => {
+  if (filePickerOpen.value) {
+    filePickerOpen.value = false
+  } else {
+    filePickerOpen.value = true
+    fileInputRef.value?.click()
+  }
+}
+
+const onFileSelected = (event: Event) => {
+  const input = event.target as HTMLInputElement
+  const files = input.files
+  filePickerOpen.value = false
+  if (files && files.length > 0) {
+    emit('file-add', files)
+  }
+  input.value = ''
+}
+
+// 文件选择器被用户取消（窗口重新获得焦点）
+const onWindowFocus = () => {
+  filePickerOpen.value = false
+}
+
+onMounted(() => {
+  window.addEventListener('focus', onWindowFocus)
+})
+
+onUnmounted(() => {
+  window.removeEventListener('focus', onWindowFocus)
+})
+
+// ========== 粘贴文件 ==========
+const handlePaste = (event: ClipboardEvent) => {
+  const items = event.clipboardData?.items
+  if (!items) return
+  for (let i = 0; i < items.length; i++) {
+    if (items[i].kind === 'file') {
+      event.preventDefault()
+      const file = items[i].getAsFile()
+      if (file) {
+        emit('file-add', [file])
+      }
+      return
+    }
+  }
+}
+
+// ========== 表情插入 ==========
+const showEmojiPicker = ref(false)
+const textareaRef = ref<any>()
+
+const getTextareaEl = (): HTMLTextAreaElement | null => {
+  return (textareaRef.value?.$el as HTMLElement)?.querySelector('textarea') || null
+}
+
+const onEmojiSelect = (emoji: string) => {
+  const textarea = getTextareaEl()
+  if (textarea) {
+    const start = textarea.selectionStart
+    const end = textarea.selectionEnd
+    const text = props.modelValue
+    const newText = text.slice(0, start) + emoji + text.slice(end)
+    inputText.value = newText
+    nextTick(() => {
+      textarea.selectionStart = textarea.selectionEnd = start + emoji.length
+      textarea.focus()
+    })
+  } else {
+    inputText.value = props.modelValue + emoji
+  }
+}
+
+// ========== 有新文件时自动聚焦输入框 ==========
+watch(
+  () => props.pendingFiles.length,
+  (newLen, oldLen) => {
+    if (newLen > oldLen) {
+      nextTick(() => getTextareaEl()?.focus())
+    }
+  },
+)
+</script>
+
+<style scoped>
+.chat-input-wrapper {
+  background: transparent;
+}
+
+.chat-input-card {
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  transition: box-shadow 0.2s, border-color 0.2s;
+}
+
+.chat-input-card:focus-within {
+  border-color: rgb(var(--v-theme-primary));
+  box-shadow: 0 0 0 2px rgba(var(--v-theme-primary), 0.12);
+}
+
+/* 彻底干掉 v-textarea(variant="plain") 内部所有自带效果 */
+.chat-textarea :deep(.v-field) {
+  box-shadow: none !important;
+  background: transparent !important;
+  border: none !important;
+  outline: none !important;
+}
+
+.chat-textarea :deep(.v-field::before),
+.chat-textarea :deep(.v-field::after) {
+  display: none !important;
+  content: none !important;
+  opacity: 0 !important;
+}
+
+.chat-textarea :deep(.v-field__overlay) {
+  display: none !important;
+  opacity: 0 !important;
+}
+
+.chat-textarea :deep(.v-field__outline) {
+  display: none !important;
+}
+
+.chat-textarea :deep(.v-field__input) {
+  mask-image: none;
+  -webkit-mask-image: none;
+  padding-top: 6px;
+  padding-bottom: 2px;
+}
+
+.chat-textarea :deep(textarea) {
+  line-height: 1.5;
+  font-size: 16px;
+}
+
+.toolbar-btn {
+  width: 34px;
+  height: 34px;
+}
+
+.send-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 50% !important;
+}
+
+.upload-bar {
+  border-radius: 0 0 12px 12px;
+  overflow: hidden;
+}
+</style>

@@ -36,7 +36,8 @@ export interface Message {
   content: string
   quoteId?: number
   status?: number
-  timestamp: string
+  /** 消息时间戳（epoch 毫秒） */
+  timestamp: number
   sendStatus?: SendStatus
   /** 文件信息（IMAGE/FILE 消息由服务端填充） */
   file?: FileAttachment

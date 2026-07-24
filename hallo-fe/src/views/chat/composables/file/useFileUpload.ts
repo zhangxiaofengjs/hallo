@@ -5,7 +5,6 @@ import { MessageType, SendStatus } from '@/enums/messageEnum'
 import fileService from '@/services/fileService'
 import toolService from '@/utils/toolUtil'
 import { isImage } from '@/utils/fileUtil'
-import { today } from '@/utils/dateUtil'
 import { useToast } from '@/composables/useToast'
 
 export interface PendingFile {
@@ -166,6 +165,28 @@ export function useFileUpload(
     event.preventDefault()
     event.stopPropagation()
     isDragover.value = false
+
+    const items = event.dataTransfer?.items
+    if (!items || items.length === 0) return
+
+    // 检查是否包含文件夹，文件夹不允许拖入发送
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i]
+      if (item.kind === 'file') {
+        // webkitGetAsEntry 可区分文件和文件夹（Chrome/Edge/Safari）
+        const entry = item.webkitGetAsEntry?.()
+        if (entry && entry.isDirectory) {
+          toast.info('不支持发送文件夹，请选择文件')
+          return
+        }
+        // 降级处理（Firefox 等不支持 webkitGetAsEntry）：文件夹的 getAsFile 返回 null
+        if (!entry && !item.getAsFile()) {
+          toast.info('不支持发送文件夹，请选择文件')
+          return
+        }
+      }
+    }
+
     const files = event.dataTransfer?.files
     if (!files || files.length === 0) return
     addPendingFiles(files)
@@ -190,7 +211,7 @@ export function useFileUpload(
       messageType: msgType,
       content: attachment.fileUid || '',
       file: attachment,
-      timestamp: today('yyyy-MM-dd HH:mm:ss'),
+      timestamp: Date.now(),
       sendStatus: SendStatus.SENDING,
     }
     return message
