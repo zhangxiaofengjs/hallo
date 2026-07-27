@@ -407,6 +407,7 @@
     try {
       await groupService.addGroup(name)
       userGroups.value = await userService.getLoginUserGroups()
+      window.dispatchEvent(new CustomEvent('refresh-contacts'))
       showAddGroupDialog.value = false
     } catch (error: any) {
       msgDlgRef.value?.showError(error)
