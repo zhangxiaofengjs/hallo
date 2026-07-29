@@ -1,0 +1,22 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "type": "java",
+      "name": "启动后端SpringBoot",
+      "request": "launch",
+      "mainClass": "com.hallo.App",
+      "projectName": "app"
+    },
+    {
+      "type": "msedge",
+      "name": "启动前台Vue",
+      "request": "launch",
+      "url": "http://localhost:5173",
+      "webRoot": "${workspaceFolder}/hallo-fe",
+      "sourceMapPathOverrides": {
+        "/src/*": "${webRoot}/src/*"
+      }
+    }
+  ]
+}

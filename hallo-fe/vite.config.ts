@@ -2,7 +2,6 @@ import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import { fileURLToPath } from 'url'
 import AutoImport from 'unplugin-auto-import/vite'
-import Components from 'unplugin-vue-components/vite'
 
 const BACKEND_BASE_URL = 'http://localhost:8080';
 const CONTEXT_PATH = '/hallo';
@@ -15,10 +14,6 @@ export default defineConfig({
     AutoImport({
       imports: ['vue', 'vue-router', 'pinia'], // 常用库
       dts: 'auto-imports.d.ts', // 生成类型声明
-    }),
-    // 自动导入组件
-    Components({
-      dts: 'components.d.ts',
     }),
   ],
 
