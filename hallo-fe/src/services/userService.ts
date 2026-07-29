@@ -1,14 +1,15 @@
-import httpService from '@/utils/httpUtil'
-import type {
-  User,
-  UserGroup,
-  UserGroupResponse,
-  UserResponse,
-  UserListResponse,
-  UserForm,
-} from '@/types/user'
 import type { HttpResponse } from '@/types'
 import BizError from '@/types/error'
+import type {
+  User,
+  UserAvatarResponse,
+  UserForm,
+  UserGroup,
+  UserGroupResponse,
+  UserListResponse,
+  UserResponse,
+} from '@/types/user'
+import httpService from '@/utils/httpUtil'
 import { AxiosHeaders } from 'axios'
 class UserService {
   constructor() {}
@@ -109,8 +110,11 @@ class UserService {
     if (oldAvatarUrl) {
       formData.append('oldAvatarUrl', oldAvatarUrl)
     }
-    const uploadResponse = await httpService.post<{ url: string }>(`/file/upload-avatar`, formData)
-    if (!uploadResponse.success || !uploadResponse.data) {
+    const uploadResponse = await httpService.post<UserAvatarResponse>(
+      `/file/upload-avatar`,
+      formData
+    )
+    if (!uploadResponse.success) {
       return BizError.error(uploadResponse.message)
     }
     return this.updateAvatar(uploadResponse.data.url)

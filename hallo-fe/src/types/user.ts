@@ -1,10 +1,11 @@
-import type { UserGroupEnum, UserRoleEnum, UserStatusEnum, UserEnum } from '@/enums/userEnum'
+import type { UserEnum, UserGroupEnum, UserRoleEnum, UserStatusEnum } from '@/enums/userEnum'
 import type { HttpResponse } from '.'
 
 // 后端交互返回值定义
 export interface UserResponse extends HttpResponse<User> {}
 export interface UserGroupResponse extends HttpResponse<UserGroup[]> {}
 export interface UserListResponse extends HttpResponse<User[]> {}
+export interface UserAvatarResponse extends HttpResponse<UserAvatar> {}
 
 // 用户类型
 export interface User {
@@ -37,4 +38,8 @@ export interface UserForm {
 export interface UserGroup {
   type: UserGroupEnum
   users: User[]
+}
+
+export interface UserAvatar {
+  url: string
 }

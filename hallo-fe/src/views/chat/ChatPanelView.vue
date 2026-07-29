@@ -1,16 +1,13 @@
 <template>
   <v-container
-      fluid
-      class="h-100 pa-0 d-flex flex-column position-relative"
-      @dragover="handleDragOver"
-      @dragleave="handleDragLeave"
-      @drop="handleDrop"
-    >
+    fluid
+    class="h-100 pa-0 d-flex flex-column position-relative"
+    @dragover="handleDragOver"
+    @dragleave="handleDragLeave"
+    @drop="handleDrop"
+  >
     <!-- 拖拽区域提示 -->
-    <div
-      v-if="isDragover"
-      class="drag-overlay d-flex flex-column justify-center align-center"
-    >
+    <div v-if="isDragover" class="drag-overlay d-flex flex-column justify-center align-center">
       <v-icon icon="mdi-cloud-upload" size="64" class="mb-3" />
       <div class="text-h5 font-weight-bold mb-1">释放以发送文件</div>
       <div class="text-body-1">支持图片、文档、压缩包等任意文件</div>
@@ -24,9 +21,7 @@
             v-if="props.user?.status !== undefined"
             class="text-caption text-medium-emphasis text-left"
           >
-            <template v-if="isGroup">
-              [在线]{{ userOnlineCount }}/{{ userTotalCount }}
-            </template>
+            <template v-if="isGroup">[在线]{{ userOnlineCount }}/{{ userTotalCount }}</template>
             <span v-else>[{{ i8nService.text(props.user?.status) }}]</span>
           </div>
         </div>
@@ -63,9 +58,14 @@
         @scroll="handleScroll"
       >
         <!-- 顶部状态提示：始终占位，避免出现/消失时页面抖动 -->
-        <div class="d-flex justify-center align-center" style="min-height: 36px;">
+        <div class="d-flex justify-center align-center" style="min-height: 36px">
           <span v-show="isLoadingOlder" class="loading-indicator-text">消息加载中...</span>
-          <span v-show="!hasMoreOlder && hasTriedLoadOlder && !isLoadingOlder" class="loading-indicator-text">消息已到顶部</span>
+          <span
+            v-show="!hasMoreOlder && hasTriedLoadOlder && !isLoadingOlder"
+            class="loading-indicator-text"
+          >
+            消息已到顶部
+          </span>
         </div>
         <v-list class="pa-0">
           <template v-for="item in displayItems" :key="item.key">
@@ -77,10 +77,7 @@
               <span class="date-separator-text">{{ item.time }}</span>
             </div>
             <!-- 消息项 -->
-            <v-list-item
-              v-else
-              class="pl-2 pr-2 pt-1 pb-1"
-            >
+            <v-list-item v-else class="pl-2 pr-2 pt-1 pb-1">
               <!-- 自己发送的消息（右对齐） -->
               <div
                 v-if="item.message.from.uid === loginUser?.uid"
@@ -140,7 +137,7 @@
                     class="text-h6"
                   ></v-avatar>
                   <!-- 分组后续消息：保留占位，维持对齐 -->
-                  <div v-else style="width: 33px; height: 33px;"></div>
+                  <div v-else style="width: 33px; height: 33px"></div>
                 </div>
               </div>
               <!-- 对方发送的消息（左对齐） -->
@@ -160,7 +157,7 @@
                     class="text-h6"
                   ></v-avatar>
                   <!-- 分组后续消息：保留占位，维持对齐 -->
-                  <div v-else style="width: 33px; height: 33px;"></div>
+                  <div v-else style="width: 33px; height: 33px"></div>
                 </div>
                 <div class="d-flex flex-column align-start flex-grow-1">
                   <!-- 群聊：对方名字左对齐（分组第一条消息） -->
@@ -217,11 +214,7 @@
       />
     </v-card>
   </v-container>
-  <image-lightbox
-    v-model="showLightbox"
-    :images="lightboxImages"
-    :initial-index="lightboxIndex"
-  />
+  <image-lightbox v-model="showLightbox" :images="lightboxImages" :initial-index="lightboxIndex" />
   <h-msg-dialog ref="msgDlgRef"></h-msg-dialog>
   <!-- 表情包 -->
   <emoji-picker v-model="showEmojiPicker" @select="handleEmojiSelect" />
@@ -291,10 +284,7 @@
     @close="handleCloseAnnouncementListDialog"
   />
   <!-- 新建公告弹窗 -->
-  <GroupAnnouncementCreateDialog
-    v-model="showCreateDialog"
-    @confirm="handleCreateAnnouncement"
-  />
+  <GroupAnnouncementCreateDialog v-model="showCreateDialog" @confirm="handleCreateAnnouncement" />
   <!-- 已读状态明细弹窗 -->
   <GroupAnnouncementReadStatusDialog
     v-model="showReadStatusDialog"
@@ -348,7 +338,6 @@
   const toast = useToast()
   // 文件上传（composable）
   const {
-    fileInputRef,
     pendingFiles,
     uploading,
     uploadProgress,
@@ -362,7 +351,7 @@
     removeProcessedFiles,
   } = useFileUpload(
     () => props.user,
-    () => loginUser.value,
+    () => loginUser.value
   )
   const isGroup = computed(() => props.user?.type === UserEnum.GROUP)
   // 表情选择器显示状态
@@ -442,8 +431,14 @@
   const messages = ref<Message[]>([])
 
   // 时间分割线 + 视觉分组的显示列表（增量更新）
-  const { displayItems, replaceAll, appendMessage, prependMessages, appendMessages, updateMessage } =
-    useMessageDisplay()
+  const {
+    displayItems,
+    replaceAll,
+    appendMessage,
+    prependMessages,
+    appendMessages,
+    updateMessage,
+  } = useMessageDisplay()
 
   const showLightbox = ref(false)
   const lightboxImages = ref<Message[]>([])
@@ -451,15 +446,11 @@
 
   // 打开灯箱
   const openLightbox = (message: Message) => {
-    const allImages = messages.value.filter(
-      (m) => m.messageType === MessageType.IMAGE
-    )
+    const allImages = messages.value.filter((m) => m.messageType === MessageType.IMAGE)
     // 优先按 uid 匹配（需 uid 存在，避免 undefined === undefined 误匹配到第一条）；
     // uid 不存在时兜底按 id 匹配（仅 id > 0 的已持久化消息）
     const currentIndex = allImages.findIndex(
-      (m) =>
-        (message.uid && m.uid === message.uid) ||
-        (message.id > 0 && m.id === message.id),
+      (m) => (message.uid && m.uid === message.uid) || (message.id > 0 && m.id === message.id)
     )
     lightboxImages.value = allImages
     lightboxIndex.value = currentIndex >= 0 ? currentIndex : 0
@@ -475,7 +466,12 @@
     const targetType = isGroup.value ? 'group' : 'user'
     if (readReceiptTimer) clearTimeout(readReceiptTimer)
     readReceiptTimer = setTimeout(() => {
-      websocketStore.sendReadReceipt(props.user!.uid, loginUser.value!.uid, targetType, lastReadMessageId)
+      websocketStore.sendReadReceipt(
+        props.user!.uid,
+        loginUser.value!.uid,
+        targetType,
+        lastReadMessageId
+      )
       readReceiptTimer = null
     }, 300)
   }
@@ -500,7 +496,7 @@
   // 获取当前联系人的输入框内容
   const messageInput = computed({
     get: () => {
-      return props.user?.uid ? (messageInputs.value[props.user?.uid] || '') : ''
+      return props.user?.uid ? messageInputs.value[props.user?.uid] || '' : ''
     },
     set: (value: string) => {
       if (props.user?.uid) {
@@ -536,10 +532,7 @@
 
   /** 转发时统一取出文件 uid，避免历史消息 content 已是 JSON 再次包装 */
   const resolveForwardContent = (original: Message): string => {
-    if (
-      original.messageType === MessageType.IMAGE ||
-      original.messageType === MessageType.FILE
-    ) {
+    if (original.messageType === MessageType.IMAGE || original.messageType === MessageType.FILE) {
       if (original.file?.fileUid) {
         return original.file.fileUid
       }

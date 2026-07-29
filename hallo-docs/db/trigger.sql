@@ -1,0 +1,63 @@
+
+-- ============================================================
+-- 触发器：所有表的自动更新 c_updated_time
+-- ============================================================
+-- t_user
+CREATE TRIGGER trg_t_user_set_updated_time
+BEFORE UPDATE ON t_user
+FOR EACH ROW
+EXECUTE FUNCTION set_updated_time();
+
+-- t_user_friend
+CREATE TRIGGER trg_t_user_friend_set_updated_time
+BEFORE UPDATE ON t_user_friend
+FOR EACH ROW
+EXECUTE FUNCTION set_updated_time();
+
+-- t_group
+CREATE TRIGGER trg_t_group_set_updated_time
+BEFORE UPDATE ON t_group
+FOR EACH ROW
+EXECUTE FUNCTION set_updated_time();
+
+-- t_user_group
+CREATE TRIGGER trg_t_user_group_set_updated_time
+BEFORE UPDATE ON t_user_group
+FOR EACH ROW
+EXECUTE FUNCTION set_updated_time();
+
+-- t_user_message
+CREATE TRIGGER trg_t_user_message_set_updated_time
+BEFORE UPDATE ON t_user_message
+FOR EACH ROW
+EXECUTE FUNCTION set_updated_time();
+
+-- t_group_message
+CREATE TRIGGER trg_t_group_message_set_updated_time
+BEFORE UPDATE ON t_group_message
+FOR EACH ROW
+EXECUTE FUNCTION set_updated_time();
+
+-- t_group_announcement
+CREATE TRIGGER trg_t_group_announcement_set_updated_time
+BEFORE UPDATE ON t_group_announcement
+FOR EACH ROW
+EXECUTE FUNCTION set_updated_time();
+
+-- t_group_announcement_read
+CREATE TRIGGER trg_t_group_announcement_read_set_updated_time
+BEFORE UPDATE ON t_group_announcement_read
+FOR EACH ROW
+EXECUTE FUNCTION set_updated_time();
+
+-- t_file
+CREATE TRIGGER trg_t_file_set_updated_time
+BEFORE UPDATE ON t_file
+FOR EACH ROW
+EXECUTE FUNCTION set_updated_time();
+
+-- t_group_message_read
+CREATE TRIGGER trg_t_group_message_read_set_updated_time
+BEFORE UPDATE ON t_group_message_read
+FOR EACH ROW
+EXECUTE FUNCTION set_updated_time();
