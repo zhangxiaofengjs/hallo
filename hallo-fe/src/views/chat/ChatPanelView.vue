@@ -485,8 +485,6 @@
     }
     return undefined
   }
-  // 上一次浏览的聊天UID（用于通知服务端离开/进入）
-  let previousUserUid: string | null = null
   // 是否正在加载消息
   const isLoadingMessage = ref<boolean>(false)
   // 分页相关状态
@@ -691,11 +689,6 @@
   watch(
     () => [props.user],
     async () => {
-      // 离开上一个聊天界面
-      if (previousUserUid && previousUserUid !== props.user?.uid) {
-        websocketStore.sendViewNotification(previousUserUid, 'leave')
-      }
-
       if (props.user?.uid) {
         isLoadingMessage.value = true
         // 重置分页状态
@@ -730,18 +723,10 @@
           if (loginUser.value) {
             sendReadReceiptDebounced(getLastPersistedMessageId())
           }
-
-          // 通知服务端进入新聊天界面
-          if (previousUserUid !== props.user.uid) {
-            websocketStore.sendViewNotification(props.user.uid, 'enter')
-            previousUserUid = props.user.uid
-          }
         } catch (error: any) {
           msgDlgRef.value?.showError(error)
           isLoadingMessage.value = false
         }
-      } else {
-        previousUserUid = null
       }
     },
     {
@@ -805,11 +790,6 @@
     })
   })
   onUnmounted(() => {
-    // 通知服务端离开当前聊天界面
-    if (previousUserUid) {
-      websocketStore.sendViewNotification(previousUserUid, 'leave')
-      previousUserUid = null
-    }
     // 组件卸载时取消订阅
     if (unsubscribeMessage) {
       unsubscribeMessage()
