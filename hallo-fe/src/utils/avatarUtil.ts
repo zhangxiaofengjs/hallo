@@ -10,7 +10,7 @@ const avatarModules: Record<string, string> = import.meta.glob('@/assets/avatars
  * 默认头像文件名列表（如 ["01.png", "02.png", ...]）
  */
 export const defaultAvatarFiles: string[] = Object.keys(avatarModules)
-  .map((key) => key.replace('/src/assets/avatars/', ''))
+  .map((key) => key.substring(key.lastIndexOf('/') + 1))
   .sort()
 
 /**
@@ -30,7 +30,7 @@ export function resolveAvatarUrl(avatar?: string): string | undefined {
     return avatar
   }
 
-  // 默认头像文件名 → 本地资源
-  const key = `/src/assets/avatars/${avatar}`
-  return avatarModules[key]
+  // 默认头像文件名 → 本地资源（根据文件名匹配，而非硬编码路径）
+  const key = Object.keys(avatarModules).find((k) => k.endsWith(`/${avatar}`))
+  return key ? avatarModules[key] : undefined
 }
