@@ -168,7 +168,7 @@ public class SystemUserService {
     //更新用户状态
     userRepository.updateStatusById(targetUserId, UserStatus.CANCELED);
     //注销用户自动解绑群组
-    userGroupRepository.removeUserFromAllGroups(targetUserId);
+    userGroupRepository.delete(null, targetUserId);
   }
 
     

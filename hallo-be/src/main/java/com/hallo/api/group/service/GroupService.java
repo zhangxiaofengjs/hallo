@@ -78,7 +78,7 @@ public class GroupService {
         userGroup.setGroupId(group.getId());
         userGroup.setCreatedUserId(SecurityContext.getLoginUserId());
         userGroup.setUpdatedUserId(SecurityContext.getLoginUserId());
-        userGroupRepository.addUserToGroup(userGroup);
+        userGroupRepository.add(userGroup);
     }
 
     /**
@@ -109,7 +109,7 @@ public class GroupService {
             userGroup.setGroupId(group.getId());
             userGroup.setCreatedUserId(SecurityContext.getLoginUserId());
             userGroup.setUpdatedUserId(SecurityContext.getLoginUserId());
-            userGroupRepository.addUserToGroup(userGroup);
+            userGroupRepository.add(userGroup);
 
             // 将自己创建的公告自动标记已读
             announcementMapper.addReadBatchForOwnAnnouncements(group.getId(), user.getId());
@@ -151,7 +151,7 @@ public class GroupService {
         announcementMapper.deleteReadByUserInGroup(group.getId(), user.getId());
 
         // 从群组移除成员
-        userGroupRepository.removeUserFromGroup(group.getId(), user.getId());
+        userGroupRepository.delete(group.getId(), user.getId());
 
         // 无成员时删除群组
         List<UserRepositoryModel> users = groupUserMapper.getUsersByGroupId(group.getId());

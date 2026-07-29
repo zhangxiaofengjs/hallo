@@ -15,13 +15,13 @@ public class UserGroupRepository {
     private final UserGroupRepositoryMapper userGroupRepositoryMapper;
 
     /**
-     * 根据群组ID获取群成员关系列表
+     * 获取群成员关系列表
      *
      * @param groupId
      * @return
      */
-    public List<UserGroupRepositoryModel> getByGroupId(Integer groupId) {
-        return userGroupRepositoryMapper.getByGroupId(groupId);
+    public List<UserGroupRepositoryModel> getUserGroupList(Integer groupId) {
+        return userGroupRepositoryMapper.getUserGroupList(groupId);
     }
 
     /**
@@ -30,27 +30,18 @@ public class UserGroupRepository {
      * @param userGroup
      * @return
      */
-    public void addUserToGroup(UserGroupRepositoryModel userGroup) {
-        userGroupRepositoryMapper.addUserToGroup(userGroup);
+    public void add(UserGroupRepositoryModel userGroup) {
+        userGroupRepositoryMapper.add(userGroup);
     }
 
     /**
-     * 从群组中移除用户
+     * 删除用户群组关系
+     *
      * @param groupId
      * @param userId
      */
-    public void removeUserFromGroup(Integer groupId, Integer userId) {
-        userGroupRepositoryMapper.removeUserFromGroup(groupId, userId);
-    }
-
-    /**
-     * 根据用户ID解绑群组
-     *
-     * @param uid
-     * @return
-     */
-    public void removeUserFromAllGroups(Integer userId) {
-        userGroupRepositoryMapper.removeUserFromAllGroups(userId);
+    public void delete(Integer groupId, Integer userId) {
+        userGroupRepositoryMapper.delete(groupId, userId);
     }
 
 }
