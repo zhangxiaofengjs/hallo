@@ -38,7 +38,7 @@
                   <v-avatar
                     :color="toolService.getAvatarColor(user.uid)"
                     :text="user.nickname?.substring(0, 1) || ''"
-                    :image="user.avatar"
+                    :image="resolveAvatarUrl(user.avatar)"
                     class="mr-2 text-h6"
                   />
                 </v-badge>
@@ -71,6 +71,7 @@
 import { ref, computed, watch } from 'vue'
 import type { User } from '@/types/user'
 import toolService from '@/utils/toolUtil'
+import { resolveAvatarUrl } from '@/utils/avatarUtil'
 
 const props = defineProps<{
   modelValue: boolean

@@ -51,7 +51,7 @@ public class FileCleanupTask {
                     fileStorageService.delete(prefix + fileModel.getRelativePath());
 
                     // 删除数据库记录
-                    fileRepository.deleteById(fileModel.getId());
+                    fileRepository.delete(fileModel.getId());
                     FWLogUtil.info(String.format("清理文件: id=%d, path=%s", fileModel.getId(), fileModel.getRelativePath()));
                     deleted++;
                 } catch (Exception e) {

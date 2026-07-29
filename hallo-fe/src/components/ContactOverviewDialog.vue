@@ -83,7 +83,7 @@
                       <v-avatar
                         :color="toolService.getAvatarColor(user.uid)"
                         :text="(user.nickname || '?').substring(0, 1)"
-                        :image="user.avatar"
+                        :image="resolveAvatarUrl(user.avatar)"
                         size="32"
                         class="text-h6"
                       ></v-avatar>
@@ -179,6 +179,7 @@ import type { User } from '@/types/user'
 import { UserStatusEnum, UserGroupEnum } from '@/enums/userEnum'
 import userService from '@/services/userService'
 import toolService from '@/utils/toolUtil'
+import { resolveAvatarUrl } from '@/utils/avatarUtil'
 import i8nService from '@/utils/i8nUtil'
 
 

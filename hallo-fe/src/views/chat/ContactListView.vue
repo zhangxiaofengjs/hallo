@@ -76,7 +76,7 @@
                   size="32"
                   :color="colorService.getAvatarColor(user.uid)"
                   :text="user.nickname?.substring(0, 1)"
-                  :image="user.avatar"
+                  :image="resolveAvatarUrl(user.avatar)"
                   class="mr-2"
                 ></v-avatar>
               </v-badge>
@@ -191,6 +191,7 @@
   import type { User, UserGroup } from '@/types/user'
 
   import colorService from '@/utils/toolUtil'
+  import { resolveAvatarUrl } from '@/utils/avatarUtil'
   import i8nService from '@/utils/i8nUtil'
   import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
   import { useRouter, useRoute } from 'vue-router'

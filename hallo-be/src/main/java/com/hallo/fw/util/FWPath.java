@@ -45,22 +45,6 @@ public class FWPath {
     // ==================== URL/资源映射 ====================
 
     /**
-     * 将 URL 前缀转换为 Spring 资源映射模式
-     * <p>
-     * "/file/"  → "/file/**"
-     * "/file"   → "/file/**"
-     */
-    public static String toResourcePattern(String urlPrefix) {
-        if (FWString.isNullOrEmpty(urlPrefix)) {
-            return "/**";
-        }
-        String trimmed = urlPrefix.endsWith("/")
-            ? urlPrefix.substring(0, urlPrefix.length() - 1)
-            : urlPrefix;
-        return trimmed + "/**";
-    }
-
-    /**
      * 将文件系统路径转换为 Spring 资源定位 URI（末尾保证带 "/"）
      * <p>
      * "c:/hallo/files" → "file:///c:/hallo/files/"

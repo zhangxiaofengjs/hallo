@@ -10,7 +10,7 @@
 
       <v-list class="py-2">
         <v-list-item
-          :prepend-avatar="user?.avatar"
+          :prepend-avatar="resolveAvatarUrl(user?.avatar)"
           :title="user?.nickname"
           :subtitle="user?.mail"
         />
@@ -41,6 +41,7 @@
   import { ref } from 'vue'
   import UserManagePanel from '@/views/system/user/UserManagePanel.vue'
   import { useLoginUserStore } from '@/stores/loginUserStore'
+  import { resolveAvatarUrl } from '@/utils/avatarUtil'
   // 用户
   const { user } = useLoginUserStore()
 

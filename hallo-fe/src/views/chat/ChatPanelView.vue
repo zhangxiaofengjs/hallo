@@ -135,7 +135,7 @@
                     v-if="!item.grouped"
                     :color="toolService.getAvatarColor(item.message.from.uid)"
                     :text="item.message.from.nickname?.substring(0, 1) || ''"
-                    :image="loginUser?.avatar"
+                    :image="resolveAvatarUrl(loginUser?.avatar)"
                     size="33"
                     class="text-h6"
                   ></v-avatar>
@@ -155,7 +155,7 @@
                     v-if="!item.grouped"
                     :color="toolService.getAvatarColor(item.message.from.uid)"
                     :text="item.message.from.nickname?.substring(0, 1) || ''"
-                    :image="item.message.from.avatar"
+                    :image="resolveAvatarUrl(item.message.from.avatar)"
                     size="33"
                     class="text-h6"
                   ></v-avatar>
@@ -315,6 +315,7 @@
   import { type Message } from '@/types/message'
   import { MessageType, SendStatus } from '@/enums/messageEnum'
   import toolService from '@/utils/toolUtil'
+  import { resolveAvatarUrl } from '@/utils/avatarUtil'
   import { storeToRefs } from 'pinia'
   import { useLoginUserStore } from '@/stores/loginUserStore'
   import { useWebSocketStore } from '@/stores/websocketStore'
