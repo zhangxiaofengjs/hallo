@@ -26,9 +26,3 @@ logging:
     # 应用日志级别
     "[com.hallo]": DEBUG
 
-# 文件配置
-hallo:
-  avatar:
-    default-dir: avatars/
-    upload-dir: c:/hallo/avatars
-    upload-Prefix: /hallo/user-avatars/
