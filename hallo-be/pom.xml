@@ -10,10 +10,10 @@
     <relativePath /> <!-- lookup parent from repository -->
   </parent>
   <groupId>com.hallo</groupId>
-  <artifactId>app</artifactId>
-  <version>0.0.1-SNAPSHOT</version>
+  <artifactId>hallo</artifactId>
+  <version>1.0</version>
   <name>hallo-app</name>
-  <description>Hallo Application Backend</description>
+  <description>Hallo Application</description>
 
   <properties>
     <java.version>17</java.version>

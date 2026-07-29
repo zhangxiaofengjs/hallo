@@ -4,8 +4,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-import org.apache.poi.ss.formula.functions.T;
-
 /**
  * @author zhangxiaofeng@hyron.com
  * @date 2023/07/06
@@ -69,7 +67,7 @@ public class FWList {
 		return list;
 	}
 
-	public static List<T> subList(List<T> list, int from, int length) {
+	public static <T> List<T> subList(List<T> list, int from, int length) {
 		if (from < 0 || FWList.isEmpty(list))
 			return FWList.create();
 
