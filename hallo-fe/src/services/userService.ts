@@ -90,17 +90,6 @@ class UserService {
   }
 
   /**
-   * 获取系统默认头像列表
-   */
-  getDefaultAvatars = async (): Promise<string[]> => {
-    const response = await httpService.get<HttpResponse<string[]>>(`/user/default-avatars`)
-    if (!response.success) {
-      return BizError.error(response.message)
-    }
-    return response.data
-  }
-
-  /**
    * 选择系统默认头像
    */
   updateAvatar = async (avatar: string): Promise<User> => {
@@ -114,14 +103,17 @@ class UserService {
   /**
    * 上传自定义头像
    */
-  uploadAvatar = async (file: File): Promise<User> => {
+  uploadAvatar = async (file: File, oldAvatarUrl?: string): Promise<User> => {
     const formData = new FormData()
     formData.append('file', file)
-    const response = await httpService.post<UserResponse>(`/user/avatar/upload`, formData)
-    if (!response.success) {
-      return BizError.error(response.message)
+    if (oldAvatarUrl) {
+      formData.append('oldAvatarUrl', oldAvatarUrl)
     }
-    return response.data
+    const uploadResponse = await httpService.post<{ url: string }>(`/file/upload-avatar`, formData)
+    if (!uploadResponse.success || !uploadResponse.data) {
+      return BizError.error(uploadResponse.message)
+    }
+    return this.updateAvatar(uploadResponse.data.url)
   }
 
   /**

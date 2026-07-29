@@ -1,23 +1,17 @@
 package com.hallo.api.user.service;
 
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 import java.util.stream.Collectors;
 import java.time.ZoneId;
 
 import org.springframework.beans.BeanUtils;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
-import org.springframework.web.multipart.MultipartFile;
+
 import com.hallo.api.common.enums.UserStatus;
 import com.hallo.api.common.enums.UserType;
 import com.hallo.api.common.enums.EventType;
@@ -42,7 +36,6 @@ import com.hallo.api.user.mapper.parameter.UserFriendParameter;
 import com.hallo.api.user.mapper.parameter.UserGroupParameter;
 import com.hallo.api.user.mapper.parameter.UserParameter;
 import com.hallo.api.user.models.UserGroup;
-import com.hallo.fw.config.HalloConfig;
 import com.hallo.fw.context.LoginUserContext;
 import com.hallo.fw.context.SecurityContext;
 import com.hallo.fw.exception.BizException;
@@ -67,11 +60,7 @@ public class UserService {
 
   private final UserMessageInfoMapper userMessageInfoMapper;
   private final GroupMessageInfoMapper groupMessageInfoMapper;
-  private final HalloConfig halloConfig;
   private final SimpMessagingTemplate messagingTemplate;
-
-  private static final Set<String> ALLOWED_EXTENSIONS = Set.of(".jpg", ".jpeg", ".png", ".gif", ".webp");
-
 
   /**
    * 取得当前用户的群组和联系人
@@ -288,62 +277,16 @@ public class UserService {
   }
 
   /**
-   * 获取系统默认头像列表
-   */
-  public List<String> getDefaultAvatars() {
-    return halloConfig.getDefaultAvatars();
-  }
-
-  /**
-   * 更新当前用户头像（选择系统默认头像）
+   * 更新当前用户头像（选择系统默认头像或自定义头像 URL）
    */
   public User updateAvatar(String avatar) {
     if (avatar == null || avatar.trim().isEmpty()) {
       BizException.throwException("头像地址不能为空");
     }
-    if (!getDefaultAvatars().contains(avatar)) {
-      BizException.throwException("不支持的头像地址");
-    }
 
     Integer userId = SecurityContext.getLoginUserId();
     String uid = SecurityContext.getLoginUserUid();
     userRepository.updateAvatarById(userId, avatar);
-    loginUserContext.clearUserCache(uid);
-    return getLoginUser();
-  }
-
-  /**
-   * 上传并更新当前用户头像
-   */
-  public User uploadAvatar(MultipartFile file) {
-    if (file == null || file.isEmpty()) {
-      BizException.throwException("请选择要上传的头像文件");
-    }
-    if (file.getSize() > halloConfig.getMaxSize()) {
-      BizException.throwException("头像文件大小不能超过2MB");
-    }
-
-    String extension = getAllowedExtension(file.getOriginalFilename());
-    if (extension == null) {
-      BizException.throwException("仅支持 jpg、jpeg、png、gif、webp 格式的图片");
-    }
-
-    Integer userId = SecurityContext.getLoginUserId();
-    String uid = SecurityContext.getLoginUserUid();
-    String filename = uid + extension;
-    String avatarUploadDir = halloConfig.getUploadAvatarsDir();
-    Path uploadDir = Paths.get(avatarUploadDir);
-
-    try {
-      Files.createDirectories(uploadDir);
-      Path target = uploadDir.resolve(filename);
-      file.transferTo(target.toFile());
-    } catch (IOException e) {
-      return BizException.throwException("头像上传失败");
-    }
-
-    String avatarUrl = halloConfig.getUploadAvatarsUrlPrefix() + filename;
-    userRepository.updateAvatarById(userId, avatarUrl);
     loginUserContext.clearUserCache(uid);
     return getLoginUser();
   }
@@ -363,19 +306,6 @@ public class UserService {
     userRepository.update(user);
     loginUserContext.clearUserCache(uid);
     return getLoginUser();
-  }
-
-  private String getAllowedExtension(String filename) {
-    if (filename == null || filename.trim().isEmpty()) {
-      return null;
-    }
-    String lowerName = filename.toLowerCase(Locale.ROOT);
-    for (String extension : ALLOWED_EXTENSIONS) {
-      if (lowerName.endsWith(extension)) {
-        return extension;
-      }
-    }
-    return null;
   }
 
 }

@@ -6,6 +6,7 @@ import com.hallo.api.file.dto.FileInfo;
 
 public interface FileStorageService {
     FileInfo store(MultipartFile file, String userUid);
+    FileInfo storeAvatar(MultipartFile file, String userUid);
     void delete(String fileUrl);
     InputStream read(String fileUrl);
 }

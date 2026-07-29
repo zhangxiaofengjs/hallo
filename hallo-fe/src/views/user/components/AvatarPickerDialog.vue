@@ -1,17 +1,19 @@
 <template>
   <v-dialog v-model="visible" max-width="420" persistent>
     <v-card>
-      <v-card-title class="text-subtitle-1">更换头像</v-card-title>
+      <v-card-title class="text-subtitle-1 font-weight-bold d-flex align-center justify-space-between">
+        选择头像
+        <v-btn icon="mdi-close" variant="text" size="small" @click="visible = false" />
+      </v-card-title>
       <v-divider />
 
       <v-card-text>
-        <div class="text-body-2 text-medium-emphasis mb-2">系统默认头像</div>
-        <div class="d-flex flex-wrap ga-3 mb-4">
+        <div class="d-flex flex-wrap ga-3">
           <v-avatar
             v-for="avatar in defaultAvatars"
             :key="avatar"
             size="56"
-            :image="avatar"
+            :image="resolveAvatarUrl(avatar)"
             :class="[
               'avatar-option',
               'avatar-clickable',
@@ -19,44 +21,30 @@
             ]"
             @click="handleSelectDefault(avatar)"
           />
-        </div>
 
-        <div class="text-body-2 text-medium-emphasis mb-2">自定义上传</div>
-        <div class="d-flex align-center">
-          <v-btn
-            icon="mdi-camera"
-            variant="flat"
-            color="primary"
-            size="small"
-            class="avatar-clickable"
-            @click="triggerFileInput"
-          />
-          <input
-            ref="fileInputRef"
-            type="file"
-            accept="image/jpeg,image/png,image/gif,image/webp"
-            hidden
-            @change="onFileChange"
-          />
-
+          <!-- 自定义上传：方形 + 按钮，放在默认头像末尾 -->
           <div
-            v-if="previewUrl"
-            class="preview-avatar-container ml-3"
-            @mouseenter="previewHovered = true"
-            @mouseleave="previewHovered = false"
+            class="upload-tile"
+            :class="{ 'upload-tile--has-file': !!previewUrl && !selectedAvatar }"
+            @click="handleUploadTileClick()"
           >
-            <v-avatar size="56" :image="previewUrl" class="avatar-preview" />
-            <v-btn
-              v-show="previewHovered"
-              icon="mdi-close-circle"
-              size="x-small"
-              density="compact"
-              variant="flat"
-              class="preview-delete-btn"
-              @click="clearUpload"
-            />
+            <v-icon v-if="!previewUrl" icon="mdi-plus" size="24" color="grey" />
+            <template v-else>
+              <v-avatar size="50" :image="previewUrl" class="upload-preview" />
+              <div class="upload-overlay">
+                <v-icon icon="mdi-pencil" size="20" color="white" />
+              </div>
+            </template>
           </div>
         </div>
+
+        <input
+          ref="fileInputRef"
+          type="file"
+          accept="image/jpeg,image/png,image/gif,image/webp"
+          hidden
+          @change="onFileChange"
+        />
       </v-card-text>
 
       <v-card-actions>
@@ -91,6 +79,7 @@
   import { useToast } from '@/composables/useToast'
   import type BizError from '@/types/error'
   import type { User } from '@/types/user'
+  import { resolveAvatarUrl, defaultAvatarFiles } from '@/utils/avatarUtil'
 
   interface Props {
     modelValue: boolean
@@ -105,63 +94,72 @@
 
   const toast = useToast()
   const submitting = ref(false)
-  const defaultAvatars = ref<string[]>([])
+  const defaultAvatars = defaultAvatarFiles
   const selectedAvatar = ref<string>()
   const previewUrl = ref<string>()
   const uploadFile = ref<File>()
   const fileInputRef = ref<HTMLInputElement>()
-  const previewHovered = ref(false)
 
   const visible = computed({
     get: () => props.modelValue,
     set: (val: boolean) => emit('update:modelValue', val),
   })
 
-  const canSubmit = computed(() => !!selectedAvatar.value || !!uploadFile.value)
+  const canSubmit = computed(() => !!selectedAvatar.value || !!uploadFile.value || !!previewUrl.value)
 
   const resetState = () => {
+    if (previewUrl.value) {
+      URL.revokeObjectURL(previewUrl.value)
+    }
     selectedAvatar.value = undefined
     uploadFile.value = undefined
     previewUrl.value = undefined
-    previewHovered.value = false
     if (fileInputRef.value) {
       fileInputRef.value.value = ''
     }
   }
 
-  const loadDefaultAvatars = async () => {
-    defaultAvatars.value = await userService.getDefaultAvatars()
-    const matchedDefault = defaultAvatars.value.find((avatar) => avatar === props.currentAvatar)
-    if (matchedDefault) {
-      selectedAvatar.value = matchedDefault
-      return
+  const loadDefaultAvatars = () => {
+    // 当前头像如果是纯文件名（如 avatar02.png），匹配默认头像
+    if (props.currentAvatar && !props.currentAvatar.includes('/')) {
+      const matchedDefault = defaultAvatars.find((f) => f === props.currentAvatar)
+      if (matchedDefault) {
+        selectedAvatar.value = matchedDefault
+        return
+      }
     }
 
     if (props.currentAvatar) {
+      // 自定义上传的头像（URL），显示预览
       previewUrl.value = props.currentAvatar
       return
     }
 
-    if (defaultAvatars.value.length > 0) {
-      selectedAvatar.value = defaultAvatars.value[0]
+    if (defaultAvatars.length > 0) {
+      selectedAvatar.value = defaultAvatars[0]
     }
   }
 
-  watch(visible, async (currentVisible) => {
+  watch(visible, (currentVisible) => {
     if (currentVisible) {
       resetState()
-      await loadDefaultAvatars()
+      loadDefaultAvatars()
     }
   })
 
   const handleSelectDefault = (avatar: string) => {
+    // 切换默认头像时，保留上传方块中的预览图不变
     selectedAvatar.value = avatar
     uploadFile.value = undefined
-    previewUrl.value = undefined
-    previewHovered.value = false
     if (fileInputRef.value) {
       fileInputRef.value.value = ''
     }
+  }
+
+  const handleUploadTileClick = () => {
+    // 点击上传方块：取消默认头像选择，打开文件选择器
+    selectedAvatar.value = undefined
+    triggerFileInput()
   }
 
   const triggerFileInput = () => {
@@ -175,21 +173,12 @@
       return
     }
 
-    selectedAvatar.value = undefined
-    uploadFile.value = file
-    previewUrl.value = URL.createObjectURL(file)
-  }
-
-  const clearUpload = () => {
     if (previewUrl.value) {
       URL.revokeObjectURL(previewUrl.value)
     }
-    uploadFile.value = undefined
-    previewUrl.value = undefined
-    previewHovered.value = false
-    if (fileInputRef.value) {
-      fileInputRef.value.value = ''
-    }
+    selectedAvatar.value = undefined
+    uploadFile.value = file
+    previewUrl.value = URL.createObjectURL(file)
   }
 
   const handleSubmit = async () => {
@@ -197,10 +186,12 @@
     try {
       let user: User
       if (uploadFile.value) {
-        user = await userService.uploadAvatar(uploadFile.value)
+        user = await userService.uploadAvatar(uploadFile.value, props.currentAvatar)
       } else if (selectedAvatar.value) {
         user = await userService.updateAvatar(selectedAvatar.value)
       } else {
+        // 当前是已有自定义头像，未做变更，直接关闭
+        visible.value = false
         return
       }
 
@@ -228,18 +219,45 @@
     border-color: rgb(var(--v-theme-primary));
   }
 
-  .avatar-preview {
-    border: 2px solid #e0e0e0;
-  }
-
-  .preview-avatar-container {
+  .upload-tile {
     position: relative;
-    display: inline-block;
+    width: 56px;
+    height: 56px;
+    border: 2px dashed #ccc;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: border-color 0.2s ease;
+
+    &:hover {
+      border-color: rgb(var(--v-theme-primary));
+    }
+
+    &--has-file {
+      border-style: solid;
+      border-color: rgb(var(--v-theme-primary));
+    }
   }
 
-  .preview-delete-btn {
+  .upload-preview {
+    border-radius: 4px;
+  }
+
+  .upload-overlay {
     position: absolute;
-    top: -8px;
-    right: -8px;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.45);
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    transition: opacity 0.2s ease;
+  }
+
+  .upload-tile:hover .upload-overlay {
+    opacity: 1;
   }
 </style>

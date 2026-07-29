@@ -51,6 +51,15 @@ public class FileRepository {
         return fileRepositoryMapper.list(param);
     }
 
+    /** 按用户 ID + 相对路径查询（用于头像删除等场景） */
+    public FileRepositoryModel getByUserIdAndRelativePath(Integer userId, String relativePath) {
+        FileRepositoryParam param = new FileRepositoryParam();
+        param.setUserId(userId);
+        param.setRelativePath(relativePath);
+        List<FileRepositoryModel> list = fileRepositoryMapper.list(param);
+        return list.isEmpty() ? null : list.get(0);
+    }
+
     /** 查询指定日期前创建的文件（用于过期清理） */
     public List<FileRepositoryModel> findExpired(LocalDateTime createdBefore) {
         FileRepositoryParam param = new FileRepositoryParam();
@@ -62,7 +71,7 @@ public class FileRepository {
         fileRepositoryMapper.add(file);
     }
 
-    public int deleteById(Long id) {
+    public int delete(Long id) {
         return fileRepositoryMapper.deleteById(id);
     }
 }

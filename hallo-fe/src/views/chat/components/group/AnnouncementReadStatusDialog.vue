@@ -25,7 +25,7 @@
               <v-avatar
                 :color="toolService.getAvatarColor(user.uid)"
                 :text="user.nickname?.substring(0, 1) || '?'"
-                :image="user.avatar"
+                :image="resolveAvatarUrl(user.avatar)"
                 size="32"
                 class="text-caption"
               />
@@ -48,7 +48,7 @@
               <v-avatar
                 :color="toolService.getAvatarColor(user.uid)"
                 :text="user.nickname?.substring(0, 1) || '?'"
-                :image="user.avatar"
+                :image="resolveAvatarUrl(user.avatar)"
                 size="32"
                 class="text-caption"
               />
@@ -72,6 +72,7 @@
 import { ref, watch } from 'vue'
 import type { AnnouncementReadStatus } from '@/types/announcement'
 import toolService from '@/utils/toolUtil'
+import { resolveAvatarUrl } from '@/utils/avatarUtil'
 import { formatDate } from '@/utils/dateUtil'
 
 const props = defineProps<{

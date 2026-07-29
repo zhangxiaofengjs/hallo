@@ -8,9 +8,8 @@ import org.springframework.web.multipart.MultipartFile;
 
 import com.hallo.api.common.dto.response.HttpResponse;
 import com.hallo.api.file.dto.FileInfo;
-import com.hallo.api.file.storage.FileStorageService;
+import com.hallo.api.file.service.FileService;
 import com.hallo.fw.annotation.SafeResponse;
-import com.hallo.fw.context.SecurityContext;
 
 import lombok.RequiredArgsConstructor;
 
@@ -20,15 +19,18 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class FileController {
 
-    private final FileStorageService fileStorageService;
+    private final FileService fileService;
 
     @PostMapping("/upload")
     public HttpResponse upload(@RequestParam("file") MultipartFile file) {
-        if (file == null) {
-            return HttpResponse.error("请选择要上传的文件");
-        }
-        String userUid = SecurityContext.getLoginUserUid();
-        FileInfo fileInfo = fileStorageService.store(file, userUid);
+        FileInfo fileInfo = fileService.upload(file);
+        return HttpResponse.success(fileInfo);
+    }
+
+    @PostMapping("/upload-avatar")
+    public HttpResponse uploadAvatar(@RequestParam("file") MultipartFile file,
+                                     @RequestParam(value = "oldAvatarUrl", required = false) String oldAvatarUrl) {
+        FileInfo fileInfo = fileService.uploadAvatar(file, oldAvatarUrl);
         return HttpResponse.success(fileInfo);
     }
 }

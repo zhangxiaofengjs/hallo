@@ -9,7 +9,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.multipart.MultipartFile;
+
 import com.hallo.api.common.dto.User;
 import com.hallo.api.common.dto.request.UserRequest;
 import com.hallo.api.common.dto.response.HttpResponse;
@@ -101,28 +101,11 @@ public class UserController {
   }
 
   /**
-   * 获取系统默认头像列表
-   */
-  @GetMapping("/default-avatars")
-  public HttpResponse defaultAvatars() {
-    return HttpResponse.success(userService.getDefaultAvatars());
-  }
-
-  /**
    * 选择系统默认头像
    */
   @PostMapping("/avatar")
   public HttpResponse updateAvatar(@RequestBody UpdateAvatarRequest request) {
     User user = userService.updateAvatar(request.getAvatar());
-    return HttpResponse.success(user);
-  }
-
-  /**
-   * 上传自定义头像
-   */
-  @PostMapping("/avatar/upload")
-  public HttpResponse uploadAvatar(@RequestParam("file") MultipartFile file) {
-    User user = userService.uploadAvatar(file);
     return HttpResponse.success(user);
   }
 

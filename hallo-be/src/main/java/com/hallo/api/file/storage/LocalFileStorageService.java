@@ -79,6 +79,54 @@ public class LocalFileStorageService implements FileStorageService {
     }
 
     @Override
+    public FileInfo storeAvatar(MultipartFile file, String userUid) {
+        // 头像文件大小校验由 FileService 完成，这里只做兜底
+        if (file.getSize() > fileConfig.getMaxSize()) {
+            throw new BizException("文件大小超过限制: " + (fileConfig.getMaxSize() / 1024 / 1024) + "MB");
+        }
+
+        String originalName = file.getOriginalFilename();
+        String ext = "";
+        if (originalName != null && originalName.contains(".")) {
+            ext = originalName.substring(originalName.lastIndexOf("."));
+        }
+
+        // 头像统一放在 avatars/ 子目录下，和用户发送的文件区分
+        String relativePath = "avatars/" + FWFile.getTempFileName(ext);
+        String fullPath = Paths.get(fileConfig.getUploadDir(), relativePath).toString();
+
+        try {
+            FWFile.save(fullPath, file.getBytes());
+        } catch (Exception e) {
+            FWLogUtil.error(String.format("头像文件存储失败: %s", fullPath));
+            FWLogUtil.error(e);
+            throw new BizException("头像文件存储失败");
+        }
+
+        String prefix = FWPath.ensureTrailingSlash(fileConfig.getUrlPrefix());
+
+        // 写入文件表
+        String url = prefix + relativePath.replace("\\", "/");
+        FileRepositoryModel fileModel = new FileRepositoryModel()
+                .setUid(UUID.randomUUID().toString())
+                .setUserId(SecurityContext.getLoginUserId())
+                .setFileName(originalName)
+                .setRelativePath(relativePath)
+                .setFileSize(file.getSize())
+                .setMimeType(file.getContentType())
+                .setCreatedUserId(SecurityContext.getLoginUserId())
+                .setUpdatedUserId(SecurityContext.getLoginUserId());
+        fileRepository.add(fileModel);
+
+        return new FileInfo()
+                .setFileUid(fileModel.getUid())
+                .setUrl(url)
+                .setFileName(originalName)
+                .setFileSize(file.getSize())
+                .setMimeType(file.getContentType());
+    }
+
+    @Override
     public void delete(String fileUrl) {
         if (FWString.isNullOrEmpty(fileUrl)) return;
         String relativePath = FWPath.stripPrefix(fileUrl, fileConfig.getUrlPrefix());

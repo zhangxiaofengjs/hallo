@@ -6,7 +6,7 @@
         size="48"
         :color="colorService.getAvatarColor(user?.uid ?? '')"
         :text="user?.nickname?.substring(0, 1)"
-        :image="user?.avatar"
+        :image="resolveAvatarUrl(user?.avatar)"
         class="mr-3 text-h6 avatar-clickable"
         @click="avatarDialogVisible = true"
       ></v-avatar>
@@ -65,6 +65,7 @@
   import { useRouter } from 'vue-router'
 
   import colorService from '@/utils/toolUtil'
+  import { resolveAvatarUrl } from '@/utils/avatarUtil'
   import AvatarPickerDialog from '@/views/user/components/AvatarPickerDialog.vue'
   import { storeToRefs } from 'pinia'
   import SignatureDialog from '@/views/user/components/SignatureDialog.vue'

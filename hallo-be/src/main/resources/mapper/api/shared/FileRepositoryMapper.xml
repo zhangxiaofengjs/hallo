@@ -42,8 +42,14 @@
                     #{uid}
                 </foreach>
             </if>
+            <if test="userId != null">
+                AND c_user_id = #{userId}
+            </if>
+            <if test="relativePath != null and relativePath != ''">
+                AND c_relative_path = #{relativePath}
+            </if>
             <if test="createdBefore != null">
-                c_created_time <![CDATA[<]]> #{createdBefore}
+                AND c_created_time <![CDATA[<]]> #{createdBefore}
             </if>
         </where>
     </select>
