@@ -254,7 +254,7 @@ public class MessageService {
     }
 
     Integer groupId = groupList.get(0).getId();
-    List<Integer> userIds = userGroupRepository.getByGroupId(groupId).stream()
+    List<Integer> userIds = userGroupRepository.getUserGroupList(groupId).stream()
         .map(UserGroupRepositoryModel::getUserId)
         .collect(Collectors.toList());
     if (FWList.isEmpty(userIds)) {

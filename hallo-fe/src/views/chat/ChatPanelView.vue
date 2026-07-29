@@ -86,6 +86,7 @@
                 v-if="item.message.from.uid === loginUser?.uid"
                 class="d-flex align-start justify-end message-row"
                 :class="{ 'message-grouped': item.grouped }"
+                @contextmenu.prevent="openMessageContextMenu($event, item.message)"
               >
                 <div class="d-flex flex-column align-end flex-grow-1">
                   <v-card flat class="message-card message-sent">
@@ -143,7 +144,12 @@
                 </div>
               </div>
               <!-- 对方发送的消息（左对齐） -->
-              <div v-else class="d-flex align-start message-row" :class="{ 'message-grouped': item.grouped }">
+              <div
+                v-else
+                class="d-flex align-start message-row"
+                :class="{ 'message-grouped': item.grouped }"
+                @contextmenu.prevent="openMessageContextMenu($event, item.message)"
+              >
                 <div class="pr-2">
                   <v-avatar
                     v-if="!item.grouped"
@@ -233,6 +239,35 @@
     :exclude-uids="existingGroupMemberUids"
     @confirm="handleAddUsersToGroup"
   ></contact-overview-dialog>
+  <!-- 转发消息 -->
+  <contact-overview-dialog
+    v-model="showForwardDialog"
+    mode="forward"
+    :exclude-uids="loginUser?.uid ? [loginUser.uid] : []"
+    @confirm="handleForwardConfirm"
+  ></contact-overview-dialog>
+  <!-- 消息右键菜单 -->
+  <div
+    class="message-context-menu-anchor"
+    :style="{ left: `${contextMenu.x}px`, top: `${contextMenu.y}px` }"
+  >
+    <v-menu
+      v-model="contextMenu.show"
+      activator="parent"
+      location="bottom start"
+      :close-on-content-click="true"
+      min-width="120"
+    >
+      <v-list density="compact" nav class="py-1">
+        <v-list-item
+          prepend-icon="mdi-share"
+          title="转发"
+          :disabled="!canForwardMessage(contextMenu.message)"
+          @click="handleContextForward"
+        />
+      </v-list>
+    </v-menu>
+  </div>
   <!-- 单条公告查看对话框 -->
   <GroupAnnouncementDetailDialog
     v-model="showAnnouncementDetailDialog"
@@ -301,6 +336,7 @@
   import MessageImageBubble from '@/views/chat/components/file/MessageImageBubble.vue'
   import MessageFileCard from '@/views/chat/components/file/MessageFileCard.vue'
   import ChatInputArea from '@/views/chat/components/ChatInputArea.vue'
+  import { useToast } from '@/composables/useToast'
   const props = defineProps<{
     user: User | undefined
   }>()
@@ -308,7 +344,7 @@
   const { user: loginUser } = storeToRefs(loginUserStore)
   const websocketStore = useWebSocketStore()
   const msgDlgRef = ref<InstanceType<typeof HMsgDialog>>()
-  
+  const toast = useToast()
   // 文件上传（composable）
   const {
     fileInputRef,
@@ -449,8 +485,6 @@
     }
     return undefined
   }
-  // 上一次浏览的聊天UID（用于通知服务端离开/进入）
-  let previousUserUid: string | null = null
   // 是否正在加载消息
   const isLoadingMessage = ref<boolean>(false)
   // 分页相关状态
@@ -475,6 +509,116 @@
   })
   // 为每个联系人维护独立的输入框状态
   const messageInputs = ref<Record<string, string>>({})
+
+  // ========== 右键转发 ==========
+  const showForwardDialog = ref(false)
+  const forwardingMessage = ref<Message | null>(null)
+  const contextMenu = ref<{
+    show: boolean
+    x: number
+    y: number
+    message: Message | null
+  }>({
+    show: false,
+    x: 0,
+    y: 0,
+    message: null,
+  })
+
+  const canForwardMessage = (message: Message | null) => {
+    if (!message) return false
+    // 未落库或已撤回不可转发
+    if (!message.id || message.id <= 0) return false
+    if (message.status === 1) return false
+    return true
+  }
+
+  /** 转发时统一取出文件 uid，避免历史消息 content 已是 JSON 再次包装 */
+  const resolveForwardContent = (original: Message): string => {
+    if (
+      original.messageType === MessageType.IMAGE ||
+      original.messageType === MessageType.FILE
+    ) {
+      if (original.file?.fileUid) {
+        return original.file.fileUid
+      }
+      try {
+        const parsed = JSON.parse(original.content) as { fileUid?: string }
+        if (parsed?.fileUid) {
+          return parsed.fileUid
+        }
+      } catch {
+        // ignore
+      }
+    }
+    return original.content
+  }
+
+  const openMessageContextMenu = (event: MouseEvent, message: Message) => {
+    contextMenu.value = {
+      show: false,
+      x: event.clientX,
+      y: event.clientY,
+      message,
+    }
+    // 先关掉再打开，确保菜单锚点坐标更新后重新定位
+    nextTick(() => {
+      contextMenu.value.show = true
+    })
+  }
+
+  const handleContextForward = () => {
+    const message = contextMenu.value.message
+    contextMenu.value.show = false
+    if (!canForwardMessage(message)) {
+      toast.info('该消息暂不可转发')
+      return
+    }
+    forwardingMessage.value = message
+    showForwardDialog.value = true
+  }
+
+  const handleForwardConfirm = async (targets: User[]) => {
+    const original = forwardingMessage.value
+    forwardingMessage.value = null
+    if (!original || !loginUser.value || targets.length === 0) {
+      return
+    }
+
+    let successCount = 0
+    for (const target of targets) {
+      try {
+        const forwarded: Message = {
+          id: 0,
+          uid: toolService.getUuid(),
+          from: loginUser.value,
+          to: target,
+          messageType: original.messageType,
+          content: resolveForwardContent(original),
+          file: original.file,
+          timestamp: Date.now(),
+          sendStatus: SendStatus.SENDING,
+        }
+        await websocketStore.sendMessage(forwarded)
+        // 转发给当前会话时，本地立即展示
+        if (target.uid === props.user?.uid) {
+          messages.value.push(forwarded)
+          appendMessage(forwarded)
+          scrollToBottom()
+        }
+        successCount++
+      } catch (error) {
+        errorService.error(error)
+      }
+    }
+
+    if (successCount > 0) {
+      toast.success(`已转发给 ${successCount} 个会话`)
+    } else {
+      toast.error('转发失败，请重试')
+    }
+  }
+
   // 发送消息
   const sendMessage = async () => {
     const content = messageInput.value.trim()
@@ -545,11 +689,6 @@
   watch(
     () => [props.user],
     async () => {
-      // 离开上一个聊天界面
-      if (previousUserUid && previousUserUid !== props.user?.uid) {
-        websocketStore.sendViewNotification(previousUserUid, 'leave')
-      }
-
       if (props.user?.uid) {
         isLoadingMessage.value = true
         // 重置分页状态
@@ -584,18 +723,10 @@
           if (loginUser.value) {
             sendReadReceiptDebounced(getLastPersistedMessageId())
           }
-
-          // 通知服务端进入新聊天界面
-          if (previousUserUid !== props.user.uid) {
-            websocketStore.sendViewNotification(props.user.uid, 'enter')
-            previousUserUid = props.user.uid
-          }
         } catch (error: any) {
           msgDlgRef.value?.showError(error)
           isLoadingMessage.value = false
         }
-      } else {
-        previousUserUid = null
       }
     },
     {
@@ -659,11 +790,6 @@
     })
   })
   onUnmounted(() => {
-    // 通知服务端离开当前聊天界面
-    if (previousUserUid) {
-      websocketStore.sendViewNotification(previousUserUid, 'leave')
-      previousUserUid = null
-    }
     // 组件卸载时取消订阅
     if (unsubscribeMessage) {
       unsubscribeMessage()
@@ -799,6 +925,16 @@
   }
 </script>
 <style scoped>
+  .message-context-menu-anchor {
+    position: fixed;
+    width: 0;
+    height: 0;
+    z-index: 3000;
+    pointer-events: none;
+  }
+  .message-context-menu-anchor :deep(.v-overlay__content) {
+    pointer-events: auto;
+  }
   .message-hover-actions {
     opacity: 0;
     transition: opacity 0.2s ease;

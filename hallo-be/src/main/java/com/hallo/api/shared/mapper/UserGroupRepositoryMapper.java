@@ -9,11 +9,9 @@ import com.hallo.api.shared.mapper.model.UserGroupRepositoryModel;
 
 @Mapper
 public interface UserGroupRepositoryMapper {
-    List<UserGroupRepositoryModel> getByGroupId(@Param("groupId") Integer groupId);
+    List<UserGroupRepositoryModel> getUserGroupList(@Param("groupId") Integer groupId);
 
-    int addUserToGroup(UserGroupRepositoryModel userGroup);
+    int add(UserGroupRepositoryModel userGroup);
 
-    int removeUserFromGroup(@Param("groupId") Integer groupId, @Param("userId") Integer userId);
-
-    int removeUserFromAllGroups(Integer userId);
+    int delete(@Param("groupId") Integer groupId, @Param("userId") Integer userId);
 }

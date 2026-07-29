@@ -1,16 +1,11 @@
 package com.hallo.api.chat.controller;
 
 import java.util.List;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
-import org.springframework.context.event.EventListener;
 import org.springframework.messaging.handler.annotation.MessageMapping;
 import org.springframework.messaging.handler.annotation.Payload;
-import org.springframework.messaging.simp.SimpMessageHeaderAccessor;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Controller;
-import org.springframework.web.socket.messaging.SessionDisconnectEvent;
 
 import com.hallo.api.chat.dto.request.ChatMessage;
 import com.hallo.api.common.dto.Message;
@@ -32,10 +27,6 @@ public class ChatController {
   private final SimpMessagingTemplate messagingTemplate;
   private final MessageService messageService;
 
-  // sessionId -> chatUid（正在浏览的聊天界面）
-  private final Map<String, String> sessionViewMap = new ConcurrentHashMap<>();
-  // sessionId -> userUid
-  private final Map<String, String> sessionUserMap = new ConcurrentHashMap<>();
 
   // 处理发送消息
   @MessageMapping("/send-message")
@@ -67,13 +58,6 @@ public class ChatController {
           messagingTemplate.convertAndSend(
               "/user/" + userUid + "/message",
               message);
-          // 只有正在浏览该群聊的成员才立刻已读
-          boolean isViewing = sessionUserMap.entrySet().stream()
-              .filter(e -> e.getValue().equals(userUid))
-              .anyMatch(e -> groupUid.equals(sessionViewMap.get(e.getKey())));
-          if (isViewing) {
-            messageService.markGroupMessageAsRead(groupUid, userUid, message.getId());
-          }
         }
       }
     } else {
@@ -87,42 +71,6 @@ public class ChatController {
     // chatMessage);
   }
 
-  /**
-   * 用户进入/离开聊天界面
-   *
-   * @param chatMessage
-   * @param headerAccessor
-   */
-  @MessageMapping("/chat.view")
-  public void view(@Payload ChatMessage chatMessage, SimpMessageHeaderAccessor headerAccessor) {
-    if (chatMessage.getType() != ChatMessage.MessageType.VIEW) {
-      return;
-    }
-    String sessionId = headerAccessor.getSessionId();
-    String userUid = chatMessage.getFromId();
-    String chatUid = chatMessage.getToId();
-    if (sessionId == null || userUid == null || chatUid == null) {
-      return;
-    }
-    if ("enter".equals(chatMessage.getContent())) {
-      sessionViewMap.put(sessionId, chatUid);
-      sessionUserMap.put(sessionId, userUid);
-    } else if ("leave".equals(chatMessage.getContent())) {
-      sessionViewMap.remove(sessionId);
-      sessionUserMap.remove(sessionId);
-    }
-  }
-
-  /**
-   * 断开时清理该会话的视图记录
-   * @param event
-   */
-  @EventListener
-  public void onDisconnect(SessionDisconnectEvent event) {
-    String sessionId = event.getSessionId();
-    sessionUserMap.remove(sessionId);
-    sessionViewMap.remove(sessionId);
-  }
 
   /**
    * 上线

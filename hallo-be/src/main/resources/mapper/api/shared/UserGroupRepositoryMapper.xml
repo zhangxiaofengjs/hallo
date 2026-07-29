@@ -9,7 +9,7 @@
     <result column="c_updated_user_id" property="updatedUserId" />
   </resultMap>
 
-  <select id="getByGroupId" resultMap="userGroupResultMap">
+  <select id="getUserGroupList" resultMap="userGroupResultMap">
     SELECT
       c_id,
       c_user_id,
@@ -20,7 +20,7 @@
     WHERE c_group_id = #{groupId}
   </select>
 
-  <insert id="addUserToGroup" parameterType="com.hallo.api.shared.mapper.model.UserGroupRepositoryModel" useGeneratedKeys="true" keyProperty="id">
+  <insert id="add" parameterType="com.hallo.api.shared.mapper.model.UserGroupRepositoryModel" useGeneratedKeys="true" keyProperty="id">
     INSERT INTO t_user_group (
       c_user_id,
       c_group_id,
@@ -34,13 +34,15 @@
     )
   </insert>
 
-  <delete id="removeUserFromGroup">
+  <delete id="delete">
     DELETE FROM t_user_group
-    WHERE c_group_id = #{groupId} AND c_user_id = #{userId}
-  </delete>
-
-  <delete id="removeUserFromAllGroups">
-    DELETE FROM t_user_group
-    WHERE c_user_id = #{userId}
+    <where>
+      <if test="groupId != null">
+        c_group_id = #{groupId}
+      </if>
+      <if test="userId != null">
+        AND c_user_id = #{userId}
+      </if>
+    </where>
   </delete>
 </mapper>

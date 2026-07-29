@@ -125,20 +125,6 @@ class WebSocketUtil {
     }
   }
 
-  // 发送进入/离开聊天界面通知
-  public sendViewNotification(chatUid: string, action: 'enter' | 'leave') {
-    if (this.stompClient && this.stompClient.connected) {
-      this.stompClient.publish({
-        destination: '/server/chat.view',
-        body: JSON.stringify({
-          type: 'VIEW',
-          fromId: this.userUid,
-          toId: chatUid,
-          content: action,
-        }),
-      })
-    }
-  }
 
   // 断开WebSocket连接
   public disconnect() {

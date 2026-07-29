@@ -12,6 +12,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.time.ZoneId;
 
 import org.springframework.beans.BeanUtils;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
@@ -118,7 +119,7 @@ public class UserService {
       User u = userGroup.getUsers().get(i);
       GroupMessageInfo info = groupInfoMap.get(u.getId());
       u.setUnread(info != null ? info.getUnread() : 0);
-      u.setLastMessageTime(info != null ? info.getLastMessageTime() : null);
+      u.setLastMessageTime(info != null && info.getLastMessageTime() != null ? info.getLastMessageTime().atZone(ZoneId.systemDefault()).toInstant().toEpochMilli() : null);
     }
     userGroup.getUsers().sort(Comparator.comparing(User::getLastMessageTime, Comparator.nullsLast(Comparator.reverseOrder())));
 
@@ -148,7 +149,7 @@ public class UserService {
       User u = User.from(c);
       UserMessageInfo info = infoMap.get(c.getId());
       u.setUnread(info != null ? info.getUnread() : 0);
-      u.setLastMessageTime(info != null ? info.getLastMessageTime() : null);
+      u.setLastMessageTime(info != null && info.getLastMessageTime() != null ? info.getLastMessageTime().atZone(ZoneId.systemDefault()).toInstant().toEpochMilli() : null);
       return u;
     }).sorted(Comparator.comparing(User::getLastMessageTime, Comparator.nullsLast(Comparator.reverseOrder())))
         .forEach(friendUserGroup.getUsers()::add);

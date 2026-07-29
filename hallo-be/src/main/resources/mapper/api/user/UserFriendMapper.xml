@@ -11,6 +11,8 @@
     <result column="c_status" property="status" />
     <result column="c_personal_signature" property="personalSignature" />
     <result column="c_personal_status" property="personalStatus" />
+    <result column="c_nickname_initial" property="nicknameInitial" />
+    <result column="c_nickname_key" property="nicknameKey" />
   </resultMap>
 
   <select id="getFriendList" resultMap="userResultMap">
@@ -23,7 +25,9 @@
       c_mail,
       c_status,
       c_personal_signature,
-      c_personal_status
+      c_personal_status,
+      c_nickname_initial,
+      c_nickname_key
     FROM
       t_user
     WHERE c_id IN
@@ -38,7 +42,13 @@
         u.c_id = #{userId}
     )
     ORDER BY
-      c_nickname ASC
+      CASE
+        WHEN c_nickname_initial IS NULL OR c_nickname_initial = '' THEN 4
+        WHEN c_nickname_initial <![CDATA[>=]]> 'A' AND c_nickname_initial <![CDATA[<=]]> 'Z' THEN 1
+        WHEN c_nickname_initial = '#' THEN 3
+        ELSE 2
+      END,
+      c_nickname_key ASC
   </select>
 
   <insert id="insertFriend" parameterType="com.hallo.api.user.mapper.parameter.UserFriendParameter">

@@ -114,7 +114,13 @@
                 </div>
           </template>
           <div v-if="filteredSections.length === 0" class="text-center text-medium-emphasis py-6">
-            {{ searchKeyword ? '未找到匹配的联系人' : '暂无可用联系人' }}
+            {{
+              searchKeyword
+                ? '未找到匹配的联系人'
+                : mode === 'forward'
+                  ? '暂无可转发的联系人或群组'
+                  : '暂无可用联系人'
+            }}
           </div>
         </div>
 
@@ -125,6 +131,7 @@
             :key="item"
             class="index-item"
             :class="{ active: activeIndex === item }"
+            :style="indexItemStyle"
             @click="scrollToSection(item)"
           >
             {{ item }}
@@ -137,6 +144,7 @@
       <v-card-actions class="py-2 pl-3 pr-2">
         <div class="d-flex align-center ga-4 bottom-filters">
           <v-checkbox
+            v-if="mode !== 'forward'"
             v-model="showAddedContacts"
             :label="mode === 'addToGroup' ? '显示已有成员' : '显示已添加联系人'"
             density="compact"
@@ -144,14 +152,22 @@
           ></v-checkbox>
           <v-checkbox
             v-model="showOnlineOnly"
-            label="仅显示在线用户"
+            :label="mode === 'forward' ? '仅显示在线' : '仅显示在线用户'"
             density="compact"
             hide-details
           ></v-checkbox>
         </div>
         <v-spacer></v-spacer>
         <v-btn color="grey" variant="flat" size="small" @click="handleCancel">取消</v-btn>
-        <v-btn color="primary" variant="flat" size="small" @click="handleConfirm">确定</v-btn>
+        <v-btn
+          color="primary"
+          variant="flat"
+          size="small"
+          :disabled="confirmDisabled"
+          @click="handleConfirm"
+        >
+          {{ confirmButtonText }}
+        </v-btn>
       </v-card-actions>
     </v-card>
   </v-dialog>
@@ -182,8 +198,13 @@ const emit = defineEmits<{
   confirm: [users: User[]]
 }>()
 
-const dialogTitle = computed(() => props.mode === 'addToGroup' ? '添加成员' : '联系人一览')
+const dialogTitle = computed(() => {
+  if (props.mode === 'addToGroup') return '添加成员'
+  if (props.mode === 'forward') return '转发给'
+  return '联系人一览'
+})
 
+const confirmButtonText = computed(() => (props.mode === 'forward' ? '转发' : '确定'))
 
 // 状态
 const allUsers = ref<User[]>([])
@@ -202,6 +223,7 @@ const showAddedContacts = ref(false)
 const showOnlineOnly = ref(true)
 const selectAll = ref(false)
 const copiedUid = ref('')
+const listContainerRef = ref<HTMLElement | null>(null)
 
 // 索引条
 const indexItems = computed(() => {
@@ -214,18 +236,53 @@ const indexItems = computed(() => {
 
 const activeIndex = ref('')
 
+const indexItemStyle = computed(() => {
+  const count = indexItems.value.length
+  if (count <= 18) return {}
+  if (count <= 28) return { fontSize: '11px' }
+  if (count <= 40) return { fontSize: '10px' }
+  return { fontSize: '9px' }
+})
+
 // 分段引用映射
 const sectionRefs = ref<Record<string, HTMLElement>>({})
 
 function setSectionRef(initial: string, el: any) {
-  if (el) {
-    sectionRefs.value[initial] = el instanceof HTMLElement ? el : el.$el || el
+  if (!el) {
+    delete sectionRefs.value[initial]
+    return
   }
+  sectionRefs.value[initial] = el instanceof HTMLElement ? el : el.$el || el
+}
+
+/** 解析索引字母：优先后端 nicknameInitial，否则取昵称首字母 */
+function resolveInitial(user: User): string {
+  const fromApi = user.nicknameInitial?.trim()
+  if (fromApi) return fromApi.toUpperCase()
+
+  const name = user.nickname?.trim()
+  if (!name) return '#'
+
+  const ch = name.charAt(0)
+  if (/[a-zA-Z]/.test(ch)) return ch.toUpperCase()
+  // 中文等无拼音字段时归入 #
+  return '#'
 }
 
 // 加载数据
 async function loadData() {
   try {
+    if (props.mode === 'forward') {
+      const groups = await userService.getLoginUserGroups()
+      const friends = groups.find((g) => g.type === UserGroupEnum.FRIEND)?.users || []
+      const groupUsers = groups.find((g) => g.type === UserGroupEnum.GROUP)?.users || []
+      const excludeSet = new Set(props.excludeUids)
+      allUsers.value = [...friends, ...groupUsers].filter((u) => !excludeSet.has(u.uid))
+      friendUidSet.value = new Set()
+      selectedUids.value = new Set()
+      return
+    }
+
     const [users, groups] = await Promise.all([
       userService.getAllUsers(),
       userService.getLoginUserGroups(),
@@ -262,8 +319,12 @@ watch(
   (val) => {
     if (val) {
       searchKeyword.value = ''
-      selectedUids.value = new Set(alreadyAddedUids.value)
       selectAll.value = false
+      sectionRefs.value = {}
+      // 转发默认显示全部（含离线）；其他模式保持仅在线
+      showOnlineOnly.value = props.mode !== 'forward'
+      showAddedContacts.value = props.mode === 'forward'
+      selectedUids.value = props.mode === 'forward' ? new Set() : new Set(alreadyAddedUids.value)
       loadData()
     }
   }
@@ -271,6 +332,9 @@ watch(
 
 // 已添加用户的 uid 集合
 const alreadyAddedUids = computed(() => {
+  if (props.mode === 'forward') {
+    return new Set<string>()
+  }
   return props.mode === 'addToGroup'
     ? new Set(props.excludeUids)
     : friendUidSet.value
@@ -306,35 +370,40 @@ const filteredSections = computed<Section[]>(() => {
     return true
   })
 
-  // 按 nicknameInitial 分组
+  // 按首字母分组
   const sectionMap = new Map<string, User[]>()
   for (const user of filtered) {
-    const initial = user.nicknameInitial || '#'
+    const initial = resolveInitial(user)
     if (!sectionMap.has(initial)) {
       sectionMap.set(initial, [])
     }
     sectionMap.get(initial)!.push(user)
   }
 
-  // 转换为有序的 sections 数组（后端已排序，这里保持 initial 出现顺序）
+  // 组内按 nicknameKey / 昵称排序（与后端联系人一览一致）
+  for (const users of sectionMap.values()) {
+    users.sort((a, b) => {
+      const ka = (a.nicknameKey || a.nickname || '').toLowerCase()
+      const kb = (b.nicknameKey || b.nickname || '').toLowerCase()
+      if (ka !== kb) return ka.localeCompare(kb, 'en')
+      return (a.nickname || '').localeCompare(b.nickname || '', 'zh')
+    })
+  }
+
+  // 分组顺序：A-Z → 假名 → #（与 UserMapper ORDER BY 一致）
   const sections: Section[] = []
-  // 按 A-Z, あ-わ, # 顺序排列
-  const orderMap: Record<string, number> = {}
-  for (const initial of sectionMap.keys()) {
-    if (initial >= 'A' && initial <= 'Z') {
-      orderMap[initial] = 0
-    } else if (initial === '#') {
-      orderMap[initial] = 2
-    } else {
-      orderMap[initial] = 1 // 假名
-    }
+  const orderOf = (initial: string) => {
+    if (initial >= 'A' && initial <= 'Z') return 1
+    if (initial === '#') return 3
+    if (!initial) return 4
+    return 2 // 假名等
   }
 
   const sortedKeys = Array.from(sectionMap.keys()).sort((a, b) => {
-    const oa = orderMap[a] ?? 1
-    const ob = orderMap[b] ?? 1
+    const oa = orderOf(a)
+    const ob = orderOf(b)
     if (oa !== ob) return oa - ob
-    return a.localeCompare(b)
+    return a.localeCompare(b, 'ja')
   })
 
   for (const key of sortedKeys) {
@@ -398,6 +467,11 @@ function getSelectableUids(): string[] {
 function countSelectedSelectable(): number {
   return getSelectableUids().filter((uid) => selectedUids.value.has(uid)).length
 }
+
+const confirmDisabled = computed(() => {
+  if (props.mode !== 'forward') return false
+  return countSelectedSelectable() === 0
+})
 
 // 计算全选状态
 const isIndeterminate = computed(() => {
@@ -471,14 +545,21 @@ function getStatusChipColor(user: User): string {
   }
 }
 
-// 滚动到分组
+// 滚动到分组（在列表容器内滚动，避免 Dialog 内 scrollIntoView 失效）
 function scrollToSection(initial: string) {
   activeIndex.value = initial
   const el = sectionRefs.value[initial]
-  if (el) {
-    el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  const container = listContainerRef.value
+  if (el && container) {
+    const elTop = el.getBoundingClientRect().top
+    const containerTop = container.getBoundingClientRect().top
+    const nextTop = container.scrollTop + (elTop - containerTop)
+    container.scrollTo({
+      top: Math.max(0, nextTop),
+      behavior: 'smooth',
+    })
   }
-  setTimeout(() => {
+  window.setTimeout(() => {
     activeIndex.value = ''
   }, 1500)
 }
@@ -566,25 +647,35 @@ function handleConfirm() {
 .index-bar {
   position: absolute;
   right: 11px;
-  top: 8px;
-  bottom: 8px;
+  /* 避开表头区域，贴齐可滚动列表高度 */
+  top: 40px;
+  bottom: 4px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 1px;
+  justify-content: space-between;
   width: 28px;
   z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
 }
 
 .index-item {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
   font-size: 12px;
+  line-height: 1;
   color: rgba(var(--v-theme-on-surface), 0.55);
   cursor: pointer;
-  padding: 3px 7px;
+  padding: 0;
   border-radius: 4px;
   transition: color 0.15s, background-color 0.15s;
   user-select: none;
+  pointer-events: auto;
 
   &:hover {
     color: rgba(var(--v-theme-primary), 1);
