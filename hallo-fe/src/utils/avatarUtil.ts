@@ -1,7 +1,7 @@
 /**
  * 默认头像文件名 → Vite 解析后的真实 URL（自动读取 src/assets/avatars/ 下所有 png）
  */
-const avatarModules: Record<string, string> = import.meta.glob('@/assets/avatars/*.png', {
+const avatarModules: Record<string, string> = import.meta.glob('../assets/avatars/*.png', {
   eager: true,
   import: 'default',
 })
