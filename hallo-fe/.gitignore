@@ -12,6 +12,10 @@ dist
 dist-ssr
 *.local
 
+# Auto-generated type declarations
+components.d.ts
+auto-imports.d.ts
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
