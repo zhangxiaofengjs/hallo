@@ -15,7 +15,7 @@
         <result column="c_updated_user_id" property="updatedUserId" />
     </resultMap>
 
-    <select id="list" resultMap="fileResultMap">
+    <select id="getFileList" resultMap="fileResultMap">
         SELECT
             c_id,
             c_uid,
@@ -80,7 +80,7 @@
         )
     </insert>
 
-    <delete id="deleteById">
+    <delete id="delete">
         DELETE FROM t_file WHERE c_id = #{id}
     </delete>
 </mapper>

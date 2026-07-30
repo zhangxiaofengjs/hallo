@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="com.hallo.api.shared.mapper.SystemConfigMapper">
-    <resultMap id="configResultMap" type="com.hallo.api.shared.mapper.model.SystemConfigModel">
+<mapper namespace="com.hallo.api.shared.mapper.SystemConfigRepositoryMapper">
+    <resultMap id="configResultMap" type="com.hallo.api.shared.mapper.model.SystemConfigRepositoryModel">
         <id column="c_id" property="id" />
         <result column="c_key" property="key" />
         <result column="c_value" property="value" />
@@ -12,7 +12,7 @@
         <result column="c_updated_time" property="updatedTime" />
     </resultMap>
 
-    <select id="findByKey" resultMap="configResultMap">
+    <select id="getByKey" resultMap="configResultMap">
         SELECT c_id,
                c_key,
                c_value,

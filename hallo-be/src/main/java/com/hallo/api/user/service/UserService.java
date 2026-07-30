@@ -233,12 +233,12 @@ public class UserService {
       // A → B
       parameter.setUserId(loginUserId);
       parameter.setFriendId(friendUser.getId());
-      userFriendMapper.insertFriend(parameter);
+      userFriendMapper.add(parameter);
 
       // B → A（互相好友）
       parameter.setUserId(friendUser.getId());
       parameter.setFriendId(loginUserId);
-      userFriendMapper.insertFriend(parameter);
+      userFriendMapper.add(parameter);
 
       // Notify both parties
       Map<String, String> payload = Map.of("eventType", EventType.FRIEND_ADDED.name());
@@ -263,11 +263,11 @@ public class UserService {
     UserFriendParameter parameter = new UserFriendParameter();
     parameter.setUserId(loginUserId);
     parameter.setFriendId(friendUser.getId());
-    userFriendMapper.deleteFriend(parameter);
+    userFriendMapper.delete(parameter);
 
     parameter.setUserId(friendUser.getId());
     parameter.setFriendId(loginUserId);
-    userFriendMapper.deleteFriend(parameter);
+    userFriendMapper.delete(parameter);
 
     // Notify both parties via point-to-point WebSocket
     Map<String, String> payloadToSelf = Map.of("eventType", EventType.FRIEND_REMOVED.name(), "friendUid", friendUid);

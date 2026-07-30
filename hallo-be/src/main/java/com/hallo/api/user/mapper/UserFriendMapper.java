@@ -17,7 +17,7 @@ import com.hallo.api.user.mapper.parameter.UserFriendParameter;
 public interface UserFriendMapper {
   List<UserModel> getFriendList(UserFriendParameter parameter);
 
-  int insertFriend(UserFriendParameter parameter);
+  int add(UserFriendParameter parameter);
 
-  int deleteFriend(UserFriendParameter parameter);
+  int delete(UserFriendParameter parameter);
 }

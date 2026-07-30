@@ -57,7 +57,7 @@
       c_nickname_key ASC
   </select>
 
-  <insert id="insertUser" parameterType="com.hallo.api.user.mapper.model.UserModel" useGeneratedKeys="true" keyProperty="id">
+  <insert id="add" parameterType="com.hallo.api.user.mapper.model.UserModel" useGeneratedKeys="true" keyProperty="id">
     INSERT INTO t_user (
       c_uid,
       c_account,
@@ -85,7 +85,7 @@
     )
   </insert>
 
-  <update id="updateUser" parameterType="com.hallo.api.user.mapper.model.UserModel">
+  <update id="update" parameterType="com.hallo.api.user.mapper.model.UserModel">
     UPDATE t_user
     <set>
       <if test="nickname != null"> c_nickname = #{nickname}, </if>

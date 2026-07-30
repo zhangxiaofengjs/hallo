@@ -26,7 +26,7 @@ public class FileConfig {
 
     private String getDbConfig(String key, String defaultValue) {
         try {
-            var config = systemConfigRepository.findByKey(key);
+            var config = systemConfigRepository.getByKey(key);
             if (config != null && config.getValue() != null) {
                 return config.getValue();
             }

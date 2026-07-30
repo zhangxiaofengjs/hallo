@@ -51,7 +51,7 @@
       c_nickname_key ASC
   </select>
 
-  <insert id="insertFriend" parameterType="com.hallo.api.user.mapper.parameter.UserFriendParameter">
+  <insert id="add" parameterType="com.hallo.api.user.mapper.parameter.UserFriendParameter">
     INSERT INTO t_user_friend (
       c_user_id,
       c_friend_id,
@@ -65,7 +65,7 @@
     )
   </insert>
 
-  <delete id="deleteFriend" parameterType="com.hallo.api.user.mapper.parameter.UserFriendParameter">
+  <delete id="delete" parameterType="com.hallo.api.user.mapper.parameter.UserFriendParameter">
     DELETE FROM t_user_friend
     WHERE c_user_id = #{userId}
       AND c_friend_id = #{friendId}

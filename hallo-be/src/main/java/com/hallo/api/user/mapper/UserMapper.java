@@ -16,7 +16,7 @@ public interface UserMapper {
 
   int updateUserStatusById(@Param("id") Integer id, @Param("status") UserStatus status);
 
-  int insertUser(UserModel user);
+  int add(UserModel user);
 
-  int updateUser(UserModel user);
+  int update(UserModel user);
 }

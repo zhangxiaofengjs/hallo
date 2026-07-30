@@ -19,59 +19,102 @@ import lombok.RequiredArgsConstructor;
 @Repository
 @RequiredArgsConstructor
 public class FileRepository {
-    private final FileRepositoryMapper fileRepositoryMapper;
+  private final FileRepositoryMapper fileRepositoryMapper;
 
-    public List<FileRepositoryModel> list(FileRepositoryParam param) {
-        if (param == null) {
-            param = new FileRepositoryParam();
-        }
-        return fileRepositoryMapper.list(param);
+  /**
+   * 查询文件列表
+   *
+   * @param param
+   * @return
+   */
+  public List<FileRepositoryModel> list(FileRepositoryParam param) {
+    if (param == null) {
+      param = new FileRepositoryParam();
     }
+    return fileRepositoryMapper.getFileList(param);
+  }
 
-    /** 按主键 ID 查询 */
-    public FileRepositoryModel getById(Long id) {
-        FileRepositoryParam param = new FileRepositoryParam();
-        param.setIds(Collections.singletonList(id));
-        List<FileRepositoryModel> list = fileRepositoryMapper.list(param);
-        return list.isEmpty() ? null : list.get(0);
-    }
+  /**
+   * 按主键 ID 查询
+   *
+   * @param id
+   * @return
+   */
+  public FileRepositoryModel getById(Long id) {
+    FileRepositoryParam param = new FileRepositoryParam();
+    param.setIds(Collections.singletonList(id));
+    List<FileRepositoryModel> list = fileRepositoryMapper.getFileList(param);
+    return list.isEmpty() ? null : list.get(0);
+  }
 
-    /** 按业务 UID 查询 */
-    public FileRepositoryModel getByUid(String uid) {
-        FileRepositoryParam param = new FileRepositoryParam();
-        param.setUids(Collections.singletonList(uid));
-        List<FileRepositoryModel> list = fileRepositoryMapper.list(param);
-        return list.isEmpty() ? null : list.get(0);
-    }
+  /**
+   * 按业务 UID 查询
+   *
+   * @param uid
+   * @return
+   */
+  public FileRepositoryModel getByUid(String uid) {
+    FileRepositoryParam param = new FileRepositoryParam();
+    param.setUids(Collections.singletonList(uid));
+    List<FileRepositoryModel> list = fileRepositoryMapper.getFileList(param);
+    return list.isEmpty() ? null : list.get(0);
+  }
 
-    /** 按业务 UID 批量查询 */
-    public List<FileRepositoryModel> getByUids(List<String> uids) {
-        FileRepositoryParam param = new FileRepositoryParam();
-        param.setUids(uids);
-        return fileRepositoryMapper.list(param);
-    }
+  /**
+   * 按业务 UID 批量查询
+   *
+   * @param uids
+   * @return
+   */
+  public List<FileRepositoryModel> getByUids(List<String> uids) {
+    FileRepositoryParam param = new FileRepositoryParam();
+    param.setUids(uids);
+    return fileRepositoryMapper.getFileList(param);
+  }
 
-    /** 按用户 ID + 相对路径查询（用于头像删除等场景） */
-    public FileRepositoryModel getByUserIdAndRelativePath(Integer userId, String relativePath) {
-        FileRepositoryParam param = new FileRepositoryParam();
-        param.setUserId(userId);
-        param.setRelativePath(relativePath);
-        List<FileRepositoryModel> list = fileRepositoryMapper.list(param);
-        return list.isEmpty() ? null : list.get(0);
-    }
+  /**
+   * 按用户 ID + 相对路径查询（用于头像删除等场景）
+   *
+   * @param userId
+   * @param relativePath
+   * @return
+   */
+  public FileRepositoryModel getByUserIdAndRelativePath(Integer userId, String relativePath) {
+    FileRepositoryParam param = new FileRepositoryParam();
+    param.setUserId(userId);
+    param.setRelativePath(relativePath);
+    List<FileRepositoryModel> list = fileRepositoryMapper.getFileList(param);
+    return list.isEmpty() ? null : list.get(0);
+  }
 
-    /** 查询指定日期前创建的文件（用于过期清理） */
-    public List<FileRepositoryModel> findExpired(LocalDateTime createdBefore) {
-        FileRepositoryParam param = new FileRepositoryParam();
-        param.setCreatedBefore(createdBefore);
-        return fileRepositoryMapper.list(param);
-    }
+  /**
+   * 查询指定日期前创建的文件（用于过期清理）
+   *
+   * @param createdBefore
+   * @return
+   */
+  public List<FileRepositoryModel> findExpired(LocalDateTime createdBefore) {
+    FileRepositoryParam param = new FileRepositoryParam();
+    param.setCreatedBefore(createdBefore);
+    return fileRepositoryMapper.getFileList(param);
+  }
 
-    public void add(FileRepositoryModel file) {
-        fileRepositoryMapper.add(file);
-    }
+  /**
+   * 添加文件记录
+   *
+   * @param file
+   */
+  public void add(FileRepositoryModel file) {
+    fileRepositoryMapper.add(file);
+  }
 
-    public int delete(Long id) {
-        return fileRepositoryMapper.deleteById(id);
-    }
+  /**
+   * 按主键 ID 删除文件记录
+   *
+   * @param id
+   * @return
+   */
+  public int delete(Long id) {
+    return fileRepositoryMapper.delete(id);
+  }
 }

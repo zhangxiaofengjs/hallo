@@ -4,7 +4,7 @@ import java.time.LocalDateTime;
 import lombok.Data;
 
 @Data
-public class SystemConfigModel {
+public class SystemConfigRepositoryModel {
     private Long id;
     private String key;
     private String value;

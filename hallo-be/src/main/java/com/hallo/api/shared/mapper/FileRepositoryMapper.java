@@ -14,9 +14,9 @@ import com.hallo.api.shared.mapper.parameter.FileRepositoryParam;
 @Mapper
 public interface FileRepositoryMapper {
 
-    List<FileRepositoryModel> list(FileRepositoryParam parameter);
+    List<FileRepositoryModel> getFileList(FileRepositoryParam parameter);
 
     int add(FileRepositoryModel file);
 
-    int deleteById(Long id);
+    int delete(Long id);
 }
