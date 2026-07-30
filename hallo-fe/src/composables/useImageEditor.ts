@@ -1,18 +1,18 @@
-import { ref, computed, shallowRef, watch, type Ref } from 'vue'
 import {
   Canvas,
-  PencilBrush,
-  Rect,
+  Control,
   Ellipse,
-  Line,
-  Triangle,
+  FabricImage,
   Group,
   IText,
-  FabricImage,
+  Line,
+  PencilBrush,
   Point,
+  Rect,
+  Triangle,
   type FabricObject,
-  Control,
 } from 'fabric'
+import { computed, ref, shallowRef, watch, type Ref } from 'vue'
 
 export type EditorTool =
   | 'pointer'
@@ -45,9 +45,7 @@ const CORNER_DEFAULTS = {
   transparentCorners: false,
 }
 
-export function useImageEditor(
-  canvasRef: Ref<HTMLCanvasElement | undefined>,
-) {
+export function useImageEditor(canvasRef: Ref<HTMLCanvasElement | undefined>) {
   // ---- 核心状态 ----
   const canvas = shallowRef<Canvas | null>(null)
   const currentTool = ref<EditorTool>('pointer')
@@ -88,7 +86,6 @@ export function useImageEditor(
 
   // ---- 裁剪状态 ----
   let cropRect: FabricObject | null = null
-  let cropMasks: FabricObject[] = []
 
   // ---- 工具相关的临时状态 ----
   let isDrawing = false
@@ -130,7 +127,7 @@ export function useImageEditor(
         for (const obj of c2.getObjects()) {
           if (obj === bg) continue
           const f = (obj as any).fill
-          if (f === 'rgba(0,0,0,0.45)' || (Array.isArray((obj as any).strokeDashArray))) {
+          if (f === 'rgba(0,0,0,0.45)' || Array.isArray((obj as any).strokeDashArray)) {
             obj.set({ selectable: false, evented: false, hasControls: false, hasBorders: false })
           }
         }
@@ -162,7 +159,7 @@ export function useImageEditor(
         for (const obj of c2.getObjects()) {
           if (obj === bg) continue
           const f = (obj as any).fill
-          if (f === 'rgba(0,0,0,0.45)' || (Array.isArray((obj as any).strokeDashArray))) {
+          if (f === 'rgba(0,0,0,0.45)' || Array.isArray((obj as any).strokeDashArray)) {
             obj.set({ selectable: false, evented: false, hasControls: false, hasBorders: false })
           }
         }
@@ -198,7 +195,7 @@ export function useImageEditor(
       const padX = 32
       const padY = 56 + 32
       const sheetW = Math.max(vw * 0.75, Math.min(w + padX, vw * 0.96))
-      const sheetH = Math.max(vh * 0.60, Math.min(h + padY, vh * 0.94))
+      const sheetH = Math.max(vh * 0.6, Math.min(h + padY, vh * 0.94))
       const availableW = sheetW - padX
       const availableH = sheetH - padY
 
@@ -293,8 +290,11 @@ export function useImageEditor(
 
       // 追踪用户触发的修改（移动、缩放、旋转）用于撤销/重做
       c.on('object:modified', () => {
-        if (skipNextModified) { skipNextModified = false; return }
-        if (currentTool.value === 'crop') return  // 裁剪自行管理历史记录
+        if (skipNextModified) {
+          skipNextModified = false
+          return
+        }
+        if (currentTool.value === 'crop') return // 裁剪自行管理历史记录
         pushHistory()
       })
 
@@ -378,9 +378,11 @@ export function useImageEditor(
     c.on('mouse:down', onDown)
     c.on('mouse:move', onMove)
     c.on('mouse:up', onUp)
-    teardownEvents.push(
-      () => { c.off('mouse:down', onDown); c.off('mouse:move', onMove); c.off('mouse:up', onUp) },
-    )
+    teardownEvents.push(() => {
+      c.off('mouse:down', onDown)
+      c.off('mouse:move', onMove)
+      c.off('mouse:up', onUp)
+    })
   }
 
   /** 铅笔工具 */
@@ -396,7 +398,7 @@ export function useImageEditor(
     brush.width = brushWidth.value
 
     function onPathCreated(e: any) {
-      e.path.set({ perPixelTargetFind:true, ...CORNER_DEFAULTS })
+      e.path.set({ perPixelTargetFind: true, ...CORNER_DEFAULTS })
       pushHistory()
     }
     c.on('path:created', onPathCreated)
@@ -409,7 +411,10 @@ export function useImageEditor(
     }
     const stopWatchColor = watch(brushColor, onBrushChange)
     const stopWatchWidth = watch(brushWidth, onBrushChange)
-    teardownEvents.push(() => { stopWatchColor(); stopWatchWidth() })
+    teardownEvents.push(() => {
+      stopWatchColor()
+      stopWatchWidth()
+    })
   }
 
   /** 荧光笔工具 */
@@ -425,7 +430,7 @@ export function useImageEditor(
     brush.width = Math.max(brushWidth.value, 15)
 
     function onPathCreated(e: any) {
-      e.path.set({ perPixelTargetFind:true, ...CORNER_DEFAULTS })
+      e.path.set({ perPixelTargetFind: true, ...CORNER_DEFAULTS })
       pushHistory()
     }
     c.on('path:created', onPathCreated)
@@ -438,7 +443,10 @@ export function useImageEditor(
     }
     const stopWatchColor = watch(brushColor, onBrushChange)
     const stopWatchWidth = watch(brushWidth, onBrushChange)
-    teardownEvents.push(() => { stopWatchColor(); stopWatchWidth() })
+    teardownEvents.push(() => {
+      stopWatchColor()
+      stopWatchWidth()
+    })
   }
 
   /** 矩形工具 */
@@ -508,7 +516,7 @@ export function useImageEditor(
         evented: true,
         strokeUniform: true,
         perPixelTargetFind: true,
-       })
+      })
       if (currentShape) {
         c.setActiveObject(currentShape)
         c.renderAll()
@@ -520,9 +528,11 @@ export function useImageEditor(
     c.on('mouse:down', onDown)
     c.on('mouse:move', onMove)
     c.on('mouse:up', onUp)
-    teardownEvents.push(
-      () => { c.off('mouse:down', onDown); c.off('mouse:move', onMove); c.off('mouse:up', onUp) },
-    )
+    teardownEvents.push(() => {
+      c.off('mouse:down', onDown)
+      c.off('mouse:move', onMove)
+      c.off('mouse:up', onUp)
+    })
   }
 
   /** 圆形工具 */
@@ -586,7 +596,12 @@ export function useImageEditor(
         c.renderAll()
         return
       }
-      currentShape?.set({ selectable: true, evented: true, strokeUniform: true, perPixelTargetFind: true })
+      currentShape?.set({
+        selectable: true,
+        evented: true,
+        strokeUniform: true,
+        perPixelTargetFind: true,
+      })
       if (currentShape) {
         c.setActiveObject(currentShape)
         c.renderAll()
@@ -598,9 +613,11 @@ export function useImageEditor(
     c.on('mouse:down', onDown)
     c.on('mouse:move', onMove)
     c.on('mouse:up', onUp)
-    teardownEvents.push(
-      () => { c.off('mouse:down', onDown); c.off('mouse:move', onMove); c.off('mouse:up', onUp) },
-    )
+    teardownEvents.push(() => {
+      c.off('mouse:down', onDown)
+      c.off('mouse:move', onMove)
+      c.off('mouse:up', onUp)
+    })
   }
 
   /** 箭头工具 */
@@ -707,9 +724,11 @@ export function useImageEditor(
     c.on('mouse:down', onDown)
     c.on('mouse:move', onMove)
     c.on('mouse:up', onUp)
-    teardownEvents.push(
-      () => { c.off('mouse:down', onDown); c.off('mouse:move', onMove); c.off('mouse:up', onUp) },
-    )
+    teardownEvents.push(() => {
+      c.off('mouse:down', onDown)
+      c.off('mouse:move', onMove)
+      c.off('mouse:up', onUp)
+    })
   }
 
   /** 直线工具 */
@@ -760,8 +779,13 @@ export function useImageEditor(
         c.renderAll()
         return
       }
-      currentShape?.set({ selectable: true, evented: true, strokeUniform: true, perPixelTargetFind: true })
-      if (currentShape){
+      currentShape?.set({
+        selectable: true,
+        evented: true,
+        strokeUniform: true,
+        perPixelTargetFind: true,
+      })
+      if (currentShape) {
         c.setActiveObject(currentShape)
         c.renderAll()
       }
@@ -772,9 +796,11 @@ export function useImageEditor(
     c.on('mouse:down', onDown)
     c.on('mouse:move', onMove)
     c.on('mouse:up', onUp)
-    teardownEvents.push(
-      () => { c.off('mouse:down', onDown); c.off('mouse:move', onMove); c.off('mouse:up', onUp) },
-    )
+    teardownEvents.push(() => {
+      c.off('mouse:down', onDown)
+      c.off('mouse:move', onMove)
+      c.off('mouse:up', onUp)
+    })
   }
 
   /** 文字工具 */
@@ -818,12 +844,19 @@ export function useImageEditor(
 
       // 追踪编辑期间文本内容是否发生变化
       let edited = false
-      text.on('changed', () => { edited = true })
+      text.on('changed', () => {
+        edited = true
+      })
       text.on('editing:exited', () => {
         window.removeEventListener('keydown', onTextKeydown)
-        if (edited) { skipNextModified = true; pushHistory() }
+        if (edited) {
+          skipNextModified = true
+          pushHistory()
+        }
         justExitedEditing = true
-        setTimeout(() => { justExitedEditing = false }, 0)
+        setTimeout(() => {
+          justExitedEditing = false
+        }, 0)
       })
     }
 
@@ -876,8 +909,8 @@ export function useImageEditor(
     cropRect = cr
     // 旋转控制点设置为不可见
     cropRect.controls.mtr = new Control({
-      visible: false
-    });
+      visible: false,
+    })
 
     // 四个遮罩层，使裁剪框外的区域变暗
     function makeMask() {
@@ -899,15 +932,23 @@ export function useImageEditor(
     const mBottom = makeMask()
     const mLeft = makeMask()
     const mRight = makeMask()
-    cropMasks = [mTop, mBottom, mLeft, mRight]
-
     /** 根据裁剪框位置更新四个遮罩 */
     function updateMasks() {
       const b = cr.getBoundingRect()
       mTop.set({ left: 0, top: 0, width: w, height: Math.max(0, b.top) })
-      mBottom.set({ left: 0, top: b.top + b.height, width: w, height: Math.max(0, h - b.top - b.height) })
+      mBottom.set({
+        left: 0,
+        top: b.top + b.height,
+        width: w,
+        height: Math.max(0, h - b.top - b.height),
+      })
       mLeft.set({ left: 0, top: b.top, width: Math.max(0, b.left), height: b.height })
-      mRight.set({ left: b.left + b.width, top: b.top, width: Math.max(0, w - b.left - b.width), height: b.height })
+      mRight.set({
+        left: b.left + b.width,
+        top: b.top,
+        width: Math.max(0, w - b.left - b.width),
+        height: b.height,
+      })
       cr.setCoords()
       c.renderAll()
     }
@@ -916,12 +957,32 @@ export function useImageEditor(
     function constrain() {
       const b = cr.getBoundingRect()
       let changed = false
-      if (b.left < 0) { cr.left -= b.left; changed = true }
-      if (b.top < 0) { cr.top -= b.top; changed = true }
-      if (b.left + b.width > w) { cr.left -= (b.left + b.width - w); changed = true }
-      if (b.top + b.height > h) { cr.top -= (b.top + b.height - h); changed = true }
-      if (b.width > w) { cr.scaleX = w / ((cr as any).width || w); cr.left = 0; changed = true }
-      if (b.height > h) { cr.scaleY = h / ((cr as any).height || h); cr.top = 0; changed = true }
+      if (b.left < 0) {
+        cr.left -= b.left
+        changed = true
+      }
+      if (b.top < 0) {
+        cr.top -= b.top
+        changed = true
+      }
+      if (b.left + b.width > w) {
+        cr.left -= b.left + b.width - w
+        changed = true
+      }
+      if (b.top + b.height > h) {
+        cr.top -= b.top + b.height - h
+        changed = true
+      }
+      if (b.width > w) {
+        cr.scaleX = w / ((cr as any).width || w)
+        cr.left = 0
+        changed = true
+      }
+      if (b.height > h) {
+        cr.scaleY = h / ((cr as any).height || h)
+        cr.top = 0
+        changed = true
+      }
       if (changed) cr.setCoords()
     }
 
@@ -948,7 +1009,6 @@ export function useImageEditor(
       cr.off('modified', onModified)
       c.remove(mTop, mBottom, mLeft, mRight, cr)
       cropRect = null
-      cropMasks = []
     })
   }
 
@@ -1002,9 +1062,14 @@ export function useImageEditor(
     const retinaScale = c.getRetinaScaling()
     ctx.drawImage(
       sourceEl,
-      left * retinaScale, top * retinaScale,
-      w * retinaScale, h * retinaScale,
-      0, 0, w, h,
+      left * retinaScale,
+      top * retinaScale,
+      w * retinaScale,
+      h * retinaScale,
+      0,
+      0,
+      w,
+      h
     )
 
     // 替换画布内容
@@ -1013,7 +1078,14 @@ export function useImageEditor(
       if (!canvas.value) return
       const c2 = canvas.value
       c2.clear()
-      img.set({ left: 0, top: 0, originX: 'left', originY: 'top', selectable: false, evented: false })
+      img.set({
+        left: 0,
+        top: 0,
+        originX: 'left',
+        originY: 'top',
+        selectable: false,
+        evented: false,
+      })
       c2.add(img)
 
       // 平移并重新添加标注对象
@@ -1054,16 +1126,35 @@ export function useImageEditor(
       canvas.value.uniformScaling = tool !== 'crop'
     }
     switch (tool) {
-      case 'pointer':    setupPointer();     break
-      case 'pencil':     setupPencil();      break
-      case 'highlighter':setupHighlighter(); break
-      case 'rectangle':  setupRectangle();   break
-      case 'circle':     setupCircle();      break
-      case 'arrow':      setupArrow();       break
-      case 'line':       setupLine();        break
-      case 'text':       setupText();        break
-      case 'crop':       setupCrop();        break
-      default: break
+      case 'pointer':
+        setupPointer()
+        break
+      case 'pencil':
+        setupPencil()
+        break
+      case 'highlighter':
+        setupHighlighter()
+        break
+      case 'rectangle':
+        setupRectangle()
+        break
+      case 'circle':
+        setupCircle()
+        break
+      case 'arrow':
+        setupArrow()
+        break
+      case 'line':
+        setupLine()
+        break
+      case 'text':
+        setupText()
+        break
+      case 'crop':
+        setupCrop()
+        break
+      default:
+        break
     }
   }
 
@@ -1100,9 +1191,14 @@ export function useImageEditor(
     const ctx = outCanvas.getContext('2d')!
     ctx.drawImage(
       sourceEl,
-      imgLeft * retinaScale, imgTop * retinaScale,
-      imgW * retinaScale, imgH * retinaScale,
-      0, 0, imgW, imgH,
+      imgLeft * retinaScale,
+      imgTop * retinaScale,
+      imgW * retinaScale,
+      imgH * retinaScale,
+      0,
+      0,
+      imgW,
+      imgH
     )
 
     const dataUrl = outCanvas.toDataURL('image/png')
