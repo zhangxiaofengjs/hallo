@@ -92,7 +92,10 @@
                         v-if="item.message.messageType === MessageType.TEXT"
                         class="text-body-2 message-text"
                       >
-                        {{ item.message.content }}
+                        <template v-for="(segment, i) in parseUrls(item.message.content)" :key="i">
+                          <a v-if="segment.type === 'url'" :href="segment.value" target="_blank" rel="noopener noreferrer" class="message-link">{{ segment.value }}</a>
+                          <span v-else>{{ segment.value }}</span>
+                        </template>
                         <v-icon
                           v-if="item.message.sendStatus !== undefined"
                           :icon="
@@ -171,7 +174,10 @@
                           v-if="item.message.messageType === MessageType.TEXT"
                           class="text-body-2 message-text"
                         >
-                          {{ item.message.content }}
+                          <template v-for="(segment, i) in parseUrls(item.message.content)" :key="i">
+                            <a v-if="segment.type === 'url'" :href="segment.value" target="_blank" rel="noopener noreferrer" class="message-link">{{ segment.value }}</a>
+                            <span v-else>{{ segment.value }}</span>
+                          </template>
                         </div>
                         <!-- IMAGE 消息 -->
                         <MessageImageBubble
@@ -360,6 +366,32 @@
     const current = messageInput.value || ''
     messageInput.value = current + emoji
   }
+
+  // 解析文本中的 URL，返回文字和链接的片段数组
+  interface TextSegment {
+    type: 'text' | 'url'
+    value: string
+  }
+
+  const URL_REGEX = /(https?:\/\/[^\s]+)/g
+
+  const parseUrls = (text: string): TextSegment[] => {
+    const parts: TextSegment[] = []
+    let lastIndex = 0
+    let match: RegExpExecArray | null
+    while ((match = URL_REGEX.exec(text)) !== null) {
+      if (match.index > lastIndex) {
+        parts.push({ type: 'text', value: text.slice(lastIndex, match.index) })
+      }
+      parts.push({ type: 'url', value: match[1] })
+      lastIndex = URL_REGEX.lastIndex
+    }
+    if (lastIndex < text.length) {
+      parts.push({ type: 'text', value: text.slice(lastIndex) })
+    }
+    return parts
+  }
+
   const router = useRouter()
   // ========== 群成员 ==========
   const {
@@ -938,6 +970,14 @@
   .message-text {
     white-space: pre-wrap;
     word-break: break-word;
+  }
+  .message-link {
+    color: #1976d2;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+  .message-link:hover {
+    color: #1565c0;
   }
   .message-card {
     border-radius: 12px;
