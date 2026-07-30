@@ -58,17 +58,17 @@
 </template>
 
 <script lang="ts" name="UserInfoComponent" setup>
-  import { ref } from 'vue'
   import { UserRoleEnum } from '@/enums/userEnum'
-  import { useLoginUserStore } from '@/stores/loginUserStore'
-  import { type User } from '@/types/user'
-  import { useRouter } from 'vue-router'
+import { useLoginUserStore } from '@/stores/loginUserStore'
+import { type User } from '@/types/user'
+import { ref } from 'vue'
+import { useRouter } from 'vue-router'
 
-  import colorService from '@/utils/toolUtil'
   import { resolveAvatarUrl } from '@/utils/avatarUtil'
-  import AvatarPickerDialog from '@/views/user/components/AvatarPickerDialog.vue'
-  import { storeToRefs } from 'pinia'
-  import SignatureDialog from '@/views/user/components/SignatureDialog.vue'
+import colorService from '@/utils/toolUtil'
+import AvatarPickerDialog from '@/views/user/components/AvatarPickerDialog.vue'
+import SignatureDialog from '@/views/user/components/SignatureDialog.vue'
+import { storeToRefs } from 'pinia'
 
   // 用户
   const loginUserStore = useLoginUserStore()
@@ -118,7 +118,6 @@
 
   .user-info-card {
     position: relative;
-    background-image: url('@/assets/backgroundgif.gif');
     background-size: 50px 50px;
     background-position: bottom;
   }

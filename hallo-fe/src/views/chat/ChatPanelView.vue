@@ -41,7 +41,6 @@
           variant="text"
           @click="openAnnouncementListDialog"
         />
-        <v-btn icon="mdi-web" variant="text" />
       </v-card-title>
       <v-divider></v-divider>
       <!-- 群公告横幅 -->
