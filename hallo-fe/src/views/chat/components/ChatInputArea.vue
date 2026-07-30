@@ -6,6 +6,7 @@
         v-if="pendingFiles.length > 0"
         :files="pendingFiles"
         @remove="(index: number) => $emit('file-remove', index)"
+        @edit="openEditorFromPending"
       />
 
       <!-- 多行输入框 -->
@@ -79,6 +80,14 @@
 
     <!-- 表情选择器 -->
     <EmojiPicker v-model="showEmojiPicker" @select="onEmojiSelect" />
+
+    <!-- 图片编辑器 -->
+    <image-editor-dialog
+      v-model="showEditor"
+      :image-url="editorImageUrl"
+      :file-name="editorFileName"
+      @save="handleEditorSave"
+    />
   </div>
 </template>
 
@@ -87,6 +96,8 @@ import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
 import type { PendingFile } from '@/views/chat/composables/file/useFileUpload'
 import PendingFilePreview from '@/views/chat/components/file/PendingFilePreview.vue'
 import EmojiPicker from '@/components/EmojiPickerComponent.vue'
+import ImageEditorDialog from '@/components/ImageEditorDialog.vue'
+import { type EditResult } from '@/composables/useImageEditor'
 
 const props = defineProps<{
   modelValue: string
@@ -194,6 +205,51 @@ watch(
     }
   },
 )
+
+// ========== 图片编辑器 ==========
+const showEditor = ref(false)
+const editorImageUrl = ref('')
+const editorFileName = ref('edited-image.png')
+const editorPendingIndex = ref(-1)
+
+/** 从待发送列表打开编辑器 */
+function openEditorFromPending(index: number) {
+  const pf = props.pendingFiles[index]
+  if (!pf) return
+  editorPendingIndex.value = index
+  editorImageUrl.value = pf.previewUrl
+  editorFileName.value = pf.file.name
+  showEditor.value = true
+}
+
+/** 外部调用（如灯箱）打开编辑器 */
+function openEditor(url: string, fileName: string) {
+  editorPendingIndex.value = -1
+  editorImageUrl.value = url
+  editorFileName.value = fileName
+  showEditor.value = true
+}
+
+/** 编辑器保存回调 */
+function handleEditorSave(result: EditResult) {
+  if (editorPendingIndex.value >= 0) {
+    // 替换待发送列表中的文件
+    const idx = editorPendingIndex.value
+    if (idx < props.pendingFiles.length) {
+      const oldUrl = props.pendingFiles[idx].previewUrl
+      if (oldUrl) URL.revokeObjectURL(oldUrl)
+      props.pendingFiles[idx] = {
+        file: result.file,
+        previewUrl: URL.createObjectURL(result.file),
+      }
+    }
+  } else {
+    // 灯箱来源：将编辑结果添加到待发送文件列表
+    emit('file-add', [result.file])
+  }
+}
+
+defineExpose({ openEditor })
 </script>
 
 <style scoped>

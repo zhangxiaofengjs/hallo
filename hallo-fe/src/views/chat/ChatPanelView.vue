@@ -1,11 +1,11 @@
 <template>
   <v-container
-    fluid
-    class="h-100 pa-0 d-flex flex-column position-relative"
-    @dragover="handleDragOver"
-    @dragleave="handleDragLeave"
-    @drop="handleDrop"
-  >
+      fluid
+      class="h-100 pa-0 d-flex flex-column position-relative"
+      @dragover="handleDragOver"
+      @dragleave="handleDragLeave"
+      @drop="handleDrop"
+    >
     <!-- 拖拽区域提示 -->
     <div v-if="isDragover" class="drag-overlay d-flex flex-column justify-center align-center">
       <v-icon icon="mdi-cloud-upload" size="64" class="mb-3" />
@@ -209,6 +209,7 @@
       </v-card-text>
       <!-- 消息输入区 -->
       <ChatInputArea
+        ref="chatInputAreaRef"
         v-model="messageInput"
         :pending-files="pendingFiles"
         :uploading="uploading"
@@ -219,8 +220,7 @@
       />
     </v-card>
   </v-container>
-  <image-lightbox v-model="showLightbox" :images="lightboxImages" :initial-index="lightboxIndex" />
-  <h-msg-dialog ref="msgDlgRef"></h-msg-dialog>
+  <image-lightbox v-model="showLightbox" :images="lightboxImages" :initial-index="lightboxIndex" @edit="openEditorFromLightbox" />  <h-msg-dialog ref="msgDlgRef"></h-msg-dialog>
   <!-- 表情包 -->
   <emoji-picker v-model="showEmojiPicker" @select="handleEmojiSelect" />
   <!-- 群成员一览对话框 -->
@@ -307,7 +307,7 @@
   import errorService from '@/utils/logUtil'
   import messageService from '@/services/messageService'
   import groupService from '@/services/groupService'
-  import { type Message } from '@/types/message'
+  import { type Message, type FileAttachment } from '@/types/message'
   import { MessageType, SendStatus } from '@/enums/messageEnum'
   import toolService from '@/utils/toolUtil'
   import { resolveAvatarUrl } from '@/utils/avatarUtil'
@@ -475,6 +475,14 @@
   const lightboxImages = ref<Message[]>([])
   const lightboxIndex = ref(0)
 
+  /** 从消息中解析附件 */
+  const resolveAttachment = (msg: Message): FileAttachment => {
+    return msg.file || (() => {
+      try { return JSON.parse(msg.content) as FileAttachment }
+      catch { return { url: '', fileName: 'unknown', fileSize: 0, mimeType: 'application/octet-stream' } }
+    })()
+  }
+
   // 打开灯箱
   const openLightbox = (message: Message) => {
     const allImages = messages.value.filter((m) => m.messageType === MessageType.IMAGE)
@@ -486,6 +494,15 @@
     lightboxImages.value = allImages
     lightboxIndex.value = currentIndex >= 0 ? currentIndex : 0
     showLightbox.value = true
+  }
+
+  // 打开图片编辑器（从图片灯箱）—— 委托给 ChatInputArea
+  const chatInputAreaRef = ref<InstanceType<typeof ChatInputArea>>()
+  const openEditorFromLightbox = (message: Message) => {
+    const attachment = resolveAttachment(message)
+    if (!attachment.url) return
+    showLightbox.value = false
+    chatInputAreaRef.value?.openEditor(attachment.url, attachment.fileName)
   }
 
   // 取消订阅函数

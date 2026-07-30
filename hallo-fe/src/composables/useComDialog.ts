@@ -16,10 +16,12 @@ export function useShowYesNoDialog() {
       title = '提示',
       message,
       onConfirm,
+      onCancel,
     }: {
       title?: string
       message: string
       onConfirm: () => void
+      onCancel?: () => void
     }) {
       const appRoot = document.getElementById('app')!
       const container = document.createElement('div')
@@ -33,7 +35,10 @@ export function useShowYesNoDialog() {
           onConfirm()
           close()
         },
-        onCancel: close,
+        onCancel: () => {
+          onCancel?.()
+          close()
+        },
       })
       vnode.appContext = appContext
       // 销毁弹窗

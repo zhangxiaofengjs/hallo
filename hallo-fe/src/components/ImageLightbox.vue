@@ -29,7 +29,7 @@
             color="white"
             @click="rotateRight"
           />
-          <v-divider vertical class="mx-1" />
+          <v-divider vertical />
           <v-btn
             icon="mdi-magnify-minus"
             variant="text"
@@ -56,13 +56,22 @@
             @click="resetZoom"
             title="适应窗口"
           />
-          <v-divider vertical class="mx-1" />
+          <v-divider vertical />
           <v-btn
             icon="mdi-download"
             variant="text"
             size="small"
             color="white"
             @click="handleDownload"
+          />
+          <v-divider vertical />
+          <v-btn
+            icon="mdi-pencil"
+            variant="text"
+            size="small"
+            color="white"
+            @click="handleEditImage"
+            title="编辑图片"
           />
           <v-btn
             icon="mdi-close"
@@ -145,6 +154,7 @@ const props = withDefaults(defineProps<Props>(), {
 
 const emit = defineEmits<{
   'update:modelValue': [value: boolean]
+  'edit': [message: Message]
 }>()
 
 const visible = computed({
@@ -305,6 +315,12 @@ const resetZoom = () => {
 }
 
 
+const handleEditImage = () => {
+  const msg = currentMsg.value
+  if (!msg) return
+  emit('edit', msg)
+}
+
 const handleDownload = () => {
   const msg = currentMsg.value
   if (!msg) return
@@ -382,7 +398,7 @@ onUnmounted(() => {
   padding: 8px 16px;
   background: rgba(0, 0, 0, 0.4);
   flex-shrink: 0;
-  gap: 4px;
+  gap: 6px;
 }
 
 .lightbox-toolbar .text-body-2 {
