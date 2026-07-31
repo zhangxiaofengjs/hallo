@@ -2,7 +2,7 @@
   <v-dialog v-model="visible" max-width="420">
     <v-card class="signature-dialog-card">
       <v-card-title class="d-flex align-center pa-3 font-weight-bold">
-        编辑个性签名
+        设置心情配方
         <v-spacer />
         <v-btn icon="mdi-close" variant="text" size="small" @click="visible = false" />
       </v-card-title>
@@ -10,7 +10,6 @@
 
       <v-card-text class="pa-3 signature-dialog-content">
         <!-- 个性状态 -->
-        <div class="text-caption text-medium-emphasis mb-2">此刻</div>
         <div class="status-grid">
           <div
             v-for="preset in statusPresets"
@@ -28,8 +27,10 @@
             :class="{ 'status-preset-item--selected': isCustomEmoji }"
             @click="emojiPickerVisible = true"
           >
-            <span v-if="isCustomEmoji" class="status-preset-emoji">{{ editingPersonalStatus }}</span>
-            <v-icon v-else icon="mdi-plus-circle-outline" size="24" class="text-medium-emphasis" />
+            <span v-if="isCustomEmoji" class="status-preset-emoji">
+              {{ editingPersonalStatus }}
+            </span>
+            <v-icon v-else icon="mdi-magnify" size="24" class="text-medium-emphasis" />
             <span class="status-preset-label">{{ isCustomEmoji ? '已自定义' : '自定义' }}</span>
             <v-icon
               v-if="isCustomEmoji"
@@ -98,10 +99,10 @@
 </template>
 
 <script setup lang="ts">
-  import { computed, ref, watch } from 'vue'
+  import EmojiPickerComponent from '@/components/EmojiPickerComponent.vue'
   import userService from '@/services/userService'
   import type { User } from '@/types/user'
-  import EmojiPickerComponent from '@/components/EmojiPickerComponent.vue'
+  import { computed, ref, watch } from 'vue'
 
   interface Props {
     modelValue: boolean
@@ -118,12 +119,12 @@
   // 预设状态
   const statusPresets = [
     { emoji: '😊', label: '美滋滋儿' },
-    { emoji: '😫', label: '何以解忧' },
-    { emoji: '🧘', label: '懒癌晚期' },
-    { emoji: '💼', label: '牛马精神' },
-    { emoji: '😄', label: '别惹我笑' },
-    { emoji: '🏃', label: '还在芒啊' },
-    { emoji: '😴', label: '已读不回' },
+    { emoji: '🍔', label: '疯狂星期四' },
+    { emoji: '🍌', label: '焦虑像香蕉' },
+    { emoji: '🍓', label: '莓有烦恼' },
+    { emoji: '🍍', label: '菠萝菠萝蜜' },
+    { emoji: '🐟️', label: '已读就不回你' },
+    { emoji: '🐢', label: '急了也没用' },
   ]
 
   const visible = computed({
@@ -160,6 +161,8 @@
       editingPersonalStatus.value = ''
     } else {
       editingPersonalStatus.value = emoji
+      // 选择预设时，自动替换输入框为预设的文字
+      editingSignature.value = statusPresets.find((p) => p.emoji === emoji)?.label || ''
     }
   }
 
@@ -223,7 +226,9 @@
     border-radius: 8px;
     border: 2px solid transparent;
     cursor: pointer;
-    transition: border-color 0.15s, background-color 0.15s;
+    transition:
+      border-color 0.15s,
+      background-color 0.15s;
     user-select: none;
     background-color: rgba(var(--v-theme-on-surface), 0.04);
 
@@ -253,7 +258,9 @@
     z-index: 1;
     cursor: pointer;
     color: rgba(var(--v-theme-on-surface), 0.35);
-    transition: color 0.15s, transform 0.15s;
+    transition:
+      color 0.15s,
+      transform 0.15s;
 
     &:hover {
       color: rgba(var(--v-theme-on-surface), 0.7);
@@ -294,7 +301,9 @@
     z-index: 1;
     cursor: pointer;
     color: rgba(var(--v-theme-on-surface), 0.3);
-    transition: color 0.2s, transform 0.2s;
+    transition:
+      color 0.2s,
+      transform 0.2s;
 
     &:hover {
       color: rgba(var(--v-theme-on-surface), 0.65);
@@ -305,7 +314,9 @@
   // ---- 过渡动画 ----
   .fade-scale-enter-active,
   .fade-scale-leave-active {
-    transition: opacity 0.2s, transform 0.2s;
+    transition:
+      opacity 0.2s,
+      transform 0.2s;
   }
 
   .fade-scale-enter-from,

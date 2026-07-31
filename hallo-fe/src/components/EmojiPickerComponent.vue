@@ -2,8 +2,8 @@
   <!-- 这里使用了emoji-picker-element仓库 -->
   <v-dialog v-model="visible" max-width="380" persistent>
     <v-card>
-      <v-card-title class="d-flex align-center pa-3">
-        <span class="text-subtitle-1">表情</span>
+      <v-card-title class="d-flex align-center pa-3 font-weight-bold">
+        表情
         <v-spacer />
         <v-btn icon="mdi-close" variant="text" size="small" @click="visible = false" />
       </v-card-title>
@@ -16,8 +16,8 @@
 </template>
 
 <script setup lang="ts">
-  import { computed } from 'vue'
   import { Picker } from 'emoji-picker-element'
+  import { computed } from 'vue'
 
   // 确保 Picker 被引用，触发自定义元素的注册
   void Picker
