@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import type { Message } from '@/types/message'
 import type { User } from '@/types/user'
 import websocketService from '@/utils/websocketUtil'
+import notificationUtil from '@/utils/notificationUtil'
 import { ConnectionStatus } from '@/enums/websocketEnum'
 import logService from '@/utils/logUtil'
 
@@ -18,6 +19,9 @@ export const useWebSocketStore = defineStore('websocket', () => {
   // 连接错误信息
   const connectionError = ref<string | null>(null)
 
+  // 当前正在浏览的联系人 uid（用于桌面通知判断）
+  const currentViewingUid = ref<string | null>(null)
+
   // 消息订阅者列表（聊天消息）
   const messageSubscribers = ref<Set<MessageSubscriber>>(new Set())
   // 事件订阅者列表（好友变化、群组变化等系统事件）
@@ -27,6 +31,20 @@ export const useWebSocketStore = defineStore('websocket', () => {
   const distributeMessage = (message: Message) => {
     logService.log('收到 WebSocket 消息:', message)
 
+    // 桌面通知：非自己发送 且 用户未在浏览对应聊天时弹出
+    const isSelf = message.from.uid === user.value?.uid
+    const isVisible = document.visibilityState === 'visible'
+    // 群聊时比较的是群 uid，单聊时比较的是发送者 uid
+    const chatUid = message.to.type === 'group' ? message.to.uid : message.from.uid
+    const isViewingChat = currentViewingUid.value === chatUid
+
+    if (!isSelf && !(isVisible && isViewingChat)) {
+      notificationUtil.show(message.from, message).catch((e) => {
+        logService.log('桌面通知弹出失败:', e)
+      })
+    }
+
+    // 通知所有订阅者
     messageSubscribers.value.forEach((subscriber) => {
       try {
         subscriber(message)
@@ -131,6 +149,11 @@ export const useWebSocketStore = defineStore('websocket', () => {
     }
   }
 
+  // 设置当前正在浏览的联系人
+  const setCurrentViewingUid = (uid: string | null) => {
+    currentViewingUid.value = uid
+  }
+
   // 重连
   const reconnect = () => {
     logService.log('1s后 重连 WebSocket 连接')
@@ -164,6 +187,7 @@ export const useWebSocketStore = defineStore('websocket', () => {
     disconnect,
     sendMessage,
     sendReadReceipt,
+    setCurrentViewingUid,
     reconnect,
     cleanup,
     subscribeMessage,

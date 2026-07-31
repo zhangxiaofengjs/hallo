@@ -1,5 +1,7 @@
 <template>
-  <v-layout class="h-100">
+  <div class="h-100 d-flex flex-column">
+    <NotificationBanner />
+    <v-layout class="flex-grow-1">
     <v-navigation-drawer permanent :width="drawerWidth" class="left-panel">
       <v-container fluid class="h-100 pa-0 d-flex flex-column">
         <h-user-info class="flex-grow-0 flex-shrink-0" />
@@ -14,12 +16,14 @@
       <router-view name="chat" />
     </v-main>
   </v-layout>
+  </div>
 </template>
 
 <script lang="ts" setup>
   import { ref, onUnmounted } from 'vue'
   import HUserInfo from '@/views/user/UserInfoView.vue'
   import HUserStatus from '@/views/user/UserStatusView.vue'
+  import NotificationBanner from '@/views/layout/components/NotificationBanner.vue'
 
   const MIN_WIDTH = 220
   const MAX_WIDTH = 420

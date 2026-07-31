@@ -731,6 +731,9 @@
   watch(
     () => [props.user],
     async () => {
+      // 同步当前浏览对象（用于桌面通知判断）
+      websocketStore.setCurrentViewingUid(props.user?.uid || null)
+
       if (props.user?.uid) {
         isLoadingMessage.value = true
         // 重置分页状态
@@ -832,6 +835,8 @@
     })
   })
   onUnmounted(() => {
+    // 清理当前浏览对象
+    websocketStore.setCurrentViewingUid(null)
     // 组件卸载时取消订阅
     if (unsubscribeMessage) {
       unsubscribeMessage()

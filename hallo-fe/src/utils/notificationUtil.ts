@@ -1,0 +1,274 @@
+import { MessageType } from '@/enums/messageEnum'
+import { UserEnum } from '@/enums/userEnum'
+import router from '@/router'
+import type { Message } from '@/types/message'
+import type { User } from '@/types/user'
+import logService from '@/utils/logUtil'
+import toolService from '@/utils/toolUtil'
+
+const ICON_SIZE = 128
+const RADIUS = 20 // 圆角半径，正方形头像四角微圆
+
+class NotificationUtil {
+  private supported: boolean
+  private originalTitle: string = document.title
+  private originalFavicon: string = ''
+  private flashTimer: ReturnType<typeof setInterval> | null = null
+  private badgedFavicon: string = ''
+  private blankFavicon: string = ''
+
+  constructor() {
+    this.supported = 'Notification' in window
+    if (!this.supported) {
+      logService.log('当前浏览器不支持桌面通知')
+    }
+
+    // 确保有 <link rel="icon"> 并缓存原始 favicon
+    let el = document.querySelector<HTMLLinkElement>('link[rel="icon"]')
+    if (!el) {
+      el = document.createElement('link')
+      el.rel = 'icon'
+      el.href = '/favicon.ico'
+      document.head.appendChild(el)
+    }
+    this.originalFavicon = el.href
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') {
+        this.restore()
+      }
+    })
+  }
+
+  /** 请求通知权限 */
+  async requestPermission(): Promise<boolean> {
+    if (!this.supported) return false
+
+    if (Notification.permission === 'granted') return true
+    if (Notification.permission === 'denied') return false
+
+    try {
+      const result = await Notification.requestPermission()
+      return result === 'granted'
+    } catch (error) {
+      logService.log('请求通知权限失败:', error)
+      return false
+    }
+  }
+
+  /** 弹出桌面通知 */
+  async show(sender: User, message: Message): Promise<void> {
+    // 不在当前标签页时触发闪烁
+    if (document.visibilityState !== 'visible') {
+      this.applyUnread(sender, message)
+    }
+
+    if (!this.supported || Notification.permission !== 'granted') return
+
+    const isGroup = message.to.type === UserEnum.GROUP
+    const title = isGroup ? message.to.nickname || '群聊' : sender.nickname || '新消息'
+    const body = isGroup
+      ? `${sender.nickname || '未知'}：${this.formatBody(message)}`
+      : this.formatBody(message)
+    const icon = await this.generateIcon(sender)
+
+    let notification: Notification
+    try {
+      notification = new Notification(title, {
+        icon,
+        body,
+      })
+    } catch {
+      return
+    }
+
+    notification.onclick = () => {
+      window.focus()
+      const type = isGroup ? 'group' : 'user'
+      const uid = isGroup ? message.to.uid : sender.uid
+      router.push({ name: 'chat', params: { type, uid } })
+      notification.close()
+    }
+  }
+
+  /** 不在当前标签页时：标题固定 + 整个图标闪烁（红点+底图 ↔ 空白） */
+  private async applyUnread(_sender: User, _message: Message): Promise<void> {
+    // 生成红点 favicon 和空白 favicon
+    this.badgedFavicon = await this.badgeFavicon()
+    this.blankFavicon = this.generateBlankFavicon()
+
+    // 标题固定，整个图标闪烁（红点+底图 ↔ 空白）
+    if (this.flashTimer !== null) {
+      clearInterval(this.flashTimer)
+    }
+    document.title = '新消息 - Hallo!'
+    let visible = true
+    this.flashTimer = setInterval(() => {
+      visible = !visible
+      this.setFavicon(visible ? this.badgedFavicon : this.blankFavicon)
+    }, 800)
+  }
+
+  /** 在当前标签页时：清除闪烁定时器、还原标题和 favicon */
+  private restore(): void {
+    if (this.flashTimer !== null) {
+      clearInterval(this.flashTimer)
+      this.flashTimer = null
+    }
+    document.title = this.originalTitle
+    this.restoreFavicon()
+  }
+
+  /** 生成带红点的 favicon，返回 data URL */
+  private badgeFavicon(): Promise<string> {
+    return new Promise((resolve) => {
+      const src = this.originalFavicon || '/favicon.ico'
+
+      const draw = (img: HTMLImageElement | null) => {
+        const size = 32
+        const canvas = document.createElement('canvas')
+        canvas.width = size
+        canvas.height = size
+        const ctx = canvas.getContext('2d')!
+
+        if (img) {
+          ctx.drawImage(img, 0, 0, size, size)
+        }
+
+        // 右上角红色圆点
+        const dotX = size - 6
+        const dotY = 4
+        const dotR = 5
+        ctx.beginPath()
+        ctx.arc(dotX, dotY, dotR, 0, Math.PI * 2)
+        ctx.fillStyle = '#FF1744'
+        ctx.fill()
+        ctx.lineWidth = 1.5
+        ctx.strokeStyle = '#ffffff'
+        ctx.stroke()
+
+        resolve(canvas.toDataURL())
+      }
+
+      const img = new Image()
+      img.onload = () => draw(img)
+      img.onerror = () => draw(null)
+      img.src = src
+    })
+  }
+
+  /** 生成透明空白 favicon */
+  private generateBlankFavicon(): string {
+    const canvas = document.createElement('canvas')
+    canvas.width = 32
+    canvas.height = 32
+    return canvas.toDataURL()
+  }
+
+  /** 写入 favicon */
+  private setFavicon(dataUrl: string): void {
+    let faviconEl = document.querySelector<HTMLLinkElement>('link[rel="icon"]')
+    if (!faviconEl) {
+      faviconEl = document.createElement('link')
+      faviconEl.rel = 'icon'
+      document.head.appendChild(faviconEl)
+    }
+    faviconEl.href = dataUrl
+  }
+
+  /** 还原 favicon */
+  private restoreFavicon(): void {
+    if (!this.originalFavicon) return
+    const faviconEl = document.querySelector<HTMLLinkElement>('link[rel="icon"]')
+    if (faviconEl) {
+      faviconEl.href = this.originalFavicon
+    }
+  }
+
+  /**
+   * Canvas 生成圆角正方形头像图标
+   * 有头像 → 圆角裁剪；无头像 → 首字母 + 背景色
+   */
+  private generateIcon(sender: User): Promise<string> {
+    return new Promise((resolve) => {
+      const canvas = document.createElement('canvas')
+      canvas.width = ICON_SIZE
+      canvas.height = ICON_SIZE
+      const ctx = canvas.getContext('2d')!
+
+      const drawFallback = () => {
+        const bgColor = toolService.getAvatarColor(sender.uid)
+        ctx.beginPath()
+        ctx.roundRect(0, 0, ICON_SIZE, ICON_SIZE, RADIUS)
+        ctx.fillStyle = bgColor
+        ctx.fill()
+
+        const initial = (sender.nickname || '?').substring(0, 1)
+        ctx.fillStyle = '#ffffff'
+        ctx.font = `bold ${Math.round(ICON_SIZE * 0.5)}px sans-serif`
+        ctx.textAlign = 'center'
+        ctx.textBaseline = 'middle'
+        ctx.fillText(initial, ICON_SIZE / 2, ICON_SIZE / 2)
+
+        resolve(canvas.toDataURL())
+      }
+
+      const avatarUrl = sender.avatar
+      if (!avatarUrl) {
+        drawFallback()
+        return
+      }
+
+      const img = new Image()
+      img.onload = () => {
+        // 圆角矩形裁剪区域
+        ctx.beginPath()
+        ctx.roundRect(0, 0, ICON_SIZE, ICON_SIZE, RADIUS)
+        ctx.clip()
+
+        // object-fit: cover 等效，zoom 越大裁得越多
+        const zoom = 1.01
+        const scale = Math.max(ICON_SIZE / img.width, ICON_SIZE / img.height) * zoom
+        const dw = img.width * scale
+        const dh = img.height * scale
+        const dx = (ICON_SIZE - dw) / 2
+        const dy = (ICON_SIZE - dh) / 2
+        ctx.drawImage(img, dx, dy, dw, dh)
+
+        try {
+          resolve(canvas.toDataURL())
+        } catch {
+          // Canvas 被污染（跨域无 CORS），退回原始 URL
+          resolve(avatarUrl)
+        }
+      }
+      img.onerror = () => {
+        drawFallback()
+      }
+      img.src = avatarUrl
+    })
+  }
+
+  /** 按消息类型格式化通知正文 */
+  private formatBody(message: Message): string {
+    switch (message.messageType) {
+      case MessageType.TEXT:
+        return message.content.length > 50
+          ? message.content.substring(0, 50) + '...'
+          : message.content
+      case MessageType.IMAGE:
+        return '[图片]'
+      case MessageType.FILE:
+        return message.file ? `[文件] ${message.file.fileName}` : '[文件]'
+      case MessageType.VIDEO:
+        return '[视频]'
+      case MessageType.AUDIO:
+        return '[语音]'
+      default:
+        return message.content || '新消息'
+    }
+  }
+}
+
+const notificationUtil = new NotificationUtil()
+export default notificationUtil
