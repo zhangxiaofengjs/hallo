@@ -7,17 +7,16 @@
           <v-col cols="12" md="3" class="d-flex">
             <v-text-field
               v-model="keywordInput"
-              label="请输入姓名"
+              placeholder="输入姓名搜索"
               variant="outlined"
               density="compact"
               hide-details
               clearable
               class="search-input"
-              @keyup.enter="handleSearch"
+              spellcheck="false"
             />
           </v-col>
           <v-col cols="12" md="6" class="d-flex align-center ga-2">
-            <v-btn color="success" prepend-icon="mdi-magnify" @click="handleSearch">查询</v-btn>
             <v-btn color="primary" prepend-icon="mdi-plus" @click="addUser">新增用户</v-btn>
             <v-spacer />
           </v-col>
@@ -58,26 +57,37 @@
             label
             variant="tonal"
             :color="USER_STATUS_MAP[item.status as UserStatusEnum].color ?? 'grey'"
+            style="user-select: none"
           >
             {{ USER_STATUS_MAP[item.status as UserStatusEnum].label ?? '未知' }}
           </v-chip>
         </template>
 
         <template #item.role="{ item }">
-          {{ USER_ROLE_MAP[item.role as UserRoleEnum] ?? '未知角色' }}
+          <v-chip
+            size="small"
+            label
+            variant="tonal"
+            :color="item.role === UserRoleEnum.ADMIN ? 'warning' : ''"
+            style="user-select: none"
+          >
+            {{ USER_ROLE_MAP[item.role as UserRoleEnum] ?? '未知角色' }}
+          </v-chip>
         </template>
 
         <template #item.actions="{ item }">
-          <v-btn color="primary" size="small" variant="tonal" @click="editUser(item)">编辑</v-btn>
-          <v-btn
-            class="ml-2"
-            color="error"
-            size="small"
-            variant="tonal"
-            @click="confirmDeleteUser(item.uid)"
-          >
-            删除
-          </v-btn>
+          <div style="white-space: nowrap">
+            <v-btn color="primary" size="small" variant="tonal" @click="editUser(item)">编辑</v-btn>
+            <v-btn
+              class="ml-2"
+              color="error"
+              size="small"
+              variant="tonal"
+              @click="confirmDeleteUser(item.uid)"
+            >
+              删除
+            </v-btn>
+          </div>
         </template>
       </v-data-table>
     </v-card>
@@ -90,16 +100,16 @@
 </template>
 
 <script setup lang="ts">
-  import { onMounted, ref } from 'vue'
-  import type { DataTableHeader } from 'vuetify'
-  import type { User } from '@/types/user'
-  import userService from '@/services/userService'
   import { useShowYesNoDialog } from '@/composables/useComDialog'
-  import { useToast } from '@/composables/useToast'
-  import type BizError from '@/types/error'
-  import UserAddDialog from './components/UserAddDialog.vue'
-  import { USER_STATUS_MAP, USER_ROLE_MAP } from '@/constants/userConstant.ts'
-  import { UserRoleEnum, UserStatusEnum } from '@/enums/userEnum'
+import { useToast } from '@/composables/useToast'
+import { USER_ROLE_MAP, USER_STATUS_MAP } from '@/constants/userConstant.ts'
+import { UserRoleEnum, UserStatusEnum } from '@/enums/userEnum'
+import userService from '@/services/userService'
+import type BizError from '@/types/error'
+import type { User } from '@/types/user'
+import { onMounted, ref, watch } from 'vue'
+import type { DataTableHeader } from 'vuetify'
+import UserAddDialog from './components/UserAddDialog.vue'
 
   const users = ref<User[]>([])
   const loading = ref(false)
@@ -111,10 +121,10 @@
     { title: 'No.', key: 'num', sortable: false },
     { title: '账户', key: 'account' },
     { title: '姓名', key: 'nickname' },
-    { title: '邮箱', key: 'mail' },
+    { title: '邮箱', key: 'mail', maxWidth: 200 },
     { title: '状态', key: 'status' },
     { title: '角色', key: 'role', sortable: false },
-    { title: '操作', key: 'actions', sortable: false },
+    { title: '操作', key: 'actions', sortable: false, width: 140 },
   ]
   // 弹框初始化
   const dialog = useShowYesNoDialog()
@@ -122,11 +132,16 @@
   const userDialogVisible = ref(false)
   const currentUser = ref<User | null>(null)
 
-  // 查询
-  const handleSearch = async () => {
-    page.value = 1
-    await loadUsers()
-  }
+  // 实时搜索（防抖 400ms）
+  let searchTimer: ReturnType<typeof setTimeout> | null = null
+  watch(keywordInput, () => {
+    if (searchTimer) clearTimeout(searchTimer)
+    searchTimer = setTimeout(() => {
+      page.value = 1
+      loadUsers()
+    }, 400)
+  })
+
   // 加载用户信息
   const loadUsers = async () => {
     loading.value = true
@@ -194,4 +209,5 @@
   :deep(.user-table .v-data-table__tr:hover) {
     background-color: #eefff1 !important;
   }
+
 </style>

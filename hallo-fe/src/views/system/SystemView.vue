@@ -31,17 +31,17 @@
       </v-list>
     </v-navigation-drawer>
 
-    <v-main class="pd-5">
+    <v-main class="pd-5" style="overflow-y: auto">
       <user-manage-panel v-if="activeMenu === 'users'" />
     </v-main>
   </v-layout>
 </template>
 
 <script setup lang="ts">
-  import { ref } from 'vue'
-  import UserManagePanel from '@/views/system/user/UserManagePanel.vue'
   import { useLoginUserStore } from '@/stores/loginUserStore'
   import { resolveAvatarUrl } from '@/utils/avatarUtil'
+  import UserManagePanel from '@/views/system/user/UserManagePanel.vue'
+  import { ref } from 'vue'
   // 用户
   const { user } = useLoginUserStore()
 
@@ -50,8 +50,9 @@
 
 <style scoped>
   .system-layout {
-    min-height: 100vh;
+    height: 100vh;
     background: #f6f8fb;
+    overflow: hidden;
   }
   .system-drawer {
     border-right: 1px solid #e9edf3;
@@ -62,5 +63,13 @@
   }
   .system-main {
     padding: 20px;
+  }
+</style>
+
+<style>
+  /* 后台管理全局字体 */
+  .system-layout,
+  .system-layout * {
+    font-family: 'Microsoft YaHei', '微软雅黑', sans-serif !important;
   }
 </style>

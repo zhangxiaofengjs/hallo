@@ -59,16 +59,16 @@
 
 <script lang="ts" name="UserInfoComponent" setup>
   import { UserRoleEnum } from '@/enums/userEnum'
-import { useLoginUserStore } from '@/stores/loginUserStore'
-import { type User } from '@/types/user'
-import { ref } from 'vue'
-import { useRouter } from 'vue-router'
+  import { useLoginUserStore } from '@/stores/loginUserStore'
+  import { type User } from '@/types/user'
+  import { ref } from 'vue'
+  import { useRouter } from 'vue-router'
 
   import { resolveAvatarUrl } from '@/utils/avatarUtil'
-import colorService from '@/utils/toolUtil'
-import AvatarPickerDialog from '@/views/user/components/AvatarPickerDialog.vue'
-import SignatureDialog from '@/views/user/components/SignatureDialog.vue'
-import { storeToRefs } from 'pinia'
+  import colorService from '@/utils/toolUtil'
+  import AvatarPickerDialog from '@/views/user/components/AvatarPickerDialog.vue'
+  import SignatureDialog from '@/views/user/components/SignatureDialog.vue'
+  import { storeToRefs } from 'pinia'
 
   // 用户
   const loginUserStore = useLoginUserStore()
@@ -93,9 +93,10 @@ import { storeToRefs } from 'pinia'
     }
   }
 
-  // 进入后台管理界面
+  // 进入后台管理界面（新标签页打开）
   const handleGoSystemClick = () => {
-    router.push('/system')
+    const route = router.resolve('/system')
+    window.open(route.href, '_blank')
   }
 
   // 退出登录
