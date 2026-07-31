@@ -458,7 +458,7 @@
   @import '@styles/variables.less';
 
   .contact-emoji-status {
-    font-size: 16px;
+    font-size: 14px;
     line-height: 1;
     cursor: default;
     flex-shrink: 0;

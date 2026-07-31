@@ -27,12 +27,12 @@
 
       <!-- 底部工具栏 -->
       <div class="d-flex align-center px-3 pb-2">
-        <!-- 文件选择器（+ / x 切换） -->
+        <!-- 文件选择器 -->
         <v-btn
-          :icon="filePickerOpen ? 'mdi-close' : 'mdi-plus'"
+          icon="mdi-file-plus-outline"
           density="comfortable"
           size="28px"
-          variant="tonal"
+          variant="text"
           color="grey-darken-1"
           class="toolbar-btn icon-hover-primary"
           @click="toggleFilePicker"
@@ -92,230 +92,212 @@
 </template>
 
 <script lang="ts" setup>
-import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
-import type { PendingFile } from '@/views/chat/composables/file/useFileUpload'
-import PendingFilePreview from '@/views/chat/components/file/PendingFilePreview.vue'
-import EmojiPicker from '@/components/EmojiPickerComponent.vue'
-import ImageEditorDialog from '@/components/ImageEditorDialog.vue'
-import { type EditResult } from '@/composables/useImageEditor'
+  import EmojiPicker from '@/components/EmojiPickerComponent.vue'
+  import ImageEditorDialog from '@/components/ImageEditorDialog.vue'
+  import { type EditResult } from '@/composables/useImageEditor'
+  import PendingFilePreview from '@/views/chat/components/file/PendingFilePreview.vue'
+  import type { PendingFile } from '@/views/chat/composables/file/useFileUpload'
+  import { computed, nextTick, ref, watch } from 'vue'
 
-const props = defineProps<{
-  modelValue: string
-  pendingFiles: PendingFile[]
-  uploading: boolean
-  uploadProgress: number
-}>()
+  const props = defineProps<{
+    modelValue: string
+    pendingFiles: PendingFile[]
+    uploading: boolean
+    uploadProgress: number
+  }>()
 
-const emit = defineEmits<{
-  'update:modelValue': [value: string]
-  send: []
-  'file-add': [files: FileList | File[]]
-  'file-remove': [index: number]
-}>()
+  const emit = defineEmits<{
+    'update:modelValue': [value: string]
+    send: []
+    'file-add': [files: FileList | File[]]
+    'file-remove': [index: number]
+  }>()
 
-// ========== v-model 双向绑定 ==========
-const inputText = computed({
-  get: () => props.modelValue,
-  set: (val: string) => emit('update:modelValue', val),
-})
+  // ========== v-model 双向绑定 ==========
+  const inputText = computed({
+    get: () => props.modelValue,
+    set: (val: string) => emit('update:modelValue', val),
+  })
 
-// ========== 文件选择器 + / x 切换 ==========
-const filePickerOpen = ref(false)
-const fileInputRef = ref<HTMLInputElement>()
+  // ========== 文件选择器 ==========
+  const fileInputRef = ref<HTMLInputElement>()
 
-const toggleFilePicker = () => {
-  if (filePickerOpen.value) {
-    filePickerOpen.value = false
-  } else {
-    filePickerOpen.value = true
+  const toggleFilePicker = () => {
     fileInputRef.value?.click()
   }
-}
 
-const onFileSelected = (event: Event) => {
-  const input = event.target as HTMLInputElement
-  const files = input.files
-  filePickerOpen.value = false
-  if (files && files.length > 0) {
-    emit('file-add', files)
-  }
-  input.value = ''
-}
-
-// 文件选择器被用户取消（窗口重新获得焦点）
-const onWindowFocus = () => {
-  filePickerOpen.value = false
-}
-
-onMounted(() => {
-  window.addEventListener('focus', onWindowFocus)
-})
-
-onUnmounted(() => {
-  window.removeEventListener('focus', onWindowFocus)
-})
-
-// ========== 粘贴文件 ==========
-const handlePaste = (event: ClipboardEvent) => {
-  const items = event.clipboardData?.items
-  if (!items) return
-  for (let i = 0; i < items.length; i++) {
-    if (items[i].kind === 'file') {
-      event.preventDefault()
-      const file = items[i].getAsFile()
-      if (file) {
-        emit('file-add', [file])
-      }
-      return
+  const onFileSelected = (event: Event) => {
+    const input = event.target as HTMLInputElement
+    const files = input.files
+    if (files && files.length > 0) {
+      emit('file-add', files)
     }
+    input.value = ''
   }
-}
 
-// ========== 表情插入 ==========
-const showEmojiPicker = ref(false)
-const textareaRef = ref<any>()
-
-const getTextareaEl = (): HTMLTextAreaElement | null => {
-  return (textareaRef.value?.$el as HTMLElement)?.querySelector('textarea') || null
-}
-
-const onEmojiSelect = (emoji: string) => {
-  const textarea = getTextareaEl()
-  if (textarea) {
-    const start = textarea.selectionStart
-    const end = textarea.selectionEnd
-    const text = props.modelValue
-    const newText = text.slice(0, start) + emoji + text.slice(end)
-    inputText.value = newText
-    nextTick(() => {
-      textarea.selectionStart = textarea.selectionEnd = start + emoji.length
-      textarea.focus()
-    })
-  } else {
-    inputText.value = props.modelValue + emoji
-  }
-}
-
-// ========== 有新文件时自动聚焦输入框 ==========
-watch(
-  () => props.pendingFiles.length,
-  (newLen, oldLen) => {
-    if (newLen > oldLen) {
-      nextTick(() => getTextareaEl()?.focus())
-    }
-  },
-)
-
-// ========== 图片编辑器 ==========
-const showEditor = ref(false)
-const editorImageUrl = ref('')
-const editorFileName = ref('edited-image.png')
-const editorPendingIndex = ref(-1)
-
-/** 从待发送列表打开编辑器 */
-function openEditorFromPending(index: number) {
-  const pf = props.pendingFiles[index]
-  if (!pf) return
-  editorPendingIndex.value = index
-  editorImageUrl.value = pf.previewUrl
-  editorFileName.value = pf.file.name
-  showEditor.value = true
-}
-
-/** 外部调用（如灯箱）打开编辑器 */
-function openEditor(url: string, fileName: string) {
-  editorPendingIndex.value = -1
-  editorImageUrl.value = url
-  editorFileName.value = fileName
-  showEditor.value = true
-}
-
-/** 编辑器保存回调 */
-function handleEditorSave(result: EditResult) {
-  if (editorPendingIndex.value >= 0) {
-    // 替换待发送列表中的文件
-    const idx = editorPendingIndex.value
-    if (idx < props.pendingFiles.length) {
-      const oldUrl = props.pendingFiles[idx].previewUrl
-      if (oldUrl) URL.revokeObjectURL(oldUrl)
-      props.pendingFiles[idx] = {
-        file: result.file,
-        previewUrl: URL.createObjectURL(result.file),
+  // ========== 粘贴文件 ==========
+  const handlePaste = (event: ClipboardEvent) => {
+    const items = event.clipboardData?.items
+    if (!items) return
+    for (let i = 0; i < items.length; i++) {
+      if (items[i].kind === 'file') {
+        event.preventDefault()
+        const file = items[i].getAsFile()
+        if (file) {
+          emit('file-add', [file])
+        }
+        return
       }
     }
-  } else {
-    // 灯箱来源：将编辑结果添加到待发送文件列表
-    emit('file-add', [result.file])
   }
-}
 
-defineExpose({ openEditor })
+  // ========== 表情插入 ==========
+  const showEmojiPicker = ref(false)
+  const textareaRef = ref<any>()
+
+  const getTextareaEl = (): HTMLTextAreaElement | null => {
+    return (textareaRef.value?.$el as HTMLElement)?.querySelector('textarea') || null
+  }
+
+  const onEmojiSelect = (emoji: string) => {
+    const textarea = getTextareaEl()
+    if (textarea) {
+      const start = textarea.selectionStart
+      const end = textarea.selectionEnd
+      const text = props.modelValue
+      const newText = text.slice(0, start) + emoji + text.slice(end)
+      inputText.value = newText
+      nextTick(() => {
+        textarea.selectionStart = textarea.selectionEnd = start + emoji.length
+        textarea.focus()
+      })
+    } else {
+      inputText.value = props.modelValue + emoji
+    }
+  }
+
+  // ========== 有新文件时自动聚焦输入框 ==========
+  watch(
+    () => props.pendingFiles.length,
+    (newLen, oldLen) => {
+      if (newLen > oldLen) {
+        nextTick(() => getTextareaEl()?.focus())
+      }
+    }
+  )
+
+  // ========== 图片编辑器 ==========
+  const showEditor = ref(false)
+  const editorImageUrl = ref('')
+  const editorFileName = ref('edited-image.png')
+  const editorPendingIndex = ref(-1)
+
+  /** 从待发送列表打开编辑器 */
+  function openEditorFromPending(index: number) {
+    const pf = props.pendingFiles[index]
+    if (!pf) return
+    editorPendingIndex.value = index
+    editorImageUrl.value = pf.previewUrl
+    editorFileName.value = pf.file.name
+    showEditor.value = true
+  }
+
+  /** 外部调用（如灯箱）打开编辑器 */
+  function openEditor(url: string, fileName: string) {
+    editorPendingIndex.value = -1
+    editorImageUrl.value = url
+    editorFileName.value = fileName
+    showEditor.value = true
+  }
+
+  /** 编辑器保存回调 */
+  function handleEditorSave(result: EditResult) {
+    if (editorPendingIndex.value >= 0) {
+      // 替换待发送列表中的文件
+      const idx = editorPendingIndex.value
+      if (idx < props.pendingFiles.length) {
+        const oldUrl = props.pendingFiles[idx].previewUrl
+        if (oldUrl) URL.revokeObjectURL(oldUrl)
+        props.pendingFiles[idx] = {
+          file: result.file,
+          previewUrl: URL.createObjectURL(result.file),
+        }
+      }
+    } else {
+      // 灯箱来源：将编辑结果添加到待发送文件列表
+      emit('file-add', [result.file])
+    }
+  }
+
+  defineExpose({ openEditor })
 </script>
 
 <style scoped>
-.chat-input-wrapper {
-  background: transparent;
-}
+  .chat-input-wrapper {
+    background: transparent;
+  }
 
-.chat-input-card {
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
-  transition: box-shadow 0.2s, border-color 0.2s;
-}
+  .chat-input-card {
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+    transition:
+      box-shadow 0.2s,
+      border-color 0.2s;
+  }
 
-.chat-input-card:focus-within {
-  border-color: rgb(var(--v-theme-primary));
-  box-shadow: 0 0 0 2px rgba(var(--v-theme-primary), 0.12);
-}
+  .chat-input-card:focus-within {
+    border-color: rgb(var(--v-theme-primary));
+    box-shadow: 0 0 0 2px rgba(var(--v-theme-primary), 0.12);
+  }
 
-/* 彻底干掉 v-textarea(variant="plain") 内部所有自带效果 */
-.chat-textarea :deep(.v-field) {
-  box-shadow: none !important;
-  background: transparent !important;
-  border: none !important;
-  outline: none !important;
-}
+  /* 彻底干掉 v-textarea(variant="plain") 内部所有自带效果 */
+  .chat-textarea :deep(.v-field) {
+    box-shadow: none !important;
+    background: transparent !important;
+    border: none !important;
+    outline: none !important;
+  }
 
-.chat-textarea :deep(.v-field::before),
-.chat-textarea :deep(.v-field::after) {
-  display: none !important;
-  content: none !important;
-  opacity: 0 !important;
-}
+  .chat-textarea :deep(.v-field::before),
+  .chat-textarea :deep(.v-field::after) {
+    display: none !important;
+    content: none !important;
+    opacity: 0 !important;
+  }
 
-.chat-textarea :deep(.v-field__overlay) {
-  display: none !important;
-  opacity: 0 !important;
-}
+  .chat-textarea :deep(.v-field__overlay) {
+    display: none !important;
+    opacity: 0 !important;
+  }
 
-.chat-textarea :deep(.v-field__outline) {
-  display: none !important;
-}
+  .chat-textarea :deep(.v-field__outline) {
+    display: none !important;
+  }
 
-.chat-textarea :deep(.v-field__input) {
-  mask-image: none;
-  -webkit-mask-image: none;
-  padding-top: 6px;
-  padding-bottom: 2px;
-}
+  .chat-textarea :deep(.v-field__input) {
+    mask-image: none;
+    -webkit-mask-image: none;
+    padding-top: 6px;
+    padding-bottom: 2px;
+  }
 
-.chat-textarea :deep(textarea) {
-  line-height: 1.5;
-  font-size: 16px;
-}
+  .chat-textarea :deep(textarea) {
+    line-height: 1.5;
+    font-size: 16px;
+  }
 
-.toolbar-btn {
-  width: 34px;
-  height: 34px;
-}
+  .toolbar-btn {
+    width: 34px;
+    height: 34px;
+  }
 
-.send-btn {
-  width: 32px;
-  height: 32px;
-  border-radius: 50% !important;
-}
+  .send-btn {
+    width: 32px;
+    height: 32px;
+    border-radius: 50% !important;
+  }
 
-.upload-bar {
-  border-radius: 0 0 12px 12px;
-  overflow: hidden;
-}
+  .upload-bar {
+    border-radius: 0 0 12px 12px;
+    overflow: hidden;
+  }
 </style>
