@@ -61,6 +61,32 @@
     LIMIT #{limit}
   </select>
 
+  <update id="update">
+    UPDATE t_group_message
+    <set>
+      <if test="status != null">
+        c_status = #{status},
+      </if>
+      <if test="read != null">
+        c_read = #{read},
+      </if>
+    </set>
+    <where>
+      <if test="id != null">
+        AND c_id = #{id}
+      </if>
+      <if test="from != null">
+        AND c_from_id = #{from}
+      </if>
+      <if test="to != null">
+        AND c_to_id = #{to}
+      </if>
+      <if test="read != null">
+        AND c_read = 0
+      </if>
+    </where>
+  </update>
+
   <insert id="add" parameterType="com.hallo.api.message.mapper.model.MessageModel" useGeneratedKeys="true"
     keyProperty="id">
     INSERT INTO
@@ -88,7 +114,7 @@
     )
   </insert>
 
-  <insert id="upsertLastRead">
+  <insert id="addLastRead">
     INSERT INTO t_group_message_read (
       c_user_id,
       c_group_id,
@@ -111,5 +137,11 @@
     SELECT COALESCE(MAX(c_id), 0)
     FROM t_group_message
     WHERE c_to_id = #{groupId}
+  </select>
+  <select id="getLastReadMessageId" resultType="java.lang.Long">
+    SELECT c_last_read_message_id
+    FROM t_group_message_read
+    WHERE c_group_id = #{groupId}
+      AND c_user_id = #{userId}
   </select>
 </mapper>

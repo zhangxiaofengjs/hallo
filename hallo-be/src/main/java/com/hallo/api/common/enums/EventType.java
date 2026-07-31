@@ -5,5 +5,6 @@ package com.hallo.api.common.enums;
  */
 public enum EventType {
     FRIEND_REMOVED,
-    FRIEND_ADDED
+    FRIEND_ADDED,
+    RECALL_FAILED
 }

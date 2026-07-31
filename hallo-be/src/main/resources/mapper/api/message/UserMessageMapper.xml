@@ -59,9 +59,30 @@
     LIMIT #{limit}
   </select>
 
-  <update id="markAsRead">
-    UPDATE t_user_message SET c_read = 1
-    WHERE c_from_id = #{fromId} AND c_to_id = #{toId} AND c_read = 0
+  <update id="update">
+    UPDATE t_user_message
+    <set>
+      <if test="status != null">
+        c_status = #{status},
+      </if>
+      <if test="read != null">
+        c_read = #{read},
+      </if>
+    </set>
+    <where>
+      <if test="id != null">
+        AND c_id = #{id}
+      </if>
+      <if test="from != null">
+        AND c_from_id = #{from}
+      </if>
+      <if test="to != null">
+        AND c_to_id = #{to}
+      </if>
+      <if test="read != null">
+        AND c_read = 0
+      </if>
+    </where>
   </update>
 
   <insert id="add" parameterType="com.hallo.api.message.mapper.model.MessageModel" useGeneratedKeys="true"

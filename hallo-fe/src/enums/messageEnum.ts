@@ -11,3 +11,12 @@ export enum MessageType {
   VIDEO = 3,
   AUDIO = 4,
 }
+
+// 消息业务状态（与后端 c_status 一致)
+export enum MessageStatus {
+  NORMAL = 0,
+  RECALLED = 1,
+}
+
+// 撤回时间窗口：1小时（毫秒）
+export const RECALL_WINDOW_MS = 1 * 60 * 60 * 1000

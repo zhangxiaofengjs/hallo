@@ -9,8 +9,12 @@ import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 
 import com.hallo.api.chat.dto.request.ChatMessage;
+import com.hallo.api.chat.dto.request.ChatMessageRecallRequest;
 import com.hallo.api.common.dto.Message;
+import com.hallo.api.common.dto.User;
 import com.hallo.api.common.enums.ChatEventType;
+import com.hallo.api.common.enums.MessageReadStatus;
+import com.hallo.api.common.enums.MessageStatus;
 import com.hallo.api.common.enums.MessageType;
 import com.hallo.api.common.enums.UserType;
 import com.hallo.api.file.dto.FileContent;
@@ -18,6 +22,7 @@ import com.hallo.api.file.dto.FileInfo;
 import com.hallo.api.message.mapper.GroupMessageMapper;
 import com.hallo.api.message.mapper.UserMessageMapper;
 import com.hallo.api.message.mapper.model.MessageModel;
+import com.hallo.api.message.mapper.parameter.MessageParameter;
 import com.hallo.api.shared.mapper.model.FileRepositoryModel;
 import com.hallo.api.shared.mapper.model.GroupRepositoryModel;
 import com.hallo.api.shared.mapper.model.UserGroupRepositoryModel;
@@ -139,14 +144,15 @@ public class ChatService {
         .setContent(content)
         .setQuoteId(message.getQuoteId())
         .setStatus(message.getStatus() != null ? message.getStatus() : 0)
-        .setRead(0)
+        .setRead(MessageReadStatus.UNREAD
+            .getValue())
         .setTimestamp(LocalDateTime.now())
         .setCreatedUserId(message.getFrom().getId())
         .setUpdatedUserId(message.getFrom().getId());
     if (message.getTo().getType() == UserType.GROUP) {
       groupMessageMapper.add(m);
       // 发送者自己默认已读
-      groupMessageMapper.upsertLastRead(m.getToId(), m.getFromId(), m.getId());
+      groupMessageMapper.addLastRead(m.getToId(), m.getFromId(), m.getId());
     } else {
       userMessageMapper.add(m);
     }
@@ -240,7 +246,11 @@ public class ChatService {
       BizException.throwException("指定用户不存在:{}", toUid);
     }
 
-    userMessageMapper.markAsRead(fromUser.getId(), toUser.getId());
+    MessageParameter param = new MessageParameter();
+    param.setFrom(fromUser.getId());
+    param.setTo(toUser.getId());
+    param.setRead(MessageReadStatus.READ.getValue());
+    userMessageMapper.update(param);
   }
 
   /**
@@ -291,7 +301,51 @@ public class ChatService {
       BizException.throwException("指定用户不存在:{}", userUid);
     }
 
-    groupMessageMapper.upsertLastRead(groupList.get(0).getId(), user.getId(), lastReadMessageId);
+    groupMessageMapper.addLastRead(groupList.get(0).getId(), user.getId(), lastReadMessageId);
+  }
+
+  /**
+   * 撤回消息（仅发送者本人可撤回）
+   *
+   * @param request 撤回请求
+   * @return 撤回后的消息（status=RECALLED），用于 WebSocket 广播
+   */
+  public Message recallMessage(ChatMessageRecallRequest request) {
+    UserRepositoryModel fromUser = userRepository.getUserByUid(request.getFromUid());
+    if (fromUser == null) {
+      BizException.throwException("发送者不存在:{}", request.getFromUid());
+    }
+    Integer currentUserId = fromUser.getId();
+
+    MessageParameter param = new MessageParameter();
+    param.setId(request.getMessageId());
+    param.setFrom(currentUserId);
+    param.setStatus(MessageStatus.RECALLED.getValue());
+    int affected;
+    if (request.getType() == UserType.GROUP) {
+      affected = groupMessageMapper.update(param);
+    } else {
+      affected = userMessageMapper.update(param);
+    }
+    if (affected == 0) {
+      BizException.throwException("撤回失败：消息不存在或非本人发送");
+    }
+
+    // 构造通知消息，用于 WebSocket 推送给双方
+    Message recalled = new Message();
+    recalled.setId(request.getMessageId());
+    recalled.setStatus(MessageStatus.RECALLED.getValue());
+    recalled.setFrom(new User()
+        .setId(fromUser.getId())
+        .setUid(fromUser.getUid())
+        .setNickname(fromUser.getNickname())
+        .setAvatar(fromUser.getAvatar()));
+    // 填充 to.uid 用于 WebSocket 路由
+    User to = new User();
+    to.setUid(request.getPeerUid());
+    to.setType(request.getType());
+    recalled.setTo(to);
+    return recalled;
   }
 
 }

@@ -1,11 +1,11 @@
 <template>
   <v-container
-      fluid
-      class="h-100 pa-0 d-flex flex-column position-relative"
-      @dragover="handleDragOver"
-      @dragleave="handleDragLeave"
-      @drop="handleDrop"
-    >
+    fluid
+    class="h-100 pa-0 d-flex flex-column position-relative"
+    @dragover="handleDragOver"
+    @dragleave="handleDragLeave"
+    @drop="handleDrop"
+  >
     <!-- 拖拽区域提示 -->
     <div v-if="isDragover" class="drag-overlay d-flex flex-column justify-center align-center">
       <v-icon icon="mdi-cloud-upload" size="64" class="mb-3" />
@@ -77,15 +77,41 @@
             </div>
             <!-- 消息项 -->
             <v-list-item v-else class="pl-2 pr-2 pt-1 pb-1">
+              <!-- 已撤回的消息 -->
+              <div
+                v-if="item.message.status === MessageStatus.RECALLED"
+                class="d-flex justify-center"
+              >
+                <v-card flat class="recalled-card" style="max-width: fit-content">
+                  <v-card-text class="py-1 px-3 text-caption text-grey text-center">
+                    <template v-if="item.message.from.uid === loginUser?.uid">
+                      你撤回了一条消息
+                      <span
+                        v-if="canReEdit(item.message)"
+                        class="recalled-reedit-link"
+                        @click="reEditMessage(item.message)"
+                      >
+                        重新编辑
+                      </span>
+                    </template>
+                    <template v-else-if="item.message.to.type === UserEnum.GROUP">
+                      {{ item.message.from.nickname }} 撤回了一条消息
+                    </template>
+                    <template v-else>对方撤回了一条消息</template>
+                  </v-card-text>
+                </v-card>
+              </div>
               <!-- 自己发送的消息（右对齐） -->
               <div
-                v-if="item.message.from.uid === loginUser?.uid"
+                v-else-if="item.message.from.uid === loginUser?.uid"
                 class="d-flex align-start justify-end message-row"
-                :class="{ 'message-grouped': item.grouped }"
-                @contextmenu.prevent="openMessageContextMenu($event, item.message)"
               >
                 <div class="d-flex flex-column align-end flex-grow-1">
-                  <v-card flat class="message-card message-sent">
+                  <v-card
+                    flat
+                    class="message-card message-sent"
+                    @contextmenu.prevent="openMessageContextMenu($event, item.message)"
+                  >
                     <v-card-text class="pt-2 pl-3 pr-3 pb-2">
                       <!-- TEXT 消息 -->
                       <div
@@ -93,7 +119,15 @@
                         class="text-body-2 message-text"
                       >
                         <template v-for="(segment, i) in parseUrls(item.message.content)" :key="i">
-                          <a v-if="segment.type === 'url'" :href="segment.value" target="_blank" rel="noopener noreferrer" class="message-link">{{ segment.value }}</a>
+                          <a
+                            v-if="segment.type === 'url'"
+                            :href="segment.value"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            class="message-link"
+                          >
+                            {{ segment.value }}
+                          </a>
                           <span v-else>{{ segment.value }}</span>
                         </template>
                         <v-icon
@@ -131,51 +165,55 @@
                 </div>
                 <div class="pl-2">
                   <v-avatar
-                    v-if="!item.grouped"
                     :color="toolService.getAvatarColor(item.message.from.uid)"
                     :text="item.message.from.nickname?.substring(0, 1) || ''"
                     :image="resolveAvatarUrl(loginUser?.avatar)"
                     size="33"
                     class="text-h6"
                   ></v-avatar>
-                  <!-- 分组后续消息：保留占位，维持对齐 -->
-                  <div v-else style="width: 33px; height: 33px"></div>
                 </div>
               </div>
               <!-- 对方发送的消息（左对齐） -->
-              <div
-                v-else
-                class="d-flex align-start message-row"
-                :class="{ 'message-grouped': item.grouped }"
-                @contextmenu.prevent="openMessageContextMenu($event, item.message)"
-              >
+              <div v-else class="d-flex align-start message-row">
                 <div class="pr-2">
                   <v-avatar
-                    v-if="!item.grouped"
                     :color="toolService.getAvatarColor(item.message.from.uid)"
                     :text="item.message.from.nickname?.substring(0, 1) || ''"
                     :image="resolveAvatarUrl(item.message.from.avatar)"
                     size="33"
                     class="text-h6"
                   ></v-avatar>
-                  <!-- 分组后续消息：保留占位，维持对齐 -->
-                  <div v-else style="width: 33px; height: 33px"></div>
                 </div>
                 <div class="d-flex flex-column align-start flex-grow-1">
                   <!-- 群聊：对方名字左对齐（分组第一条消息） -->
-                  <div v-if="isGroup && !item.grouped" class="text-caption text-grey mb-1 mt-n1">
+                  <div v-if="isGroup" class="text-caption text-grey mb-1 mt-n1">
                     {{ item.message.from.nickname }}
                   </div>
                   <div class="received-bubble-wrapper">
-                    <v-card flat class="message-card message-received">
+                    <v-card
+                      flat
+                      class="message-card message-received"
+                      @contextmenu.prevent="openMessageContextMenu($event, item.message)"
+                    >
                       <v-card-text class="pt-2 pl-3 pr-3 pb-2">
                         <!-- TEXT 消息 -->
                         <div
                           v-if="item.message.messageType === MessageType.TEXT"
                           class="text-body-2 message-text"
                         >
-                          <template v-for="(segment, i) in parseUrls(item.message.content)" :key="i">
-                            <a v-if="segment.type === 'url'" :href="segment.value" target="_blank" rel="noopener noreferrer" class="message-link">{{ segment.value }}</a>
+                          <template
+                            v-for="(segment, i) in parseUrls(item.message.content)"
+                            :key="i"
+                          >
+                            <a
+                              v-if="segment.type === 'url'"
+                              :href="segment.value"
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              class="message-link"
+                            >
+                              {{ segment.value }}
+                            </a>
                             <span v-else>{{ segment.value }}</span>
                           </template>
                         </div>
@@ -220,7 +258,13 @@
       />
     </v-card>
   </v-container>
-  <image-lightbox v-model="showLightbox" :images="lightboxImages" :initial-index="lightboxIndex" @edit="openEditorFromLightbox" />  <h-msg-dialog ref="msgDlgRef"></h-msg-dialog>
+  <image-lightbox
+    v-model="showLightbox"
+    :images="lightboxImages"
+    :initial-index="lightboxIndex"
+    @edit="openEditorFromLightbox"
+  />
+  <h-msg-dialog ref="msgDlgRef"></h-msg-dialog>
   <!-- 表情包 -->
   <emoji-picker v-model="showEmojiPicker" @select="handleEmojiSelect" />
   <!-- 群成员一览对话框 -->
@@ -256,14 +300,25 @@
       :close-on-content-click="true"
       min-width="120"
     >
-      <v-list density="compact" nav class="py-1">
-        <v-list-item
-          prepend-icon="mdi-share"
-          title="转发"
-          :disabled="!canForwardMessage(contextMenu.message)"
+      <div class="recall-context-menu">
+        <div
+          v-if="contextMenu.message && canForwardMessage(contextMenu.message)"
+          class="recall-menu-item"
           @click="handleContextForward"
-        />
-      </v-list>
+        >
+          <v-icon icon="mdi-share" size="15" class="recall-menu-icon" />
+          <span class="recall-menu-label">转发</span>
+        </div>
+        <div
+          v-if="contextMenu.message && canRecall(contextMenu.message)"
+          class="recall-menu-item"
+          @click="recallContextMessage"
+        >
+          <v-icon icon="mdi-arrow-u-left-top-bold" size="15" class="recall-menu-icon" />
+          <span class="recall-menu-label">撤回</span>
+          <span class="recall-menu-shortcut">Ctrl+Z</span>
+        </div>
+      </div>
     </v-menu>
   </div>
   <!-- 单条公告查看对话框 -->
@@ -298,41 +353,43 @@
   />
 </template>
 <script lang="ts" setup>
-  import '@styles/common.less'
-  import { ref, watch, onMounted, onUnmounted, computed, nextTick } from 'vue'
-  import { useRouter } from 'vue-router'
-  import { type User } from '@/types/user'
+  import ContactOverviewDialog from '@/components/ContactOverviewDialog.vue'
+  import EmojiPicker from '@/components/EmojiPickerComponent.vue'
+  import ImageLightbox from '@/components/ImageLightbox.vue'
+  import HMsgDialog from '@/components/MsgDialogComponent.vue'
+  import { useToast } from '@/composables/useToast'
+  import { EventTypeEnum } from '@/enums/eventTypeEnum'
+  import { MessageStatus, MessageType, SendStatus } from '@/enums/messageEnum'
   import { UserEnum, UserStatusEnum } from '@/enums/userEnum'
-  import i8nService from '@/utils/i8nUtil'
-  import errorService from '@/utils/logUtil'
-  import messageService from '@/services/messageService'
   import groupService from '@/services/groupService'
-  import { type Message, type FileAttachment } from '@/types/message'
-  import { MessageType, SendStatus } from '@/enums/messageEnum'
-  import toolService from '@/utils/toolUtil'
-  import { resolveAvatarUrl } from '@/utils/avatarUtil'
-  import { storeToRefs } from 'pinia'
+  import messageService from '@/services/messageService'
   import { useLoginUserStore } from '@/stores/loginUserStore'
   import { useWebSocketStore } from '@/stores/websocketStore'
-  import { type VCardText } from 'vuetify/components'
-  import HMsgDialog from '@/components/MsgDialogComponent.vue'
-  import EmojiPicker from '@/components/EmojiPickerComponent.vue'
-  import ContactOverviewDialog from '@/components/ContactOverviewDialog.vue'
-  import ImageLightbox from '@/components/ImageLightbox.vue'
-  import GroupAnnouncementBanner from '@/views/chat/components/group/AnnouncementBanner.vue'
-  import GroupAnnouncementListDialog from '@/views/chat/components/group/AnnouncementListDialog.vue'
-  import GroupAnnouncementDetailDialog from '@/views/chat/components/group/AnnouncementDetailDialog.vue'
-  import GroupAnnouncementReadStatusDialog from '@/views/chat/components/group/AnnouncementReadStatusDialog.vue'
-  import GroupAnnouncementCreateDialog from '@/views/chat/components/group/AnnouncementCreateDialog.vue'
-  import GroupUsersDialog from '@/views/chat/components/group/UsersDialog.vue'
-  import { useMessageDisplay } from '@/views/chat/composables/useMessageDisplay'
-  import { useUsers as useGroupUsers } from '@/views/chat/composables/group/useUsers'
-  import { useAnnouncements as useGroupAnnouncements } from '@/views/chat/composables/group/useAnnouncements'
-  import { useFileUpload } from '@/views/chat/composables/file/useFileUpload'
-  import MessageImageBubble from '@/views/chat/components/file/MessageImageBubble.vue'
-  import MessageFileCard from '@/views/chat/components/file/MessageFileCard.vue'
+  import { type FileAttachment, type Message } from '@/types/message'
+  import { type User } from '@/types/user'
+  import { resolveAvatarUrl } from '@/utils/avatarUtil'
+  import i8nService from '@/utils/i8nUtil'
+  import errorService from '@/utils/logUtil'
+  import toolService from '@/utils/toolUtil'
   import ChatInputArea from '@/views/chat/components/ChatInputArea.vue'
-  import { useToast } from '@/composables/useToast'
+  import MessageFileCard from '@/views/chat/components/file/MessageFileCard.vue'
+  import MessageImageBubble from '@/views/chat/components/file/MessageImageBubble.vue'
+  import GroupAnnouncementBanner from '@/views/chat/components/group/AnnouncementBanner.vue'
+  import GroupAnnouncementCreateDialog from '@/views/chat/components/group/AnnouncementCreateDialog.vue'
+  import GroupAnnouncementDetailDialog from '@/views/chat/components/group/AnnouncementDetailDialog.vue'
+  import GroupAnnouncementListDialog from '@/views/chat/components/group/AnnouncementListDialog.vue'
+  import GroupAnnouncementReadStatusDialog from '@/views/chat/components/group/AnnouncementReadStatusDialog.vue'
+  import GroupUsersDialog from '@/views/chat/components/group/UsersDialog.vue'
+  import { useFileUpload } from '@/views/chat/composables/file/useFileUpload'
+  import { useAnnouncements as useGroupAnnouncements } from '@/views/chat/composables/group/useAnnouncements'
+  import { useUsers as useGroupUsers } from '@/views/chat/composables/group/useUsers'
+  import { useMessageDisplay } from '@/views/chat/composables/useMessageDisplay'
+  import { useMessageRecall } from '@/views/chat/composables/useMessageRecall'
+  import '@styles/common.less'
+  import { storeToRefs } from 'pinia'
+  import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+  import { useRouter } from 'vue-router'
+  import { type VCardText } from 'vuetify/components'
   const props = defineProps<{
     user: User | undefined
   }>()
@@ -477,10 +534,16 @@
 
   /** 从消息中解析附件 */
   const resolveAttachment = (msg: Message): FileAttachment => {
-    return msg.file || (() => {
-      try { return JSON.parse(msg.content) as FileAttachment }
-      catch { return { url: '', fileName: 'unknown', fileSize: 0, mimeType: 'application/octet-stream' } }
-    })()
+    return (
+      msg.file ||
+      (() => {
+        try {
+          return JSON.parse(msg.content) as FileAttachment
+        } catch {
+          return { url: '', fileName: 'unknown', fileSize: 0, mimeType: 'application/octet-stream' }
+        }
+      })()
+    )
   }
 
   // 打开灯箱
@@ -507,6 +570,7 @@
 
   // 取消订阅函数
   let unsubscribeMessage: (() => void) | null = null
+  let unsubscribeEvent: (() => void) | null = null
   // 防抖的已读回执，300ms 内的多次调用合并为一次
   let readReceiptTimer: ReturnType<typeof setTimeout> | null = null
   const sendReadReceiptDebounced = (lastReadMessageId?: number) => {
@@ -569,6 +633,13 @@
     y: 0,
     message: null,
   })
+
+  // 鼠标滚轮滚动时关闭右键菜单
+  const handleGlobalWheel = () => {
+    if (contextMenu.value.show) {
+      contextMenu.value.show = false
+    }
+  }
 
   const canForwardMessage = (message: Message | null) => {
     if (!message) return false
@@ -658,6 +729,33 @@
       toast.success(`已转发给 ${successCount} 个会话`)
     } else {
       toast.error('转发失败，请重试')
+    }
+  }
+
+  // ========== 消息撤回（composable 封装） ==========
+  const { canRecall, canReEdit, recallMessage, reEditMessage } = useMessageRecall({
+    loginUser: () => loginUser.value,
+    peerUser: () => props.user,
+    messageInput,
+    addPendingFiles,
+    sendRecallRequest: (payload) => websocketStore.sendRecallRequest(payload),
+  })
+
+  const recallContextMessage = () => {
+    if (contextMenu.value.message) {
+      recallMessage(contextMenu.value.message)
+    }
+    contextMenu.value.show = false
+  }
+  const handleContextMenuKeydown = (e: KeyboardEvent) => {
+    if (!contextMenu.value.show) return
+    if (e.key === 'Escape') {
+      contextMenu.value.show = false
+      return
+    }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+      e.preventDefault()
+      recallContextMessage()
     }
   }
 
@@ -780,6 +878,17 @@
   )
   // 处理收到的 WebSocket 消息
   const handleReceivedMessage = (message: Message) => {
+    if (message.status === MessageStatus.RECALLED) {
+      // 关闭可能正在展示的右键菜单，防止对方正在右键菜单时撤回后遗留白色浮层
+      contextMenu.value.show = false
+      const existingMessage = messages.value.find((m: Message) => m.id === message.id)
+      if (existingMessage) {
+        existingMessage.status = MessageStatus.RECALLED
+        updateMessage(existingMessage)
+      }
+      return
+    }
+
     // 判断是否是当前聊天相关的消息
     const isRelevantMessage =
       // 单聊：对方→我
@@ -813,6 +922,14 @@
       }
     }
   }
+
+  // 处理 WebSocket 事件（撤回失败等）
+  const handleEventMessage = (event: any) => {
+    if (event.eventType === EventTypeEnum.RECALL_FAILED) {
+      msgDlgRef.value?.showError('撤回失败：消息不存在或已超过有效期')
+    }
+  }
+
   // 监听消息容器高度变化（输入框增高时容器缩小，保持在底部）
   let resizeObserver: ResizeObserver | null = null
 
@@ -820,6 +937,10 @@
   onMounted(() => {
     // 订阅 WebSocket 消息
     unsubscribeMessage = websocketStore.subscribeMessage(handleReceivedMessage)
+    // 订阅 WebSocket 事件（撤回失败等错误通知）
+    unsubscribeEvent = websocketStore.subscribeEvent(handleEventMessage)
+    document.addEventListener('keydown', handleContextMenuKeydown)
+    document.addEventListener('wheel', handleGlobalWheel, { passive: true })
 
     // 监听消息容器高度变化：输入框增高 → 容器缩小 → 若用户在底部则自动滚到底部
     nextTick(() => {
@@ -835,12 +956,17 @@
     })
   })
   onUnmounted(() => {
-    // 清理当前浏览对象
-    websocketStore.setCurrentViewingUid(null)
+    // 清理键盘事件监听
+    document.removeEventListener('keydown', handleContextMenuKeydown)
+    document.removeEventListener('wheel', handleGlobalWheel)
     // 组件卸载时取消订阅
     if (unsubscribeMessage) {
       unsubscribeMessage()
       unsubscribeMessage = null
+    }
+    if (unsubscribeEvent) {
+      unsubscribeEvent()
+      unsubscribeEvent = null
     }
     // 清理防抖定时器
     if (readReceiptTimer) {
@@ -1059,5 +1185,63 @@
 
   .position-relative {
     position: relative;
+  }
+
+  .recalled-card {
+    opacity: 0.65;
+    border-radius: 8px;
+    border: 1px dashed #ccc !important;
+    background-color: #f5f5f5 !important;
+  }
+
+  .recalled-reedit-link {
+    color: #4a7cff;
+    cursor: pointer;
+    margin-left: 8px;
+  }
+
+  .recalled-reedit-link:hover {
+    color: #2a5ce0;
+    text-decoration: underline;
+  }
+
+  .recall-context-menu {
+    background: #ffffff;
+    border: 1px solid #e0e0e0;
+    border-radius: 6px;
+    padding: 4px 0;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+    min-width: 160px;
+  }
+
+  .recall-menu-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 12px;
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .recall-menu-item:hover {
+    background: #f0f0f0;
+  }
+
+  .recall-menu-icon {
+    color: #555;
+    flex-shrink: 0;
+  }
+
+  .recall-menu-label {
+    font-size: 13px;
+    color: #333;
+    flex: 1;
+  }
+
+  .recall-menu-shortcut {
+    font-size: 12px;
+    color: #999;
+    margin-left: 24px;
+    flex-shrink: 0;
   }
 </style>

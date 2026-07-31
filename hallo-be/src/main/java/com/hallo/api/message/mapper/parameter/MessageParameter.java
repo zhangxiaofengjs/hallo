@@ -14,6 +14,11 @@ public class MessageParameter {
   private Integer to;
 
   /**
+   * 消息ID，用于精确更新某条消息（撤回等场景）
+   */
+  private Long id;
+
+  /**
    * 锚点消息ID，从此ID开始向前或向后加载。为null时从最新/最旧端开始。
    */
   private Long anchorId;
@@ -34,8 +39,13 @@ public class MessageParameter {
   private MessageType messageType;
 
   /**
-   * 消息状态过滤，null表示不过滤
+   * 消息状态过滤（查询）/ 要更新的目标状态（更新），null表示不过滤/不更新
    */
   private Integer status;
+
+  /**
+   * 已读状态，用于标记消息已读，null表示不更新
+   */
+  private Integer read;
 
 }

@@ -19,29 +19,19 @@ export interface MessageItem {
   message: Message
   key: string
   attachment: FileAttachment | null
-  /** 是否与上一条消息属于同一视觉组（同发送者 + 5分钟内），控制头像显隐 */
-  grouped: boolean
-  /** 在分组中的位置 */
-  groupPosition: 'first' | 'middle' | 'last' | 'single'
 }
 
 export type DisplayItem = TimeSeparatorItem | MessageItem
 
 // ── Internal helpers ──────────────────────────────────────
 
-function buildMessageItem(
-  msg: Message,
-  grouped: boolean,
-  groupPosition: MessageItem['groupPosition'],
-): MessageItem {
+function buildMessageItem(msg: Message): MessageItem {
   const isMedia = msg.messageType === MessageType.IMAGE || msg.messageType === MessageType.FILE
   return {
     type: 'message',
     message: msg,
     key: `msg-${msg.uid || msg.id}`,
     attachment: isMedia ? resolveAttachment(msg) : null,
-    grouped,
-    groupPosition,
   }
 }
 
@@ -67,34 +57,10 @@ function firstMsgItem(items: readonly DisplayItem[]): MessageItem | null {
   return null
 }
 
-/** 两条消息是否应视觉合并（同发送者 + 时间差 < 5分钟） */
-function shouldGroup(prev: Message, curr: Message): boolean {
-  if (prev.from.uid !== curr.from.uid) return false
-  const diff = curr.timestamp - prev.timestamp
-  return diff > 0 && diff < GROUP_WINDOW_MS
-}
-
 /** 两条消息之间是否需要时间分割线（时间差 >= 5分钟） */
 function needsTimeSeparator(prev: Message, curr: Message): boolean {
   if (!prev.timestamp || !curr.timestamp) return true
   return curr.timestamp - prev.timestamp >= GROUP_WINDOW_MS
-}
-
-/** 计算 groupPosition 转换（当 prev 后面追加了一条新消息时） */
-function nextGroupPosition(
-  current: MessageItem['groupPosition'],
-  nextIsGrouped: boolean,
-): MessageItem['groupPosition'] {
-  if (nextIsGrouped) {
-    if (current === 'single') return 'first'
-    if (current === 'last') return 'middle'
-    return current // 'first' / 'middle' 不变
-  } else {
-    if (current === 'first') return 'single'
-    if (current === 'middle') return 'last'
-    if (current === 'last') return 'single'
-    return current // 'single' 不变
-  }
 }
 
 // ── Composable ────────────────────────────────────────────
@@ -112,21 +78,12 @@ export function useMessageDisplay() {
     const items: DisplayItem[] = []
     let prevMsg: Message | null = null
 
-    for (let i = 0; i < messages.length; i++) {
-      const msg = messages[i]
-
+    for (const msg of messages) {
       if (!prevMsg || needsTimeSeparator(prevMsg, msg)) {
         items.push(buildTimeSeparator(msg))
       }
 
-      const grouped = prevMsg ? shouldGroup(prevMsg, msg) : false
-      const nextMsg = messages[i + 1] ?? null
-      const nextGrouped = nextMsg ? shouldGroup(msg, nextMsg) : false
-      const groupPosition: MessageItem['groupPosition'] = grouped
-        ? nextGrouped ? 'middle' : 'last'
-        : nextGrouped ? 'first' : 'single'
-
-      items.push(buildMessageItem(msg, grouped, groupPosition))
+      items.push(buildMessageItem(msg))
       prevMsg = msg
     }
 
@@ -144,18 +101,7 @@ export function useMessageDisplay() {
       items.push(buildTimeSeparator(msg))
     }
 
-    const grouped = prevMsg ? shouldGroup(prevMsg, msg) : false
-
-    // 修正前一条消息的 groupPosition
-    if (prev) {
-      const newPos = nextGroupPosition(prev.groupPosition, grouped)
-      if (newPos !== prev.groupPosition) {
-        const idx = items.indexOf(prev)
-        items[idx] = { ...prev, groupPosition: newPos }
-      }
-    }
-
-    items.push(buildMessageItem(msg, grouped, grouped ? 'last' : 'single'))
+    items.push(buildMessageItem(msg))
     displayItems.value = items
   }
 
@@ -170,50 +116,22 @@ export function useMessageDisplay() {
     const newItems: DisplayItem[] = []
     let prevMsg: Message | null = null
 
-    for (let i = 0; i < messages.length; i++) {
-      const msg = messages[i]
-
+    for (const msg of messages) {
       if (!prevMsg || needsTimeSeparator(prevMsg, msg)) {
         newItems.push(buildTimeSeparator(msg))
       }
 
-      const grouped = prevMsg ? shouldGroup(prevMsg, msg) : false
-      const nextMsg = messages[i + 1] ?? null
-      const nextGrouped = nextMsg ? shouldGroup(msg, nextMsg) : false
-      const groupPosition: MessageItem['groupPosition'] = grouped
-        ? nextGrouped ? 'middle' : 'last'
-        : nextGrouped ? 'first' : 'single'
-
-      newItems.push(buildMessageItem(msg, grouped, groupPosition))
+      newItems.push(buildMessageItem(msg))
       prevMsg = msg
     }
 
     // 处理新旧消息之间的边界
     if (firstExisting && prevMsg) {
-      const existingFirstMsg = firstExisting.message
-
       // 边界不需要时间分割线 → 移除 existing 的第一条时间分割线
-      if (!needsTimeSeparator(prevMsg, existingFirstMsg)) {
+      if (!needsTimeSeparator(prevMsg, firstExisting.message)) {
         const sepIdx = existing.findIndex((item) => item.type === 'time-separator')
         if (sepIdx >= 0) {
           existing.splice(sepIdx, 1)
-        }
-      }
-
-      // 边界消息是否应视觉合并
-      if (shouldGroup(prevMsg, existingFirstMsg)) {
-        // 调整新消息列表最后一条
-        const lastNew = newItems[newItems.length - 1]
-        if (lastNew.type === 'message') {
-          const newPos = nextGroupPosition(lastNew.groupPosition, true)
-          newItems[newItems.length - 1] = { ...lastNew, groupPosition: newPos }
-        }
-        // 调整已有消息列表第一条
-        const fi = existing.indexOf(firstExisting)
-        existing[fi] = {
-          ...firstExisting,
-          grouped: true,
-          groupPosition: nextGroupPosition(firstExisting.groupPosition, false),
         }
       }
     }

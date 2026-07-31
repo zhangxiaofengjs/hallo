@@ -1,11 +1,11 @@
+import { ConnectionStatus } from '@/enums/websocketEnum'
+import type { Message, MessageRecallRequest } from '@/types/message'
+import type { User } from '@/types/user'
+import logService from '@/utils/logUtil'
+import notificationUtil from '@/utils/notificationUtil'
+import websocketService from '@/utils/websocketUtil'
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-import type { Message } from '@/types/message'
-import type { User } from '@/types/user'
-import websocketService from '@/utils/websocketUtil'
-import notificationUtil from '@/utils/notificationUtil'
-import { ConnectionStatus } from '@/enums/websocketEnum'
-import logService from '@/utils/logUtil'
 
 // 消息/事件订阅回调函数类型
 type MessageSubscriber = (message: Message) => void
@@ -143,10 +143,23 @@ export const useWebSocketStore = defineStore('websocket', () => {
   }
 
   // 发送已读回执
-  const sendReadReceipt = (fromUid: string, toUid: string, targetType: string, lastReadMessageId?: number) => {
+  const sendReadReceipt = (
+    fromUid: string,
+    toUid: string,
+    targetType: string,
+    lastReadMessageId?: number
+  ) => {
     if (connectionStatus.value === ConnectionStatus.CONNECTED) {
       websocketService.sendReadReceipt(fromUid, toUid, targetType, lastReadMessageId)
     }
+  }
+
+  // 撤回消息
+  const sendRecallRequest = (request: MessageRecallRequest) => {
+    if (connectionStatus.value !== ConnectionStatus.CONNECTED) {
+      throw new Error('WebSocket 未连接')
+    }
+    return websocketService.sendRecallRequest(request)
   }
 
   // 设置当前正在浏览的联系人
@@ -187,6 +200,7 @@ export const useWebSocketStore = defineStore('websocket', () => {
     disconnect,
     sendMessage,
     sendReadReceipt,
+    sendRecallRequest,
     setCurrentViewingUid,
     reconnect,
     cleanup,

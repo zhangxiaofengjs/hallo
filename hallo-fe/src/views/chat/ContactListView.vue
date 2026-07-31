@@ -199,6 +199,7 @@
   import { useLoginUserStore } from '@/stores/loginUserStore'
   import { useWebSocketStore } from '@/stores/websocketStore'
   import type { Message } from '@/types/message'
+  import { MessageStatus } from '@/enums/messageEnum'
   import { UserEnum, UserGroupEnum } from '@/enums/userEnum'
   import { EventTypeEnum } from '@/enums/eventTypeEnum'
   import { useShowYesNoDialog } from '@/composables/useComDialog'
@@ -255,14 +256,15 @@
 
   // 接收到消息时更新未读数和排序
   const handleIncomingMessage = (message: Message) => {
+    // 撤回消息不影响未读数
+    if (message.status === MessageStatus.RECALLED) return
+
+    const isSelfSent = message.from.uid === loginUser.value?.uid
+
     // 单聊
     if (message.to.type === UserEnum.USER) {
-      // 判断这条消息是不是当前登录用户自己发的
-      const isSelfSent = message.from.uid === loginUser.value?.uid
-      // 获取聊天对象
       const contactUid = isSelfSent ? message.to.uid : message.from.uid
-      // 判断是否正在和对方聊天
-      const isActiveChat = !isSelfSent && contactUid === activeChatUid.value
+      const isActiveChat = contactUid === activeChatUid.value
 
       for (const group of userGroups.value) {
         if (group.type === UserGroupEnum.FRIEND) {
@@ -272,12 +274,7 @@
               contact.unread = (contact.unread || 0) + 1
             }
             contact.lastMessageTime = message.timestamp
-            // 按最后消息时间降序重排
-            group.users.sort((a, b) => {
-              const ta = a.lastMessageTime || 0
-              const tb = b.lastMessageTime || 0
-              return tb - ta
-            })
+            group.users.sort((a, b) => (b.lastMessageTime || 0) - (a.lastMessageTime || 0))
             break
           }
         }
@@ -285,9 +282,6 @@
     }
     // 群聊
     else if (message.to.type === UserEnum.GROUP) {
-      // 判断这条消息是不是当前登录用户自己发的
-      const isSelfSent = message.from.uid === loginUser.value?.uid
-      // 判断是否正在和对方聊天
       const isActiveChat = message.to.uid === activeChatUid.value
 
       for (const group of userGroups.value) {
@@ -298,12 +292,7 @@
               g.unread = (g.unread || 0) + 1
             }
             g.lastMessageTime = message.timestamp
-            // 按最后消息时间降序重排
-            group.users.sort((a, b) => {
-              const ta = a.lastMessageTime || 0
-              const tb = b.lastMessageTime || 0
-              return tb - ta
-            })
+            group.users.sort((a, b) => (b.lastMessageTime || 0) - (a.lastMessageTime || 0))
             break
           }
         }

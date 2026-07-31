@@ -1,6 +1,6 @@
-import SockJS from 'sockjs-client'
+import type { Message, MessageRecallRequest } from '@/types/message'
 import { Client, type StompSubscription } from '@stomp/stompjs'
-import type { Message } from '@/types/message'
+import SockJS from 'sockjs-client'
 
 class WebSocketUtil {
   private stompClient: Client | null = null
@@ -15,7 +15,7 @@ class WebSocketUtil {
   public init(
     userUid: string,
     onMessage: (message: Message) => void,
-    onEvent: (event: any) => void,
+    onEvent: (event: any) => void
   ): Promise<void> {
     return new Promise((resolve, reject) => {
       this.userUid = userUid
@@ -99,7 +99,12 @@ class WebSocketUtil {
   }
 
   // 发送已读回执
-  public sendReadReceipt(fromUid: string, toUid: string, targetType: string, lastReadMessageId?: number) {
+  public sendReadReceipt(
+    fromUid: string,
+    toUid: string,
+    targetType: string,
+    lastReadMessageId?: number
+  ) {
     if (this.stompClient && this.stompClient.connected) {
       this.stompClient.publish({
         destination: '/server/chat.read',
@@ -114,6 +119,18 @@ class WebSocketUtil {
     }
   }
 
+  // 撤回消息
+  public sendRecallRequest(request: MessageRecallRequest) {
+    if (this.stompClient && this.stompClient.connected) {
+      this.stompClient.publish({
+        destination: '/server/chat.recall',
+        body: JSON.stringify(request),
+      })
+    } else {
+      console.error('STOMP client is not connected')
+    }
+  }
+
   public online(userUid: string) {
     if (this.stompClient && this.stompClient.connected) {
       this.stompClient.publish({
@@ -124,7 +141,6 @@ class WebSocketUtil {
       console.error('STOMP client is not connected')
     }
   }
-
 
   // 断开WebSocket连接
   public disconnect() {

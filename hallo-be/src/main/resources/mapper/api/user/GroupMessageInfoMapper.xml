@@ -5,7 +5,9 @@
   <select id="getGroupMessageInfoList" resultType="com.hallo.api.user.dto.GroupMessageInfo">
     SELECT
       gm.c_to_id AS groupId,
-      COUNT(gm.c_id) FILTER (WHERE gm.c_id <![CDATA[ > ]]> COALESCE(gmr.c_last_read_message_id, 0)) AS unread,
+      COUNT(gm.c_id) FILTER (WHERE
+        gm.c_status = 0 AND gm.c_id <![CDATA[ > ]]> COALESCE(gmr.c_last_read_message_id, 0)
+      ) AS unread,
       MAX(gm.c_created_time) AS lastMessageTime
     FROM t_group_message gm
     LEFT JOIN t_group_message_read gmr

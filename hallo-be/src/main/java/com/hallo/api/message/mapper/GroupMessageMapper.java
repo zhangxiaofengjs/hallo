@@ -17,7 +17,18 @@ public interface GroupMessageMapper {
 
   void add(MessageModel m);
 
-  int upsertLastRead(@Param("groupId") Integer groupId, @Param("userId") Integer userId, @Param("lastReadMessageId") Long lastReadMessageId);
+  int addLastRead(@Param("groupId") Integer groupId, @Param("userId") Integer userId,
+      @Param("lastReadMessageId") Long lastReadMessageId);
 
   Long getMaxMessageId(@Param("groupId") Integer groupId);
+
+  /**
+   * 动态更新群聊消息
+   */
+  int update(MessageParameter parameter);
+
+  /**
+   * 查询某用户在某群组的最后已读消息ID
+   */
+  Long getLastReadMessageId(@Param("groupId") Integer groupId, @Param("userId") Integer userId);
 }

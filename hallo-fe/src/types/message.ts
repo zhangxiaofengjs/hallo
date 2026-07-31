@@ -17,6 +17,14 @@ export interface MessageRequest {
   limit?: number
 }
 
+// 消息撤回请求
+export interface MessageRecallRequest {
+  messageId: number
+  fromUid: string
+  type: string
+  peerUid: string
+}
+
 /** 文件/图片附件元数据 */
 export interface FileAttachment {
   fileUid?: string

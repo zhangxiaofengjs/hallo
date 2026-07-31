@@ -1,14 +1,17 @@
 package com.hallo.api.message.controller;
 
 import java.util.List;
+
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+
 import com.hallo.api.common.dto.Message;
 import com.hallo.api.common.dto.response.HttpResponse;
 import com.hallo.api.message.dto.request.MessageRequest;
 import com.hallo.api.message.service.MessageService;
 import com.hallo.fw.annotation.SafeResponse;
+
 import lombok.RequiredArgsConstructor;
 
 /**
@@ -21,7 +24,7 @@ import lombok.RequiredArgsConstructor;
 @SafeResponse
 @RequiredArgsConstructor
 public class MessageController {
-  private final  MessageService messageService;
+  private final MessageService messageService;
 
   /**
    * 获取登录用户的消息
