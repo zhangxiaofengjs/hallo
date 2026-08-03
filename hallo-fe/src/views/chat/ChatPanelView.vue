@@ -548,7 +548,11 @@
 
   // 打开灯箱
   const openLightbox = (message: Message) => {
-    const allImages = messages.value.filter((m) => m.messageType === MessageType.IMAGE)
+    // 过滤出有有效图片URL的消息（排除破图/不存在的图）
+    const allImages = messages.value.filter(
+      (m) => m.messageType === MessageType.IMAGE && resolveAttachment(m).url
+    )
+    if (allImages.length === 0) return
     // 优先按 uid 匹配（需 uid 存在，避免 undefined === undefined 误匹配到第一条）；
     // uid 不存在时兜底按 id 匹配（仅 id > 0 的已持久化消息）
     const currentIndex = allImages.findIndex(
