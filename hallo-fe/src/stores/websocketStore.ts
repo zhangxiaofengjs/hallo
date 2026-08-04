@@ -31,14 +31,16 @@ export const useWebSocketStore = defineStore('websocket', () => {
   const distributeMessage = (message: Message) => {
     logService.log('收到 WebSocket 消息:', message)
 
-    // 桌面通知：非自己发送 且 用户未在浏览对应聊天时弹出
+    // 是否是自己发送
     const isSelf = message.from.uid === user.value?.uid
-    const isVisible = document.visibilityState === 'visible'
+    // 标签页可见 且 浏览器窗口有焦点 才算用户正在看
+    const isActive = document.visibilityState === 'visible' && document.hasFocus()
     // 群聊时比较的是群 uid，单聊时比较的是发送者 uid
     const chatUid = message.to.type === 'group' ? message.to.uid : message.from.uid
     const isViewingChat = currentViewingUid.value === chatUid
 
-    if (!isSelf && !(isVisible && isViewingChat)) {
+    // 桌面通知：非自己发送 且（标签页不可见 / 窗口失焦 / 未在浏览对应聊天）时弹出
+    if (!isSelf && !(isActive && isViewingChat)) {
       notificationUtil.show(message.from, message).catch((e) => {
         logService.log('桌面通知弹出失败:', e)
       })
