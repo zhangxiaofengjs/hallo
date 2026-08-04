@@ -149,7 +149,7 @@
 
     .signature-emoji {
       font-size: 16px;
-      line-height: 1;
+      line-height: 1.25;
       flex-shrink: 0;
     }
 

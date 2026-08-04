@@ -459,7 +459,7 @@
 
   .contact-emoji-status {
     font-size: 14px;
-    line-height: 1;
+    line-height: 1.25;
     cursor: default;
     flex-shrink: 0;
     margin-left: 4px;
