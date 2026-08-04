@@ -84,16 +84,6 @@
 
         <!-- Main content area -->
         <div class="lightbox-content">
-          <v-btn
-            v-if="images.length > 1"
-            icon="mdi-chevron-left"
-            variant="text"
-            size="large"
-            color="white"
-            class="lightbox-nav-btn"
-            @click="prev"
-          />
-
           <div
             ref="containerRef"
             class="lightbox-image-container can-pan"
@@ -103,6 +93,7 @@
             @mousemove="onMouseMove"
             @mouseup="onMouseUp"
             @mouseleave="onMouseUp"
+            @dblclick="close"
           >
             <img
               ref="imageRef"
@@ -115,21 +106,30 @@
               @dragstart.prevent
             />
           </div>
-
-          <v-btn
-            v-if="images.length > 1"
-            icon="mdi-chevron-right"
-            variant="text"
-            size="large"
-            color="white"
-            class="lightbox-nav-btn"
-            @click="next"
-          />
         </div>
 
-        <!-- Bottom counter -->
+        <!-- Bottom nav + counter -->
         <div class="lightbox-counter">
-          <span class="text-white">{{ currentIndex + 1 }} / {{ images.length }}</span>
+          <template v-if="images.length > 1">
+            <v-btn
+              icon="mdi-chevron-left"
+              variant="text"
+              size="small"
+              color="white"
+              :disabled="currentIndex <= 0"
+              @click="prev"
+            />
+            <span class="text-white lightbox-counter-text">{{ currentIndex + 1 }} / {{ images.length }}</span>
+            <v-btn
+              icon="mdi-chevron-right"
+              variant="text"
+              size="small"
+              color="white"
+              :disabled="currentIndex >= images.length - 1"
+              @click="next"
+            />
+          </template>
+          <span v-else class="text-white">{{ currentIndex + 1 }} / {{ images.length }}</span>
         </div>
       </div>
     </v-overlay>
@@ -414,10 +414,6 @@ onUnmounted(() => {
   padding: 0 16px;
 }
 
-.lightbox-nav-btn {
-  flex-shrink: 0;
-}
-
 .lightbox-image-container {
   display: flex;
   align-items: center;
@@ -448,10 +444,16 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
+  gap: 4px;
   padding: 8px 16px;
   background: rgba(0, 0, 0, 0.4);
   flex-shrink: 0;
   font-size: 14px;
   user-select: none;
+}
+
+.lightbox-counter-text {
+  min-width: 48px;
+  text-align: center;
 }
 </style>
