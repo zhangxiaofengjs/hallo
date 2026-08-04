@@ -429,6 +429,8 @@ public class GroupService {
     GroupUserResponse response = new GroupUserResponse();
     response.setUid(model.getUid());
     response.setNickname(model.getNickname());
+    response.setAccount(model.getAccount());
+    response.setMail(model.getMail());
     response.setAvatar(model.getAvatar());
     response.setStatus(model.getStatus());
     response.setPersonalSignature(model.getPersonalSignature());

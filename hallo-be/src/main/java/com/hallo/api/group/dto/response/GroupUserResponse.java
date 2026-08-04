@@ -7,6 +7,8 @@ import lombok.Data;
 public class GroupUserResponse {
     private String uid;
     private String nickname;
+    private String account;
+    private String mail;
     private String avatar;
     private UserStatus status;
     private String personalSignature;

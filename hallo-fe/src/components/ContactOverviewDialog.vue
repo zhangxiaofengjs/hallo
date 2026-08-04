@@ -4,12 +4,12 @@
       <v-card-title class="font-weight-bold">{{ dialogTitle }}</v-card-title>
       <v-divider></v-divider>
 
-      <v-card-text class="pb-1">
+      <v-card-text class="py-2" style="padding-left: 16px; padding-right: 16px;">
         <v-text-field
           ref="searchInputRef"
           v-model="searchKeyword"
           label="查找联系人"
-          placeholder="输入昵称或邮箱"
+          placeholder="输入姓名、账户或邮箱"
           prepend-inner-icon="mdi-magnify"
           variant="outlined"
           density="compact"
@@ -22,16 +22,17 @@
 
       </v-card-text>
 
-      <v-divider></v-divider>
+      <v-divider style="margin-left: 16px; margin-right: 16px;"></v-divider>
 
       <!-- 用户列表 + 右侧索引条 -->
       <div class="user-list-wrapper position-relative">
         <!-- 列头：全选 + 列名 -->
-        <div class="user-list-header d-flex align-center" style="padding-left: 12px; padding-right: 34px;">
+        <div class="user-list-header d-flex align-center" style="margin-left: 16px; margin-right: 16px; padding-left: 0; padding-right: 32px;">
           <div class="col-checkbox-avatar d-flex align-center">
             <v-checkbox
               :model-value="selectAll"
               :indeterminate="isIndeterminate"
+              color="primary"
               hide-details
               density="compact"
               class="mr-1"
@@ -42,117 +43,117 @@
           <div class="col-email text-body-2 font-weight-bold text-medium-emphasis">邮箱</div>
           <div class="col-status text-body-2 font-weight-bold text-medium-emphasis text-right">在线状态</div>
         </div>
-        <v-divider></v-divider>
+        <v-divider style="margin-left: 16px; margin-right: 16px;"></v-divider>
 
-        <div
-          ref="listContainerRef"
-          class="pt-1 pb-2"
-          style="max-height: 45vh; padding-right: 26px; padding-left: 12px; padding-top: 4px; overflow-y: scroll; transition: max-height 0.3s ease;"
-        >
-          <template v-for="section in filteredSections" :key="section.initial">
-            <div
-              :ref="(el: any) => setSectionRef(section.initial, el)"
-              class="text-caption font-weight-bold text-medium-emphasis pt-2 pb-1 pl-3"
-            >
-              {{ section.initial }}
+        <div class="list-outer d-flex" style="position: relative; padding-left: 16px; padding-right: 16px;">
+          <div
+            ref="listContainerRef"
+            class="pt-1 pb-2 flex-grow-1 h-scrollbar"
+            style="max-height: 45vh; padding-top: 4px; padding-right: 22px; overflow-y: scroll; transition: max-height 0.3s ease;"
+          >
+            <template v-for="section in filteredSections" :key="section.initial">
+              <div
+                :ref="(el: any) => setSectionRef(section.initial, el)"
+                class="text-caption font-weight-bold text-medium-emphasis pt-2 pb-1 pl-3"
+              >
+                {{ section.initial }}
+              </div>
+              <v-divider class="section-divider"></v-divider>
+              <div
+                v-for="user in section.users"
+                :key="user.uid"
+                :class="['user-row d-flex align-center py-1 cursor-pointer', { 'user-row-selected': isSelected(user) }]"
+                @click="toggleUserSelection(user)"
+              >
+                    <!-- 列1: checkbox + 头像 -->
+                    <div class="col-checkbox-avatar d-flex align-center">
+                      <v-checkbox
+                        :model-value="isSelected(user)"
+                        color="primary"
+                        hide-details
+                        density="compact"
+                        class="mr-1"
+                        @click.stop="toggleUserSelection(user)"
+                      ></v-checkbox>
+                      <v-badge
+                        dot
+                        :color="toolService.getStatusColor(user)"
+                        location="bottom right"
+                        offset-x="-4"
+                        offset-y="0"
+                      >
+                        <v-avatar
+                          :color="toolService.getAvatarColor(user.uid)"
+                          :text="(user.nickname || '?').substring(0, 1)"
+                          :image="resolveAvatarUrl(user.avatar)"
+                          size="32"
+                          class="text-h6"
+                        ></v-avatar>
+                      </v-badge>
+                    </div>
+                    <!-- 列2: 姓名 + 账号 -->
+                    <div class="col-nickname">
+                      <div class="text-body-2 text-truncate nickname-line">{{ user.nickname }}</div>
+                      <div v-if="user.type !== UserEnum.GROUP && user.account" class="text-caption text-disabled text-truncate account-line">@{{ user.account }}</div>
+                    </div>
+                    <!-- 列3: 邮箱 + 复制 -->
+                    <div class="col-email d-flex align-center">
+                      <span class="text-body-2 text-medium-emphasis text-truncate">{{ user.mail }}</span>
+                      <v-btn
+                        v-if="user.mail"
+                        :icon="copiedUid === user.uid ? 'mdi-check' : 'mdi-content-copy'"
+                        density="compact"
+                        variant="plain"
+                        size="x-small"
+                        class="ml-1"
+                        :color="copiedUid === user.uid ? 'success' : 'grey-lighten-1'"
+                        @click.stop="copyEmail(user.mail || '', user.uid, $event)"
+                      ></v-btn>
+                    </div>
+                    <!-- 列4: 在线状态 -->
+                    <div class="col-status text-right">
+                      <v-chip size="small" label variant="tonal" :color="getStatusChipColor(user)">
+                        {{ i8nService.text(user.status!) }}
+                      </v-chip>
+                    </div>
+                  </div>
+            </template>
+            <div v-if="filteredSections.length === 0" class="text-center text-medium-emphasis py-6">
+              {{
+                searchKeyword
+                  ? '未找到匹配的联系人'
+                  : mode === 'forward'
+                    ? '暂无可转发的联系人或群组'
+                    : '暂无可添加联系人'
+              }}
             </div>
-            <v-divider class="section-divider"></v-divider>
-            <div
-              v-for="user in section.users"
-              :key="user.uid"
-              :class="['user-row d-flex align-center py-1 cursor-pointer', { 'user-row-selected': isSelected(user) && !isAlreadyAdded(user), 'user-row-added': isAlreadyAdded(user) }]"
-              @click="toggleUserSelection(user)"
+          </div>
+
+          <!-- 索引条（滚动条左侧，锚定在 list-outer 上不随列表滚动） -->
+          <div class="index-bar" v-if="indexItems.length > 0">
+            <span
+              v-for="item in indexItems"
+              :key="item"
+              class="index-item"
+              :class="{ active: activeIndex === item }"
+              :style="indexItemStyle"
+              @click="scrollToSection(item)"
             >
-                  <!-- 列1: checkbox + 头像 -->
-                  <div class="col-checkbox-avatar d-flex align-center">
-                    <v-checkbox
-                      :model-value="isSelected(user)"
-                      :disabled="isAlreadyAdded(user)"
-                      hide-details
-                      density="compact"
-                      class="mr-1"
-                      @click.stop="toggleUserSelection(user)"
-                    ></v-checkbox>
-                    <v-badge
-                      dot
-                      :color="toolService.getStatusColor(user)"
-                      location="bottom right"
-                      offset-x="-4"
-                      offset-y="0"
-                    >
-                      <v-avatar
-                        :color="toolService.getAvatarColor(user.uid)"
-                        :text="(user.nickname || '?').substring(0, 1)"
-                        :image="resolveAvatarUrl(user.avatar)"
-                        size="32"
-                        class="text-h6"
-                      ></v-avatar>
-                    </v-badge>
-                  </div>
-                  <!-- 列2: 姓名 -->
-                  <div class="col-nickname text-body-2 text-truncate">{{ user.nickname }}</div>
-                  <!-- 列3: 邮箱 + 复制 -->
-                  <div class="col-email d-flex align-center">
-                    <span class="text-body-2 text-medium-emphasis text-truncate">{{ user.mail }}</span>
-                    <v-btn
-                      v-if="user.mail"
-                      :icon="copiedUid === user.uid ? 'mdi-check' : 'mdi-content-copy'"
-                      density="compact"
-                      variant="plain"
-                      size="x-small"
-                      class="ml-1"
-                      :color="copiedUid === user.uid ? 'success' : 'grey-lighten-1'"
-                      @click.stop="copyEmail(user.mail || '', user.uid, $event)"
-                    ></v-btn>
-                  </div>
-                  <!-- 列4: 在线状态 -->
-                  <div class="col-status text-right">
-                    <v-chip size="small" label variant="tonal" :color="getStatusChipColor(user)">
-                      {{ i8nService.text(user.status!) }}
-                    </v-chip>
-                  </div>
-                </div>
-          </template>
-          <div v-if="filteredSections.length === 0" class="text-center text-medium-emphasis py-6">
-            {{
-              searchKeyword
-                ? '未找到匹配的联系人'
-                : mode === 'forward'
-                  ? '暂无可转发的联系人或群组'
-                  : '暂无可用联系人'
-            }}
+              {{ item }}
+            </span>
           </div>
         </div>
 
-        <!-- 右侧索引条 -->
-        <div class="index-bar" v-if="indexItems.length > 0">
-          <span
-            v-for="item in indexItems"
-            :key="item"
-            class="index-item"
-            :class="{ active: activeIndex === item }"
-            :style="indexItemStyle"
-            @click="scrollToSection(item)"
-          >
-            {{ item }}
-          </span>
-        </div>
       </div>
 
       <v-divider></v-divider>
 
-      <v-card-actions class="py-2 pl-3 pr-2">
+      <v-card-actions class="py-2 pr-2" style="padding-left: 16px;">
         <div class="d-flex align-center ga-4 bottom-filters">
           <v-checkbox
-            v-if="mode !== 'forward'"
-            v-model="showAddedContacts"
-            :label="mode === 'addToGroup' ? '显示已有成员' : '显示已添加联系人'"
-            density="compact"
-            hide-details
-          ></v-checkbox>
-          <v-checkbox
             v-model="showOnlineOnly"
-            :label="mode === 'forward' ? '仅显示在线' : '仅显示在线用户'"
+            :label="'仅显示在线'"
+            color="primary"
             density="compact"
             hide-details
           ></v-checkbox>
@@ -164,6 +165,7 @@
           variant="flat"
           size="small"
           :disabled="confirmDisabled"
+          class="confirm-btn"
           @click="handleConfirm"
         >
           {{ confirmButtonText }}
@@ -174,13 +176,13 @@
 </template>
 
 <script lang="ts" setup>
-import { computed, ref, watch, nextTick } from 'vue'
-import type { User } from '@/types/user'
-import { UserStatusEnum, UserGroupEnum } from '@/enums/userEnum'
+import { UserEnum, UserGroupEnum, UserStatusEnum } from '@/enums/userEnum'
 import userService from '@/services/userService'
-import toolService from '@/utils/toolUtil'
+import type { User } from '@/types/user'
 import { resolveAvatarUrl } from '@/utils/avatarUtil'
 import i8nService from '@/utils/i8nUtil'
+import toolService from '@/utils/toolUtil'
+import { computed, nextTick, ref, watch } from 'vue'
 
 
 interface Props {
@@ -220,7 +222,6 @@ function handleSearchFocus() {
     input?.select()
   })
 }
-const showAddedContacts = ref(false)
 const showOnlineOnly = ref(true)
 const selectAll = ref(false)
 const copiedUid = ref('')
@@ -324,7 +325,6 @@ watch(
       sectionRefs.value = {}
       // 转发默认显示全部（含离线）；其他模式保持仅在线
       showOnlineOnly.value = props.mode !== 'forward'
-      showAddedContacts.value = props.mode === 'forward'
       selectedUids.value = props.mode === 'forward' ? new Set() : new Set(alreadyAddedUids.value)
       loadData()
     }
@@ -354,12 +354,13 @@ const filteredSections = computed<Section[]>(() => {
     // 搜索关键词过滤
     if (keyword) {
       const matchNick = u.nickname?.toLowerCase().includes(keyword)
+      const matchAccount = u.account?.toLowerCase().includes(keyword)
       const matchMail = u.mail?.toLowerCase().includes(keyword)
-      if (!matchNick && !matchMail) return false
+      if (!matchNick && !matchAccount && !matchMail) return false
     }
 
-    // 已添加过滤：addFriend 按好友过滤，addToGroup 按已有群成员过滤
-    if (!showAddedContacts.value) {
+    // forward 模式不排除，其他模式排除已添加/已有成员
+    if (props.mode !== 'forward') {
       if (alreadyAddedUids.value.has(u.uid)) return false
     }
 
@@ -425,13 +426,8 @@ function isSelected(user: User): boolean {
 }
 
 // 判断是否为已添加用户（不可取消勾选）
-function isAlreadyAdded(user: User): boolean {
-  return alreadyAddedUids.value.has(user.uid)
-}
-
 // 切换选中
 function toggleUserSelection(user: User) {
-  if (isAlreadyAdded(user)) return
   const newSet = new Set(selectedUids.value)
   if (newSet.has(user.uid)) {
     newSet.delete(user.uid)
@@ -442,27 +438,24 @@ function toggleUserSelection(user: User) {
   updateSelectAllState()
 }
 
-// 全选/取消（已添加用户始终保留）
+// 全选/取消
 function handleSelectAll(val: boolean | null) {
   const allFilteredUids = filteredSections.value
     .flatMap((s) => s.users.map((u) => u.uid))
-    .filter((uid) => !alreadyAddedUids.value.has(uid))
   if (val) {
-    const newSet = new Set(alreadyAddedUids.value)
-    allFilteredUids.forEach((uid) => newSet.add(uid))
+    const newSet = new Set(allFilteredUids)
     selectedUids.value = newSet
     selectAll.value = true
   } else {
-    selectedUids.value = new Set(alreadyAddedUids.value)
+    selectedUids.value = new Set()
     selectAll.value = false
   }
 }
 
-// 获取当前列表中可选择的 uid（排除已添加用户，因为不可取消勾选）
+// 获取当前列表中可选择的 uid
 function getSelectableUids(): string[] {
   return filteredSections.value
     .flatMap((s) => s.users.map((u) => u.uid))
-    .filter((uid) => !alreadyAddedUids.value.has(uid))
 }
 
 function countSelectedSelectable(): number {
@@ -470,7 +463,6 @@ function countSelectedSelectable(): number {
 }
 
 const confirmDisabled = computed(() => {
-  if (props.mode !== 'forward') return false
   return countSelectedSelectable() === 0
 })
 
@@ -575,7 +567,7 @@ function handleConfirm() {
     filteredSections.value.flatMap((s) => s.users.map((u) => u.uid))
   )
   const selectedUsers = allUsers.value.filter(
-    (u) => selectedUids.value.has(u.uid) && !isAlreadyAdded(u) && visibleUids.has(u.uid)
+    (u) => selectedUids.value.has(u.uid) && visibleUids.has(u.uid)
   )
   emit('confirm', selectedUsers)
   emit('update:modelValue', false)
@@ -596,9 +588,19 @@ function handleConfirm() {
   flex-shrink: 0;
 }
 
+
 .col-nickname {
   width: 200px;
   flex-shrink: 0;
+}
+
+.nickname-line {
+  line-height: 1.3;
+}
+
+.account-line {
+  line-height: 1.2;
+  margin-top: -1px;
 }
 
 .col-email {
@@ -636,27 +638,18 @@ function handleConfirm() {
     }
   }
 
-  &-added {
-    background-color: rgba(var(--v-theme-on-surface), 0.04);
-
-    &:hover {
-      background-color: rgba(var(--v-theme-on-surface), 0.06);
-    }
-  }
 }
 
 .index-bar {
   position: absolute;
-  right: 11px;
-  /* 避开表头区域，贴齐可滚动列表高度 */
-  top: 40px;
-  bottom: 4px;
+  top: 0;
+  bottom: 0;
+  right: 26px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: space-between;
-  width: 28px;
-  z-index: 1;
+  width: 22px;
   overflow: hidden;
   pointer-events: none;
 }
@@ -687,5 +680,11 @@ function handleConfirm() {
     color: rgba(var(--v-theme-primary), 1);
     font-weight: bold;
   }
+}
+
+.confirm-btn[disabled] {
+  cursor: not-allowed !important;
+  opacity: 0.5 !important;
+  pointer-events: auto !important;
 }
 </style>

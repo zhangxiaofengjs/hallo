@@ -1,54 +1,77 @@
 <template>
   <v-dialog v-model="visible" max-width="500" persistent>
     <v-card>
-      <v-card-title class="font-weight-bold">群成员</v-card-title>
+      <v-card-title class="d-flex align-center font-weight-bold">
+        管理群成员
+        <v-spacer />
+        <v-btn icon="mdi-close" variant="text" size="small" @click="handleClose" />
+      </v-card-title>
       <v-divider />
       <v-card-text class="pb-2">
-        <v-text-field
-          v-model="searchKeyword"
-          label="查找成员"
-          placeholder="输入姓名、昵称或邮件"
-          prepend-inner-icon="mdi-magnify"
-          variant="outlined"
-          density="compact"
-          hide-details
-          clearable
-          single-line
-        />
-        <div class="d-flex align-center mt-4 mb-2 pl-4 add-user-row" @click="$emit('add')">
-          <v-avatar color="primary" variant="tonal" size="40">
-            <v-icon icon="mdi-account-plus" color="primary" />
-          </v-avatar>
-          <span class="font-weight-bold ml-2">添加成员</span>
+        <div class="d-flex align-center ga-2">
+          <v-text-field
+            v-model="searchKeyword"
+            label="查找成员"
+            placeholder="输入姓名、账户或邮件"
+            prepend-inner-icon="mdi-magnify"
+            variant="outlined"
+            density="compact"
+            hide-details
+            clearable
+            single-line
+            class="flex-grow-1"
+          />
+          <v-btn
+            color="primary"
+            variant="tonal"
+            prepend-icon="mdi-account-plus"
+            @click="$emit('add')"
+          >
+            添加成员
+          </v-btn>
         </div>
       </v-card-text>
       <v-divider />
       <v-card-text class="overflow-y-auto pt-2 pb-2" style="max-height: 50vh">
         <v-list v-if="filteredUsers.length > 0" density="compact">
-          <v-list-item v-for="user in filteredUsers" :key="user.uid">
+          <v-list-item v-for="user in filteredUsers" :key="user.uid" class="member-item">
             <template v-slot:prepend>
-              <div class="d-flex align-center">
-                <v-badge
-                  dot
-                  :color="toolService.getStatusColor(user)"
-                  location="bottom right"
-                  offset-x="6"
-                  offset-y="0"
-                >
-                  <v-avatar
-                    :color="toolService.getAvatarColor(user.uid)"
-                    :text="user.nickname?.substring(0, 1) || ''"
-                    :image="resolveAvatarUrl(user.avatar)"
-                    class="mr-2 text-h6"
-                  />
-                </v-badge>
-              </div>
+              <v-badge
+                dot
+                :color="toolService.getStatusColor(user)"
+                location="bottom right"
+                offset-x="6"
+                offset-y="0"
+              >
+                <v-avatar
+                  :color="toolService.getAvatarColor(user.uid)"
+                  :text="user.nickname?.substring(0, 1) || ''"
+                  :image="resolveAvatarUrl(user.avatar)"
+                  class="mr-2 text-h6"
+                />
+              </v-badge>
             </template>
-            <v-list-item-title v-text="user.nickname" class="text-truncate" />
+            <v-list-item-title class="text-truncate">
+              <span>{{ (user.nickname || '').length > 14 ? (user.nickname || '').slice(0, 14) + '…' : user.nickname }}</span>
+              <span v-if="user.mail" class="text-caption text-medium-emphasis ml-1">{{ user.mail }}</span>
+            </v-list-item-title>
+            <v-list-item-subtitle
+              class="text-caption text-medium-emphasis"
+            >
+              @{{ user.account }}
+            </v-list-item-subtitle>
             <template v-slot:append>
-              <v-btn color="primary" variant="flat" size="small" @click="$emit('remove', user)">
-                移除
-              </v-btn>
+              <ConfirmPopover
+                title="移除成员"
+                :message="`确定要移除成员“${user.nickname}”吗？`"
+                @confirm="$emit('remove', user)"
+              >
+                <template v-slot:activator>
+                  <v-btn color="primary" variant="flat" size="small">
+                    移除
+                  </v-btn>
+                </template>
+              </ConfirmPopover>
             </template>
           </v-list-item>
         </v-list>
@@ -56,22 +79,16 @@
           {{ searchKeyword ? '未找到匹配的成员' : '暂无成员' }}
         </div>
       </v-card-text>
-      <v-divider />
-      <v-card-actions>
-        <v-spacer />
-        <v-btn color="grey" variant="flat" size="small" @click="handleClose">
-          关闭
-        </v-btn>
-      </v-card-actions>
     </v-card>
   </v-dialog>
 </template>
 
 <script lang="ts" setup>
-import { ref, computed, watch } from 'vue'
+import ConfirmPopover from '@/components/ConfirmPopover.vue'
 import type { User } from '@/types/user'
-import toolService from '@/utils/toolUtil'
 import { resolveAvatarUrl } from '@/utils/avatarUtil'
+import toolService from '@/utils/toolUtil'
+import { computed, ref, watch } from 'vue'
 
 const props = defineProps<{
   modelValue: boolean
@@ -107,7 +124,14 @@ const handleClose = () => {
 </script>
 
 <style scoped>
-.add-user-row {
-  cursor: pointer;
+.member-item :deep(.v-list-item__prepend) {
+  align-self: center;
 }
+
+/* 头像、"移除"按钮与搜索框左右对齐：抵消 v-list-item 的两侧内边距 */
+:deep(.v-list-item) {
+  padding-inline-start: 0 !important;
+  padding-inline-end: 0 !important;
+}
+
 </style>
