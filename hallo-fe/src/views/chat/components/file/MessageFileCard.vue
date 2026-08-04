@@ -1,9 +1,5 @@
 <template>
-  <div
-    class="file-card d-flex align-center pa-2"
-    :class="{ 'cursor-pointer': attachment }"
-    @click="handleDownload"
-  >
+  <div class="file-card d-flex align-center pa-2">
     <v-icon :icon="getFileIcon(attachment?.mimeType || '')" color="primary" />
     <div class="ml-2 flex-grow-1 text-left" style="min-width: 0">
       <div
@@ -24,6 +20,7 @@
       variant="text"
       size="small"
       class="ml-3"
+      aria-label="下载文件"
       @click.stop="handleDownload"
     />
   </div>
@@ -54,10 +51,5 @@ const handleDownload = () => {
   border-radius: 8px;
   background: #fafafa;
   min-width: 220px;
-  transition: background 0.15s ease;
-}
-
-.file-card:hover {
-  background: #f0f0f0;
 }
 </style>
