@@ -112,7 +112,7 @@ export const useWebSocketStore = defineStore('websocket', () => {
       connectionStatus.value = ConnectionStatus.CONNECTED
       logService.log('WebSocket 连接成功')
     } catch (error: any) {
-      logService.error('WebSocket 连接失败:', error)
+      logService.error(error, true, 'WebSocket 连接失败')
       connectionError.value = error instanceof Error ? error.message : '连接失败'
       connectionStatus.value = ConnectionStatus.DISCONNECTED
     } finally {
@@ -132,7 +132,7 @@ export const useWebSocketStore = defineStore('websocket', () => {
       messageSubscribers.value.clear()
       eventSubscribers.value.clear()
     } catch (error: any) {
-      logService.error('断开 WebSocket 连接失败:', error)
+      logService.error(error, false, '断开 WebSocket 连接失败')
     }
   }
 

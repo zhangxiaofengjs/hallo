@@ -264,7 +264,6 @@
     :initial-index="lightboxIndex"
     @edit="openEditorFromLightbox"
   />
-  <h-msg-dialog ref="msgDlgRef"></h-msg-dialog>
   <!-- 表情包 -->
   <emoji-picker v-model="showEmojiPicker" @select="handleEmojiSelect" />
   <!-- 群成员一览对话框 -->
@@ -396,8 +395,11 @@
   const loginUserStore = useLoginUserStore()
   const { user: loginUser } = storeToRefs(loginUserStore)
   const websocketStore = useWebSocketStore()
-  const msgDlgRef = ref<InstanceType<typeof HMsgDialog>>()
   const toast = useToast()
+
+  const showToastError = (error: any, fallback: string) => {
+    toast.error(error?.message || fallback)
+  }
   // 文件上传（composable）
   const {
     pendingFiles,
@@ -464,7 +466,7 @@
   } = useGroupUsers({
     groupUid: () => props.user?.uid,
     loginUserUid: () => loginUser.value?.uid,
-    showError: (error: any) => msgDlgRef.value?.showError(error),
+    showError: (error: any) => showToastError(error, '群成员操作失败'),
     onSelfRemoved: () => {
       window.dispatchEvent(new CustomEvent('refresh-contacts'))
       router.push('/')
@@ -482,7 +484,7 @@
       groupUsers.value = await groupService.getGroupUsers(props.user!.uid)
       updateUserStatus(groupUsers.value)
     } catch (error: any) {
-      msgDlgRef.value?.showError(error)
+      showToastError(error, '添加群成员失败')
     }
   }
   const updateUserStatus = (users: User[]) => {
@@ -513,7 +515,7 @@
     handleTogglePin,
   } = useGroupAnnouncements({
     groupUid: () => props.user?.uid,
-    showError: (error: any) => msgDlgRef.value?.showError(error),
+    showError: (error: any) => showToastError(error, '群公告操作失败'),
   })
   // 当前的消息列表（原始数据，用于查找、图片灯箱等）
   const messages = ref<Message[]>([])
@@ -725,7 +727,7 @@
         }
         successCount++
       } catch (error) {
-        errorService.error(error)
+        console.error('转发失败', error)
       }
     }
 
@@ -800,7 +802,7 @@
 
       // 如果有文件上传失败，显示错误，不发送文本
       if (processed.length === 0 && hasFiles) {
-        errorService.error(new Error('文件上传失败，请重试'))
+        toast.error('文件上传失败，请重试')
         return
       }
     }
@@ -821,8 +823,8 @@
         messages.value.push(textMessage)
         appendMessage(textMessage)
         await websocketStore.sendMessage(textMessage)
-      } catch (error) {
-        errorService.error(error)
+      } catch (error: any) {
+        showToastError(error, '发送消息失败')
       }
     }
 
@@ -871,7 +873,7 @@
             sendReadReceiptDebounced(getLastPersistedMessageId())
           }
         } catch (error: any) {
-          msgDlgRef.value?.showError(error)
+          showToastError(error, '加载消息失败')
           isLoadingMessage.value = false
         }
       }
@@ -1028,7 +1030,7 @@
         }
       }
     } catch (error: any) {
-      msgDlgRef.value?.showError(error)
+      showToastError(error, '加载更早消息失败')
     } finally {
       isLoadingOlder.value = false
     }
@@ -1057,7 +1059,7 @@
         await nextTick()
       }
     } catch (error: any) {
-      msgDlgRef.value?.showError(error)
+      showToastError(error, '加载更新消息失败')
     } finally {
       isLoadingNewer.value = false
     }

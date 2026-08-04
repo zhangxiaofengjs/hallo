@@ -150,8 +150,6 @@
     </template>
   </v-list>
 
-  <h-msg-dialog ref="msgDlgRef"></h-msg-dialog>
-
   <contact-overview-dialog
     v-model="showContactOverviewDialog"
     mode="addFriend"
@@ -204,7 +202,6 @@
   import { EventTypeEnum } from '@/enums/eventTypeEnum'
   import { useShowYesNoDialog } from '@/composables/useComDialog'
   import { useToast } from '@/composables/useToast'
-  import HMsgDialog from '@/components/MsgDialogComponent.vue'
   import ContactOverviewDialog from '@/components/ContactOverviewDialog.vue'
 
   const router = useRouter()
@@ -221,7 +218,7 @@
   const newGroupName = ref('')
 
   const userGroups = ref<UserGroup[]>([])
-  const msgDlgRef = ref<InstanceType<typeof HMsgDialog>>()
+  const toast = useToast()
   const collapsedGroups = ref<Record<string, boolean>>({})
 
   const toggleGroupCollapse = (type: string) => {
@@ -239,7 +236,7 @@
         router.push({ path: '/', replace: true })
       }
     } catch (error: any) {
-      msgDlgRef.value?.showError(error)
+      toast.error(error.message || '加载联系人失败')
     }
   }
 
@@ -400,7 +397,7 @@
       window.dispatchEvent(new CustomEvent('refresh-contacts'))
       showAddGroupDialog.value = false
     } catch (error: any) {
-      msgDlgRef.value?.showError(error)
+      toast.error(error.message || '添加群组失败')
     }
   }
 
@@ -411,12 +408,11 @@
       userGroups.value = await userService.getLoginUserGroups()
       window.dispatchEvent(new CustomEvent('refresh-contacts'))
     } catch (error: any) {
-      msgDlgRef.value?.showError(error)
+      toast.error(error.message || '添加好友失败')
     }
   }
 
   const dialog = useShowYesNoDialog()
-  const toast = useToast()
 
   const handleDeleteContact = (user: User) => {
     dialog.useShowYesNoDialog({
@@ -433,7 +429,7 @@
           }
           toast.success('联系人已删除')
         } catch (error: any) {
-          msgDlgRef.value?.showError(error)
+          toast.error(error.message || '删除联系人失败')
         }
       },
     })

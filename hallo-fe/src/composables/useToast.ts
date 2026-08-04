@@ -1,16 +1,47 @@
 import { createVNode, getCurrentInstance, render, type AppContext } from 'vue'
 import Toast from '@/components/ToastComponent.vue'
 
-// 轻量级消息提示
-//非阻断式：不会打断用户当前操作。
+// 轻量级消息提示（非阻断，顶部 snackbar）
 let seed = 0
-const instances = new Map<string, HTMLElement>()
+const instances = new Map<string, { el: HTMLElement; type: ToastType }>()
+let cachedAppContext: AppContext | null = null
+
+export type ToastType = 'success' | 'error' | 'info' | 'warning' | 'loading'
+
+export interface ToastHandle {
+  close: () => void
+}
+
+function destroyToast(id: string) {
+  const inst = instances.get(id)
+  if (!inst) return
+  render(null, inst.el)
+  inst.el.remove()
+  instances.delete(id)
+}
+
+/** 关闭全部已有 Toast，保证同时只显示一条 */
+function clearAllToasts() {
+  for (const id of [...instances.keys()]) {
+    destroyToast(id)
+  }
+}
+
 function createToast(
   appContext: AppContext,
   message: string = '',
-  type: 'success' | 'error' | 'info' | 'loading'
-) {
-  const appRoot = document.getElementById('app')!
+  type: ToastType,
+  duration?: number
+): ToastHandle | void {
+  const appRoot = document.getElementById('app')
+  if (!appRoot) {
+    console.error('未找到 #app，无法显示 Toast')
+    return
+  }
+
+  // 全局同时只保留一条，新的替换旧的
+  clearAllToasts()
+
   const container = document.createElement('div')
   appRoot.appendChild(container)
 
@@ -20,46 +51,71 @@ function createToast(
     id,
     message,
     type,
-    onClose: (id: string) => {
-      const el = instances.get(id)
-      if (el) {
-        render(null, el)
-        appRoot.removeChild(el)
-        instances.delete(id)
-      }
-    },
+    duration,
+    onClose: (toastId: string) => destroyToast(toastId),
   })
-
   vnode.appContext = appContext
   render(vnode, container)
-  instances.set(id, container)
+  instances.set(id, { el: container, type })
 
   if (type === 'loading') {
     return {
-      close: () => {
-        const el = instances.get(id)
-        if (el) {
-          render(null, el)
-          appRoot.removeChild(el)
-          instances.delete(id)
-        }
-      },
+      close: () => destroyToast(id),
     }
   }
 }
 
+function toastApi(appContext: AppContext) {
+  return {
+    success: (msg: string, duration?: number) =>
+      createToast(appContext, msg, 'success', duration),
+    error: (msg: string, duration?: number) =>
+      createToast(appContext, msg, 'error', duration),
+    info: (msg: string, duration?: number) =>
+      createToast(appContext, msg, 'info', duration),
+    warning: (msg: string, duration?: number) =>
+      createToast(appContext, msg, 'warning', duration),
+    loading: (msg: string = '加载中...') =>
+      createToast(appContext, msg, 'loading') as ToastHandle,
+  }
+}
+
+/** 组件 setup 内使用 */
 export function useToast() {
   const instance = getCurrentInstance()
   if (!instance) {
-    throw new Error('当前组件获取失败！')
+    throw new Error('useToast 必须在 setup 中调用')
   }
 
   const appContext = instance.appContext
-
-  return {
-    success: (msg: string) => createToast(appContext, msg, 'success'),
-    error: (msg: string) => createToast(appContext, msg, 'error'),
-    info: (msg: string) => createToast(appContext, msg, 'info'),
-    loading: (msg: string) => createToast(appContext, msg, 'loading'),
+  if (!cachedAppContext) {
+    cachedAppContext = appContext
   }
+
+  return toastApi(appContext)
+}
+
+/** 在 main.ts 中调用，注入 appContext 供全局使用 */
+export function initGlobalToast(appContext: AppContext) {
+  cachedAppContext = appContext
+}
+
+/** 非组件代码（logUtil 等）可直接使用 */
+export const globalToast = {
+  success: (msg: string, duration?: number) => {
+    if (!cachedAppContext) return console.warn('globalToast: appContext 未初始化')
+    createToast(cachedAppContext, msg, 'success', duration)
+  },
+  error: (msg: string, duration?: number) => {
+    if (!cachedAppContext) return console.warn('globalToast: appContext 未初始化')
+    createToast(cachedAppContext, msg, 'error', duration)
+  },
+  info: (msg: string, duration?: number) => {
+    if (!cachedAppContext) return console.warn('globalToast: appContext 未初始化')
+    createToast(cachedAppContext, msg, 'info', duration)
+  },
+  warning: (msg: string, duration?: number) => {
+    if (!cachedAppContext) return console.warn('globalToast: appContext 未初始化')
+    createToast(cachedAppContext, msg, 'warning', duration)
+  },
 }

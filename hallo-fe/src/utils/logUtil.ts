@@ -1,23 +1,22 @@
-import { globalErrorDialog } from '@/composables/useErrorDialog'
+import { globalToast } from '@/composables/useToast'
 
 class LogUtil {
   constructor(private debug: boolean = true) {}
 
   /**
-   * 记录错误但不抛出异常，同时显示错误对话框
+   * 记录错误并显示 Toast 提示
    * @param err 错误对象
-   * @param showDialog 是否显示对话框，默认为 true
+   * @param showToast 是否显示 Toast，默认为 true
    * @param customMessage 自定义错误消息
    */
-  public error(err: any, showDialog: boolean = true, customMessage?: string): void {
+  public error(err: any, showToast: boolean = true, customMessage?: string): void {
+    const msg = err instanceof Error ? err.message : String(err)
     if (this.debug) {
-      const msg = err instanceof Error ? err.message : String(err)
       console.error(`[错误] ${msg}`)
     }
 
-    // 显示错误对话框
-    if (showDialog) {
-      globalErrorDialog.showErrorFromException(err, customMessage)
+    if (showToast) {
+      globalToast.error(customMessage || msg || '发生了一个错误')
     }
   }
 
