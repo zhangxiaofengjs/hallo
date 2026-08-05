@@ -1,7 +1,7 @@
 <template>
   <v-dialog v-model="visible" max-width="600" persistent>
-    <v-card>
-      <v-card-title class="font-weight-bold d-flex align-center">
+    <v-card :ref="setDialogCardRef">
+      <v-card-title :ref="setTitleRef" class="font-weight-bold d-flex align-center" style="cursor: move; user-select: none;">
         <span>群公告</span>
         <v-spacer />
         <v-btn
@@ -161,6 +161,7 @@
 
 <script lang="ts" setup>
 import { ref, watch, nextTick } from 'vue'
+import { useDialogController } from '@/composables/useDialogController'
 import type { Announcement } from '@/types/announcement'
 import toolService from '@/utils/toolUtil'
 import { formatDate } from '@/utils/dateUtil'
@@ -187,6 +188,11 @@ const visible = ref(false)
 watch(() => props.modelValue, (val) => { visible.value = val })
 watch(visible, (val) => { emit('update:modelValue', val); if (!val) emit('close') })
 
+// 可拖拽对话框
+const dialogCardRef = ref<HTMLElement | null>(null)
+const titleRef = ref<HTMLElement | null>(null)
+function setDialogCardRef(el: any) { dialogCardRef.value = el instanceof HTMLElement ? el : el?.$el || null }
+function setTitleRef(el: any) { titleRef.value = el instanceof HTMLElement ? el : el?.$el || null }
 const localItems = ref<Announcement[]>([])
 watch(() => props.items, (val) => { localItems.value = [...val] }, { immediate: true })
 
@@ -206,7 +212,7 @@ const startEdit = (id: number, content: string) => {
   editingId.value = id
   editContent.value = content
   nextTick(() => {
-    editTextareaRef.value?.focus()
+    editTextareaRef.value?.[0]?.focus()
   })
 }
 
@@ -238,6 +244,12 @@ const handleReadAll = () => {
 const handleClose = () => {
   visible.value = false
 }
+
+useDialogController({
+  dialogRef: dialogCardRef,
+  dragHandleRef: titleRef,
+  onClose: handleClose,
+})
 </script>
 
 <style scoped>

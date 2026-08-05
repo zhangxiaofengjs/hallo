@@ -1,7 +1,7 @@
 <template>
   <v-dialog v-model="visible" max-width="500" persistent>
-    <v-card>
-      <v-card-title class="text-subtitle-1">
+    <v-card :ref="setDialogCardRef">
+      <v-card-title :ref="setTitleRef" class="text-subtitle-1" style="cursor: move; user-select: none;">
         {{ isEdit ? '编辑用户' : '新增用户' }}
       </v-card-title>
       <v-divider />
@@ -93,6 +93,7 @@
   import userService from '@/services/userService'
   import type BizError from '@/types/error'
   import { useToast } from '@/composables/useToast'
+  import { useDialogController } from '@/composables/useDialogController'
 
   //定义
   const formRef = ref()
@@ -118,6 +119,12 @@
     get: () => props.modelValue,
     set: (val: boolean) => emit('update:modelValue', val),
   })
+
+  // 可拖拽对话框
+  const dialogCardRef = ref<HTMLElement | null>(null)
+  const titleRef = ref<HTMLElement | null>(null)
+  function setDialogCardRef(el: any) { dialogCardRef.value = el instanceof HTMLElement ? el : el?.$el || null }
+  function setTitleRef(el: any) { titleRef.value = el instanceof HTMLElement ? el : el?.$el || null }
   //设定表单规则
   const rules = {
     required: (v: string) => !!v || '此项为必填',
@@ -180,6 +187,13 @@
       submitting.value = false
     }
   }
+
+  useDialogController({
+    dialogRef: dialogCardRef,
+    dragHandleRef: titleRef,
+    onClose: () => { visible.value = false },
+    onConfirm: handleSubmit,
+  })
 </script>
 
 <style scoped>

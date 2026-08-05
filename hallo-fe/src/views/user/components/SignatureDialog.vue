@@ -1,7 +1,7 @@
 <template>
   <v-dialog v-model="visible" max-width="420">
-    <v-card class="signature-dialog-card">
-      <v-card-title class="d-flex align-center pa-3 font-weight-bold">
+    <v-card class="signature-dialog-card" :ref="setDialogCardRef">
+      <v-card-title :ref="setTitleRef" class="d-flex align-center pa-3 font-weight-bold" style="cursor: move; user-select: none;">
         设置心情配方
         <v-spacer />
         <v-btn icon="mdi-close" variant="text" size="small" @click="visible = false" />
@@ -100,6 +100,7 @@
 
 <script setup lang="ts">
   import EmojiPickerComponent from '@/components/EmojiPickerComponent.vue'
+  import { useDialogController } from '@/composables/useDialogController'
   import userService from '@/services/userService'
   import type { User } from '@/types/user'
   import { computed, ref, watch } from 'vue'
@@ -135,6 +136,12 @@
   const editingSignature = ref('')
   const editingPersonalStatus = ref('')
   const submitting = ref(false)
+
+  // 可拖拽对话框
+  const dialogCardRef = ref<HTMLElement | null>(null)
+  const titleRef = ref<HTMLElement | null>(null)
+  function setDialogCardRef(el: any) { dialogCardRef.value = el instanceof HTMLElement ? el : el?.$el || null }
+  function setTitleRef(el: any) { titleRef.value = el instanceof HTMLElement ? el : el?.$el || null }
 
   watch(visible, (val) => {
     if (val) {
@@ -192,6 +199,14 @@
       submitting.value = false
     }
   }
+
+  useDialogController({
+    dialogRef: dialogCardRef,
+    dragHandleRef: titleRef,
+    onClose: () => { visible.value = false },
+    onConfirm: saveSignature,
+    confirmDisabled: submitting,
+  })
 </script>
 
 <style scoped lang="less">

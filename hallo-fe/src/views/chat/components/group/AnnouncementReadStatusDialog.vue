@@ -1,7 +1,7 @@
 <template>
   <v-dialog v-model="visible" max-width="520" persistent>
-    <v-card>
-      <v-card-title class="font-weight-bold d-flex align-center">
+    <v-card :ref="setDialogCardRef">
+      <v-card-title :ref="setTitleRef" class="font-weight-bold d-flex align-center" style="cursor: move; user-select: none;">
         <span>已读状态</span>
         <v-spacer />
         <span class="text-medium-emphasis" style="font-size: 15px">{{ status?.readCount ?? 0 }}/{{ status?.totalUsers ?? 0 }}人已读</span>
@@ -70,6 +70,7 @@
 
 <script lang="ts" setup>
 import { ref, watch } from 'vue'
+import { useDialogController } from '@/composables/useDialogController'
 import type { AnnouncementReadStatus } from '@/types/announcement'
 import toolService from '@/utils/toolUtil'
 import { resolveAvatarUrl } from '@/utils/avatarUtil'
@@ -89,6 +90,11 @@ const visible = ref(false)
 watch(() => props.modelValue, (val) => { visible.value = val })
 watch(visible, (val) => { emit('update:modelValue', val) })
 
+// 可拖拽对话框
+const dialogCardRef = ref<HTMLElement | null>(null)
+const titleRef = ref<HTMLElement | null>(null)
+function setDialogCardRef(el: any) { dialogCardRef.value = el instanceof HTMLElement ? el : el?.$el || null }
+function setTitleRef(el: any) { titleRef.value = el instanceof HTMLElement ? el : el?.$el || null }
 const loading = ref(false)
 const status = ref<AnnouncementReadStatus | null>(null)
 
@@ -113,6 +119,12 @@ watch(() => props.announcementId, (val) => {
 const handleClose = () => {
   visible.value = false
 }
+
+useDialogController({
+  dialogRef: dialogCardRef,
+  dragHandleRef: titleRef,
+  onClose: handleClose,
+})
 </script>
 
 <style scoped>

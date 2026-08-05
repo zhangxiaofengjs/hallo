@@ -1,7 +1,7 @@
 <template>
   <v-dialog v-model="visible" max-width="420" persistent>
-    <v-card>
-      <v-card-title class="text-subtitle-1 font-weight-bold d-flex align-center justify-space-between">
+    <v-card :ref="setDialogCardRef">
+      <v-card-title :ref="setTitleRef" class="text-subtitle-1 font-weight-bold d-flex align-center justify-space-between" style="cursor: move; user-select: none;">
         选择头像
         <v-btn icon="mdi-close" variant="text" size="small" @click="visible = false" />
       </v-card-title>
@@ -77,6 +77,7 @@
   import { computed, ref, watch } from 'vue'
   import userService from '@/services/userService'
   import { useToast } from '@/composables/useToast'
+  import { useDialogController } from '@/composables/useDialogController'
   import type BizError from '@/types/error'
   import type { User } from '@/types/user'
   import { resolveAvatarUrl, defaultAvatarFiles } from '@/utils/avatarUtil'
@@ -107,6 +108,11 @@
 
   const canSubmit = computed(() => !!selectedAvatar.value || !!uploadFile.value || !!previewUrl.value)
 
+  // 可拖拽对话框
+  const dialogCardRef = ref<HTMLElement | null>(null)
+  const titleRef = ref<HTMLElement | null>(null)
+  function setDialogCardRef(el: any) { dialogCardRef.value = el instanceof HTMLElement ? el : el?.$el || null }
+  function setTitleRef(el: any) { titleRef.value = el instanceof HTMLElement ? el : el?.$el || null }
   const resetState = () => {
     if (previewUrl.value) {
       URL.revokeObjectURL(previewUrl.value)
@@ -205,6 +211,14 @@
       submitting.value = false
     }
   }
+
+  useDialogController({
+    dialogRef: dialogCardRef,
+    dragHandleRef: titleRef,
+    onClose: () => { visible.value = false },
+    onConfirm: handleSubmit,
+    confirmDisabled: computed(() => !canSubmit.value),
+  })
 </script>
 
 <style scoped lang="less">

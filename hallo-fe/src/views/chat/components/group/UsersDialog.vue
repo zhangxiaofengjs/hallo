@@ -1,7 +1,7 @@
 <template>
   <v-dialog v-model="visible" max-width="500" persistent>
-    <v-card>
-      <v-card-title class="d-flex align-center font-weight-bold">
+    <v-card :ref="setDialogCardRef">
+      <v-card-title :ref="setTitleRef" class="d-flex align-center font-weight-bold" style="cursor: move; user-select: none;">
         管理群成员
         <v-spacer />
         <v-btn icon="mdi-close" variant="text" size="small" @click="handleClose" />
@@ -89,6 +89,7 @@ import type { User } from '@/types/user'
 import { resolveAvatarUrl } from '@/utils/avatarUtil'
 import toolService from '@/utils/toolUtil'
 import { computed, ref, watch } from 'vue'
+import { useDialogController } from '@/composables/useDialogController'
 
 const props = defineProps<{
   modelValue: boolean
@@ -105,6 +106,11 @@ const visible = ref(false)
 watch(() => props.modelValue, (val) => { visible.value = val })
 watch(visible, (val) => { emit('update:modelValue', val) })
 
+// 可拖拽对话框
+const dialogCardRef = ref<HTMLElement | null>(null)
+const titleRef = ref<HTMLElement | null>(null)
+function setDialogCardRef(el: any) { dialogCardRef.value = el instanceof HTMLElement ? el : el?.$el || null }
+function setTitleRef(el: any) { titleRef.value = el instanceof HTMLElement ? el : el?.$el || null }
 const searchKeyword = ref('')
 
 const filteredUsers = computed(() => {
@@ -121,6 +127,12 @@ const filteredUsers = computed(() => {
 const handleClose = () => {
   visible.value = false
 }
+
+useDialogController({
+  dialogRef: dialogCardRef,
+  dragHandleRef: titleRef,
+  onClose: handleClose,
+})
 </script>
 
 <style scoped>

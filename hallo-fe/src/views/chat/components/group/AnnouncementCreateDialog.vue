@@ -1,7 +1,7 @@
 <template>
   <v-dialog v-model="visible" max-width="500" persistent>
-    <v-card>
-      <v-card-title class="font-weight-bold">
+    <v-card :ref="setDialogCardRef">
+      <v-card-title :ref="setTitleRef" class="font-weight-bold" style="cursor: move; user-select: none;">
         {{ title }}
       </v-card-title>
       <v-divider />
@@ -32,6 +32,7 @@
 
 <script lang="ts" setup>
 import { ref, watch, nextTick } from 'vue'
+import { useDialogController } from '@/composables/useDialogController'
 
 const props = withDefaults(defineProps<{
   modelValue: boolean
@@ -61,6 +62,11 @@ watch(() => props.modelValue, (val) => {
 })
 watch(visible, (val) => { emit('update:modelValue', val) })
 
+// 可拖拽对话框
+const dialogCardRef = ref<HTMLElement | null>(null)
+const titleRef = ref<HTMLElement | null>(null)
+function setDialogCardRef(el: any) { dialogCardRef.value = el instanceof HTMLElement ? el : el?.$el || null }
+function setTitleRef(el: any) { titleRef.value = el instanceof HTMLElement ? el : el?.$el || null }
 const content = ref('')
 const textareaRef = ref()
 
@@ -74,6 +80,13 @@ const handleConfirm = () => {
 const handleCancel = () => {
   visible.value = false
 }
+
+useDialogController({
+  dialogRef: dialogCardRef,
+  dragHandleRef: titleRef,
+  onClose: handleCancel,
+  onConfirm: handleConfirm,
+})
 </script>
 
 <style scoped>

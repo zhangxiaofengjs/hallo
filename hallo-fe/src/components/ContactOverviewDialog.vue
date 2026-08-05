@@ -1,7 +1,7 @@
 <template>
   <v-dialog :model-value="modelValue" @update:model-value="emit('update:modelValue', $event)" max-width="770" max-height="90vh" persistent>
-    <v-card>
-      <v-card-title class="font-weight-bold">{{ dialogTitle }}</v-card-title>
+    <v-card :ref="setDialogCardRef">
+      <v-card-title :ref="setTitleRef" class="font-weight-bold" style="cursor: move; user-select: none;">{{ dialogTitle }}</v-card-title>
       <v-divider></v-divider>
 
       <v-card-text class="py-2" style="padding-left: 16px; padding-right: 16px;">
@@ -179,6 +179,7 @@
 import { UserEnum, UserGroupEnum, UserStatusEnum } from '@/enums/userEnum'
 import userService from '@/services/userService'
 import type { User } from '@/types/user'
+import { useDialogController } from '@/composables/useDialogController'
 import { resolveAvatarUrl } from '@/utils/avatarUtil'
 import i8nService from '@/utils/i8nUtil'
 import toolService from '@/utils/toolUtil'
@@ -226,6 +227,17 @@ const showOnlineOnly = ref(true)
 const selectAll = ref(false)
 const copiedUid = ref('')
 const listContainerRef = ref<HTMLElement | null>(null)
+
+// 可拖拽对话框（使用回调 ref 获取 Vuetify 组件实例的原生 DOM 元素）
+const dialogCardRef = ref<HTMLElement | null>(null)
+const titleRef = ref<HTMLElement | null>(null)
+
+function setDialogCardRef(el: any) {
+  dialogCardRef.value = el instanceof HTMLElement ? el : el?.$el || null
+}
+function setTitleRef(el: any) {
+  titleRef.value = el instanceof HTMLElement ? el : el?.$el || null
+}
 
 // 索引条
 const indexItems = computed(() => {
@@ -572,6 +584,14 @@ function handleConfirm() {
   emit('confirm', selectedUsers)
   emit('update:modelValue', false)
 }
+
+useDialogController({
+  dialogRef: dialogCardRef,
+  dragHandleRef: titleRef,
+  onClose: handleCancel,
+  onConfirm: handleConfirm,
+  confirmDisabled,
+})
 </script>
 
 <style lang="less" scoped>

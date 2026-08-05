@@ -157,8 +157,8 @@
   ></contact-overview-dialog>
 
   <v-dialog v-model="showAddGroupDialog" max-width="400" persistent>
-    <v-card>
-      <v-card-title>添加群组</v-card-title>
+    <v-card :ref="setDialogCardRef">
+      <v-card-title :ref="setTitleRef" style="cursor: move; user-select: none;">添加群组</v-card-title>
       <v-divider></v-divider>
       <v-card-text>
         <v-text-field
@@ -184,6 +184,7 @@
 
 <script lang="ts" setup>
   import '@styles/common.less'
+  import { useDialogController } from '@/composables/useDialogController'
   import userService from '@/services/userService'
   import groupService from '@/services/groupService'
   import type { User, UserGroup } from '@/types/user'
@@ -217,6 +218,11 @@
   const showContactOverviewDialog = ref(false)
   const newGroupName = ref('')
 
+  // 可拖拽对话框（添加群组）
+  const dialogCardRef = ref<HTMLElement | null>(null)
+  const titleRef = ref<HTMLElement | null>(null)
+  function setDialogCardRef(el: any) { dialogCardRef.value = el instanceof HTMLElement ? el : el?.$el || null }
+  function setTitleRef(el: any) { titleRef.value = el instanceof HTMLElement ? el : el?.$el || null }
   const userGroups = ref<UserGroup[]>([])
   const toast = useToast()
   const collapsedGroups = ref<Record<string, boolean>>({})
@@ -447,6 +453,13 @@
         return 'mdi-folder'
     }
   }
+
+  useDialogController({
+    dialogRef: dialogCardRef,
+    dragHandleRef: titleRef,
+    onClose: () => { showAddGroupDialog.value = false },
+    onConfirm: handleAddGroup,
+  })
 
 </script>
 
