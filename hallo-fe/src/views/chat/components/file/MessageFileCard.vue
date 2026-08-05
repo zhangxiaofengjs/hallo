@@ -16,10 +16,10 @@
     <v-btn
       v-if="attachment"
       icon="mdi-download"
-      density="compact"
+      density="comfortable"
       variant="text"
       size="small"
-      class="ml-3"
+      class="ml-2 file-download-btn"
       aria-label="下载文件"
       @click.stop="handleDownload"
     />
@@ -51,5 +51,11 @@ const handleDownload = () => {
   border-radius: 8px;
   background: #fafafa;
   min-width: 220px;
+}
+
+.file-download-btn {
+  /* 放大可点区域，便于点击 */
+  min-width: 36px;
+  min-height: 36px;
 }
 </style>

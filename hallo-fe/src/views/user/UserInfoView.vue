@@ -142,29 +142,34 @@
 
   .signature-row {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     gap: 4px;
     cursor: pointer;
-    overflow: hidden;
+    min-width: 0;
 
     .signature-emoji {
-      font-size: 16px;
-      line-height: 1.25;
       flex-shrink: 0;
+      font-size: 14px;
+      line-height: 1.2;
+      /* 给 emoji 上下留出空间，避免脚被裁切 */
+      padding: 1px 0;
+      /* 光学补偿：多数 emoji 字形重心偏下，略上移与汉字对齐 */
+      transform: translateY(-1px);
     }
 
     .signature-text {
+      min-width: 0;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
-      font-size: small;
+      font-size: 13px;
+      line-height: 1.4;
     }
 
     .signature-edit-icon {
       opacity: 0;
       transition: opacity 0.15s;
       flex-shrink: 0;
-      align-self: center;
       color: rgba(0, 0, 0, 0.6);
     }
 
