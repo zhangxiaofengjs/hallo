@@ -1,9 +1,10 @@
-import { type Ref } from 'vue'
+import { RECALL_WINDOW_MS } from '@/constants/messageConstant'
+import { MessageStatus, MessageType } from '@/enums/messageEnum'
 import { type Message } from '@/types/message'
-import { MessageType, MessageStatus, RECALL_WINDOW_MS } from '@/enums/messageEnum'
 import type { User } from '@/types/user'
 import errorService from '@/utils/logUtil'
 import { resolveAttachment } from '@/views/chat/composables/file/useFileUpload'
+import { type Ref } from 'vue'
 
 interface UseMessageRecallOptions {
   /** 当前登录用户 */
@@ -15,7 +16,12 @@ interface UseMessageRecallOptions {
   /** 添加待发送文件 */
   addPendingFiles: (files: File[]) => void
   /** 发送撤回请求（websocketStore.sendRecallRequest） */
-  sendRecallRequest: (payload: { messageId: number; fromUid: string; type: string; peerUid: string }) => void
+  sendRecallRequest: (payload: {
+    messageId: number
+    fromUid: string
+    type: string
+    peerUid: string
+  }) => void
 }
 
 export function useMessageRecall(options: UseMessageRecallOptions) {
@@ -52,6 +58,9 @@ export function useMessageRecall(options: UseMessageRecallOptions) {
     const user = loginUser()
     const peer = peerUser()
     if (!user || !peer) return
+    // 防御性检查：只能撤回自己发送的、在时间窗口内的、未被撤回的消息
+    if (!isOwnMessageWithinWindow(message)) return
+    if (message.status === MessageStatus.RECALLED) return
     sendRecallRequest({
       messageId: message.id,
       fromUid: user.uid,

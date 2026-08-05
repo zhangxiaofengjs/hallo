@@ -355,7 +355,6 @@
   import ContactOverviewDialog from '@/components/ContactOverviewDialog.vue'
   import EmojiPicker from '@/components/EmojiPickerComponent.vue'
   import ImageLightbox from '@/components/ImageLightbox.vue'
-  import HMsgDialog from '@/components/MsgDialogComponent.vue'
   import { useToast } from '@/composables/useToast'
   import { EventTypeEnum } from '@/enums/eventTypeEnum'
   import { MessageStatus, MessageType, SendStatus } from '@/enums/messageEnum'
@@ -368,7 +367,6 @@
   import { type User } from '@/types/user'
   import { resolveAvatarUrl } from '@/utils/avatarUtil'
   import i8nService from '@/utils/i8nUtil'
-  import errorService from '@/utils/logUtil'
   import toolService from '@/utils/toolUtil'
   import ChatInputArea from '@/views/chat/components/ChatInputArea.vue'
   import MessageFileCard from '@/views/chat/components/file/MessageFileCard.vue'
@@ -739,7 +737,12 @@
   }
 
   // ========== 消息撤回（composable 封装） ==========
-  const { canRecall, canReEdit, recallMessage, reEditMessage } = useMessageRecall({
+  const {
+    canRecall,
+    canReEdit,
+    recallMessage,
+    reEditMessage: doReEdit,
+  } = useMessageRecall({
     loginUser: () => loginUser.value,
     peerUser: () => props.user,
     messageInput,
@@ -747,8 +750,14 @@
     sendRecallRequest: (payload) => websocketStore.sendRecallRequest(payload),
   })
 
+  /** 重新编辑：恢复内容后将焦点移到输入框 */
+  const reEditMessage = async (message: Message) => {
+    await doReEdit(message)
+    nextTick(() => chatInputAreaRef.value?.focusInput())
+  }
+
   const recallContextMessage = () => {
-    if (contextMenu.value.message) {
+    if (contextMenu.value.message && canRecall(contextMenu.value.message)) {
       recallMessage(contextMenu.value.message)
     }
     contextMenu.value.show = false
@@ -760,6 +769,7 @@
       return
     }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+      if (!contextMenu.value.message || !canRecall(contextMenu.value.message)) return
       e.preventDefault()
       recallContextMessage()
     }
@@ -932,7 +942,7 @@
   // 处理 WebSocket 事件（撤回失败等）
   const handleEventMessage = (event: any) => {
     if (event.eventType === EventTypeEnum.RECALL_FAILED) {
-      msgDlgRef.value?.showError('撤回失败：消息不存在或已超过有效期')
+      showToastError(new Error('撤回失败'), '撤回失败')
     }
   }
 

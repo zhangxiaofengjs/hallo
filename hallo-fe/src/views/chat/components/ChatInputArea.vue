@@ -229,7 +229,7 @@
     }
   }
 
-  defineExpose({ openEditor })
+  defineExpose({ openEditor, focusInput: () => getTextareaEl()?.focus() })
 </script>
 
 <style scoped>
