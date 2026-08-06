@@ -35,11 +35,12 @@
                   <div class="tips-title">Tips</div>
                   <div class="tips-item"><kbd>1-9</kbd> 切换工具</div>
                   <div class="tips-item"><kbd>Ctrl+Z</kbd> 撤销</div>
-                  <div class="tips-item"><kbd>Ctrl+Y</kbd> 重做</div>
+                  <div class="tips-item"><kbd>Ctrl+Y</kbd> <kbd>Ctrl+Shift+Z</kbd> 重做</div>
                   <div class="tips-item"><kbd>Ctrl+滚轮</kbd> 放大/缩小图片</div>
                   <div class="tips-item"><kbd>Ctrl+R</kbd> 取消放大/缩小</div>
                   <div class="tips-item"><kbd>Ctrl+Enter</kbd> 退出文字编辑</div>
                   <div class="tips-item"><kbd>Shift</kbd> 铅笔/荧光笔下按住画直线</div>
+                  <div class="tips-item"><kbd>Backspace</kbd> <kbd>Delete</kbd> 删除选中目标</div>
                   <div class="tips-item"><kbd>Esc</kbd> 关闭编辑器</div>
                 </div>
                 <!-- ============================================ -->
@@ -294,9 +295,9 @@
 </template>
 
 <script lang="ts" setup>
-import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
-import { useImageEditor, type EditorTool, type EditResult } from '@/composables/useImageEditor'
 import { useShowYesNoDialog as useConfirmDialog } from '@/composables/useComDialog'
+import { useImageEditor, type EditorTool, type EditResult } from '@/composables/useImageEditor'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 
 interface Props {
   modelValue: boolean
@@ -406,19 +407,21 @@ function onGlobalKeydown(e: KeyboardEvent) {
   }
 
   const mod = e.ctrlKey || e.metaKey
-  if (mod && e.key === 'z' && !e.shiftKey) {
+  // 转为小写再比较：按住 Shift 时 e.key 会是大写（如 'Z'），避免 Ctrl+Shift+Z 等组合键匹配失败
+  const key = e.key.toLowerCase()
+  if (mod && key === 'z' && !e.shiftKey) {
     // Ctrl+Z / Cmd+Z —— 撤销
     e.preventDefault()
     doUndo()
     return
   }
-  if (mod && ((e.key === 'y') || (e.key === 'z' && e.shiftKey))) {
+  if (mod && (key === 'y' || (key === 'z' && e.shiftKey))) {
     // Ctrl+Y / Ctrl+Shift+Z / Cmd+Shift+Z —— 重做
     e.preventDefault()
     doRedo()
     return
   }
-  if (mod && e.key === 'r') {
+  if (mod && key === 'r') {
     // Ctrl+R / Cmd+R —— 重置缩放/平移
     e.preventDefault()
     resetZoom()

@@ -392,7 +392,7 @@ export function useImageEditor(canvasRef: Ref<HTMLCanvasElement | undefined>) {
     const brush = new PencilBrush(c)
     c.isDrawingMode = true
     c.selection = false
-    c.defaultCursor = 'crosshair'
+    c.freeDrawingCursor = 'default'
     c.freeDrawingBrush = brush
     brush.color = brushColor.value
     brush.width = brushWidth.value
@@ -424,7 +424,7 @@ export function useImageEditor(canvasRef: Ref<HTMLCanvasElement | undefined>) {
     const brush = new PencilBrush(c)
     c.isDrawingMode = true
     c.selection = false
-    c.defaultCursor = 'crosshair'
+    c.freeDrawingCursor = 'default'
     c.freeDrawingBrush = brush
     brush.color = colorWithAlpha(0.35)
     brush.width = Math.max(brushWidth.value, 15)
