@@ -1,7 +1,7 @@
-import { defineConfig, loadEnv } from 'vite'
 import vue from '@vitejs/plugin-vue'
-import { fileURLToPath } from 'url'
 import AutoImport from 'unplugin-auto-import/vite'
+import { fileURLToPath } from 'url'
+import { defineConfig, loadEnv } from 'vite'
 
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
@@ -13,7 +13,15 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [
-      vue(),
+      vue({
+        template: {
+          compilerOptions: {
+            // 声明自定义元素，使 Vue 不将其解析为组件
+            // emoji-picker: 来自 emoji-picker-element 库的表情选择器
+            isCustomElement: (tag) => tag === 'emoji-picker',
+          },
+        },
+      }),
       // 自动导入 API
       AutoImport({
         imports: ['vue', 'vue-router', 'pinia'], // 常用库

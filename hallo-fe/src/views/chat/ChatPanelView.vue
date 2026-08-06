@@ -264,8 +264,6 @@
     :initial-index="lightboxIndex"
     @edit="openEditorFromLightbox"
   />
-  <!-- 表情包 -->
-  <emoji-picker v-model="showEmojiPicker" @select="handleEmojiSelect" />
   <!-- 群成员一览对话框 -->
   <GroupUsersDialog
     v-model="showUsersDialog"
@@ -353,7 +351,6 @@
 </template>
 <script lang="ts" setup>
   import ContactOverviewDialog from '@/components/ContactOverviewDialog.vue'
-  import EmojiPicker from '@/components/EmojiPickerComponent.vue'
   import ImageLightbox from '@/components/ImageLightbox.vue'
   import { useToast } from '@/composables/useToast'
   import { EventTypeEnum } from '@/enums/eventTypeEnum'
@@ -416,13 +413,6 @@
     () => loginUser.value
   )
   const isGroup = computed(() => props.user?.type === UserEnum.GROUP)
-  // 表情选择器显示状态
-  const showEmojiPicker = ref(false)
-  // 选中表情后插入到输入框
-  const handleEmojiSelect = (emoji: string) => {
-    const current = messageInput.value || ''
-    messageInput.value = current + emoji
-  }
 
   // 解析文本中的 URL，返回文字和链接的片段数组
   interface TextSegment {

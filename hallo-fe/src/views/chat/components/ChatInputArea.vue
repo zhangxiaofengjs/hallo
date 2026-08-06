@@ -1,5 +1,5 @@
 <template>
-  <div class="chat-input-wrapper px-3 pb-3 pt-1">
+  <div ref="inputAnchorRef" class="chat-input-wrapper px-3 pb-3 pt-1">
     <v-sheet class="chat-input-card" rounded="lg" border>
       <!-- 待发送文件预览 -->
       <PendingFilePreview
@@ -79,7 +79,12 @@
     </v-sheet>
 
     <!-- 表情选择器 -->
-    <EmojiPicker v-model="showEmojiPicker" @select="onEmojiSelect" />
+    <EmojiPicker
+      v-model="showEmojiPicker"
+      floating
+      :anchor="inputAnchorRef"
+      @select="onEmojiSelect"
+    />
 
     <!-- 图片编辑器 -->
     <image-editor-dialog
@@ -153,6 +158,8 @@
 
   // ========== 表情插入 ==========
   const showEmojiPicker = ref(false)
+  // 悬浮表情面板的定位锚点（聊天输入框容器）
+  const inputAnchorRef = ref<HTMLElement | null>(null)
   const textareaRef = ref<any>()
 
   const getTextareaEl = (): HTMLTextAreaElement | null => {
