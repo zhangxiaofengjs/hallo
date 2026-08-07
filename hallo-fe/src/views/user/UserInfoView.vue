@@ -131,7 +131,7 @@
     width: 100%;
   }
 
-  .menu-list ::v-deep .v-list-item__spacer {
+  .menu-list ::deep(.v-list-item__spacer) {
     width: 20px !important;
   }
 
