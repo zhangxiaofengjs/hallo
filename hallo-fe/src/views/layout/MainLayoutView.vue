@@ -21,9 +21,9 @@
 
 <script lang="ts" setup>
   import NotificationBanner from '@/views/layout/components/NotificationBanner.vue'
-import HUserInfo from '@/views/user/UserInfoView.vue'
-import HUserStatus from '@/views/user/UserStatusView.vue'
-import { onUnmounted, ref } from 'vue'
+  import HUserInfo from '@/views/user/UserInfoView.vue'
+  import HUserStatus from '@/views/user/UserStatusView.vue'
+  import { onMounted, onUnmounted, ref } from 'vue'
 
   const MIN_WIDTH = 220
   const MAX_WIDTH = 420
@@ -56,6 +56,12 @@ import { onUnmounted, ref } from 'vue'
 
   onUnmounted(() => {
     stopResize()
+  })
+
+  // 后台预加载 ChatView
+  // 首次点击进入聊天时无需等待网络请求，直接渲染
+  onMounted(() => {
+    import('@/views/chat/ChatView.vue')
   })
 </script>
 

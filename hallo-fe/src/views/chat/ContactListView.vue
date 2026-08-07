@@ -397,6 +397,8 @@
    * @param user
    */
   const handleContactClick = (user: User) => {
+    // 将用户对象存入 store， 优先使用，避免多余的 getUser API 调用
+    loginUserStore.setCurrentChatUser(user)
     //跳转到聊天页面
     router.push({
       path: `/chat/${user.type}/${user.uid}`,

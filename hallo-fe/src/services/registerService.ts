@@ -1,5 +1,5 @@
 import type { HttpResponse } from '@/types'
-import BizError from '@/types/error'
+import BizError from '@/utils/bizErrorUtil'
 import httpService from '@/utils/httpUtil'
 
 class RegisterService {

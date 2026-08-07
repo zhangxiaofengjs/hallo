@@ -45,6 +45,7 @@ COMMENT ON COLUMN t_user.c_updated_user_id IS '更新者ID';
 COMMENT ON COLUMN t_user.c_created_time IS '创建时间';
 COMMENT ON COLUMN t_user.c_updated_time IS '更新时间';
 
+CREATE UNIQUE INDEX IF NOT EXISTS idx_user_uid ON t_user(c_uid);
 
 -- ============================================================
 -- 2. 用户好友关联表 (t_user_friend)
