@@ -5,7 +5,6 @@
     <id column="c_id" property="id" />
     <result column="c_from_id" property="fromId" />
     <result column="c_to_id" property="toId" />
-    <result column="c_message_type" property="messageType" />
     <result column="c_content" property="content" />
     <result column="c_quote_id" property="quoteId" />
     <result column="c_status" property="status" />
@@ -18,7 +17,6 @@
       c_id,
       c_from_id,
       c_to_id,
-      c_message_type,
       c_content,
       c_quote_id,
       c_status,
@@ -29,9 +27,6 @@
     <where>
       AND ((c_from_id = #{from} AND c_to_id = #{to})
         OR (c_from_id = #{to} AND c_to_id = #{from}))
-      <if test="messageType != null">
-        AND c_message_type = #{messageType}
-      </if>
       <if test="status != null">
         AND c_status = #{status}
       </if>
@@ -92,7 +87,6 @@
       (
         c_from_id,
         c_to_id,
-        c_message_type,
         c_content,
         c_quote_id,
         c_status,
@@ -104,7 +98,6 @@
     (
       #{fromId},
       #{toId},
-      #{messageType},
       #{content},
       #{quoteId},
       #{status},

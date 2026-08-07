@@ -1,19 +1,16 @@
-import httpService from '@/utils/httpUtil'
-import type { FileAttachment } from '@/types/message'
 import type { HttpResponse } from '@/types'
+import type { UploadResult } from '@/types/file'
+import httpService from '@/utils/httpUtil'
 
 class FileService {
   /**
    * 上传文件，支持进度回调
    */
-  async upload(
-    file: File,
-    onProgress?: (percent: number) => void
-  ): Promise<FileAttachment> {
+  async upload(file: File, onProgress?: (percent: number) => void): Promise<UploadResult> {
     const formData = new FormData()
     formData.append('file', file)
 
-    const response = await httpService.upload<HttpResponse<FileAttachment>>(
+    const response = await httpService.upload<HttpResponse<UploadResult>>(
       '/file/upload',
       formData,
       {
@@ -32,12 +29,6 @@ class FileService {
 
     return response.data
   }
-
-  /** 获取文件访问完整 URL */
-  getFileUrl(attachment: FileAttachment): string {
-    return attachment.url
-  }
-
 }
 
 export default new FileService()

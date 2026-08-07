@@ -1,6 +1,5 @@
 package com.hallo.api.message.mapper.parameter;
 
-import com.hallo.api.common.enums.MessageType;
 import lombok.Data;
 
 /**
@@ -32,11 +31,6 @@ public class MessageParameter {
    * 每次加载的消息条数，默认10
    */
   private int limit;
-
-  /**
-   * 消息类型过滤，null表示不过滤
-   */
-  private MessageType messageType;
 
   /**
    * 消息状态过滤（查询）/ 要更新的目标状态（更新），null表示不过滤/不更新

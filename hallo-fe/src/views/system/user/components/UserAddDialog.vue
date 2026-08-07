@@ -91,7 +91,7 @@
   import { UserRoleEnum } from '@/enums/userEnum'
   import { USER_ROLE_LIST } from '@/constants/userConstant'
   import userService from '@/services/userService'
-  import type BizError from '@/types/error'
+  import type BizError from '@/utils/bizErrorUtil'
   import { useToast } from '@/composables/useToast'
   import { useDialogController } from '@/composables/useDialogController'
 

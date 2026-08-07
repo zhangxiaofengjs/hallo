@@ -6,11 +6,7 @@
       scroll-strategy="none"
       persistent
     >
-      <div
-        class="lightbox-wrapper"
-        tabindex="0"
-        ref="wrapperRef"
-      >
+      <div class="lightbox-wrapper" tabindex="0" ref="wrapperRef">
         <!-- Toolbar -->
         <div class="lightbox-toolbar">
           <span class="text-body-2 text-white text-truncate">{{ currentFileName }}</span>
@@ -38,7 +34,9 @@
             :disabled="zoomLevel <= 0.1"
             @click="zoomOut"
           />
-          <span class="text-white text-caption" style="min-width: 48px; text-align: center;">{{ zoomPercent }}</span>
+          <span class="text-white text-caption" style="min-width: 48px; text-align: center;">
+            {{ zoomPercent }}
+          </span>
           <v-btn
             icon="mdi-magnify-plus"
             variant="text"
@@ -87,7 +85,7 @@
           <div
             ref="containerRef"
             class="lightbox-image-container can-pan"
-            :class="{'is-dragging': isDragging }"
+            :class="{ 'is-dragging': isDragging }"
             @wheel.prevent="handleWheel"
             @mousedown="onMouseDown"
             @mousemove="onMouseMove"
@@ -95,7 +93,14 @@
             @mouseleave="onMouseUp"
             @dblclick="close"
           >
+            <!-- 图片加载失败 -->
+            <div v-if="imageError" class="lightbox-error d-flex flex-column align-center justify-center">
+              <v-icon icon="mdi-image-off" size="64" color="grey-lighten-1" class="mb-3" />
+              <span class="text-body-2">图片已被清理或破损</span>
+            </div>
+            <!-- 正常图片 -->
             <img
+              v-else
               ref="imageRef"
               :src="currentUrl"
               :alt="currentFileName"
@@ -103,6 +108,7 @@
               :style="imageStyle"
               draggable="false"
               @load="onImageLoad"
+              @error="onImageError"
               @dragstart.prevent
             />
           </div>
@@ -119,7 +125,9 @@
               :disabled="currentIndex <= 0"
               @click="prev"
             />
-            <span class="text-white lightbox-counter-text">{{ currentIndex + 1 }} / {{ images.length }}</span>
+            <span class="text-white lightbox-counter-text">
+              {{ currentIndex + 1 }} / {{ images.length }}
+            </span>
             <v-btn
               icon="mdi-chevron-right"
               variant="text"
@@ -138,13 +146,18 @@
 
 <script lang="ts" setup>
 import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
-import { type Message, type FileAttachment } from '@/types/message'
-import fileService from '@/services/fileService'
+import type { Message } from '@/types/message'
+import type { ImageSegment } from '@/types/message'
 import { downloadFile } from '@/utils/downloadUtil'
+
+export interface LightboxImage {
+  message: Message
+  segment: ImageSegment
+}
 
 interface Props {
   modelValue: boolean
-  images: Message[]
+  images: LightboxImage[]
   initialIndex?: number
 }
 
@@ -154,7 +167,7 @@ const props = withDefaults(defineProps<Props>(), {
 
 const emit = defineEmits<{
   'update:modelValue': [value: boolean]
-  'edit': [message: Message]
+  'edit': [message: Message, segment: ImageSegment]
 }>()
 
 const visible = computed({
@@ -169,43 +182,32 @@ const wrapperRef = ref<HTMLDivElement>()
 const imageRef = ref<HTMLImageElement>()
 const naturalWidth = ref(0)
 const naturalHeight = ref(0)
+const imageError = ref(false)
 
 const zoomPercent = computed(() => `${Math.round(zoomLevel.value * 100)}%`)
+
+const currentEntry = computed(() => props.images[currentIndex.value])
+
+const currentUrl = computed(() => currentEntry.value?.segment.url || '')
+
+const currentFileName = computed(() => {
+  const seg = currentEntry.value?.segment
+  return seg?.fileName || '未知图片'
+})
 
 const onImageLoad = () => {
   if (imageRef.value) {
     naturalWidth.value = imageRef.value.naturalWidth
     naturalHeight.value = imageRef.value.naturalHeight
   }
+  imageError.value = false
 }
 
-const parseAttachment = (content: string): FileAttachment => {
-  try {
-    return JSON.parse(content) as FileAttachment
-  } catch {
-    return { url: '', fileName: 'unknown', fileSize: 0, mimeType: 'application/octet-stream' }
-  }
+const onImageError = () => {
+  imageError.value = true
 }
 
-const getAttachment = (msg: Message): FileAttachment => {
-  return msg.file || parseAttachment(msg.content)
-}
-
-const currentMsg = computed(() => props.images[currentIndex.value])
-
-const currentUrl = computed(() => {
-  const msg = currentMsg.value
-  if (!msg) return ''
-  return fileService.getFileUrl(getAttachment(msg))
-})
-
-const currentFileName = computed(() => {
-  const msg = currentMsg.value
-  if (!msg) return ''
-  return getAttachment(msg).fileName
-})
-
-// —— 拖拽平移（CSS transform translate，无方向限制）——
+// —— 拖拽平移 ——
 const isDragging = ref(false)
 const panX = ref(0)
 const panY = ref(0)
@@ -238,34 +240,29 @@ const resetPan = () => {
   panY.value = 0
 }
 
-// —— 缩放 & 平移样式 ——
 const imageStyle = computed(() => {
   const style: Record<string, string> = {}
-
-  // 旋转 + 平移通过 CSS transform
   const transforms: string[] = []
-  if (rotation.value !== 0) {
-    transforms.push(`rotate(${rotation.value}deg)`)
-  }
-  if (panX.value !== 0 || panY.value !== 0) {
-    transforms.push(`translate(${panX.value}px, ${panY.value}px)`)
-  }
-  if (transforms.length > 0) {
-    style.transform = transforms.join(' ')
-  }
-
+  if (rotation.value !== 0) transforms.push(`rotate(${rotation.value}deg)`)
+  if (panX.value !== 0 || panY.value !== 0) transforms.push(`translate(${panX.value}px, ${panY.value}px)`)
+  if (transforms.length > 0) style.transform = transforms.join(' ')
   if (naturalWidth.value > 0 && zoomLevel.value !== 1) {
-    // 按原始尺寸 × 缩放比 渲染真实像素
     style.width = `${Math.round(naturalWidth.value * zoomLevel.value)}px`
     style.height = 'auto'
     if (zoomLevel.value > 1) {
-      // 放大时需要解除容器约束让图片溢出
       style.maxWidth = 'none'
       style.maxHeight = 'none'
     }
   }
   return style
 })
+
+const resetState = () => {
+  imageError.value = false
+  naturalWidth.value = 0
+  naturalHeight.value = 0
+  resetPan()
+}
 
 const close = () => {
   visible.value = false
@@ -276,7 +273,7 @@ const prev = () => {
     currentIndex.value--
     rotation.value = 0
     zoomLevel.value = 1
-    resetPan()
+    resetState()
   }
 }
 
@@ -285,17 +282,12 @@ const next = () => {
     currentIndex.value++
     rotation.value = 0
     zoomLevel.value = 1
-    resetPan()
+    resetState()
   }
 }
 
-const rotateLeft = () => {
-  rotation.value -= 90
-}
-
-const rotateRight = () => {
-  rotation.value += 90
-}
+const rotateLeft = () => { rotation.value -= 90 }
+const rotateRight = () => { rotation.value += 90 }
 
 const zoomIn = () => {
   if (zoomLevel.value < 5) {
@@ -314,41 +306,28 @@ const resetZoom = () => {
   resetPan()
 }
 
-
 const handleEditImage = () => {
-  const msg = currentMsg.value
-  if (!msg) return
-  emit('edit', msg)
+  const entry = currentEntry.value
+  if (entry) emit('edit', entry.message, entry.segment)
 }
 
 const handleDownload = () => {
-  const msg = currentMsg.value
-  if (!msg) return
-  const attachment = getAttachment(msg)
-  downloadFile(fileService.getFileUrl(attachment), { fileName: attachment.fileName })
+  const seg = currentEntry.value?.segment
+  if (seg?.url) {
+    downloadFile(seg.url, { fileName: seg.fileName || '图片' })
+  }
 }
 
 const handleWheel = (event: WheelEvent) => {
-  if (event.deltaY < 0) {
-    zoomIn()
-  } else {
-    zoomOut()
-  }
+  if (event.deltaY < 0) zoomIn(); else zoomOut()
 }
 
 const handleKeydown = (event: KeyboardEvent) => {
   if (!visible.value) return
-
   switch (event.key) {
-    case 'Escape':
-      close()
-      break
-    case 'ArrowLeft':
-      prev()
-      break
-    case 'ArrowRight':
-      next()
-      break
+    case 'Escape': close(); break
+    case 'ArrowLeft': prev(); break
+    case 'ArrowRight': next(); break
   }
 }
 
@@ -359,28 +338,18 @@ watch(
       currentIndex.value = props.initialIndex
       rotation.value = 0
       zoomLevel.value = 1
-      resetPan()
-      nextTick(() => {
-        wrapperRef.value?.focus()
-      })
+      resetState()
+      nextTick(() => wrapperRef.value?.focus())
     }
   }
 )
 
-// 切图时重置 + 重新读取尺寸
 watch(currentIndex, () => {
-  resetPan()
-  naturalWidth.value = 0
-  naturalHeight.value = 0
+  resetState()
 })
 
-onMounted(() => {
-  window.addEventListener('keydown', handleKeydown)
-})
-
-onUnmounted(() => {
-  window.removeEventListener('keydown', handleKeydown)
-})
+onMounted(() => window.addEventListener('keydown', handleKeydown))
+onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
 </script>
 
 <style scoped>
@@ -391,7 +360,6 @@ onUnmounted(() => {
   height: 100vh;
   outline: none;
 }
-
 .lightbox-toolbar {
   display: flex;
   align-items: center;
@@ -400,11 +368,9 @@ onUnmounted(() => {
   flex-shrink: 0;
   gap: 6px;
 }
-
 .lightbox-toolbar .text-body-2 {
   max-width: 300px;
 }
-
 .lightbox-content {
   display: flex;
   align-items: center;
@@ -413,7 +379,6 @@ onUnmounted(() => {
   min-height: 0;
   padding: 0 16px;
 }
-
 .lightbox-image-container {
   display: flex;
   align-items: center;
@@ -424,13 +389,14 @@ onUnmounted(() => {
   overflow: hidden;
   cursor: grab;
 }
-
 .lightbox-image-container.is-dragging {
   cursor: grabbing;
 }
-
+.lightbox-error {
+  color: #999;
+  user-select: none;
+}
 .lightbox-image {
-  /* margin:auto 居中：图片小于容器时居中，大于容器时 margin 变为 0 可自由滚动 */
   margin: auto;
   max-width: 100%;
   max-height: 100%;
@@ -439,7 +405,6 @@ onUnmounted(() => {
   user-select: none;
   flex-shrink: 0;
 }
-
 .lightbox-counter {
   display: flex;
   align-items: center;
@@ -451,7 +416,6 @@ onUnmounted(() => {
   font-size: 14px;
   user-select: none;
 }
-
 .lightbox-counter-text {
   min-width: 48px;
   text-align: center;

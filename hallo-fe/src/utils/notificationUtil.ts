@@ -1,5 +1,5 @@
-import { MessageType } from '@/enums/messageEnum'
 import { UserEnum } from '@/enums/userEnum'
+import { MessageSegmentType } from '@/enums/messageEnum'
 import router from '@/router'
 import type { Message } from '@/types/message'
 import type { User } from '@/types/user'
@@ -251,22 +251,27 @@ class NotificationUtil {
 
   /** 按消息类型格式化通知正文 */
   private formatBody(message: Message): string {
-    switch (message.messageType) {
-      case MessageType.TEXT:
-        return message.content.length > 50
-          ? message.content.substring(0, 50) + '...'
-          : message.content
-      case MessageType.IMAGE:
-        return '[图片]'
-      case MessageType.FILE:
-        return message.file ? `[文件] ${message.file.fileName}` : '[文件]'
-      case MessageType.VIDEO:
-        return '[视频]'
-      case MessageType.AUDIO:
-        return '[语音]'
-      default:
-        return message.content || '新消息'
+    const segments = message.content ?? []
+    if (segments.length === 0) {
+      return '新消息'
     }
+
+    // 从 segments 生成摘要
+    const parts: string[] = []
+    for (const seg of segments) {
+      if (seg.type === MessageSegmentType.TEXT) {
+        parts.push(seg.content)
+      } else if (seg.type === MessageSegmentType.IMAGE) {
+        parts.push('[图片]')
+      } else if (seg.type === MessageSegmentType.FILE) {
+        parts.push('[文件]')
+      } else if (seg.type === MessageSegmentType.MENTION) {
+        parts.push(`@${seg.nickname || seg.userUid}`)
+      }
+    }
+
+    const body = parts.join('')
+    return body.length > 50 ? body.substring(0, 50) + '...' : body
   }
 }
 

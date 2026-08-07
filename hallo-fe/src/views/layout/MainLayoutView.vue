@@ -20,10 +20,10 @@
 </template>
 
 <script lang="ts" setup>
-  import { ref, onUnmounted } from 'vue'
-  import HUserInfo from '@/views/user/UserInfoView.vue'
-  import HUserStatus from '@/views/user/UserStatusView.vue'
   import NotificationBanner from '@/views/layout/components/NotificationBanner.vue'
+import HUserInfo from '@/views/user/UserInfoView.vue'
+import HUserStatus from '@/views/user/UserStatusView.vue'
+import { onUnmounted, ref } from 'vue'
 
   const MIN_WIDTH = 220
   const MAX_WIDTH = 420

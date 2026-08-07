@@ -1,7 +1,5 @@
 import { shallowRef, triggerRef } from 'vue'
-import type { Message, FileAttachment } from '@/types/message'
-import { MessageType } from '@/enums/messageEnum'
-import { resolveAttachment } from '@/views/chat/composables/file/useFileUpload'
+import type { Message } from '@/types/message'
 import { formatMessageTime } from '@/utils/chatTimeUtil'
 
 // ── Constants ────────────────────────────────────────────
@@ -18,7 +16,6 @@ export interface MessageItem {
   type: 'message'
   message: Message
   key: string
-  attachment: FileAttachment | null
 }
 
 export type DisplayItem = TimeSeparatorItem | MessageItem
@@ -26,12 +23,10 @@ export type DisplayItem = TimeSeparatorItem | MessageItem
 // ── Internal helpers ──────────────────────────────────────
 
 function buildMessageItem(msg: Message): MessageItem {
-  const isMedia = msg.messageType === MessageType.IMAGE || msg.messageType === MessageType.FILE
   return {
     type: 'message',
     message: msg,
     key: `msg-${msg.uid || msg.id}`,
-    attachment: isMedia ? resolveAttachment(msg) : null,
   }
 }
 
@@ -157,12 +152,6 @@ export function useMessageDisplay() {
           mi.message.id = msg.id
           mi.message.timestamp = msg.timestamp
           mi.message.sendStatus = msg.sendStatus
-          // 如果之前没有附件，尝试重新解析
-          const isMedia =
-            msg.messageType === MessageType.IMAGE || msg.messageType === MessageType.FILE
-          if (isMedia && !mi.attachment) {
-            mi.attachment = resolveAttachment(msg)
-          }
           triggerRef(displayItems)
           return
         }

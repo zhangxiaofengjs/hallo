@@ -1,9 +1,9 @@
 package com.hallo.api.message.service;
 
-import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import org.springframework.beans.BeanUtils;
@@ -11,30 +11,23 @@ import org.springframework.stereotype.Service;
 
 import com.hallo.api.common.dto.Message;
 import com.hallo.api.common.dto.User;
-import com.hallo.api.common.enums.MessageType;
 import com.hallo.api.common.enums.UserType;
-import com.hallo.api.file.dto.FileContent;
-import com.hallo.api.file.dto.FileInfo;
 import com.hallo.api.message.dto.request.MessageRequest;
 import com.hallo.api.message.mapper.GroupMessageMapper;
 import com.hallo.api.message.mapper.UserMessageMapper;
 import com.hallo.api.message.mapper.model.MessageModel;
 import com.hallo.api.message.mapper.parameter.MessageParameter;
-import com.hallo.api.shared.mapper.model.FileRepositoryModel;
 import com.hallo.api.shared.mapper.model.GroupRepositoryModel;
 import com.hallo.api.shared.mapper.model.UserRepositoryModel;
 import com.hallo.api.shared.mapper.parameter.GroupRepositoryParam;
-import com.hallo.api.shared.repository.FileRepository;
 import com.hallo.api.shared.repository.GroupRepository;
 import com.hallo.api.shared.repository.UserRepository;
 import com.hallo.api.user.mapper.model.GroupModel;
 import com.hallo.api.user.mapper.model.UserModel;
-import com.hallo.fw.config.FileConfig;
 import com.hallo.fw.context.SecurityContext;
 import com.hallo.fw.exception.BizException;
 import com.hallo.fw.util.FWDate;
 import com.hallo.fw.util.FWList;
-import com.hallo.fw.util.FWPath;
 
 import lombok.RequiredArgsConstructor;
 
@@ -49,10 +42,6 @@ public class MessageService {
   private final GroupRepository groupRepository;
 
   private final UserRepository userRepository;
-
-  private final FileRepository fileRepository;
-
-  private final FileConfig fileConfig;
 
   /** 默认每次加载消息条数 */
   private static final int DEFAULT_LIMIT = 10;
@@ -81,7 +70,7 @@ public class MessageService {
     groupParam.setUid(request.getUid());
     List<GroupRepositoryModel> groupList = groupRepository.getGroupList(groupParam);
     if (FWList.isEmpty(groupList)) {
-      return BizException.throwException("指定群组不存在:{}", request.getUid());
+      return FWList.create();
     }
     GroupModel group = new GroupModel();
     BeanUtils.copyProperties(groupList.get(0), group);
@@ -93,16 +82,28 @@ public class MessageService {
     parameter.setLimit(request.getLimit() > 0 ? request.getLimit() : DEFAULT_LIMIT);
     List<MessageModel> messageList = groupMessageMapper.getMessageList(parameter);
 
+    // 批量查询所有发送者，避免 N+1
+    List<Integer> senderIds = messageList.stream()
+        .map(MessageModel::getFromId)
+        .distinct()
+        .collect(Collectors.toList());
+    final Map<Integer, UserRepositoryModel> senderMap;
+    if (!senderIds.isEmpty()) {
+      senderMap = userRepository.getUserListByIds(senderIds).stream()
+          .collect(Collectors.toMap(UserRepositoryModel::getId, Function.identity()));
+    } else {
+      senderMap = Collections.emptyMap();
+    }
+
     List<Message> messages = messageList.stream().map(m -> {
       Message message = new Message();
       message.setId(m.getId());
       message.setTo(User.from(group));
-      message.setMessageType(m.getMessageType());
       message.setContent(m.getContent());
       message.setQuoteId(m.getQuoteId());
       message.setStatus(m.getStatus());
       message.setTimestamp(FWDate.toEpochMs(m.getTimestamp()));
-      UserRepositoryModel sender = userRepository.getUserById(m.getFromId());
+      UserRepositoryModel sender = senderMap.get(m.getFromId());
       if (sender != null) {
         UserModel dto = new UserModel();
         BeanUtils.copyProperties(sender, dto);
@@ -111,7 +112,6 @@ public class MessageService {
       return message;
     }).collect(Collectors.toList());
 
-    enrichFileInfo(messages);
     return messages;
   }
 
@@ -137,7 +137,6 @@ public class MessageService {
     List<Message> messages = messageList.stream().map(m -> {
       Message message = new Message();
       message.setId(m.getId());
-      message.setMessageType(m.getMessageType());
       message.setContent(m.getContent());
       message.setQuoteId(m.getQuoteId());
       message.setStatus(m.getStatus());
@@ -153,66 +152,7 @@ public class MessageService {
       return message;
     }).collect(Collectors.toList());
 
-    enrichFileInfo(messages);
     return messages;
-  }
-
-  /**
-   * 批量补充文件信息（查询时调用）
-   */
-  private void enrichFileInfo(List<Message> messages) {
-    List<String> fileUids = new ArrayList<>();
-    Map<Message, String> messageFileUidMap = new HashMap<>();
-
-    for (Message msg : messages) {
-      if (msg.getMessageType() != MessageType.IMAGE
-          && msg.getMessageType() != MessageType.FILE) {
-        continue;
-      }
-      String fileUid = parseFileUid(msg.getContent());
-      if (fileUid != null) {
-        fileUids.add(fileUid);
-        messageFileUidMap.put(msg, fileUid);
-      }
-    }
-
-    if (FWList.isEmpty(fileUids)) {
-      return;
-    }
-
-    List<FileRepositoryModel> fileModels = fileRepository.getByUids(fileUids);
-    Map<String, FileRepositoryModel> fileMap = new HashMap<>();
-    for (FileRepositoryModel fm : fileModels) {
-      fileMap.put(fm.getUid(), fm);
-    }
-
-    for (Map.Entry<Message, String> entry : messageFileUidMap.entrySet()) {
-      FileRepositoryModel fm = fileMap.get(entry.getValue());
-      if (fm != null) {
-        entry.getKey().setFile(toFileInfo(fm));
-      }
-    }
-  }
-
-  /**
-   * 从 c_content 解析 fileUid（通过类型安全的 FileContent 反序列化）
-   */
-  private String parseFileUid(String content) {
-    FileContent fc = FileContent.fromJson(content);
-    return fc != null ? fc.getFileUid() : null;
-  }
-
-  /**
-   * FileRepositoryModel → FileInfo 转换
-   */
-  private FileInfo toFileInfo(FileRepositoryModel fm) {
-    String prefix = FWPath.ensureTrailingSlash(fileConfig.getUrlPrefix());
-    return new FileInfo()
-        .setFileUid(fm.getUid())
-        .setUrl(prefix + fm.getRelativePath().replace("\\", "/"))
-        .setFileName(fm.getFileName())
-        .setFileSize(fm.getFileSize())
-        .setMimeType(fm.getMimeType());
   }
 
 }

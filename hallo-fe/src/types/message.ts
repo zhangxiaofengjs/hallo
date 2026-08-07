@@ -1,8 +1,51 @@
+import { MessageSegmentType, SendStatus } from '@/enums/messageEnum'
 import type { HttpResponse } from '.'
 import type { User } from './user'
-import { MessageType, SendStatus } from '@/enums/messageEnum'
 
-// 后端交互返回值定义
+// ── Segment 类型（消息内容的构建单元）─────────────────────
+
+export interface TextSegment {
+  type: MessageSegmentType.TEXT
+  content: string
+}
+
+export interface ImageSegment {
+  type: MessageSegmentType.IMAGE
+  fileUid: string
+  /** 文件访问URL（由服务端补充） */
+  url?: string
+  /** 文件名 */
+  fileName?: string
+  /** 文件大小（字节） */
+  fileSize?: number
+  /** MIME 类型 */
+  mimeType?: string
+}
+
+export interface FileSegment {
+  type: MessageSegmentType.FILE
+  fileUid: string
+  /** 文件访问URL（由服务端补充） */
+  url?: string
+  /** 文件名 */
+  fileName?: string
+  /** 文件大小（字节） */
+  fileSize?: number
+  /** MIME 类型 */
+  mimeType?: string
+}
+
+export interface MentionSegment {
+  type: MessageSegmentType.MENTION
+  userUid: string
+  /** 显示昵称（前端填充） */
+  nickname?: string
+}
+
+export type MessageSegment = TextSegment | ImageSegment | FileSegment | MentionSegment
+
+// ── 后端交互返回值定义 ──────────────────────────────────
+
 export interface MessageResponse extends HttpResponse<Message[]> {}
 
 // 消息请求参数
@@ -13,7 +56,7 @@ export interface MessageRequest {
   anchorId?: number | null
   /** true=向前（加载更新的消息），false=向后（加载更早的消息） */
   forward?: boolean
-  /** 每次加载的消息条数，默认10 */
+  /** 每次加载的消息条数，默认20 */
   limit?: number
 }
 
@@ -25,14 +68,7 @@ export interface MessageRecallRequest {
   peerUid: string
 }
 
-/** 文件/图片附件元数据 */
-export interface FileAttachment {
-  fileUid?: string
-  url: string
-  fileName: string
-  fileSize: number
-  mimeType: string
-}
+// ── Message ────────────────────────────────────────────────
 
 // 消息类型
 export interface Message {
@@ -40,13 +76,10 @@ export interface Message {
   uid?: string
   from: User
   to: User
-  messageType: MessageType
-  content: string
+  content: MessageSegment[]
   quoteId?: number
   status?: number
   /** 消息时间戳（epoch 毫秒） */
   timestamp: number
   sendStatus?: SendStatus
-  /** 文件信息（IMAGE/FILE 消息由服务端填充） */
-  file?: FileAttachment
 }

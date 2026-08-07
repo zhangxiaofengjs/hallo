@@ -26,7 +26,6 @@ export type EditorTool =
   | 'crop'
 
 export interface EditResult {
-  blob: Blob
   file: File
   previewUrl: string
 }
@@ -1215,7 +1214,7 @@ export function useImageEditor(canvasRef: Ref<HTMLCanvasElement | undefined>) {
     const previewUrl = URL.createObjectURL(file)
     objectUrls.push(previewUrl)
 
-    return { blob, file, previewUrl }
+    return { file, previewUrl }
   }
 
   // ---- 清理 ----

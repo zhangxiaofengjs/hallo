@@ -74,13 +74,14 @@
 </template>
 
 <script setup lang="ts">
-  import { computed, ref, watch } from 'vue'
-  import userService from '@/services/userService'
-  import { useToast } from '@/composables/useToast'
-  import { useDialogController } from '@/composables/useDialogController'
-  import type BizError from '@/types/error'
-  import type { User } from '@/types/user'
-  import { resolveAvatarUrl, defaultAvatarFiles } from '@/utils/avatarUtil'
+
+import { useDialogController } from '@/composables/useDialogController'
+import { useToast } from '@/composables/useToast'
+import userService from '@/services/userService'
+import type { User } from '@/types/user'
+import { defaultAvatarFiles, resolveAvatarUrl } from '@/utils/avatarUtil'
+import type BizError from '@/utils/bizErrorUtil'
+import { computed, ref, watch } from 'vue'
 
   interface Props {
     modelValue: boolean

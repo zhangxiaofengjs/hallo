@@ -11,4 +11,7 @@ public class FileInfo {
     private String fileName;
     private Long fileSize;
     private String mimeType;
+
+    /** true = 内联图片渲染（image segment），false = 文件卡片（file segment） */
+    private boolean inlineImage;
 }

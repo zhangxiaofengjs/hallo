@@ -1,7 +1,8 @@
 package com.hallo.api.common.dto;
 
-import com.hallo.api.common.enums.MessageType;
-import com.hallo.api.file.dto.FileInfo;
+import java.util.List;
+
+import com.hallo.api.common.vo.MessageSegment;
 
 import lombok.Data;
 
@@ -20,14 +21,10 @@ public class Message {
 
   private User from;
   private User to;
-  private MessageType messageType;
-  private String content;
+  private List<MessageSegment> content;
   private Long quoteId;
   private Integer status;
   private Integer read;
-
-  /** 文件信息（messageType 为 IMAGE/FILE 时由服务端填充） */
-  private FileInfo file;
 
   /** 消息时间戳（epoch 毫秒） */
   private Long timestamp;

@@ -21,6 +21,7 @@
         placeholder="输入消息"
         class="chat-textarea px-4"
         bg-color="transparent"
+        :maxlength="MAX_TEXT_LENGTH"
         @keydown.enter.exact.prevent="$emit('send')"
         @paste="handlePaste"
       />
@@ -101,8 +102,10 @@
   import ImageEditorDialog from '@/components/ImageEditorDialog.vue'
   import { type EditResult } from '@/composables/useImageEditor'
   import PendingFilePreview from '@/views/chat/components/file/PendingFilePreview.vue'
-  import type { PendingFile } from '@/views/chat/composables/file/useFileUpload'
+  import type { PendingFile } from '@/types/file'
   import { computed, nextTick, ref, watch } from 'vue'
+
+  const MAX_TEXT_LENGTH = 5000
 
   const props = defineProps<{
     modelValue: string

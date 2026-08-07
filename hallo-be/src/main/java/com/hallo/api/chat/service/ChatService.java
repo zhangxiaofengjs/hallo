@@ -1,8 +1,10 @@
 package com.hallo.api.chat.service;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 import org.springframework.messaging.simp.SimpMessagingTemplate;
@@ -15,10 +17,10 @@ import com.hallo.api.common.dto.User;
 import com.hallo.api.common.enums.ChatEventType;
 import com.hallo.api.common.enums.MessageReadStatus;
 import com.hallo.api.common.enums.MessageStatus;
-import com.hallo.api.common.enums.MessageType;
 import com.hallo.api.common.enums.UserType;
-import com.hallo.api.file.dto.FileContent;
-import com.hallo.api.file.dto.FileInfo;
+import com.hallo.api.common.vo.FileSegment;
+import com.hallo.api.common.vo.ImageSegment;
+import com.hallo.api.common.vo.MessageSegment;
 import com.hallo.api.message.mapper.GroupMessageMapper;
 import com.hallo.api.message.mapper.UserMessageMapper;
 import com.hallo.api.message.mapper.model.MessageModel;
@@ -71,9 +73,6 @@ public class ChatService {
     // 保存消息到数据库
     save(message);
 
-    // 补充文件信息（接收方需要 file.url 来展示图片/文件卡片）
-    enrichFileInfo(message);
-
     // 发送给自己（更新消息ID，更新状态）
     messagingTemplate.convertAndSend(
         "/user/" + message.getFrom().getUid() + "/message",
@@ -125,27 +124,26 @@ public class ChatService {
   // ==================== 消息保存 ====================
 
   /**
-   * 保存消息
+   * 保存消息（持久化前从文件表查 url 写入 segment，存入 JSON）
    *
    * @param message
    */
   public void save(Message message) {
-    // 文件/图片消息的 content 由前端传 fileUid，后端统一转为 FileContent JSON 存储
-    String content = message.getContent();
-    MessageType msgType = message.getMessageType() != null ? message.getMessageType() : MessageType.TEXT;
-    if (msgType == MessageType.IMAGE || msgType == MessageType.FILE) {
-      content = FileContent.of(content).toJson();
+    List<MessageSegment> segments = message.getContent();
+    if (FWList.isEmpty(segments)) {
+      segments = FWList.create();
     }
+
+    // 发消息时查一次文件表，把 url 写进 segment（后续持久化到 JSON）
+    enrichFileInfo(message);
 
     MessageModel m = new MessageModel()
         .setFromId(message.getFrom().getId())
         .setToId(message.getTo().getId())
-        .setMessageType(msgType)
-        .setContent(content)
+        .setContent(segments)
         .setQuoteId(message.getQuoteId())
         .setStatus(message.getStatus() != null ? message.getStatus() : 0)
-        .setRead(MessageReadStatus.UNREAD
-            .getValue())
+        .setRead(MessageReadStatus.UNREAD.getValue())
         .setTimestamp(LocalDateTime.now())
         .setCreatedUserId(message.getFrom().getId())
         .setUpdatedUserId(message.getFrom().getId());
@@ -164,35 +162,77 @@ public class ChatService {
   // ==================== 文件信息补充 ====================
 
   /**
-   * 为单条消息补充文件信息（WebSocket 广播前调用）
+   * 从文件表查询 url 写入 segment（仅发消息时调用，持久化到 JSON）
+   * 幂等：如果 segment 已有 url，跳过。
    */
   private void enrichFileInfo(Message message) {
-    if (message.getFile() != null) {
-      return; // 已有文件信息，无需补充
-    }
-    if (message.getMessageType() != MessageType.IMAGE
-        && message.getMessageType() != MessageType.FILE) {
+    if (message.getContent() == null) {
       return;
     }
-    FileContent fc = FileContent.fromJson(message.getContent());
-    if (fc == null) {
+
+    List<String> fileUids = collectFileUids(message.getContent());
+    if (fileUids.isEmpty()) {
       return;
     }
-    String fileUid = fc.getFileUid();
-    if (fileUid == null) {
+
+    List<FileRepositoryModel> fileModels = fileRepository.getByUids(fileUids);
+    if (fileModels.isEmpty()) {
       return;
     }
-    FileRepositoryModel fileModel = fileRepository.getByUid(fileUid);
-    if (fileModel == null) {
-      return;
+    Map<String, FileRepositoryModel> uidToModel = fileModels.stream()
+        .collect(Collectors.toMap(FileRepositoryModel::getUid, fm -> fm));
+
+    String urlPrefix = FWPath.ensureTrailingSlash(fileConfig.getUrlPrefix());
+    for (MessageSegment seg : message.getContent()) {
+      if (seg instanceof ImageSegment img) {
+        if (img.getUrl() != null)
+          continue; // 已有快照，跳过
+        FileRepositoryModel fm = uidToModel.get(img.getFileUid());
+        if (fm != null) {
+          img.setUrl(urlPrefix + fm.getRelativePath().replace("\\", "/"));
+          if (img.getFileName() == null)
+            img.setFileName(fm.getFileName());
+          if (img.getFileSize() == null)
+            img.setFileSize(fm.getFileSize());
+          if (img.getMimeType() == null)
+            img.setMimeType(fm.getMimeType());
+        }
+      } else if (seg instanceof FileSegment file) {
+        if (file.getUrl() != null)
+          continue;
+        FileRepositoryModel fm = uidToModel.get(file.getFileUid());
+        if (fm != null) {
+          file.setUrl(urlPrefix + fm.getRelativePath().replace("\\", "/"));
+          if (file.getFileName() == null)
+            file.setFileName(fm.getFileName());
+          if (file.getFileSize() == null)
+            file.setFileSize(fm.getFileSize());
+          if (file.getMimeType() == null)
+            file.setMimeType(fm.getMimeType());
+        }
+      }
     }
-    String prefix = FWPath.ensureTrailingSlash(fileConfig.getUrlPrefix());
-    message.setFile(new FileInfo()
-        .setFileUid(fileModel.getUid())
-        .setUrl(prefix + fileModel.getRelativePath().replace("\\", "/"))
-        .setFileName(fileModel.getFileName())
-        .setFileSize(fileModel.getFileSize())
-        .setMimeType(fileModel.getMimeType()));
+  }
+
+  /**
+   * 从 segments 中提取所有 fileUid（ImageSegment / FileSegment 类型）
+   */
+  private static List<String> collectFileUids(List<MessageSegment> segments) {
+    if (segments == null)
+      return Collections.emptyList();
+    List<String> result = new ArrayList<>();
+    for (MessageSegment s : segments) {
+      if (s instanceof ImageSegment img) {
+        if (img.getFileUid() != null && !img.getFileUid().isEmpty()) {
+          result.add(img.getFileUid());
+        }
+      } else if (s instanceof FileSegment file) {
+        if (file.getFileUid() != null && !file.getFileUid().isEmpty()) {
+          result.add(file.getFileUid());
+        }
+      }
+    }
+    return result;
   }
 
   // ==================== 群成员查询 ====================

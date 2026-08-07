@@ -1,6 +1,6 @@
 import type { Message, MessageRequest, MessageResponse } from '@/types/message'
 import httpService from '@/utils/httpUtil'
-import BizError from '@/types/error'
+import BizError from '@/utils/bizErrorUtil'
 
 class MessageService {
   /**

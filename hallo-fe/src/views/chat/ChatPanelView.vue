@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <v-container
     fluid
     class="h-100 pa-0 d-flex flex-column position-relative"
@@ -113,53 +113,28 @@
                     @contextmenu.prevent="openMessageContextMenu($event, item.message)"
                   >
                     <v-card-text class="pt-2 pl-3 pr-3 pb-2">
-                      <!-- TEXT 消息 -->
-                      <div
-                        v-if="item.message.messageType === MessageType.TEXT"
-                        class="text-body-2 message-text"
+                      <MessageSegmentRenderer
+                        :segments="item.message.content ?? []"
+                        @lightbox="
+                          (fileUid: string) => openLightboxBySegment(item.message, fileUid)
+                        "
+                        @image-loaded="scrollToBottom(false)"
                       >
-                        <template v-for="(segment, i) in parseUrls(item.message.content)" :key="i">
-                          <a
-                            v-if="segment.type === 'url'"
-                            :href="segment.value"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            class="message-link"
-                          >
-                            {{ segment.value }}
-                          </a>
-                          <span v-else>{{ segment.value }}</span>
+                        <template v-if="item.message.sendStatus !== undefined" #trailing>
+                          <v-icon
+                            :icon="
+                              item.message.sendStatus === SendStatus.SENDING
+                                ? 'mdi-sync'
+                                : item.message.sendStatus === SendStatus.SEND_SUCCESS
+                                  ? 'mdi-check-circle'
+                                  : 'mdi-close-circle'
+                            "
+                            :class="{ rotating: item.message.sendStatus === SendStatus.SENDING }"
+                            color="grey-lighten-1"
+                            size="x-small"
+                          />
                         </template>
-                        <v-icon
-                          v-if="item.message.sendStatus !== undefined"
-                          :icon="
-                            item.message.sendStatus === SendStatus.SENDING
-                              ? 'mdi-sync'
-                              : item.message.sendStatus === SendStatus.SEND_SUCCESS
-                                ? 'mdi-check-circle'
-                                : 'mdi-close-circle'
-                          "
-                          :class="{ rotating: item.message.sendStatus === SendStatus.SENDING }"
-                          color="grey-lighten-1"
-                          size="x-small"
-                          class="ml-1"
-                        />
-                      </div>
-                      <!-- IMAGE 消息 -->
-                      <MessageImageBubble
-                        v-else-if="item.message.messageType === MessageType.IMAGE"
-                        :attachment="item.attachment"
-                        @click="openLightbox(item.message)"
-                      />
-                      <!-- FILE 消息 -->
-                      <MessageFileCard
-                        v-else-if="item.message.messageType === MessageType.FILE"
-                        :attachment="item.attachment"
-                      />
-                      <!-- 未知类型兜底 -->
-                      <div v-else class="text-body-2 text-grey">
-                        {{ item.message.content }}
-                      </div>
+                      </MessageSegmentRenderer>
                     </v-card-text>
                   </v-card>
                 </div>
@@ -189,52 +164,21 @@
                   <div v-if="isGroup" class="text-caption text-grey mb-1 mt-n1">
                     {{ item.message.from.nickname }}
                   </div>
-                  <div class="received-bubble-wrapper">
-                    <v-card
-                      flat
-                      class="message-card message-received"
-                      @contextmenu.prevent="openMessageContextMenu($event, item.message)"
-                    >
-                      <v-card-text class="pt-2 pl-3 pr-3 pb-2">
-                        <!-- TEXT 消息 -->
-                        <div
-                          v-if="item.message.messageType === MessageType.TEXT"
-                          class="text-body-2 message-text"
-                        >
-                          <template
-                            v-for="(segment, i) in parseUrls(item.message.content)"
-                            :key="i"
-                          >
-                            <a
-                              v-if="segment.type === 'url'"
-                              :href="segment.value"
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              class="message-link"
-                            >
-                              {{ segment.value }}
-                            </a>
-                            <span v-else>{{ segment.value }}</span>
-                          </template>
-                        </div>
-                        <!-- IMAGE 消息 -->
-                        <MessageImageBubble
-                          v-else-if="item.message.messageType === MessageType.IMAGE"
-                          :attachment="item.attachment"
-                          @click="openLightbox(item.message)"
-                        />
-                        <!-- FILE 消息 -->
-                        <MessageFileCard
-                          v-else-if="item.message.messageType === MessageType.FILE"
-                          :attachment="item.attachment"
-                        />
-                        <!-- 未知类型兜底 -->
-                        <div v-else class="text-body-2 text-grey">
-                          {{ item.message.content }}
-                        </div>
-                      </v-card-text>
-                    </v-card>
-                  </div>
+                  <v-card
+                    flat
+                    class="message-card message-received"
+                    @contextmenu.prevent="openMessageContextMenu($event, item.message)"
+                  >
+                    <v-card-text class="pt-2 pl-3 pr-3 pb-2">
+                      <MessageSegmentRenderer
+                        :segments="item.message.content ?? []"
+                        @lightbox="
+                          (fileUid: string) => openLightboxBySegment(item.message, fileUid)
+                        "
+                        @image-loaded="scrollToBottom(false)"
+                      />
+                    </v-card-text>
+                  </v-card>
                 </div>
               </div>
             </v-list-item>
@@ -351,39 +295,39 @@
 </template>
 <script lang="ts" setup>
   import ContactOverviewDialog from '@/components/ContactOverviewDialog.vue'
-  import ImageLightbox from '@/components/ImageLightbox.vue'
-  import { useToast } from '@/composables/useToast'
-  import { EventTypeEnum } from '@/enums/eventTypeEnum'
-  import { MessageStatus, MessageType, SendStatus } from '@/enums/messageEnum'
-  import { UserEnum, UserStatusEnum } from '@/enums/userEnum'
-  import groupService from '@/services/groupService'
-  import messageService from '@/services/messageService'
-  import { useLoginUserStore } from '@/stores/loginUserStore'
-  import { useWebSocketStore } from '@/stores/websocketStore'
-  import { type FileAttachment, type Message } from '@/types/message'
-  import { type User } from '@/types/user'
-  import { resolveAvatarUrl } from '@/utils/avatarUtil'
-  import i8nService from '@/utils/i8nUtil'
-  import toolService from '@/utils/toolUtil'
-  import ChatInputArea from '@/views/chat/components/ChatInputArea.vue'
-  import MessageFileCard from '@/views/chat/components/file/MessageFileCard.vue'
-  import MessageImageBubble from '@/views/chat/components/file/MessageImageBubble.vue'
-  import GroupAnnouncementBanner from '@/views/chat/components/group/AnnouncementBanner.vue'
-  import GroupAnnouncementCreateDialog from '@/views/chat/components/group/AnnouncementCreateDialog.vue'
-  import GroupAnnouncementDetailDialog from '@/views/chat/components/group/AnnouncementDetailDialog.vue'
-  import GroupAnnouncementListDialog from '@/views/chat/components/group/AnnouncementListDialog.vue'
-  import GroupAnnouncementReadStatusDialog from '@/views/chat/components/group/AnnouncementReadStatusDialog.vue'
-  import GroupUsersDialog from '@/views/chat/components/group/UsersDialog.vue'
-  import { useFileUpload } from '@/views/chat/composables/file/useFileUpload'
-  import { useAnnouncements as useGroupAnnouncements } from '@/views/chat/composables/group/useAnnouncements'
-  import { useUsers as useGroupUsers } from '@/views/chat/composables/group/useUsers'
-  import { useMessageDisplay } from '@/views/chat/composables/useMessageDisplay'
-  import { useMessageRecall } from '@/views/chat/composables/useMessageRecall'
-  import '@styles/common.less'
-  import { storeToRefs } from 'pinia'
-  import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
-  import { useRouter } from 'vue-router'
-  import { type VCardText } from 'vuetify/components'
+import ImageLightbox, { type LightboxImage } from '@/components/ImageLightbox.vue'
+import { useToast } from '@/composables/useToast'
+import { EventTypeEnum } from '@/enums/eventTypeEnum'
+import { MessageSegmentType, MessageStatus, SendStatus } from '@/enums/messageEnum'
+import { UserEnum, UserStatusEnum } from '@/enums/userEnum'
+import groupService from '@/services/groupService'
+import messageService from '@/services/messageService'
+import { useLoginUserStore } from '@/stores/loginUserStore'
+import { useWebSocketStore } from '@/stores/websocketStore'
+import type { ImageSegment, MessageSegment } from '@/types/message'
+import { type Message } from '@/types/message'
+import { type User } from '@/types/user'
+import { resolveAvatarUrl } from '@/utils/avatarUtil'
+import i8nService from '@/utils/i8nUtil'
+import toolService from '@/utils/toolUtil'
+import ChatInputArea from '@/views/chat/components/ChatInputArea.vue'
+import MessageSegmentRenderer from '@/views/chat/components/MessageSegmentRenderer.vue'
+import GroupAnnouncementBanner from '@/views/chat/components/group/AnnouncementBanner.vue'
+import GroupAnnouncementCreateDialog from '@/views/chat/components/group/AnnouncementCreateDialog.vue'
+import GroupAnnouncementDetailDialog from '@/views/chat/components/group/AnnouncementDetailDialog.vue'
+import GroupAnnouncementListDialog from '@/views/chat/components/group/AnnouncementListDialog.vue'
+import GroupAnnouncementReadStatusDialog from '@/views/chat/components/group/AnnouncementReadStatusDialog.vue'
+import GroupUsersDialog from '@/views/chat/components/group/UsersDialog.vue'
+import { useFileUpload } from '@/views/chat/composables/file/useFileUpload'
+import { useAnnouncements as useGroupAnnouncements } from '@/views/chat/composables/group/useAnnouncements'
+import { useUsers as useGroupUsers } from '@/views/chat/composables/group/useUsers'
+import { useMessageDisplay } from '@/views/chat/composables/useMessageDisplay'
+import { useMessageRecall } from '@/views/chat/composables/useMessageRecall'
+import '@styles/common.less'
+import { storeToRefs } from 'pinia'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
+import { type VCardText } from 'vuetify/components'
   const props = defineProps<{
     user: User | undefined
   }>()
@@ -413,31 +357,6 @@
     () => loginUser.value
   )
   const isGroup = computed(() => props.user?.type === UserEnum.GROUP)
-
-  // 解析文本中的 URL，返回文字和链接的片段数组
-  interface TextSegment {
-    type: 'text' | 'url'
-    value: string
-  }
-
-  const URL_REGEX = /(https?:\/\/[^\s]+)/g
-
-  const parseUrls = (text: string): TextSegment[] => {
-    const parts: TextSegment[] = []
-    let lastIndex = 0
-    let match: RegExpExecArray | null
-    while ((match = URL_REGEX.exec(text)) !== null) {
-      if (match.index > lastIndex) {
-        parts.push({ type: 'text', value: text.slice(lastIndex, match.index) })
-      }
-      parts.push({ type: 'url', value: match[1] })
-      lastIndex = URL_REGEX.lastIndex
-    }
-    if (lastIndex < text.length) {
-      parts.push({ type: 'text', value: text.slice(lastIndex) })
-    }
-    return parts
-  }
 
   const router = useRouter()
   // ========== 群成员 ==========
@@ -519,47 +438,47 @@
   } = useMessageDisplay()
 
   const showLightbox = ref(false)
-  const lightboxImages = ref<Message[]>([])
+  const lightboxImages = ref<LightboxImage[]>([])
   const lightboxIndex = ref(0)
 
-  /** 从消息中解析附件 */
-  const resolveAttachment = (msg: Message): FileAttachment => {
-    return (
-      msg.file ||
-      (() => {
-        try {
-          return JSON.parse(msg.content) as FileAttachment
-        } catch {
-          return { url: '', fileName: 'unknown', fileSize: 0, mimeType: 'application/octet-stream' }
-        }
-      })()
-    )
+  /** 收集所有消息中的所有图片（每条消息可有多张图，每张图一个条目） */
+  const collectAllImageEntries = (): LightboxImage[] => {
+    const entries: LightboxImage[] = []
+    for (const m of messages.value) {
+      const imageSegs = (m.content ?? []).filter(
+        (s) => s.type === MessageSegmentType.IMAGE && s.url
+      ) as ImageSegment[]
+      for (const seg of imageSegs) {
+        entries.push({ message: m, segment: seg })
+      }
+    }
+    return entries
   }
 
-  // 打开灯箱
-  const openLightbox = (message: Message) => {
-    // 过滤出有有效图片URL的消息（排除破图/不存在的图）
-    const allImages = messages.value.filter(
-      (m) => m.messageType === MessageType.IMAGE && resolveAttachment(m).url
-    )
-    if (allImages.length === 0) return
-    // 优先按 uid 匹配（需 uid 存在，避免 undefined === undefined 误匹配到第一条）；
-    // uid 不存在时兜底按 id 匹配（仅 id > 0 的已持久化消息）
-    const currentIndex = allImages.findIndex(
-      (m) => (message.uid && m.uid === message.uid) || (message.id > 0 && m.id === message.id)
-    )
-    lightboxImages.value = allImages
-    lightboxIndex.value = currentIndex >= 0 ? currentIndex : 0
+  // 打开灯箱（由 MessageSegmentRenderer 触发，fileUid 定位到具体图片）
+  const openLightboxBySegment = (message: Message, fileUid: string) => {
+    const allEntries = collectAllImageEntries()
+    if (allEntries.length === 0) return
+    // 优先按 fileUid 定位到具体图片，其次按消息定位
+    let idx = allEntries.findIndex((e) => e.segment.fileUid === fileUid)
+    if (idx < 0) {
+      idx = allEntries.findIndex(
+        (e) =>
+          (message.uid && e.message.uid === message.uid) ||
+          (message.id > 0 && e.message.id === message.id)
+      )
+    }
+    lightboxImages.value = allEntries
+    lightboxIndex.value = idx >= 0 ? idx : 0
     showLightbox.value = true
   }
 
   // 打开图片编辑器（从图片灯箱）—— 委托给 ChatInputArea
   const chatInputAreaRef = ref<InstanceType<typeof ChatInputArea>>()
-  const openEditorFromLightbox = (message: Message) => {
-    const attachment = resolveAttachment(message)
-    if (!attachment.url) return
+  const openEditorFromLightbox = (_message: Message, seg: ImageSegment) => {
+    if (!seg?.url) return
     showLightbox.value = false
-    chatInputAreaRef.value?.openEditor(attachment.url, attachment.fileName)
+    chatInputAreaRef.value?.openEditor(seg.url, seg.fileName ?? 'unknown')
   }
 
   // 取消订阅函数
@@ -643,21 +562,8 @@
     return true
   }
 
-  /** 转发时统一取出文件 uid，避免历史消息 content 已是 JSON 再次包装 */
-  const resolveForwardContent = (original: Message): string => {
-    if (original.messageType === MessageType.IMAGE || original.messageType === MessageType.FILE) {
-      if (original.file?.fileUid) {
-        return original.file.fileUid
-      }
-      try {
-        const parsed = JSON.parse(original.content) as { fileUid?: string }
-        if (parsed?.fileUid) {
-          return parsed.fileUid
-        }
-      } catch {
-        // ignore
-      }
-    }
+  /** 转发时直接返回原始 content（segments 结构保持不变） */
+  const resolveForwardContent = (original: Message) => {
     return original.content
   }
 
@@ -700,9 +606,7 @@
           uid: toolService.getUuid(),
           from: loginUser.value,
           to: target,
-          messageType: original.messageType,
           content: resolveForwardContent(original),
-          file: original.file,
           timestamp: Date.now(),
           sendStatus: SendStatus.SENDING,
         }
@@ -767,69 +671,76 @@
 
   // 发送消息
   const sendMessage = async () => {
-    const content = messageInput.value.trim()
+    const textContent = messageInput.value.trim()
     const hasFiles = pendingFiles.value.length > 0
 
-    if (!content && !hasFiles) {
+    if (!textContent && !hasFiles) {
       return
     }
 
-    // 先上传并发送文件
-    const processed: number[] = [] // 已成功处理的文件索引
+    const segments: MessageSegment[] = []
+
+    // 1. 上传文件 → 构建 image/file segments
     if (hasFiles) {
       uploading.value = true
       uploadProgress.value = 0
+      const processed: number[] = []
+
+      let uploadError: string | null = null
 
       for (let i = 0; i < pendingFiles.value.length; i++) {
         try {
           uploadProgress.value = 0
-          const fileMessage = await uploadSingleFile(pendingFiles.value[i])
-          messages.value.push(fileMessage)
-          appendMessage(fileMessage)
-          await websocketStore.sendMessage(fileMessage)
+          const result = await uploadSingleFile(pendingFiles.value[i])
+          segments.push(result.segment)
           processed.push(i)
-        } catch (e) {
-          // 某个文件上传失败，保留剩余文件在 pending 中，停止继续
+        } catch (e: any) {
+          // 提取后端返回的具体错误信息
+          uploadError = e?.response?.data?.message || e?.message
           break
         }
       }
 
-      // 从后往前删除已成功处理的文件（释放 objectURL）
       removeProcessedFiles(processed)
-
       uploading.value = false
       uploadProgress.value = 0
 
       // 如果有文件上传失败，显示错误，不发送文本
       if (processed.length === 0 && hasFiles) {
-        toast.error('文件上传失败，请重试')
+        toast.error(uploadError || '文件上传失败，请重试')
         return
       }
     }
 
-    // 发送文本（如果有）
-    if (content) {
+    // 2. 文本放最后
+    if (textContent) {
+      segments.push({ type: MessageSegmentType.TEXT, content: textContent })
+    }
+
+    // 3. 构建一条混合消息
+    if (segments.length > 0) {
+      const message: Message = {
+        id: 0,
+        uid: toolService.getUuid(),
+        from: loginUser.value!,
+        to: props.user!,
+        content: segments,
+        timestamp: Date.now(),
+        sendStatus: SendStatus.SENDING,
+      }
+      messages.value.push(message)
+      appendMessage(message)
       try {
-        const textMessage: Message = {
-          id: 0,
-          uid: toolService.getUuid(),
-          from: loginUser.value!,
-          to: props.user!,
-          messageType: MessageType.TEXT,
-          content: content,
-          timestamp: Date.now(),
-          sendStatus: SendStatus.SENDING,
-        }
-        messages.value.push(textMessage)
-        appendMessage(textMessage)
-        await websocketStore.sendMessage(textMessage)
-      } catch (error: any) {
-        showToastError(error, '发送消息失败')
+        await websocketStore.sendMessage(message)
+      } catch (e) {
+        const errMsg = e instanceof Error ? e.message : '消息发送失败'
+        toast.error(errMsg)
       }
     }
 
     messageInput.value = ''
     scrollToBottom()
+    isUserNearBottom.value = true
   }
   //监听当前交谈对象是否变化，重新初始化页面
   watch(
@@ -910,17 +821,23 @@
       // 检查消息是否已存在（避免重复添加）
       const existingMessage = messages.value.find((m) => m.uid === message.uid)
       if (existingMessage) {
-        // 更新消息ID和时间戳（服务器回执）
+        // 更新消息ID、时间戳和服务端补充的内容（如 url）
         existingMessage.id = message.id
         existingMessage.timestamp = message.timestamp
+        existingMessage.content = message.content
         existingMessage.sendStatus = SendStatus.SEND_SUCCESS
         // 增量更新 displayItems 中对应项
         updateMessage(existingMessage)
+        // URL 到达后占位符可能切换到加载中，高度变化需补滚
+        if (isUserNearBottom.value) {
+          scrollToBottom(false)
+        }
       } else {
         messages.value.push(message)
         appendMessage(message)
         // 自动滚动到底部
         scrollToBottom()
+        isUserNearBottom.value = true
         // 收到对方消息时自动发送已读回执
         if (message.from.uid !== loginUser.value?.uid && loginUser.value) {
           sendReadReceiptDebounced(message.id > 0 ? message.id : undefined)
@@ -1138,15 +1055,14 @@
   }
   .message-sent {
     background-color: #e3fded;
-    max-width: 75%;
+    max-width: 45%;
+    width: fit-content;
+    margin-left: auto;
   }
   .message-received {
     background-color: #f5f5f5;
-  }
-  .received-bubble-wrapper {
-    display: flex;
-    flex-direction: column;
-    max-width: 75%;
+    max-width: 45%;
+    width: fit-content;
   }
   .rotating {
     animation: rotate 1.5s linear infinite;

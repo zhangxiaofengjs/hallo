@@ -1,8 +1,9 @@
 package com.hallo.api.message.mapper.model;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
-import com.hallo.api.common.enums.MessageType;
+import com.hallo.api.common.vo.MessageSegment;
 
 import lombok.Data;
 import lombok.experimental.Accessors;
@@ -19,8 +20,7 @@ public class MessageModel {
   private Long id;
   private Integer fromId;
   private Integer toId;
-  private MessageType messageType;
-  private String content;
+  private List<MessageSegment> content;
   private Long quoteId;
   private Integer status;
   private Integer read;

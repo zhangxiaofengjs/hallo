@@ -52,7 +52,7 @@
 
 <script lang="ts" setup>
 import { isImage, getFileIcon, formatFileSize } from '@/utils/fileUtil'
-import type { PendingFile } from '@/views/chat/composables/file/useFileUpload'
+import type { PendingFile } from '@/types/file'
 
 defineProps<{
   files: PendingFile[]

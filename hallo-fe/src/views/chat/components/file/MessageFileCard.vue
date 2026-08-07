@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div class="file-card d-flex align-center pa-2">
     <v-icon :icon="getFileIcon(attachment?.mimeType || '')" color="primary" />
     <div class="ml-2 flex-grow-1 text-left" style="min-width: 0">
@@ -10,7 +10,7 @@
         {{ attachment?.fileName || '未知文件' }}
       </div>
       <div class="text-caption text-grey">
-        {{ attachment ? formatFileSize(attachment.fileSize) : '文件已过期' }}
+        {{ attachment?.fileSize != null ? formatFileSize(attachment.fileSize) : '文件已过期' }}
       </div>
     </div>
     <v-btn
@@ -27,22 +27,30 @@
 </template>
 
 <script lang="ts" setup>
-import { getFileIcon, formatFileSize } from '@/utils/fileUtil'
-import fileService from '@/services/fileService'
+  import { useToast } from '@/composables/useToast'
+import type { FileSegment } from '@/types/message'
 import { downloadFile } from '@/utils/downloadUtil'
-import type { FileAttachment } from '@/types/message'
+import { formatFileSize, getFileIcon } from '@/utils/fileUtil'
 
-const props = defineProps<{
-  attachment: FileAttachment | null
-}>()
+  const toast = useToast()
 
-const handleDownload = () => {
-  if (props.attachment) {
-    downloadFile(fileService.getFileUrl(props.attachment), {
-      fileName: props.attachment.fileName,
-    })
+  const props = defineProps<{
+    attachment: FileSegment | null
+  }>()
+
+  const handleDownload = async () => {
+    if (!props.attachment?.url) {
+      toast.error('文件暂不可下载')
+      return
+    }
+    try {
+      await downloadFile(props.attachment.url, {
+        fileName: props.attachment.fileName || '未知文件',
+      })
+    } catch {
+      toast.error('文件已被清理或破损！')
+    }
   }
-}
 </script>
 
 <style scoped>
@@ -50,7 +58,7 @@ const handleDownload = () => {
   border: 1px solid #e0e0e0;
   border-radius: 8px;
   background: #fafafa;
-  min-width: 220px;
+  width: 220px;
 }
 
 .file-download-btn {

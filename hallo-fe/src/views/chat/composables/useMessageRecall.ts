@@ -1,9 +1,9 @@
-import { RECALL_WINDOW_MS } from '@/constants/messageConstant'
-import { MessageStatus, MessageType } from '@/enums/messageEnum'
+﻿import { RECALL_WINDOW_MS } from '@/constants/messageConstant'
+import { MessageSegmentType, MessageStatus } from '@/enums/messageEnum'
+import type { FileSegment, ImageSegment } from '@/types/message'
 import { type Message } from '@/types/message'
 import type { User } from '@/types/user'
 import errorService from '@/utils/logUtil'
-import { resolveAttachment } from '@/views/chat/composables/file/useFileUpload'
 import { type Ref } from 'vue'
 
 interface UseMessageRecallOptions {
@@ -46,11 +46,8 @@ export function useMessageRecall(options: UseMessageRecallOptions) {
   function canReEdit(message: Message): boolean {
     if (!isOwnMessageWithinWindow(message)) return false
     if (message.status !== MessageStatus.RECALLED) return false
-    return (
-      message.messageType === MessageType.TEXT ||
-      message.messageType === MessageType.IMAGE ||
-      message.messageType === MessageType.FILE
-    )
+    const segments = message.content ?? []
+    return segments.some((s) => s.type !== MessageSegmentType.MENTION)
   }
 
   /** 发送撤回请求 */
@@ -71,24 +68,34 @@ export function useMessageRecall(options: UseMessageRecallOptions) {
 
   /** 重新编辑已撤回的消息：文本恢复到输入框，文件重新加入待发送列表 */
   async function reEditMessage(message: Message) {
-    if (message.messageType === MessageType.IMAGE || message.messageType === MessageType.FILE) {
-      const attachment = resolveAttachment(message)
-      if (!attachment) {
-        errorService.error(new Error('文件已过期，无法重新发送'))
-        return
+    const segments = message.content ?? []
+    const textParts: string[] = []
+
+    for (const seg of segments) {
+      if (seg.type === MessageSegmentType.TEXT) {
+        textParts.push(seg.content)
+      } else if (seg.type === MessageSegmentType.IMAGE || seg.type === MessageSegmentType.FILE) {
+        const segData = seg as ImageSegment | FileSegment
+        if (!segData.url) {
+          continue
+        }
+        try {
+          const response = await fetch(segData.url)
+          if (!response.ok) throw new Error('文件下载失败')
+          const blob = await response.blob()
+          const file = new File([blob], segData.fileName ?? 'unknown', {
+            type: segData.mimeType ?? '',
+          })
+          addPendingFiles([file])
+        } catch (error) {
+          errorService.error(error)
+        }
       }
-      try {
-        const response = await fetch(attachment.url)
-        if (!response.ok) throw new Error('文件下载失败')
-        const blob = await response.blob()
-        const file = new File([blob], attachment.fileName, { type: attachment.mimeType })
-        addPendingFiles([file])
-      } catch (error) {
-        errorService.error(error)
-      }
-      return
     }
-    messageInput.value = message.content
+
+    if (textParts.length > 0) {
+      messageInput.value = textParts.join('')
+    }
   }
 
   return {

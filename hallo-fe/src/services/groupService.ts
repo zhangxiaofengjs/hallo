@@ -2,7 +2,7 @@ import httpService from '@/utils/httpUtil'
 import type { HttpResponse } from '@/types'
 import type { User } from '@/types/user'
 import type { Announcement, AnnouncementReadStatus } from '@/types/announcement'
-import BizError from '@/types/error'
+import BizError from '@/utils/bizErrorUtil'
 
 class GroupService {
   /**

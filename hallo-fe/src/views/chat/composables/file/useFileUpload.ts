@@ -1,51 +1,20 @@
-import { ref, computed, nextTick, onUnmounted } from 'vue'
-import type { User } from '@/types/user'
-import type { Message, FileAttachment } from '@/types/message'
-import { MessageType, SendStatus } from '@/enums/messageEnum'
+﻿import { useToast } from '@/composables/useToast'
+import { MessageSegmentType } from '@/enums/messageEnum'
 import fileService from '@/services/fileService'
-import toolService from '@/utils/toolUtil'
+import type { PendingFile } from '@/types/file'
+import type { FileSegment, ImageSegment } from '@/types/message'
+import type { User } from '@/types/user'
 import { isImage } from '@/utils/fileUtil'
-import { useToast } from '@/composables/useToast'
+import { computed, nextTick, onUnmounted, ref } from 'vue'
 
-export interface PendingFile {
-  file: File
-  previewUrl: string
-}
-
-/** 解析 content JSON 为 FileAttachment（保证所有字段有默认值） */
-export function parseAttachment(content: string): FileAttachment {
-  try {
-    const parsed = JSON.parse(content) as Partial<FileAttachment>
-    return {
-      fileUid: parsed.fileUid || '',
-      url: parsed.url || '',
-      fileName: parsed.fileName || 'unknown',
-      fileSize: parsed.fileSize || 0,
-      mimeType: parsed.mimeType || 'application/octet-stream',
-    }
-  } catch {
-    return {
-      fileUid: '',
-      url: '',
-      fileName: 'unknown',
-      fileSize: 0,
-      mimeType: 'application/octet-stream',
-    }
-  }
-}
-
-/** 解析消息附件：优先用服务端填充的 file，回退到 content 解析，无效时返回 null */
-export function resolveAttachment(message: Message): FileAttachment | null {
-  const file = message.file
-  if (file && file.url) return file
-  const parsed = parseAttachment(message.content)
-  if (parsed.url) return parsed
-  return null
+/** 上传后包装的消息段结果 */
+export interface FileUploadResult {
+  segment: ImageSegment | FileSegment
 }
 
 export function useFileUpload(
   getUser: () => User | undefined,
-  getLoginUser: () => User | undefined,
+  _getLoginUser: () => User | undefined,
   options?: {
     focusInput?: () => void
   },
@@ -192,38 +161,32 @@ export function useFileUpload(
     addPendingFiles(files)
   }
 
-  // 上传单个待发送文件（返回 Message，由调用方负责发送）
-  const uploadSingleFile = async (pendingFile: PendingFile): Promise<Message> => {
-    const attachment: FileAttachment = await fileService.upload(
+  // 上传单个待发送文件（返回 segment，url 由服务端发消息时补充）
+  const uploadSingleFile = async (pendingFile: PendingFile): Promise<FileUploadResult> => {
+    const result = await fileService.upload(
       pendingFile.file,
       (percent) => {
         uploadProgress.value = percent
       },
     )
 
-    const msgType = isImage(attachment.mimeType) ? MessageType.IMAGE : MessageType.FILE
-
-    const message: Message = {
-      id: 0,
-      uid: toolService.getUuid(),
-      from: getLoginUser()!,
-      to: getUser()!,
-      messageType: msgType,
-      content: attachment.fileUid || '',
-      file: attachment,
-      timestamp: Date.now(),
-      sendStatus: SendStatus.SENDING,
+    const isImageFile = isImage(result.mimeType)
+    const segment: ImageSegment | FileSegment = {
+      type: isImageFile ? MessageSegmentType.IMAGE : MessageSegmentType.FILE,
+      fileUid: result.fileUid || '',
+      fileName: pendingFile.file.name,
+      fileSize: pendingFile.file.size,
+      mimeType: result.mimeType || pendingFile.file.type,
+      // 上传后服务端直接返回 url，立即用于显示，不需等服务端 STOMP 回执
+      url: result.url || undefined,
     }
-    return message
+
+    return { segment }
   }
 
-  // 清除已成功处理的文件（从后往前删除，释放 objectURL）
+  // 清除已成功处理的文件（从后往前删除，图片 blob URL 延迟到 onUnmounted 统一清理）
   const removeProcessedFiles = (indices: number[]) => {
     for (let i = indices.length - 1; i >= 0; i--) {
-      const pf = pendingFiles.value[indices[i]]
-      if (pf?.previewUrl) {
-        URL.revokeObjectURL(pf.previewUrl)
-      }
       pendingFiles.value.splice(indices[i], 1)
     }
   }

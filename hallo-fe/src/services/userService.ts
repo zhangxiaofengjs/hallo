@@ -1,5 +1,4 @@
 import type { HttpResponse } from '@/types'
-import BizError from '@/types/error'
 import type {
   User,
   UserAvatarResponse,
@@ -9,6 +8,7 @@ import type {
   UserListResponse,
   UserResponse,
 } from '@/types/user'
+import BizError from '@/utils/bizErrorUtil'
 import httpService from '@/utils/httpUtil'
 import { AxiosHeaders } from 'axios'
 class UserService {

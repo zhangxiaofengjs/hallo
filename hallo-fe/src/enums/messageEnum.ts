@@ -4,16 +4,16 @@ export enum SendStatus {
   SEND_FAIL = 2,
 }
 
-export enum MessageType {
-  TEXT = 0,
-  IMAGE = 1,
-  FILE = 2,
-  VIDEO = 3,
-  AUDIO = 4,
-}
-
 // 消息业务状态（与后端 c_status 一致)
 export enum MessageStatus {
   NORMAL = 0,
   RECALLED = 1,
+}
+
+// 消息 Segment 类型
+export enum MessageSegmentType {
+  TEXT = 'text',
+  IMAGE = 'image',
+  FILE = 'file',
+  MENTION = 'mention',
 }

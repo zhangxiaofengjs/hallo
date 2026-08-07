@@ -1,61 +1,94 @@
-<template>
-  <div class="image-bubble">
-    <!-- 有有效附件和 URL -->
-    <template v-if="attachment && hasValidUrl">
+﻿<template>
+  <div :class="compact ? 'image-bubble-compact' : 'image-bubble'">
+    <!-- 图片加载失败（有 URL 但请求出错） -->
+    <div v-if="attachment && hasValidUrl && imageError" :class="compact ? 'image-placeholder-compact rounded' : 'image-placeholder rounded'">
+      <v-icon icon="mdi-image-off" color="grey" :size="compact ? 32 : 48" />
+    </div>
+    <!-- 有有效附件和 URL（正常加载中/已加载） -->
+    <template v-else-if="attachment && hasValidUrl">
       <div class="image-thumb-wrapper">
-        <!-- 加载中占位 -->
-        <div v-if="!imageLoaded && !imageError" class="image-placeholder rounded">
-          <v-progress-circular indeterminate color="grey" size="24" />
+        <!-- 加载中覆盖层（绝对定位，不影响图片布局） -->
+        <div
+          v-if="!imageLoaded"
+          :class="compact ? 'image-overlay-compact rounded' : 'image-overlay rounded'"
+        >
+          <v-progress-circular indeterminate color="grey" :size="compact ? 16 : 24" />
         </div>
-        <!-- 加载失败占位 -->
-        <div v-else-if="imageError" class="image-placeholder rounded">
-          <v-icon icon="mdi-image-off" color="grey" size="32" />
-        </div>
-        <!-- 图片（始终渲染以触发 load/error，加载完成后可见） -->
+        <!-- 图片始终在布局流中，加载时 visibility:hidden 占位 -->
         <img
-          :src="fileService.getFileUrl(attachment)"
-          :class="imageLoaded ? 'image-thumb rounded cursor-pointer' : 'image-thumb-loading'"
+          :src="attachment!.url"
+          :class="compact ? 'image-thumb-compact rounded' : 'image-thumb rounded'"
+          :style="{ visibility: imageLoaded ? 'visible' : 'hidden' }"
           @load="onLoad"
           @error="onError"
           @click="handleClick"
         />
       </div>
     </template>
+    <!-- 已上传等待服务端回执（有 fileUid 但无 url） -->
+    <div v-else-if="attachment?.fileUid" :class="compact ? 'image-placeholder-compact rounded' : 'image-placeholder rounded'">
+      <v-progress-circular indeterminate color="grey" :size="compact ? 16 : 24" />
+    </div>
     <!-- 无附件或无有效 URL -->
-    <div v-else class="image-placeholder rounded">
-      <v-icon icon="mdi-image-off" color="grey" size="32" />
+    <div v-else :class="compact ? 'image-placeholder-compact rounded' : 'image-placeholder rounded'">
+      <v-icon icon="mdi-image-off" color="grey" :size="compact ? 20 : 32" />
     </div>
   </div>
 </template>
 
 <script lang="ts" setup>
-import { computed, ref } from 'vue'
-import fileService from '@/services/fileService'
-import type { FileAttachment } from '@/types/message'
+import { computed, ref, watch, onUnmounted } from 'vue'
+import type { ImageSegment } from '@/types/message'
+
+const LOAD_TIMEOUT_MS = 5000
 
 const props = defineProps<{
-  attachment: FileAttachment | null
+  attachment: ImageSegment | null
+  compact?: boolean
 }>()
 
 const emit = defineEmits<{
   click: []
+  loaded: []
 }>()
 
 const imageLoaded = ref(false)
 const imageError = ref(false)
+let loadTimer: ReturnType<typeof setTimeout> | null = null
 
-const hasValidUrl = computed(() => {
-  if (!props.attachment) return false
-  const url = fileService.getFileUrl(props.attachment)
-  return !!url
-})
+const hasValidUrl = computed(() => !!props.attachment?.url)
 
-const onLoad = () => {
-  imageLoaded.value = true
+const clearTimer = () => {
+  if (loadTimer !== null) {
+    clearTimeout(loadTimer)
+    loadTimer = null
+  }
+}
+
+const startTimer = () => {
+  clearTimer()
+  loadTimer = setTimeout(() => {
+    if (!imageLoaded.value) {
+      imageError.value = true
+    }
+  }, LOAD_TIMEOUT_MS)
+}
+
+const resetState = () => {
+  clearTimer()
+  imageLoaded.value = false
   imageError.value = false
 }
 
+const onLoad = () => {
+  clearTimer()
+  imageLoaded.value = true
+  imageError.value = false
+  emit('loaded')
+}
+
 const onError = () => {
+  clearTimer()
   imageLoaded.value = false
   imageError.value = true
 }
@@ -65,43 +98,95 @@ const handleClick = () => {
     emit('click')
   }
 }
+
+// url 变化时重置状态并重新计时
+watch(
+  () => props.attachment?.url,
+  (newUrl) => {
+    if (newUrl) {
+      resetState()
+      startTimer()
+    }
+  },
+  { immediate: true }
+)
+
+onUnmounted(() => {
+  clearTimer()
+})
 </script>
 
 <style scoped>
 .image-bubble {
   display: inline-block;
+  line-height: 0;
+}
+.image-bubble-compact {
+  display: inline-block;
+  line-height: 0;
 }
 
 .image-thumb-wrapper {
   position: relative;
   display: inline-block;
   line-height: 0;
+  /* 最小尺寸保底：图片加载前浏览器不知道尺寸，保证加载指示器可见 */
+  min-width: 48px;
+  min-height: 48px;
 }
 
-/* 占位：加载中 / 加载失败 */
+/* 覆盖层：加载中/加载失败时覆盖在图片上方 */
+.image-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #eeeeee;
+  z-index: 1;
+}
+.image-overlay-compact {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #eeeeee;
+  z-index: 1;
+}
+
+/* 单图：尺寸自适应（最大 200×260） */
+.image-thumb {
+  display: block;
+  max-width: 200px;
+  max-height: 260px;
+  cursor: pointer;
+}
+/* 紧凑模式（网格中）：最大 140×180 */
+.image-thumb-compact {
+  display: block;
+  max-width: 140px;
+  max-height: 180px;
+  object-fit: cover;
+  cursor: pointer;
+}
+
+/* 占位：等待服务端回执 / 无附件 */
 .image-placeholder {
-  width: 240px;
-  height: 180px;
+  width: 200px;
+  height: 150px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #eeeeee;
+}
+.image-placeholder-compact {
+  width: 140px;
+  height: 140px;
   display: flex;
   align-items: center;
   justify-content: center;
   background-color: #eeeeee;
 }
 
-/* 加载完成后显示图片，尺寸自适应（最大 240×320） */
-.image-thumb {
-  display: block;
-  max-width: 240px;
-  max-height: 320px;
-}
-
-/* 加载中图片隐藏但保留在 DOM 中以触发 load/error */
-.image-thumb-loading {
-  position: absolute;
-  top: 0;
-  left: 0;
-  visibility: hidden;
-  max-width: 240px;
-  max-height: 320px;
-}
 </style>
