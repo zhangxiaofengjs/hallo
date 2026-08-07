@@ -105,10 +105,12 @@ import '@styles/common.less'
 import { useToast } from '@/composables/useToast'
 import { USER_ROLE_MAP, USER_STATUS_MAP } from '@/constants/userConstant.ts'
 import { UserRoleEnum, UserStatusEnum } from '@/enums/userEnum'
+import { EventTypeEnum } from '@/enums/eventTypeEnum'
+import { useWebSocketStore } from '@/stores/websocketStore'
 import userService from '@/services/userService'
 import type BizError from '@/utils/bizErrorUtil'
 import type { User } from '@/types/user'
-import { onMounted, ref, watch } from 'vue'
+import { onMounted, onUnmounted, ref, watch } from 'vue'
 import type { DataTableHeader } from 'vuetify'
 import UserAddDialog from './components/UserAddDialog.vue'
 
@@ -129,6 +131,7 @@ import UserAddDialog from './components/UserAddDialog.vue'
   ]
   // 弹框初始化
   const dialog = useShowYesNoDialog()
+  const websocketStore = useWebSocketStore()
   const toast = useToast()
   const userDialogVisible = ref(false)
   const currentUser = ref<User | null>(null)
@@ -191,9 +194,29 @@ import UserAddDialog from './components/UserAddDialog.vue'
     await loadUsers()
   }
 
+  // 实时上下线
+  let unsubscribeEvent: (() => void) | null = null
+
+  const handleStatusEvent = (event: any) => {
+    if (event.eventType === EventTypeEnum.USER_ONLINE || event.eventType === EventTypeEnum.USER_OFFLINE) {
+      const target = users.value.find((u) => u.uid === event.userUid)
+      if (target) {
+        target.status = event.eventType === EventTypeEnum.USER_ONLINE ? UserStatusEnum.ONLINE : UserStatusEnum.OFFLINE
+      }
+    }
+  }
+
   // 初始加载
   onMounted(() => {
     void loadUsers()
+    unsubscribeEvent = websocketStore.subscribeEvent(handleStatusEvent)
+  })
+
+  onUnmounted(() => {
+    if (unsubscribeEvent) {
+      unsubscribeEvent()
+      unsubscribeEvent = null
+    }
   })
 </script>
 

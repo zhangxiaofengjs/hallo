@@ -44,4 +44,11 @@ public class UserGroupRepository {
         userGroupRepositoryMapper.delete(groupId, userId);
     }
 
+    /**
+     * 查询与指定用户同群的所有其他成员的 UID（去重，排除自己）
+     */
+    public List<String> getGroupMemberUids(Integer userId) {
+        return userGroupRepositoryMapper.getGroupMemberUids(userId);
+    }
+
 }

@@ -7,6 +7,7 @@ import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.hallo.api.components.cache.OnlineStatusCache;
 import com.hallo.api.common.dto.request.UserRequest;
 import com.hallo.api.common.enums.UserStatus;
 import com.hallo.api.shared.mapper.model.UserRepositoryModel;
@@ -33,6 +34,8 @@ public class SystemUserService {
 
     private final UserGroupRepository userGroupRepository;
 
+    private final OnlineStatusCache onlineStatusCache;
+
     // 取得所有用户
     public List<SystemUserResponse> getUserList(String nickname) {
         UserRepositoryParam parameter = new UserRepositoryParam();
@@ -42,6 +45,8 @@ public class SystemUserService {
         .map(source -> {
             SystemUserResponse target = new SystemUserResponse();
             BeanUtils.copyProperties(source, target);
+            // JVM 缓存覆写在线状态
+            target.setStatus(onlineStatusCache.getStatus(source.getUid()));
             return target;
         })
         .sorted(Comparator.comparing(SystemUserResponse::getAccount))

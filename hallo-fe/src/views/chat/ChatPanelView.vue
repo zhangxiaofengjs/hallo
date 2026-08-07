@@ -22,7 +22,7 @@
             class="text-caption text-medium-emphasis text-left"
           >
             <template v-if="isGroup">[在线]{{ userOnlineCount }}/{{ userTotalCount }}</template>
-            <span v-else>[{{ i8nService.text(props.user?.status) }}]</span>
+            <span v-else>[{{ i8nService.text(peerStatus) }}]</span>
           </div>
         </div>
         <v-btn
@@ -357,6 +357,8 @@ import { type VCardText } from 'vuetify/components'
     () => loginUser.value
   )
   const isGroup = computed(() => props.user?.type === UserEnum.GROUP)
+  // 对方在线状态（本地 ref，避免直接修改 props）
+  const peerStatus = ref<UserStatusEnum>()
 
   const router = useRouter()
   // ========== 群成员 ==========
@@ -367,6 +369,8 @@ import { type VCardText } from 'vuetify/components'
     userOnlineCount,
     userTotalCount,
     loadUserStatus,
+    updateUserStatus,
+    handleStatusEvent,
     openUsersDialog,
     showAddUserToGroupDialog,
     handleRemoveGroupUser,
@@ -393,10 +397,6 @@ import { type VCardText } from 'vuetify/components'
     } catch (error: any) {
       showToastError(error, '添加群成员失败')
     }
-  }
-  const updateUserStatus = (users: User[]) => {
-    userOnlineCount.value = users.filter((m) => m.status === UserStatusEnum.ONLINE).length
-    userTotalCount.value = users.length
   }
   // ========== 群公告 ==========
   const {
@@ -749,6 +749,9 @@ import { type VCardText } from 'vuetify/components'
       // 同步当前浏览对象（用于桌面通知判断）
       websocketStore.setCurrentViewingUid(props.user?.uid || null)
 
+      // 初始化对方在线状态
+      peerStatus.value = props.user?.status
+
       if (props.user?.uid) {
         isLoadingMessage.value = true
         // 重置分页状态
@@ -846,10 +849,25 @@ import { type VCardText } from 'vuetify/components'
     }
   }
 
-  // 处理 WebSocket 事件（撤回失败等）
+  // 处理 WebSocket 事件（撤回失败、好友上下线等）
   const handleEventMessage = (event: any) => {
     if (event.eventType === EventTypeEnum.RECALL_FAILED) {
       showToastError(new Error('撤回失败'), '撤回失败')
+    }
+    // 好友上下线
+    if (
+      event.eventType === EventTypeEnum.USER_ONLINE ||
+      event.eventType === EventTypeEnum.USER_OFFLINE
+    ) {
+      const isOnline = event.eventType === EventTypeEnum.USER_ONLINE
+      // 单聊：更新聊天头部状态文字
+      if (event.userUid === props.user?.uid) {
+        peerStatus.value = isOnline ? UserStatusEnum.ONLINE : UserStatusEnum.OFFLINE
+      }
+      // 群聊：更新群在线人数
+      if (isGroup.value) {
+        handleStatusEvent(event.userUid, isOnline)
+      }
     }
   }
 

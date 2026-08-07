@@ -25,4 +25,3 @@ logging:
     "[org.mybatis]": ERROR
     # 应用日志级别
     "[com.hallo]": DEBUG
-

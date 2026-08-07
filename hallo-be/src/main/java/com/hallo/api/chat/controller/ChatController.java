@@ -5,11 +5,13 @@ import java.util.Map;
 
 import org.springframework.messaging.handler.annotation.MessageMapping;
 import org.springframework.messaging.handler.annotation.Payload;
+import org.springframework.messaging.simp.SimpMessageHeaderAccessor;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Controller;
 
 import com.hallo.api.chat.dto.request.ChatMessage;
 import com.hallo.api.chat.dto.request.ChatMessageRecallRequest;
+import com.hallo.api.chat.dto.request.OnlineEvent;
 import com.hallo.api.chat.service.ChatService;
 import com.hallo.api.common.dto.Message;
 import com.hallo.api.common.enums.ChatEventType;
@@ -43,13 +45,15 @@ public class ChatController {
   }
 
   /**
-   * 上线
-   *
-   * @param chatMessage
+   * 上线通知：前端建立 WebSocket 连接后自动发送
    */
-  @MessageMapping("/status")
-  public void online(@Payload ChatMessage chatMessage) {
-
+  @MessageMapping("/online")
+  public void online(@Payload OnlineEvent onlineEvent, SimpMessageHeaderAccessor headerAccessor) {
+    String userUid = onlineEvent.getUserUid();
+    if (userUid == null || userUid.isEmpty()) {
+      return;
+    }
+    chatService.online(userUid, headerAccessor.getSessionId());
   }
 
   // 处理用户正在输入的通知

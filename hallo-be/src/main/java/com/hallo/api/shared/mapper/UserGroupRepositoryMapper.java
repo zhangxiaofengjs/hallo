@@ -14,4 +14,9 @@ public interface UserGroupRepositoryMapper {
     int add(UserGroupRepositoryModel userGroup);
 
     int delete(@Param("groupId") Integer groupId, @Param("userId") Integer userId);
+
+    /**
+     * 查询与指定用户同群的所有其他成员的 UID（去重，排除自己）
+     */
+    List<String> getGroupMemberUids(@Param("userId") Integer userId);
 }

@@ -13,6 +13,8 @@ public interface UserRepositoryMapper {
 
     List<UserRepositoryModel> getUserListByIds(@Param("ids") List<Integer> ids);
 
+    List<String> getFriendUids(@Param("userId") Integer userId);
+
     int add(UserRepositoryModel user);
 
     int update(UserRepositoryModel user);

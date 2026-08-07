@@ -6,6 +6,7 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.hallo.api.components.cache.OnlineStatusCache;
 import com.hallo.api.common.enums.UserStatus;
 import com.hallo.api.group.dto.request.AddUsersToGroupRequest;
 import com.hallo.api.group.dto.request.CreateGroupAnnouncementRequest;
@@ -40,6 +41,7 @@ public class GroupService {
   private final UserRepository userRepository;
   private final GroupUserMapper groupUserMapper;
   private final GroupAnnouncementMapper announcementMapper;
+  private final OnlineStatusCache onlineStatusCache;
 
   /**
    * 根据uid查询群组及判断群组是否存在
@@ -432,7 +434,7 @@ public class GroupService {
     response.setAccount(model.getAccount());
     response.setMail(model.getMail());
     response.setAvatar(model.getAvatar());
-    response.setStatus(model.getStatus());
+    response.setStatus(onlineStatusCache.getStatus(model.getUid()));
     response.setPersonalSignature(model.getPersonalSignature());
     response.setPersonalStatus(model.getPersonalStatus());
     return response;

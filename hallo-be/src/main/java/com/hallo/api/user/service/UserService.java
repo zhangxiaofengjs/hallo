@@ -12,6 +12,7 @@ import org.springframework.beans.BeanUtils;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 
+import com.hallo.api.components.cache.OnlineStatusCache;
 import com.hallo.api.common.enums.UserStatus;
 import com.hallo.api.common.enums.UserType;
 import com.hallo.api.common.enums.EventType;
@@ -61,6 +62,7 @@ public class UserService {
   private final UserMessageInfoMapper userMessageInfoMapper;
   private final GroupMessageInfoMapper groupMessageInfoMapper;
   private final SimpMessagingTemplate messagingTemplate;
+  private final OnlineStatusCache onlineStatusCache;
 
   /**
    * 取得当前用户的群组和联系人
@@ -136,6 +138,10 @@ public class UserService {
 
     users.stream().map(c -> {
       User u = User.from(c);
+      // JVM 缓存覆写在线状态（不写数据库）
+      if (c.getUid() != null) {
+        u.setStatus(onlineStatusCache.getStatus(c.getUid()));
+      }
       UserMessageInfo info = infoMap.get(c.getId());
       u.setUnread(info != null ? info.getUnread() : 0);
       u.setLastMessageTime(info != null && info.getLastMessageTime() != null ? info.getLastMessageTime().atZone(ZoneId.systemDefault()).toInstant().toEpochMilli() : null);
@@ -178,7 +184,10 @@ public class UserService {
       }
       UserModel dto = new UserModel();
       BeanUtils.copyProperties(user, dto);
-      return User.from(dto);
+      User u = User.from(dto);
+      // JVM 缓存覆写在线状态
+      u.setStatus(onlineStatusCache.getStatus(dto.getUid()));
+      return u;
     } else if (request.getType() == UserType.GROUP) {
       GroupRepositoryParam groupParameter = new GroupRepositoryParam();
       groupParameter.setUid(request.getUid());
@@ -209,7 +218,12 @@ public class UserService {
 
     List<UserModel> userList = userMapper.getUserList(parameter);
     return userList.stream()
-        .map(User::from)
+        .map(m -> {
+          User u = User.from(m);
+          // JVM 缓存覆写在线状态
+          u.setStatus(onlineStatusCache.getStatus(m.getUid()));
+          return u;
+        })
         .collect(java.util.stream.Collectors.toList());
   }
 

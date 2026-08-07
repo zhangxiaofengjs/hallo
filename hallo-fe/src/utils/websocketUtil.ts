@@ -135,7 +135,7 @@ class WebSocketUtil {
     if (this.stompClient && this.stompClient.connected) {
       this.stompClient.publish({
         destination: '/server/online',
-        body: JSON.stringify({ fromId: userUid }),
+        body: JSON.stringify({ userUid }),
       })
     } else {
       console.error('STOMP client is not connected')

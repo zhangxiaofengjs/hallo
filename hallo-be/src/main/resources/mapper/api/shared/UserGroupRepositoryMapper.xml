@@ -45,4 +45,14 @@
       </if>
     </where>
   </delete>
+
+  <select id="getGroupMemberUids" resultType="string">
+    SELECT DISTINCT u.c_uid
+    FROM t_user_group ug
+    INNER JOIN t_user u ON u.c_id = ug.c_user_id
+    WHERE ug.c_group_id IN (
+      SELECT c_group_id FROM t_user_group WHERE c_user_id = #{userId}
+    )
+    AND ug.c_user_id != #{userId}
+  </select>
 </mapper>

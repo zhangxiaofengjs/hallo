@@ -3,18 +3,25 @@ package com.hallo.api.chat.service;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
+import org.springframework.context.event.EventListener;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.web.socket.messaging.SessionDisconnectEvent;
 
+import com.hallo.api.components.cache.OnlineStatusCache;
 import com.hallo.api.chat.dto.request.ChatMessage;
 import com.hallo.api.chat.dto.request.ChatMessageRecallRequest;
 import com.hallo.api.common.dto.Message;
 import com.hallo.api.common.dto.User;
 import com.hallo.api.common.enums.ChatEventType;
+import com.hallo.api.common.enums.EventType;
 import com.hallo.api.common.enums.MessageReadStatus;
 import com.hallo.api.common.enums.MessageStatus;
 import com.hallo.api.common.enums.UserType;
@@ -41,6 +48,7 @@ import com.hallo.fw.util.FWList;
 import com.hallo.fw.util.FWPath;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 聊天业务服务
@@ -49,10 +57,12 @@ import lombok.RequiredArgsConstructor;
  * @date 2026/07/30
  */
 @Service
+@Slf4j
 @RequiredArgsConstructor
 public class ChatService {
 
   private final SimpMessagingTemplate messagingTemplate;
+  private final OnlineStatusCache onlineStatusCache;
 
   private final UserMessageMapper userMessageMapper;
   private final GroupMessageMapper groupMessageMapper;
@@ -63,6 +73,9 @@ public class ChatService {
 
   private final FileRepository fileRepository;
   private final FileConfig fileConfig;
+
+  // STOMP sessionId → userUid 映射（用于断线时识别用户）
+  private final ConcurrentHashMap<String, String> sessionUserMap = new ConcurrentHashMap<>();
 
   /**
    * 发送消息
@@ -386,6 +399,90 @@ public class ChatService {
     to.setType(request.getType());
     recalled.setTo(to);
     return recalled;
+  }
+
+  // ==================== 上下线管理 ====================
+
+  /**
+   * 上线处理：记录 session、设置在线、广播状态
+   */
+  public void online(String userUid, String sessionId) {
+    // 记录 sessionId → userUid 映射
+    if (sessionId != null) {
+      sessionUserMap.put(sessionId, userUid);
+    }
+
+    // 设置 JVM 在线状态
+    onlineStatusCache.setOnline(userUid);
+
+    // 广播上线事件给所有好友和群成员
+    broadcastStatusChange(userUid, EventType.USER_ONLINE);
+  }
+
+  /**
+   * 监听 WebSocket 断线事件，自动设置离线状态并广播
+   */
+  @EventListener
+  public void handleDisconnect(SessionDisconnectEvent event) {
+    String sessionId = event.getSessionId();
+    String userUid = sessionUserMap.remove(sessionId);
+    if (userUid == null) {
+      return;
+    }
+
+    // 检查该用户是否还有其他活跃 session
+    if (sessionUserMap.containsValue(userUid)) {
+      return; // 多端登录，不设离线
+    }
+
+    // 设置 JVM 离线状态
+    onlineStatusCache.setOffline(userUid);
+
+    // 广播离线事件给所有好友和群成员
+    broadcastStatusChange(userUid, EventType.USER_OFFLINE);
+  }
+
+  /**
+   * 广播用户状态变更事件给所有好友和群成员
+   */
+  private void broadcastStatusChange(String userUid, EventType eventType) {
+    var user = userRepository.getUserByUid(userUid);
+    if (user == null) return;
+
+    // 收集所有需要通知的 UID（好友 + 群成员）
+    Set<String> recipientUids = new LinkedHashSet<>();
+
+    // 好友
+    List<String> friendUids = userRepository.getFriendUids(user.getId());
+    if (friendUids != null) {
+      recipientUids.addAll(friendUids);
+    }
+
+    // 同群成员
+    List<String> groupMemberUids = userGroupRepository.getGroupMemberUids(user.getId());
+    if (groupMemberUids != null) {
+      recipientUids.addAll(groupMemberUids);
+    }
+
+    if (recipientUids.isEmpty()) {
+      return;
+    }
+
+    Map<String, String> payload = Map.of(
+        "eventType", eventType.name(),
+        "userUid", userUid
+    );
+
+    for (String recipientUid : recipientUids) {
+      try {
+        messagingTemplate.convertAndSend(
+            "/user/" + recipientUid + "/events",
+            payload
+        );
+      } catch (Exception e) {
+        log.warn("广播状态变更失败: userUid={}, recipientUid={}", userUid, recipientUid, e);
+      }
+    }
   }
 
 }

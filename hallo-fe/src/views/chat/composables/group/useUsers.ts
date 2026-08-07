@@ -20,14 +20,17 @@ export function useUsers(options: UseGroupUsersOptions) {
   const allUsers = ref<User[]>([])
   const userOnlineCount = ref(0)
   const userTotalCount = ref(0)
+  // 群成员 UID 集合，用于判断事件是否属于当前群
+  const groupMemberUids = ref<Set<string>>(new Set())
 
   /**
-   * 根据用户列表更新在线/总数统计
+   * 根据用户列表更新在线/总数统计，同时同步 groupMemberUids
    * @param users
    */
   function updateUserStatus(users: User[]) {
     userOnlineCount.value = users.filter((m) => m.status === UserStatusEnum.ONLINE).length
     userTotalCount.value = users.length
+    groupMemberUids.value = new Set(users.map((u) => u.uid))
   }
 
   /**
@@ -42,6 +45,24 @@ export function useUsers(options: UseGroupUsersOptions) {
       updateUserStatus(users)
     } catch (error: any) {
       showError(error)
+    }
+  }
+
+  /**
+   * 处理上下线事件，实时更新在线人数
+   */
+  function handleStatusEvent(userUid: string, isOnline: boolean) {
+    if (!groupMemberUids.value.has(userUid)) return
+    const targetStatus = isOnline ? UserStatusEnum.ONLINE : UserStatusEnum.OFFLINE
+    // 防重复：如果状态已经是目标状态，跳过
+    const member = groupUsers.value.find((u) => u.uid === userUid)
+    if (member && member.status === targetStatus) return
+    // 更新计数
+    userOnlineCount.value += isOnline ? 1 : -1
+    if (userOnlineCount.value < 0) userOnlineCount.value = 0
+    // 同步更新 groupUsers 中的状态
+    if (member) {
+      member.status = targetStatus
     }
   }
 
@@ -129,6 +150,7 @@ export function useUsers(options: UseGroupUsersOptions) {
 
     updateUserStatus,
     loadUserStatus,
+    handleStatusEvent,
     openUsersDialog,
     showAddUserToGroupDialog,
     handleAddUsersToGroup,

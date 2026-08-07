@@ -199,7 +199,7 @@
   import { useWebSocketStore } from '@/stores/websocketStore'
   import type { Message } from '@/types/message'
   import { MessageStatus } from '@/enums/messageEnum'
-  import { UserEnum, UserGroupEnum } from '@/enums/userEnum'
+  import { UserEnum, UserGroupEnum, UserStatusEnum } from '@/enums/userEnum'
   import { EventTypeEnum } from '@/enums/eventTypeEnum'
   import { useShowYesNoDialog } from '@/composables/useComDialog'
   import { useToast } from '@/composables/useToast'
@@ -246,13 +246,24 @@
     }
   }
 
-  // 接收到 WebSocket 事件时更新联系人列表（好友增删等）
+  // 接收到 WebSocket 事件时更新联系人列表（好友增删、上下线等）
   const handleEventMessage = (message: any) => {
     if (message.eventType === EventTypeEnum.FRIEND_REMOVED || message.eventType === EventTypeEnum.FRIEND_ADDED) {
       loadContacts()
       // 如果正在与被删联系人聊天，关闭右侧聊天界面
       if (message.eventType === EventTypeEnum.FRIEND_REMOVED && activeChatUid.value === message.friendUid) {
         router.push('/')
+      }
+    }
+    // 好友在线状态变更
+    if (message.eventType === EventTypeEnum.USER_ONLINE || message.eventType === EventTypeEnum.USER_OFFLINE) {
+      const status = message.eventType === EventTypeEnum.USER_ONLINE ? UserStatusEnum.ONLINE : UserStatusEnum.OFFLINE
+      for (const group of userGroups.value) {
+        const contact = group.users.find((u) => u.uid === message.userUid)
+        if (contact) {
+          contact.status = status
+          break
+        }
       }
     }
   }
