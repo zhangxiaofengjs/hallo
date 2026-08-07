@@ -28,11 +28,21 @@
           rounded="lg"
           @click="activeMenu = 'users'"
         />
+        <v-list-item
+          prepend-icon="mdi-cog-outline"
+          title="系统设定"
+          value="config"
+          :active="activeMenu === 'config'"
+          color="primary"
+          rounded="lg"
+          @click="activeMenu = 'config'"
+        />
       </v-list>
     </v-navigation-drawer>
 
     <v-main class="pd-5" style="overflow-y: auto">
       <user-manage-panel v-if="activeMenu === 'users'" />
+      <system-config-panel v-if="activeMenu === 'config'" />
     </v-main>
   </v-layout>
 </template>
@@ -41,11 +51,12 @@
   import { useLoginUserStore } from '@/stores/loginUserStore'
   import { resolveAvatarUrl } from '@/utils/avatarUtil'
   import UserManagePanel from '@/views/system/user/UserManagePanel.vue'
+  import SystemConfigPanel from '@/views/system/SystemConfigPanel.vue'
   import { ref } from 'vue'
   // 用户
   const { user } = useLoginUserStore()
 
-  const activeMenu = ref<'users'>('users')
+  const activeMenu = ref<'users' | 'config'>('users')
 </script>
 
 <style scoped>

@@ -36,7 +36,7 @@
         :headers="headers"
         :items="users"
         :loading="loading"
-        class="user-table text-body-2"
+        class="user-table text-body-2 table-hover-blue"
         sort-asc-icon="mdi-sort-ascending"
         sort-desc-icon="mdi-sort-descending"
         sort-icon="mdi-swap-vertical"
@@ -101,6 +101,7 @@
 
 <script setup lang="ts">
   import { useShowYesNoDialog } from '@/composables/useComDialog'
+import '@styles/common.less'
 import { useToast } from '@/composables/useToast'
 import { USER_ROLE_MAP, USER_STATUS_MAP } from '@/constants/userConstant.ts'
 import { UserRoleEnum, UserStatusEnum } from '@/enums/userEnum'
@@ -204,10 +205,6 @@ import UserAddDialog from './components/UserAddDialog.vue'
   .search-input :deep(.v-field__outline) {
     --v-field-border-opacity: 1;
     color: #d9d9d9;
-  }
-
-  :deep(.user-table .v-data-table__tr:hover) {
-    background-color: #eefff1 !important;
   }
 
 </style>

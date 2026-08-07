@@ -10,6 +10,12 @@ const routes = [
     component: () => import('@/views/login/LoginView.vue'),
   },
   {
+    // 注册路由
+    path: '/register',
+    name: 'register',
+    component: () => import('@/views/register/RegisterView.vue'),
+  },
+  {
     path: '/',
     name: 'main',
     component: MainLayout,
@@ -41,6 +47,7 @@ const routes = [
     path: '/system',
     name: 'system',
     component: () => import('@/views/system/SystemView.vue'),
+    meta: { title: '后台管理' },
   },
 ]
 
@@ -55,7 +62,7 @@ router.beforeEach((to, _from, next) => {
   if (to.name === 'chat') {
     const loginUserStore = useLoginUserStore()
     const uid = to.params.uid as string | undefined
-    
+
     if (uid && loginUserStore.sessionUids !== null && !loginUserStore.sessionUids.has(uid)) {
       // replace: true 替换当前历史条目而非追加，保持后退/前进链的连续性
       next({ path: '/', replace: true })
@@ -63,6 +70,11 @@ router.beforeEach((to, _from, next) => {
     }
   }
   next()
+})
+
+// 根据路由 meta 统一设置浏览器标签页标题
+router.afterEach((to) => {
+  document.title = (to.meta.title as string) || 'Hallo!'
 })
 
 export default router

@@ -65,6 +65,22 @@ public class UserRepository {
   }
 
   /**
+   * 根据账号查询用户信息
+   *
+   * @param account
+   * @return
+   */
+  public UserRepositoryModel getUserByAccount(String account) {
+    UserRepositoryParam parameter = new UserRepositoryParam();
+    parameter.setAccount(account);
+    List<UserRepositoryModel> users = getUserList(parameter);
+    if (users.size() == 1) {
+      return users.get(0);
+    }
+    return null;
+  }
+
+  /**
    * 根据ID列表批量查询用户
    *
    * @param ids

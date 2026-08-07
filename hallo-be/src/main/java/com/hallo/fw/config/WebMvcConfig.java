@@ -23,15 +23,15 @@ public class WebMvcConfig implements WebMvcConfigurer {
   public void addInterceptors(InterceptorRegistry registry) {
     registry.addInterceptor(jwtInterceptor)
         .addPathPatterns("/api/**")
-        .excludePathPatterns("/api/login");
+        .excludePathPatterns("/api/login", "/api/register", "/api/register-allow");
   }
 
   @Override
   public void addResourceHandlers(@NonNull ResourceHandlerRegistry registry) {
-      // 协商缓存：浏览器缓存图片但每次使用前向服务端验证文件是否仍存在
-      // 文件存在 → 304 Not Modified（秒开）; 文件被清理 → 404（显示破图/下载提示）
-      registry.addResourceHandler("/file/**")
-              .addResourceLocations(FWPath.toResourceLocation(fileConfig.getUploadDir()))
-              .setCacheControl(CacheControl.noCache().cachePublic());
+    // 协商缓存：浏览器缓存图片但每次使用前向服务端验证文件是否仍存在
+    // 文件存在 → 304 Not Modified（秒开）; 文件被清理 → 404（显示破图/下载提示）
+    registry.addResourceHandler("/file/**")
+        .addResourceLocations(FWPath.toResourceLocation(fileConfig.getUploadDir()))
+        .setCacheControl(CacheControl.noCache().cachePublic());
   }
 }

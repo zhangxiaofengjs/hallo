@@ -11,7 +11,6 @@ const RADIUS = 20 // 圆角半径，正方形头像四角微圆
 
 class NotificationUtil {
   private supported: boolean
-  private originalTitle: string = document.title
   private originalFavicon: string = ''
   private flashTimer: ReturnType<typeof setInterval> | null = null
   private badgedFavicon: string = ''
@@ -115,7 +114,8 @@ class NotificationUtil {
       clearInterval(this.flashTimer)
       this.flashTimer = null
     }
-    document.title = this.originalTitle
+    // 恢复为当前路由对应的标题，而不是固定值，避免覆盖后台管理等页面标题
+    document.title = (router.currentRoute.value.meta.title as string) || 'Hallo!'
     this.restoreFavicon()
   }
 
