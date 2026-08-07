@@ -1,5 +1,5 @@
 import type { HttpResponse } from '@/types'
-import BizError from '@/types/error'
+import BizError from '@/utils/bizErrorUtil'
 import httpService from '@/utils/httpUtil'
 
 /** 系统配置项 */
@@ -20,7 +20,10 @@ class SystemConfigService {
 
   /** 按 id 更新配置项的值 */
   update = async (id: number, value: string): Promise<void> => {
-    const response = await httpService.post<HttpResponse<null>>('/system/config/update', { id, value })
+    const response = await httpService.post<HttpResponse<null>>('/system/config/update', {
+      id,
+      value,
+    })
     if (!response.success) return BizError.error(response.message)
   }
 }
