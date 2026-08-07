@@ -1,4 +1,4 @@
-﻿import { reactive } from 'vue'
+import { reactive } from 'vue'
 
 interface ErrorDialogState {
   visible: boolean
@@ -18,10 +18,10 @@ const errorDialogState = reactive<ErrorDialogState>({
 
 export function useErrorDialog() {
   /**
-   * 譏ｾ遉ｺ髞呵ｯｯ蟇ｹ隸晄｡・
-   * @param message 髞呵ｯｯ豸域・
-   * @param details 隸ｦ扈・漠隸ｯ菫｡諱ｯ・亥庄騾会ｼ・
-   * @param options 驟咲ｽｮ騾蛾｡ｹ
+   * 显示错误对话框
+   * @param message 错误消息
+   * @param details 详细错误信息（可选）
+   * @param options 配置选项
    */
   const showError = (
     message: string,
@@ -34,21 +34,21 @@ export function useErrorDialog() {
     errorDialogState.message = message
     errorDialogState.details = details || ''
     errorDialogState.autoClose = options?.autoClose || false
-    errorDialogState.autoCloseDelay = options?.autoCloseDelay || 5000
+    errorDialogState.autoCloseDelay = options?.autoCloseDelay || 3500
     errorDialogState.visible = true
   }
 
   /**
-   * 髫占酪髞呵ｯｯ蟇ｹ隸晄｡・
+   * 隐藏错误对话框
    */
   const hideError = () => {
     errorDialogState.visible = false
   }
 
   /**
-   * 莉朱漠隸ｯ蟇ｹ雎｡荳ｭ謠仙叙菫｡諱ｯ蟷ｶ譏ｾ遉ｺ
-   * @param error 髞呵ｯｯ蟇ｹ雎｡
-   * @param customMessage 閾ｪ螳壻ｹ画ｶ域・・亥庄騾会ｼ・
+   * 从错误对象中提取信息并显示
+   * @param error 错误对象
+   * @param customMessage 自定义消息（可选）
    */
   const showErrorFromException = (
     error: any,
@@ -58,12 +58,12 @@ export function useErrorDialog() {
       autoCloseDelay?: number
     }
   ) => {
-    let message = customMessage || '蜿醍函莠・ｸ荳ｪ髞呵ｯｯ'
+    let message = customMessage || '发生了一个错误'
     let details = ''
 
     if (error instanceof Error) {
       if (!customMessage) {
-        message = error.message || '譛ｪ遏･髞呵ｯｯ'
+        message = error.message || '未知错误'
       }
       details = error.stack || error.toString()
     } else if (typeof error === 'string') {
@@ -72,7 +72,7 @@ export function useErrorDialog() {
       }
       details = error
     } else if (error && typeof error === 'object') {
-      // 螟・炊 API 髞呵ｯｯ蜩榊ｺ・
+      // 处理 API 错误响应
       if (error.response?.data?.message) {
         if (!customMessage) {
           message = error.response.data.message
@@ -101,5 +101,5 @@ export function useErrorDialog() {
   }
 }
 
-// 蟇ｼ蜃ｺ蜈ｨ螻螳樔ｾ・
+// 导出全局实例
 export const globalErrorDialog = useErrorDialog()
