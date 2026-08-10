@@ -3,6 +3,9 @@ import BizError from '@/utils/bizErrorUtil'
 import httpService from '@/utils/httpUtil'
 
 class RegisterService {
+  /** 是否允许注册的缓存，避免每次进入登录页都请求导致"去注册"链接闪烁 */
+  private registerAllowCache: boolean | null = null
+
   /** 提交注册申请 */
   register = async (
     account: string,
@@ -19,11 +22,13 @@ class RegisterService {
     if (!response.success) return BizError.error(response.message)
   }
 
-  /** 检查系统是否允许用户自注册 */
+  /** 检查系统是否允许用户自注册（结果缓存，仅首次请求） */
   getRegisterAllow = async (): Promise<boolean> => {
+    if (this.registerAllowCache !== null) return this.registerAllowCache
     const response = await httpService.get<HttpResponse<boolean>>('/register-allow')
     if (!response.success) return BizError.error(response.message)
-    return response.data === true
+    this.registerAllowCache = response.data === true
+    return this.registerAllowCache
   }
 }
 

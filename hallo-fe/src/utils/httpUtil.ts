@@ -1,12 +1,13 @@
+import { useLoginUserStore } from '@/stores/loginUserStore'
+import { resolveError } from '@/utils/errorUtil'
 import axios, {
   type AxiosInstance,
   type AxiosRequestConfig,
-  type InternalAxiosRequestConfig,
   type AxiosResponse,
+  type InternalAxiosRequestConfig,
   AxiosError,
 } from 'axios'
 import errorService from './logUtil'
-import { useLoginUserStore } from '@/stores/loginUserStore'
 
 class HttpUtil {
   private instance: AxiosInstance
@@ -49,36 +50,14 @@ class HttpUtil {
         return response
       },
       (error: AxiosError) => {
-        // 对响应错误
-        if (error.response) {
-          // 服务器返回了错误状态码
-          switch (error.response.status) {
-            case 401:
-              // 未授权，可能需要重新登录
-              // 可以在这里处理登出逻辑
-              break
-            case 403:
-              // 禁止访问
-              console.error('访问被禁止')
-              break
-            case 404:
-              // 请求的资源不存在
-              console.error('请求的资源不存在')
-              break
-            case 500:
-              // 服务器内部错误
-              console.error('服务器内部错误')
-              break
-            default:
-              console.error(`错误状态码: ${error.response.status}`)
-          }
-        } else if (error.request) {
-          // 请求已发出但没有收到响应
-          console.error('网络错误，请检查网络连接')
-        } else {
-          // 其他错误
-          console.error('请求错误', error.message)
+        // 未授权：登录失效，清除本地登录态。
+        // App.vue 监听到 user 变化后会自动断开 WebSocket 并跳转登录页
+        if (error.response?.status === 401) {
+          useLoginUserStore().logout()
         }
+        // 调试日志（保留原始错误信息）
+        console.error('[请求错误]', error)
+        error.message = resolveError(error)
         return Promise.reject(error)
       }
     )

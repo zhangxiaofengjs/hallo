@@ -10,10 +10,10 @@
       <v-card class="login-card" elevation="8">
         <!-- 品牌区 -->
         <div class="brand-area">
-          <div class="icon-wrap">
-            <v-icon class="brand-icon" color="primary" size="44">mdi-chat-outline</v-icon>
+          <div class="brand-row">
+            <img src="/logo.png" class="brand-icon" alt="Hallo" />
+            <h1 class="brand-title">Hallo</h1>
           </div>
-          <h1 class="brand-title">Hallo</h1>
           <p class="brand-subtitle">欢迎回来，请登录您的账户</p>
         </div>
 
@@ -94,6 +94,7 @@
   import loginService from '@/services/loginService'
   import registerService from '@/services/registerService'
   import { useLoginUserStore } from '@/stores/loginUserStore'
+  import { resolveError } from '@/utils/errorUtil'
   import { onMounted, ref } from 'vue'
   import { useRouter } from 'vue-router'
   import type { VForm } from 'vuetify/components'
@@ -104,13 +105,14 @@
   const password = ref<string>('')
   const errorMessage = ref<string>('')
   const submitting = ref<boolean>(false)
-  const showRegisterLink = ref<boolean>(false)
+  // 默认显示"去注册"，后端明确不允许时才隐藏，避免异步导致链接闪烁
+  const showRegisterLink = ref<boolean>(true)
 
   onMounted(async () => {
     try {
       showRegisterLink.value = await registerService.getRegisterAllow()
     } catch {
-      showRegisterLink.value = false
+      // 请求失败保持默认显示
     }
   })
   const showPassword = ref<boolean>(false)
@@ -150,7 +152,7 @@
 
       router.push('/')
     } catch (error: any) {
-      errorMessage.value = error.message || '登录失败，请重试'
+      errorMessage.value = resolveError(error)
     } finally {
       submitting.value = false
     }
@@ -229,47 +231,25 @@
     margin-bottom: 1.75rem;
   }
 
-  .icon-wrap {
+  .brand-row {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 72px;
-    height: 72px;
-    border-radius: 20px;
-    background: linear-gradient(135deg, rgba(64, 150, 255, 0.12), rgba(64, 150, 255, 0.04));
+    gap: 8px;
     margin-bottom: 0.75rem;
-    animation: icon-float 4s ease-in-out infinite;
   }
 
   .brand-icon {
-    animation: icon-pulse 3s ease-in-out infinite;
-  }
-
-  @keyframes icon-float {
-    0%,
-    100% {
-      transform: translateY(0);
-    }
-    50% {
-      transform: translateY(-4px);
-    }
-  }
-
-  @keyframes icon-pulse {
-    0%,
-    100% {
-      transform: scale(1);
-    }
-    50% {
-      transform: scale(1.08);
-    }
+    width: 36px;
+    height: 36px;
+    object-fit: contain;
   }
 
   .brand-title {
     font-size: 1.75rem;
     font-weight: 700;
-    color: @text-color;
-    margin: 0 0 0.25rem;
+    color: #0d47a1;
+    margin: 0;
     letter-spacing: 0.5px;
   }
 

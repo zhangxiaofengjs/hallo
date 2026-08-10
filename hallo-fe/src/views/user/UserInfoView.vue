@@ -101,9 +101,7 @@
 
   // 退出登录
   const handleLogoutClick = () => {
-    loginUserStore.clearUser()
-    localStorage.removeItem('login-user')
-    localStorage.removeItem('login-token')
+    loginUserStore.logout()
     router.push('/login')
   }
 

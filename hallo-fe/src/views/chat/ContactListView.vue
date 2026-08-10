@@ -36,7 +36,7 @@
             size="18"
             class="mr-2 group-subheader-icon"
           />
-          <span>{{ i8nService.text(userGroup.type) }}</span>
+          <span>{{ USER_GROUP_TYPE_MAP[userGroup.type] }}</span>
         </div>
         <v-icon
           v-if="userGroup.type === 'group'"
@@ -191,7 +191,7 @@
 
   import colorService from '@/utils/toolUtil'
   import { resolveAvatarUrl } from '@/utils/avatarUtil'
-  import i8nService from '@/utils/i8nUtil'
+  import { USER_GROUP_TYPE_MAP } from '@/constants/userConstant'
   import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
   import { useRouter, useRoute } from 'vue-router'
   import { storeToRefs } from 'pinia'

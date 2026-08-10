@@ -1,4 +1,5 @@
 import { globalToast } from '@/composables/useToast'
+import { resolveError } from '@/utils/errorUtil'
 
 class LogUtil {
   constructor(private debug: boolean = true) {}
@@ -10,13 +11,13 @@ class LogUtil {
    * @param customMessage 自定义错误消息
    */
   public error(err: any, showToast: boolean = true, customMessage?: string): void {
-    const msg = err instanceof Error ? err.message : String(err)
     if (this.debug) {
+      const msg = err instanceof Error ? err.message : String(err)
       console.error(`[错误] ${msg}`)
     }
 
     if (showToast) {
-      globalToast.error(customMessage || msg || '发生了一个错误')
+      globalToast.error(customMessage || resolveError(err))
     }
   }
 

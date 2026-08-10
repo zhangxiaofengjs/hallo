@@ -1,4 +1,4 @@
-import { UserRoleEnum, UserStatusEnum } from '@/enums/userEnum'
+import { UserGroupEnum, UserRoleEnum, UserStatusEnum } from '@/enums/userEnum'
 
 // 数组检索，常用于显示下拉框内容
 export const USER_STATUS_LIST = [
@@ -31,4 +31,10 @@ export const USER_STATUS_MAP: Record<
 export const USER_ROLE_MAP: Record<UserRoleEnum, string> = {
   [UserRoleEnum.USER]: '普通用户',
   [UserRoleEnum.ADMIN]: '管理员',
+}
+
+export const USER_GROUP_TYPE_MAP: Record<UserGroupEnum, string> = {
+  [UserGroupEnum.FAVORITE]: '收藏',
+  [UserGroupEnum.GROUP]: '群组',
+  [UserGroupEnum.FRIEND]: '联系人',
 }

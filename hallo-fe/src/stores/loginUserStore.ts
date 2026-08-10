@@ -40,6 +40,16 @@ export const useLoginUserStore = defineStore('login-user', () => {
     localStorage.removeItem(KEY_SESSION_UIDS)
   }
 
+  // 完整登出：清除用户、token 及所有持久化登录态
+  const logout = () => {
+    user.value = undefined
+    loginToken.value = undefined
+    sessionUids.value = null
+    localStorage.removeItem(KEY_LOGIN_USER)
+    localStorage.removeItem(KEY_LOGIN_TOKEN)
+    localStorage.removeItem(KEY_SESSION_UIDS)
+  }
+
   const setCurrentChatUser = (u: User | null) => {
     currentChatUser.value = u
   }
@@ -87,6 +97,7 @@ export const useLoginUserStore = defineStore('login-user', () => {
     setUser,
     setLoginToken,
     clearUser,
+    logout,
     restoreUser,
     setSessionUids,
     setCurrentChatUser,

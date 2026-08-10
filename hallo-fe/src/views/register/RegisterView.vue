@@ -10,10 +10,10 @@
       <v-card class="register-card" elevation="8">
         <!-- 品牌区 -->
         <div class="brand-area">
-          <div class="icon-wrap">
-            <v-icon class="brand-icon" color="primary" size="44">mdi-account-plus-outline</v-icon>
+          <div class="brand-row">
+            <img src="/logo.png" class="brand-icon" alt="Hallo" />
+            <h1 class="brand-title">Hallo</h1>
           </div>
-          <h1 class="brand-title">Hallo</h1>
           <p class="brand-subtitle">创建新账户，开始聊天</p>
         </div>
 
@@ -287,47 +287,25 @@
     margin-bottom: 1.75rem;
   }
 
-  .icon-wrap {
+  .brand-row {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 72px;
-    height: 72px;
-    border-radius: 20px;
-    background: linear-gradient(135deg, rgba(64, 150, 255, 0.12), rgba(64, 150, 255, 0.04));
+    gap: 8px;
     margin-bottom: 0.75rem;
-    animation: icon-float 4s ease-in-out infinite;
   }
 
   .brand-icon {
-    animation: icon-pulse 3s ease-in-out infinite;
-  }
-
-  @keyframes icon-float {
-    0%,
-    100% {
-      transform: translateY(0);
-    }
-    50% {
-      transform: translateY(-4px);
-    }
-  }
-
-  @keyframes icon-pulse {
-    0%,
-    100% {
-      transform: scale(1);
-    }
-    50% {
-      transform: scale(1.08);
-    }
+    width: 36px;
+    height: 36px;
+    object-fit: contain;
   }
 
   .brand-title {
     font-size: 1.75rem;
     font-weight: 700;
-    color: @text-color;
-    margin: 0 0 0.25rem;
+    color: #0d47a1;
+    margin: 0;
     letter-spacing: 0.5px;
   }
 

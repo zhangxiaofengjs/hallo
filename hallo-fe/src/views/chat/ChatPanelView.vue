@@ -22,7 +22,7 @@
             class="text-caption text-medium-emphasis text-left"
           >
             <template v-if="isGroup">[在线]{{ userOnlineCount }}/{{ userTotalCount }}</template>
-            <span v-else>[{{ i8nService.text(peerStatus) }}]</span>
+            <span v-else>[{{ USER_STATUS_MAP[peerStatus!]?.label }}]</span>
           </div>
         </div>
         <v-btn
@@ -297,6 +297,7 @@
   import ContactOverviewDialog from '@/components/ContactOverviewDialog.vue'
 import ImageLightbox, { type LightboxImage } from '@/components/ImageLightbox.vue'
 import { useToast } from '@/composables/useToast'
+import { USER_STATUS_MAP } from '@/constants/userConstant'
 import { EventTypeEnum } from '@/enums/eventTypeEnum'
 import { MessageSegmentType, MessageStatus, SendStatus } from '@/enums/messageEnum'
 import { UserEnum, UserStatusEnum } from '@/enums/userEnum'
@@ -308,7 +309,6 @@ import type { ImageSegment, MessageSegment } from '@/types/message'
 import { type Message } from '@/types/message'
 import { type User } from '@/types/user'
 import { resolveAvatarUrl } from '@/utils/avatarUtil'
-import i8nService from '@/utils/i8nUtil'
 import toolService from '@/utils/toolUtil'
 import ChatInputArea from '@/views/chat/components/ChatInputArea.vue'
 import MessageSegmentRenderer from '@/views/chat/components/MessageSegmentRenderer.vue'
@@ -346,11 +346,11 @@ import { type VCardText } from 'vuetify/components'
     uploadProgress,
     isDragover,
     addPendingFiles,
-    removePendingFile,
     handleDragOver,
     handleDragLeave,
     handleDrop,
     uploadSingleFile,
+    removePendingFile,
     removeProcessedFiles,
   } = useFileUpload(
     () => props.user,

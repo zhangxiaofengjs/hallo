@@ -113,7 +113,7 @@
                     <!-- 列4: 在线状态 -->
                     <div class="col-status text-right">
                       <v-chip size="small" label variant="tonal" :color="getStatusChipColor(user)">
-                        {{ i8nService.text(user.status!) }}
+                        {{ USER_STATUS_MAP[user.status!]?.label }}
                       </v-chip>
                     </div>
                   </div>
@@ -181,7 +181,7 @@ import userService from '@/services/userService'
 import type { User } from '@/types/user'
 import { useDialogController } from '@/composables/useDialogController'
 import { resolveAvatarUrl } from '@/utils/avatarUtil'
-import i8nService from '@/utils/i8nUtil'
+import { USER_STATUS_MAP } from '@/constants/userConstant'
 import toolService from '@/utils/toolUtil'
 import { computed, nextTick, ref, watch } from 'vue'
 
