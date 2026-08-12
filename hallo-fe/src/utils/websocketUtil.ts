@@ -1,6 +1,42 @@
 import type { Message, MessageRecallRequest } from '@/types/message'
+import type { User } from '@/types/user'
 import { Client, type StompSubscription } from '@stomp/stompjs'
 import SockJS from 'sockjs-client'
+
+// ============ 消息发送载荷清洗 ============
+// 发送时只保留后端落库与接收方渲染真正需要的字段，
+// 剔除前端本地状态（sendStatus）与 from/to 上的冗余用户字段
+
+/** 传输消息中的最小用户结构 */
+interface TransportUser {
+  id?: number
+  uid: string
+  nickname?: string
+  avatar?: string
+  type: string
+}
+
+/** 将完整 User 裁剪为传输所需字段 */
+const toTransportUser = (u: User): TransportUser => ({
+  // id 为后端落库所需（fromId / toId），前端 TS 类型未声明，运行时由后端序列化携带
+  id: (u as { id?: number }).id,
+  uid: u.uid,
+  nickname: u.nickname,
+  avatar: u.avatar,
+  type: u.type,
+})
+
+/** 清洗消息载荷：与后端 Message DTO 字段对齐，去掉 sendStatus 等前端本地状态 */
+const toTransportMessage = (message: Message) => ({
+  id: message.id,
+  uid: message.uid,
+  from: toTransportUser(message.from),
+  to: toTransportUser(message.to),
+  content: message.content,
+  quoteId: message.quoteId,
+  status: message.status,
+  timestamp: message.timestamp,
+})
 
 class WebSocketUtil {
   private stompClient: Client | null = null
@@ -88,7 +124,7 @@ class WebSocketUtil {
   // 发送消息
   public sendMessage(message: Message) {
     if (this.stompClient && this.stompClient.connected) {
-      const body = JSON.stringify(message)
+      const body = JSON.stringify(toTransportMessage(message))
       this.stompClient.publish({
         destination: '/server/send-message',
         body: body,

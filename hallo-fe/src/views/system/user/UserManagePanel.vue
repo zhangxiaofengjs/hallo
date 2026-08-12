@@ -25,7 +25,7 @@
     </v-card>
 
     <!-- 用户列表 -->
-    <v-card rounded="0" elevation="0">
+    <v-card rounded="0" elevation="0" class="table-card">
       <v-card-title class="px-4 py-3 d-flex align-center justify-space-between">
         <span class="text-subtitle-1 font-weight-bold">用户列表</span>
       </v-card-title>
@@ -36,6 +36,7 @@
         :headers="headers"
         :items="users"
         :loading="loading"
+        fixed-header
         class="user-table text-body-2 table-hover-blue"
         sort-asc-icon="mdi-sort-ascending"
         sort-desc-icon="mdi-sort-descending"
@@ -223,6 +224,7 @@ import UserAddDialog from './components/UserAddDialog.vue'
 <style scoped>
   .query-card {
     min-height: 80px;
+    flex-shrink: 0;
   }
 
   .search-input :deep(.v-field__outline) {
@@ -230,4 +232,39 @@ import UserAddDialog from './components/UserAddDialog.vue'
     color: #d9d9d9;
   }
 
+  /* 让面板占满可用高度，仅列表内容区域滚动。
+     ma-3 上下各 12px 外边距，需从 100% 中扣除，避免整体多出滚动空间 */
+  .user-panel {
+    display: flex;
+    flex-direction: column;
+    height: calc(100% - 24px);
+    min-height: 0;
+  }
+
+  .table-card {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* v-data-table 根元素及其 v-table 均占满剩余高度 */
+  .user-table {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .user-table :deep(.v-table) {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  /* 只有表格内容（表体）滚动，表头和底部分页保持可见 */
+  .user-table :deep(.v-table__wrapper) {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+  }
 </style>
