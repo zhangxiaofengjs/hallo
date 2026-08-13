@@ -16,6 +16,9 @@ dist-ssr
 components.d.ts
 auto-imports.d.ts
 
+# TypeScript incremental build cache
+*.tsbuildinfo
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

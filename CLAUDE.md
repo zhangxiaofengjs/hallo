@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+This file provides guidance to Claude Code (claude.ai/code) or OpenCode when working with code in this repository.
 
 ## 项目概览
 
@@ -70,6 +70,7 @@ fw/
 ```
 
 关键模式：
+
 - **API 响应包装**：标注了 `@SafeResponse` 的控制器方法，其返回值会通过 AOP 自动包装为 `HttpResponse` 统一响应格式。
 - **认证流程**：JWT token 放在 `Authorization: Bearer <token>` 请求头中。`JwtInterceptor` 对所有路径（除 `/api/**`、`/ws/**`、`/static/**` 和头像路径外）进行 token 校验。
 - **WebSocket**：客户端通过 SockJS 连接 `/hallo/ws`，STOMP 消息路由到 `@MessageMapping` 处理方法。个人消息推送到 `/user/{uid}/message`，事件推送到 `/user/{uid}/events`，广播消息推送到 `/topic`。
@@ -104,26 +105,14 @@ src/
 ```
 
 关键模式：
+
 - **API 层**：所有 HTTP 请求统一走 `httpUtil.ts`（Axios，base 为 `/api`，自动携带 Bearer token）。各 service 模块封装具体接口。
 - **WebSocket**：`websocketUtil.ts` 管理单一 STOMP 连接；`websocketStore.ts` 协调连接/断开与登录状态的联动。
 - **路由守卫**：`router.beforeEach` 根据 `sessionUids`（有效会话列表）校验聊天路由，对已失效的 URL 重定向到 `/`。
 - **状态持久化**：登录用户、token 和会话 uid 列表持久化到 localStorage，刷新后立即可用。
 - **组件自动导入**：`unplugin-vue-components` 和 `unplugin-auto-import`（自动导入 Vue、Vue Router、Pinia API），无需手动 import。
 
-## 数据库
+### 规格文档
 
-PostgreSQL，地址 `localhost:5432/hallo`（账号密码见 `application.yml`）。MyBatis XML mapper 文件位于 `src/main/resources/mapper/`，目录结构与 Java 包结构对应。
-
-## 配置文件
-
-| 文件 | 说明 |
-|------|------|
-| `hallo-be/src/main/resources/application.yml` | 服务端口、数据库连接、日志级别、文件存储路径 |
-| `hallo-be/pom.xml` | Maven 依赖：Spring Boot 3.5.16、MyBatis、PostgreSQL、JWT、WebSocket、Apache POI、Pinyin |
-| `hallo-fe/vite.config.ts` | Vite 插件、`@` 路径别名、开发服务器代理至后端 |
-| `hallo-fe/tsconfig.app.json` | TypeScript 配置，继承 `@vue/tsconfig/tsconfig.dom.json` |
-
-## VS Code 启动配置
-
-- **启动后端SpringBoot**：启动 `com.hallo.App`（Java，需安装 Spring Boot 扩展）
-- **启动前台Vue**：启动 Chrome 并打开 `http://localhost:5173`（需安装 Debugger for Chrome 扩展；请先在 `hallo-fe/` 下执行 `npm run dev`）
+hallo-docs/db - 数据库DDL
+hallo-docs/ops - 发布用脚本
