@@ -8,49 +8,56 @@
     <result column="c_content" property="content" />
     <result column="c_quote_id" property="quoteId" />
     <result column="c_status" property="status" />
+    <result column="read" property="read" />
     <result column="c_created_time" property="timestamp" />
   </resultMap>
 
   <select id="getMessageList" resultMap="messageResultMap">
     SELECT
-      c_id,
-      c_from_id,
-      c_to_id,
-      c_content,
-      c_quote_id,
-      c_status,
-      c_created_time
+      gm.c_id,
+      gm.c_from_id,
+      gm.c_to_id,
+      gm.c_content,
+      gm.c_quote_id,
+      gm.c_status,
+      gm.c_created_time,
+      CASE
+        WHEN gm.c_id <![CDATA[ <= ]]> COALESCE(gmr.c_last_read_message_id, 0) THEN 1
+        ELSE 0
+      END AS read
     FROM
-      t_group_message
+      t_group_message gm
+    LEFT JOIN t_group_message_read gmr
+      ON gm.c_to_id = gmr.c_group_id AND gmr.c_user_id = #{loginUserId}
     <where>
       <if test="to != null">
-        AND c_to_id = #{to}
+        AND gm.c_to_id = #{to}
       </if>
       <if test="from != null">
-        AND c_from_id = #{from}
+        AND gm.c_from_id = #{from}
       </if>
       <if test="status != null">
-        AND c_status = #{status}
+        AND gm.c_status = #{status}
       </if>
       <choose>
         <when test="forward">
           <if test="anchorId != null">
-            AND c_id <![CDATA[>]]> #{anchorId}
+            AND gm.c_id <![CDATA[>]]> #{anchorId}
           </if>
         </when>
         <otherwise>
           <if test="anchorId != null">
-            AND c_id <![CDATA[<]]> #{anchorId}
+            AND gm.c_id <![CDATA[<]]> #{anchorId}
           </if>
         </otherwise>
       </choose>
     </where>
     <choose>
       <when test="forward">
-        ORDER BY c_id ASC
+        ORDER BY gm.c_id ASC
       </when>
       <otherwise>
-        ORDER BY c_id DESC
+        ORDER BY gm.c_id DESC
       </otherwise>
     </choose>
     LIMIT #{limit}

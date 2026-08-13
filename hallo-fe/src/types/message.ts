@@ -38,11 +38,20 @@ export interface FileSegment {
 export interface MentionSegment {
   type: MessageSegmentType.MENTION
   userUid: string
-  /** 显示昵称（前端填充） */
+  /** 显示昵称（发送时填充，随消息持久化；气泡/通知用它避免回退显示 UID） */
   nickname?: string
 }
 
-export type MessageSegment = TextSegment | ImageSegment | FileSegment | MentionSegment
+export interface MentionAllSegment {
+  type: MessageSegmentType.MENTION_ALL
+}
+
+export type MessageSegment =
+  | TextSegment
+  | ImageSegment
+  | FileSegment
+  | MentionSegment
+  | MentionAllSegment
 
 // ── 后端交互返回值定义 ──────────────────────────────────
 
@@ -79,6 +88,7 @@ export interface Message {
   content: MessageSegment[]
   quoteId?: number
   status?: number
+  read?: number
   /** 消息时间戳（epoch 毫秒） */
   timestamp: number
   sendStatus?: SendStatus

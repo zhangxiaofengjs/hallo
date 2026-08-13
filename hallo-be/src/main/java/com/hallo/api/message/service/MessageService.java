@@ -80,6 +80,8 @@ public class MessageService {
     parameter.setForward(request.isForward());
     parameter.setAnchorId(request.getAnchorId());
     parameter.setLimit(request.getLimit() > 0 ? request.getLimit() : DEFAULT_LIMIT);
+    // 群聊无 c_read 列，已读状态由登录用户的已读游标实时计算
+    parameter.setLoginUserId(SecurityContext.getLoginUserId());
     List<MessageModel> messageList = groupMessageMapper.getMessageList(parameter);
 
     // 批量查询所有发送者，避免 N+1
@@ -102,6 +104,7 @@ public class MessageService {
       message.setContent(m.getContent());
       message.setQuoteId(m.getQuoteId());
       message.setStatus(m.getStatus());
+      message.setRead(m.getRead());
       message.setTimestamp(FWDate.toEpochMs(m.getTimestamp()));
       UserRepositoryModel sender = senderMap.get(m.getFromId());
       if (sender != null) {

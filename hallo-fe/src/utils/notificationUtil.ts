@@ -1,6 +1,7 @@
 import { UserEnum } from '@/enums/userEnum'
 import { MessageSegmentType } from '@/enums/messageEnum'
 import router from '@/router'
+import { useLoginUserStore } from '@/stores/loginUserStore'
 import type { Message } from '@/types/message'
 import type { User } from '@/types/user'
 import logService from '@/utils/logUtil'
@@ -69,13 +70,21 @@ class NotificationUtil {
     const body = isGroup
       ? `${sender.nickname || '未知'}：${this.formatBody(message)}`
       : this.formatBody(message)
+    // 被 @ 的消息加上明显前缀
+    const myUid = useLoginUserStore().user?.uid
+    const isMentioned = (message.content ?? []).some((seg) => {
+      if (seg.type === MessageSegmentType.MENTION_ALL) return true
+      if (seg.type === MessageSegmentType.MENTION) return seg.userUid === myUid
+      return false
+    })
+    const finalBody = isMentioned ? `【提到你】${body}` : body
     const icon = await this.generateIcon(sender)
 
     let notification: Notification
     try {
       notification = new Notification(title, {
         icon,
-        body,
+        body: finalBody,
       })
     } catch {
       return
@@ -267,6 +276,8 @@ class NotificationUtil {
         parts.push('[文件]')
       } else if (seg.type === MessageSegmentType.MENTION) {
         parts.push(`@${seg.nickname || seg.userUid}`)
+      } else if (seg.type === MessageSegmentType.MENTION_ALL) {
+        parts.push('@所有人')
       }
     }
 

@@ -23,6 +23,9 @@ public class MentionSegment extends MessageSegment {
 
     private String userUid;
 
+    /** 被 @ 成员昵称（发送端填充并随消息持久化，供通知/气泡展示，避免回退显示 UID） */
+    private String nickname;
+
     @Override
     public MessageSegmentType getType() {
         return MessageSegmentType.MENTION;

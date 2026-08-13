@@ -1,18 +1,21 @@
 <template>
-  <span class="mention-tag" :class="{ 'mention-self': isSelf }">
-    @{{ displayName }}
-  </span>
+  <span class="mention-tag" :class="{ 'mention-self': isSelf }">@{{ displayName }}</span>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
-import { useLoginUserStore } from '@/stores/loginUserStore'
-import { storeToRefs } from 'pinia'
+import { useLoginUserStore } from '@/stores/loginUserStore';
+import { storeToRefs } from 'pinia';
+import { computed } from 'vue';
 
-const props = defineProps<{ userUid: string; nickname?: string }>()
+const props = defineProps<{
+  userUid?: string
+  nickname?: string
+  /** @所有人 标记 */
+  mentionAll?: boolean
+}>()
 const { user: loginUser } = storeToRefs(useLoginUserStore())
-const displayName = computed(() => props.nickname || props.userUid)
-const isSelf = computed(() => props.userUid === loginUser.value?.uid)
+const displayName = computed(() => (props.mentionAll ? '所有人' : props.nickname || props.userUid || ''))
+const isSelf = computed(() => props.mentionAll || props.userUid === loginUser.value?.uid)
 </script>
 
 <style scoped>

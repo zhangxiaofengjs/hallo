@@ -8,6 +8,14 @@
       COUNT(gm.c_id) FILTER (WHERE
         gm.c_status = 0 AND gm.c_id <![CDATA[ > ]]> COALESCE(gmr.c_last_read_message_id, 0)
       ) AS unread,
+      COUNT(gm.c_id) FILTER (
+        WHERE gm.c_status = 0
+          AND gm.c_id <![CDATA[ > ]]> COALESCE(gmr.c_last_read_message_id, 0)
+          AND (
+            gm.c_content @> jsonb_build_array(jsonb_build_object('type', 'mention', 'userUid', #{userUid}))
+            OR gm.c_content @> jsonb_build_array(jsonb_build_object('type', 'mention-all'))
+          )
+      ) AS mentionUnread,
       MAX(gm.c_created_time) AS lastMessageTime
     FROM t_group_message gm
     LEFT JOIN t_group_message_read gmr

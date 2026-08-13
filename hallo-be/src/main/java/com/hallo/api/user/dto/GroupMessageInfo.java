@@ -13,5 +13,7 @@ import lombok.experimental.Accessors;
 public class GroupMessageInfo {
   private Integer groupId;
   private Integer unread;
+  /** 未读消息中 @了本人（含 @所有人）的条数 */
+  private Integer mentionUnread;
   private LocalDateTime lastMessageTime;
 }

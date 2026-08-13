@@ -34,6 +34,9 @@ public class User {
   private String nicknameKey;
   private Integer unread;
 
+  /** 未读消息中 @了本人（含 @所有人）的条数 */
+  private Integer mentionUnread;
+
   private Long lastMessageTime;
 
   public static User from(UserModel user) {

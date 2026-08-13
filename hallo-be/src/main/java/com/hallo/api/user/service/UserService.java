@@ -97,7 +97,8 @@ public class UserService {
     List<Integer> groupIds = groups.stream().map(GroupModel::getId).collect(Collectors.toList());
     Map<Integer, GroupMessageInfo> groupInfoMap = new HashMap<>();
     if (!groupIds.isEmpty()) {
-      List<GroupMessageInfo> groupInfoList = groupMessageInfoMapper.getGroupMessageInfoList(userId, groupIds);
+      List<GroupMessageInfo> groupInfoList =
+          groupMessageInfoMapper.getGroupMessageInfoList(userId, groupIds, SecurityContext.getLoginUserUid());
       if (groupInfoList != null) {
         for (GroupMessageInfo info : groupInfoList) {
           groupInfoMap.put(info.getGroupId(), info);
@@ -110,6 +111,7 @@ public class UserService {
       User u = userGroup.getUsers().get(i);
       GroupMessageInfo info = groupInfoMap.get(u.getId());
       u.setUnread(info != null ? info.getUnread() : 0);
+      u.setMentionUnread(info != null && info.getMentionUnread() != null ? info.getMentionUnread() : 0);
       u.setLastMessageTime(info != null && info.getLastMessageTime() != null ? info.getLastMessageTime().atZone(ZoneId.systemDefault()).toInstant().toEpochMilli() : null);
     }
     userGroup.getUsers().sort(Comparator.comparing(User::getLastMessageTime, Comparator.nullsLast(Comparator.reverseOrder())));

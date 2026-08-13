@@ -33,6 +33,11 @@ public class MessageParameter {
   private int limit;
 
   /**
+   * 当前登录用户ID，群聊消息查询时用于计算每条消息的已读状态（与已读游标对比）
+   */
+  private Integer loginUserId;
+
+  /**
    * 消息状态过滤（查询）/ 要更新的目标状态（更新），null表示不过滤/不更新
    */
   private Integer status;

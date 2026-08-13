@@ -22,6 +22,8 @@ export function useUsers(options: UseGroupUsersOptions) {
   const userTotalCount = ref(0)
   // 群成员 UID 集合，用于判断事件是否属于当前群
   const groupMemberUids = ref<Set<string>>(new Set())
+  // 群成员加载请求序号：快速切换群聊时丢弃过期的异步响应，避免上一个群的成员覆盖当前群
+  let loadUsersSeq = 0
 
   /**
    * 根据用户列表更新在线/总数统计，同时同步 groupMemberUids
@@ -40,10 +42,15 @@ export function useUsers(options: UseGroupUsersOptions) {
   async function loadUserStatus() {
     const uid = groupUid()
     if (!uid) return
+    const seq = ++loadUsersSeq
     try {
       const users = await groupService.getGroupUsers(uid)
+      if (seq !== loadUsersSeq) return // 过期响应（已切换群聊），丢弃
       updateUserStatus(users)
+      // 同步填充群成员列表（供 @ 选择器与消息中 @ 昵称渲染使用）
+      groupUsers.value = users
     } catch (error: any) {
+      if (seq !== loadUsersSeq) return
       showError(error)
     }
   }
@@ -147,7 +154,6 @@ export function useUsers(options: UseGroupUsersOptions) {
     allUsers,
     userOnlineCount,
     userTotalCount,
-
     updateUserStatus,
     loadUserStatus,
     handleStatusEvent,

@@ -18,6 +18,8 @@ export interface User {
   type: UserEnum
   status?: UserStatusEnum
   unread?: number
+  /** 未读消息中 @了本人（含 @所有人）的条数，群聊列表红字提醒用 */
+  mentionUnread?: number
   role?: UserRoleEnum
   personalSignature?: string
   personalStatus?: string

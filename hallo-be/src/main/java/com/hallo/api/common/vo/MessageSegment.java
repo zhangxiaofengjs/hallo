@@ -19,6 +19,7 @@ import com.hallo.api.common.enums.MessageSegmentType;
     @JsonSubTypes.Type(value = ImageSegment.class, name = "image"),
     @JsonSubTypes.Type(value = FileSegment.class, name = "file"),
     @JsonSubTypes.Type(value = MentionSegment.class, name = "mention"),
+    @JsonSubTypes.Type(value = MentionAllSegment.class, name = "mention-all"),
 })
 public abstract class MessageSegment {
 

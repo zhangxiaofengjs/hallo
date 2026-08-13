@@ -68,15 +68,18 @@
 
   interface Props {
     modelValue: boolean
-    /** true 时以悬浮面板显示（跟随聊天输入框的光标位置）；默认对话框 */
+    /** true 时以悬浮面板显示；默认对话框 */
     floating?: boolean
     /** 悬浮模式下定位锚点（聊天输入框的 DOM 元素） */
     anchor?: HTMLElement | null
+    /** 悬浮模式下定位点（视口坐标，如输入框内光标位置）；提供时面板在该点上方弹出，优先于内部光标测量 */
+    position?: { x: number; y: number } | null
   }
 
   const props = withDefaults(defineProps<Props>(), {
     floating: false,
     anchor: null,
+    position: null,
   })
   const emit = defineEmits<{
     'update:modelValue': [value: boolean]
@@ -206,18 +209,24 @@
     if (!props.floating || !props.anchor || !panelRef.value) return
     const panelWidth = panelRef.value.offsetWidth
     const panelHeight = panelRef.value.offsetHeight
-    const caret = getCaretViewportPos()
     let top: number
     let left: number
-    if (caret) {
-      // 面板跟随文本光标：底部停在光标上方、左边缘对齐光标
-      top = caret.y - panelHeight - POSITION_GAP
-      left = caret.x
+    if (props.position) {
+      // 按传入定位点弹出：底部停在定位点上方、左边缘对齐定位点
+      top = props.position.y - panelHeight - POSITION_GAP
+      left = props.position.x
     } else {
-      // 测不到光标（无输入框）时退回：悬浮在聊天框正上方、左侧对齐
-      const rect = props.anchor.getBoundingClientRect()
-      top = rect.top - panelHeight - POSITION_GAP
-      left = rect.left
+      const caret = getCaretViewportPos()
+      if (caret) {
+        // 面板跟随文本光标：底部停在光标上方、左边缘对齐光标
+        top = caret.y - panelHeight - POSITION_GAP
+        left = caret.x
+      } else {
+        // 测不到光标（无输入框）时退回：悬浮在聊天框正上方、左侧对齐
+        const rect = props.anchor.getBoundingClientRect()
+        top = rect.top - panelHeight - POSITION_GAP
+        left = rect.left
+      }
     }
     // 画面缩小时把面板限制在视口内，避免跑到屏幕外消失
     top = Math.max(POSITION_GAP, Math.min(top, window.innerHeight - panelHeight - POSITION_GAP))

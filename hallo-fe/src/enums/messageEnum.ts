@@ -16,4 +16,5 @@ export enum MessageSegmentType {
   IMAGE = 'image',
   FILE = 'file',
   MENTION = 'mention',
+  MENTION_ALL = 'mention-all',
 }

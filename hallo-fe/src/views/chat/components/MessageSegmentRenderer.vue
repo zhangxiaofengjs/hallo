@@ -2,13 +2,14 @@
   <div class="segment-list">
     <template v-for="(seg, si) in segments" :key="si">
       <!-- 图片（每张单独一行） -->
-      <MessageImageBubble
-        v-if="seg.type === MessageSegmentType.IMAGE"
-        :attachment="asImage(seg)"
-        @click="$emit('lightbox', asImage(seg).fileUid)"
-        @loaded="$emit('imageLoaded')"
-      />
-      <!-- 文本 -->
+      <div v-if="seg.type === MessageSegmentType.IMAGE" class="segment-block">
+        <MessageImageBubble
+          :attachment="asImage(seg)"
+          @click="$emit('lightbox', asImage(seg).fileUid)"
+          @loaded="$emit('imageLoaded')"
+        />
+      </div>
+      <!-- 文本（与 @ 提醒同为行内内容，流式排布在同一行） -->
       <span v-else-if="seg.type === MessageSegmentType.TEXT" class="text-body-2 message-text">
         <template v-for="(urlSeg, j) in parseUrls(asText(seg).content)" :key="j">
           <a
@@ -22,35 +23,40 @@
           </a>
           <span v-else>{{ urlSeg.value }}</span>
         </template>
-        <!-- 发送状态图标，紧跟在最后一行文本 -->
-        <slot v-if="isLastTextSegment(si)" name="trailing" />
       </span>
-      <!-- 文件 -->
-      <MessageFileCard
-        v-else-if="seg.type === MessageSegmentType.FILE"
-        :attachment="asFile(seg)"
-      />
-      <!-- @提醒 -->
+      <!-- 文件（独占一行） -->
+      <div v-else-if="seg.type === MessageSegmentType.FILE" class="segment-block">
+        <MessageFileCard
+          :attachment="asFile(seg)"
+        />
+      </div>
+      <!-- @提醒（与文本同为行内内容，流式排布） -->
       <MentionTag
         v-else-if="seg.type === MessageSegmentType.MENTION"
         :user-uid="asMention(seg).userUid"
-        :nickname="asMention(seg).nickname"
+        :nickname="mentionNickname(asMention(seg))"
       />
+      <!-- @所有人 -->
+      <MentionTag v-else-if="seg.type === MessageSegmentType.MENTION_ALL" mention-all />
     </template>
-    <!-- 纯图片/文件无文本时，图标兜底显示 -->
-    <span v-if="hasNoText && $slots.trailing" class="segment-trailing">
+    <!-- 发送状态图标：始终渲染在整条消息内容的末尾（行内内容后跟随 / 图片文件下方右对齐） -->
+    <span
+      v-if="$slots.trailing"
+      class="segment-trailing"
+      :class="{ 'segment-trailing-inline': isLastSegmentInline }"
+    >
       <slot name="trailing" />
     </span>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
 import { MessageSegmentType } from '@/enums/messageEnum'
-import type { MessageSegment, ImageSegment, FileSegment, TextSegment, MentionSegment } from '@/types/message'
-import MessageImageBubble from '@/views/chat/components/file/MessageImageBubble.vue'
+import type { FileSegment, ImageSegment, MentionSegment, MessageSegment, TextSegment } from '@/types/message'
 import MessageFileCard from '@/views/chat/components/file/MessageFileCard.vue'
+import MessageImageBubble from '@/views/chat/components/file/MessageImageBubble.vue'
 import MentionTag from '@/views/chat/components/MentionTag.vue'
+import { computed } from 'vue'
 
 interface TextSegmentUrl {
   type: 'text' | 'url'
@@ -78,6 +84,8 @@ const parseUrls = (text: string): TextSegmentUrl[] => {
 
 const props = defineProps<{
   segments: MessageSegment[]
+  /** 群成员 uid → 昵称 映射（渲染 @ 时把历史消息的 uid 解析回昵称） */
+  memberNameMap?: Record<string, string>
 }>()
 
 defineEmits<{
@@ -91,34 +99,50 @@ const asFile = (s: MessageSegment) => s as FileSegment
 const asText = (s: MessageSegment) => s as TextSegment
 const asMention = (s: MessageSegment) => s as MentionSegment
 
-/** 是否是最后一个文本 segment */
-const isLastTextSegment = (index: number) => {
-  for (let j = props.segments.length - 1; j >= 0; j--) {
-    if (props.segments[j].type === MessageSegmentType.TEXT) {
-      return j === index
-    }
-  }
-  return false
-}
+/** @ 段昵称：发送时填的昵称 > 群成员表解析 > 兜底 uid */
+const mentionNickname = (seg: MentionSegment) =>
+  seg.nickname || props.memberNameMap?.[seg.userUid] || ''
 
-/** 是否没有任何文本 segment */
-const hasNoText = computed(() => {
-  return !props.segments.some((s) => s.type === MessageSegmentType.TEXT)
+/** 最后一段是否为行内内容（文本/@提醒）：是则图标紧跟行内内容；否则为图片/文件独占一行，图标在下方右对齐 */
+const isLastSegmentInline = computed(() => {
+  const last = props.segments[props.segments.length - 1]
+  return (
+    !!last &&
+    (last.type === MessageSegmentType.TEXT ||
+      last.type === MessageSegmentType.MENTION ||
+      last.type === MessageSegmentType.MENTION_ALL)
+  )
 })
 </script>
 
 <style scoped>
 .segment-list {
-  display: inline-flex;
-  flex-direction: column;
-  gap: 8px;
+  /* 块级流式布局：文本/@ 提醒（行内元素）自然排布在同一行；图片/文件由 .segment-block 独占一行 */
+  display: block;
+}
+/* 图片/文件段：独占一行，垂直间距由 margin 提供（相邻块 margin 折叠，效果与原来 gap 一致） */
+.segment-block {
+  display: block;
+  margin: 8px 0;
+}
+.segment-block:first-child {
+  margin-top: 0;
+}
+.segment-block:last-child {
+  margin-bottom: 0;
 }
 .message-text {
+  /* 气泡内字体统一 15px：text-body-2 带 !important 的 14px，需用 !important 覆盖 */
+  font-size: 15px !important;
   white-space: pre-wrap;
   word-break: break-word;
 }
 .segment-trailing {
-  align-self: flex-end;
+  display: block;
+  text-align: right;
+}
+.segment-trailing-inline {
+  display: inline;
 }
 .message-link {
   color: #1976d2;

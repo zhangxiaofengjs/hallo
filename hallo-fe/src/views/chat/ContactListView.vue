@@ -84,6 +84,11 @@
           </template>
           <v-list-item-title class="text-truncate" style="font-size: 14px;">
             {{ user.nickname }}
+            <!-- 未读@我的红字提醒（仅群聊） -->
+            <span
+              v-if="userGroup.type === 'group' && (user.mentionUnread ?? 0) > 0"
+              class="mention-reminder"
+            >[@你]</span>
             <!-- 表情状态：tooltip显示文字 -->
             <v-tooltip
               v-if="user.personalStatus"
@@ -183,27 +188,28 @@
 </template>
 
 <script lang="ts" setup>
-  import '@styles/common.less'
   import { useDialogController } from '@/composables/useDialogController'
-  import userService from '@/services/userService'
-  import groupService from '@/services/groupService'
-  import type { User, UserGroup } from '@/types/user'
+import groupService from '@/services/groupService'
+import userService from '@/services/userService'
+import type { User, UserGroup } from '@/types/user'
+import '@styles/common.less'
 
-  import colorService from '@/utils/toolUtil'
-  import { resolveAvatarUrl } from '@/utils/avatarUtil'
-  import { USER_GROUP_TYPE_MAP } from '@/constants/userConstant'
-  import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
-  import { useRouter, useRoute } from 'vue-router'
-  import { storeToRefs } from 'pinia'
-  import { useLoginUserStore } from '@/stores/loginUserStore'
-  import { useWebSocketStore } from '@/stores/websocketStore'
-  import type { Message } from '@/types/message'
-  import { MessageStatus } from '@/enums/messageEnum'
-  import { UserEnum, UserGroupEnum, UserStatusEnum } from '@/enums/userEnum'
-  import { EventTypeEnum } from '@/enums/eventTypeEnum'
-  import { useShowYesNoDialog } from '@/composables/useComDialog'
-  import { useToast } from '@/composables/useToast'
   import ContactOverviewDialog from '@/components/ContactOverviewDialog.vue'
+import { useShowYesNoDialog } from '@/composables/useComDialog'
+import { useToast } from '@/composables/useToast'
+import { USER_GROUP_TYPE_MAP } from '@/constants/userConstant'
+import { EventTypeEnum } from '@/enums/eventTypeEnum'
+import { MessageStatus } from '@/enums/messageEnum'
+import { UserEnum, UserGroupEnum, UserStatusEnum } from '@/enums/userEnum'
+import { useLoginUserStore } from '@/stores/loginUserStore'
+import { useWebSocketStore } from '@/stores/websocketStore'
+import type { Message } from '@/types/message'
+import { resolveAvatarUrl } from '@/utils/avatarUtil'
+import { isMentioningMe } from '@/utils/mentionUtil'
+import colorService from '@/utils/toolUtil'
+import { storeToRefs } from 'pinia'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 
   const router = useRouter()
   const route = useRoute()
@@ -304,6 +310,9 @@
           if (g) {
             if (!isSelfSent && !isActiveChat) {
               g.unread = (g.unread || 0) + 1
+              if (isMentioningMe(message.content, loginUser.value?.uid)) {
+                g.mentionUnread = (g.mentionUnread || 0) + 1
+              }
             }
             g.lastMessageTime = message.timestamp
             group.users.sort((a, b) => (b.lastMessageTime || 0) - (a.lastMessageTime || 0))
@@ -355,6 +364,7 @@
             const g = group.users.find((u) => u.uid === uid)
             if (g) {
               g.unread = 0
+              g.mentionUnread = 0
               break
             }
           }
@@ -491,6 +501,13 @@
   .contact-text-icon {
     margin-left: 4px;
     vertical-align: baseline;
+  }
+
+  .mention-reminder {
+    margin-left: 4px;
+    font-size: 12px;
+    color: #f3543e;
+    flex-shrink: 0;
   }
 
   .unread-item {

@@ -115,10 +115,11 @@
                     <v-card-text class="pt-2 pl-3 pr-3 pb-2">
                       <MessageSegmentRenderer
                         :segments="item.message.content ?? []"
+                        :member-name-map="memberNameMap"
                         @lightbox="
                           (fileUid: string) => openLightboxBySegment(item.message, fileUid)
                         "
-                        @image-loaded="scrollToBottom(false)"
+                        @image-loaded="handleImageLoaded"
                       >
                         <template v-if="item.message.sendStatus !== undefined" #trailing>
                           <v-icon
@@ -172,10 +173,11 @@
                     <v-card-text class="pt-2 pl-3 pr-3 pb-2">
                       <MessageSegmentRenderer
                         :segments="item.message.content ?? []"
+                        :member-name-map="memberNameMap"
                         @lightbox="
                           (fileUid: string) => openLightboxBySegment(item.message, fileUid)
                         "
-                        @image-loaded="scrollToBottom(false)"
+                        @image-loaded="handleImageLoaded"
                       />
                     </v-card-text>
                   </v-card>
@@ -196,6 +198,8 @@
         :pending-files="pendingFiles"
         :uploading="uploading"
         :upload-progress="uploadProgress"
+        :mention-users="isGroup ? groupUsers : []"
+        :enable-mention-all="isGroup"
         @send="sendMessage"
         @file-add="addPendingFiles"
         @file-remove="removePendingFile"
@@ -309,6 +313,7 @@ import type { ImageSegment, MessageSegment } from '@/types/message'
 import { type Message } from '@/types/message'
 import { type User } from '@/types/user'
 import { resolveAvatarUrl } from '@/utils/avatarUtil'
+import { trimBoundaryWhitespace } from '@/utils/mentionUtil'
 import toolService from '@/utils/toolUtil'
 import ChatInputArea from '@/views/chat/components/ChatInputArea.vue'
 import MessageSegmentRenderer from '@/views/chat/components/MessageSegmentRenderer.vue'
@@ -323,6 +328,7 @@ import { useAnnouncements as useGroupAnnouncements } from '@/views/chat/composab
 import { useUsers as useGroupUsers } from '@/views/chat/composables/group/useUsers'
 import { useMessageDisplay } from '@/views/chat/composables/useMessageDisplay'
 import { useMessageRecall } from '@/views/chat/composables/useMessageRecall'
+
 import '@styles/common.less'
 import { storeToRefs } from 'pinia'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
@@ -385,6 +391,10 @@ import { type VCardText } from 'vuetify/components'
   })
   // 当前群组已有成员的 UID 列表
   const existingGroupMemberUids = computed(() => groupUsers.value.map((m) => m.uid))
+  // 群成员 uid → 昵称 映射（渲染 @ 时把 uid 解析回昵称）
+  const memberNameMap = computed<Record<string, string>>(() =>
+    Object.fromEntries(groupUsers.value.map((u) => [u.uid, u.nickname || u.uid])),
+  )
   // 添加选中联系人到当前群组
   const handleAddUsersToGroup = async (users: User[]) => {
     try {
@@ -426,6 +436,8 @@ import { type VCardText } from 'vuetify/components'
   })
   // 当前的消息列表（原始数据，用于查找、图片灯箱等）
   const messages = ref<Message[]>([])
+
+
 
   // 时间分割线 + 视觉分组的显示列表（增量更新）
   const {
@@ -529,7 +541,7 @@ import { type VCardText } from 'vuetify/components'
       }
     },
   })
-  // 为每个联系人维护独立的输入框状态
+  // 为每个联系人维护独立的输入框草稿（TipTap JSON，保留 @ 成员节点）
   const messageInputs = ref<Record<string, string>>({})
 
   // ========== 右键转发 ==========
@@ -639,7 +651,8 @@ import { type VCardText } from 'vuetify/components'
   } = useMessageRecall({
     loginUser: () => loginUser.value,
     peerUser: () => props.user,
-    messageInput,
+    editor: () => chatInputAreaRef.value?.editor,
+    memberNameMap: () => memberNameMap.value,
     addPendingFiles,
     sendRecallRequest: (payload) => websocketStore.sendRecallRequest(payload),
   })
@@ -671,10 +684,14 @@ import { type VCardText } from 'vuetify/components'
 
   // 发送消息
   const sendMessage = async () => {
-    const textContent = messageInput.value.trim()
+    // 发送前先从编辑器取出文本/@ 段（避免上传期间编辑内容变化）
+    const inputSegments = chatInputAreaRef.value?.getSegments() ?? []
+    // modelValue 现在是 TipTap JSON 草稿，判断是否有内容需直接读编辑器文本
+    const rawText = chatInputAreaRef.value?.getText() ?? ''
+    const hasText = rawText.trim().length > 0
     const hasFiles = pendingFiles.value.length > 0
 
-    if (!textContent && !hasFiles) {
+    if (!hasText && !hasFiles) {
       return
     }
 
@@ -712,9 +729,12 @@ import { type VCardText } from 'vuetify/components'
       }
     }
 
-    // 2. 文本放最后
-    if (textContent) {
-      segments.push({ type: MessageSegmentType.TEXT, content: textContent })
+    // 2. 文本放最后（编辑器段 → 文本/@/@所有人 段）
+    if (hasText) {
+      const textSegments = trimBoundaryWhitespace(inputSegments)
+      if (textSegments.length > 0) {
+        segments.push(...textSegments)
+      }
     }
 
     // 3. 构建一条混合消息
@@ -739,13 +759,17 @@ import { type VCardText } from 'vuetify/components'
     }
 
     messageInput.value = ''
+    chatInputAreaRef.value?.clearContent()
     scrollToBottom()
     isUserNearBottom.value = true
   }
+  // 会话加载序号：快速切换联系人时，丢弃上一个会话尚未完成的加载结果，避免覆盖当前会话
+  let loadSessionSeq = 0
   //监听当前交谈对象是否变化，重新初始化页面
   watch(
     () => [props.user],
     async () => {
+      const sessionSeq = ++loadSessionSeq
       // 同步当前浏览对象（用于桌面通知判断）
       websocketStore.setCurrentViewingUid(props.user?.uid || null)
 
@@ -760,14 +784,21 @@ import { type VCardText } from 'vuetify/components'
         isLoadingOlder.value = false
         isLoadingNewer.value = false
         hasTriedLoadOlder.value = false
-        // 取得消息列表（默认加载最新20条，后端返回DESC需要反转）
+        // 取得消息列表（默认加载最新20条，后端返回DESC需要反转）。
+        // 群聊时与群成员加载并行：成员先就绪，消息里的 @ 昵称才能通过 memberNameMap 解析，
+        // 避免切换群聊时消息先渲染、memberNameMap 还是上一个群的成员，导致 @ 显示成 UID。
         try {
-          const result = await messageService.getLoginUserMessages({
-            uid: props.user.uid,
-            type: props.user.type,
-            forward: false,
-            limit: PAGE_SIZE,
-          })
+          const [result] = await Promise.all([
+            messageService.getLoginUserMessages({
+              uid: props.user.uid,
+              type: props.user.type,
+              forward: false,
+              limit: PAGE_SIZE,
+            }),
+            isGroup.value ? loadUserStatus() : Promise.resolve(),
+          ])
+          // 已切换到其他会话，丢弃过期的加载结果
+          if (sessionSeq !== loadSessionSeq) return
           // 后端 forward=false 时 ORDER BY c_id DESC，反转后按时间正序显示
           messages.value = result.reverse()
           replaceAll(messages.value)
@@ -776,17 +807,22 @@ import { type VCardText } from 'vuetify/components'
           }
           isLoadingMessage.value = false
           scrollToBottom(false)
-          // 如果是群组，加载成员统计和群公告
+          // 如果是群组，加载群公告
           if (isGroup.value) {
-            loadUserStatus()
             loadUnreadAnnouncements()
           }
 
-          // 进入聊天时发送已读回执
-          if (loginUser.value) {
+          // 进入聊天时发送已读回执（仅当这批消息里存在未读）
+          // 未读消息必然是最新的一批：单聊看对方发来的未读（排除自己已发送、read=0 的消息），
+          // 群聊看已读游标之后的未读（游标在发送时自动推进，含自己的消息）。
+          const hasUnread = messages.value.some((m) =>
+            isGroup.value ? m.read === 0 : m.from.uid === props.user?.uid && m.read === 0
+          )
+          if (loginUser.value && hasUnread) {
             sendReadReceiptDebounced(getLastPersistedMessageId())
           }
         } catch (error: any) {
+          if (sessionSeq !== loadSessionSeq) return
           showToastError(error, '加载消息失败')
           isLoadingMessage.value = false
         }
@@ -838,9 +874,10 @@ import { type VCardText } from 'vuetify/components'
       } else {
         messages.value.push(message)
         appendMessage(message)
-        // 自动滚动到底部
-        scrollToBottom()
-        isUserNearBottom.value = true
+        // 仅当用户位于底部附近时才自动滚动到底部；向上翻看历史时新消息只追加、不把视图拽回底部
+        if (isUserNearBottom.value) {
+          scrollToBottom()
+        }
         // 收到对方消息时自动发送已读回执
         if (message.from.uid !== loginUser.value?.uid && loginUser.value) {
           sendReadReceiptDebounced(message.id > 0 ? message.id : undefined)
@@ -1000,20 +1037,24 @@ import { type VCardText } from 'vuetify/components'
     }
   }
   // 滚动事件处理
+  const SCROLL_THRESHOLD = 50 // 距离边缘的阈值（px）
   let scrollTimer: ReturnType<typeof setTimeout> | null = null
   const isUserNearBottom = ref(true)
   const handleScroll = () => {
+    // 同步更新底部状态：防抖窗口（350ms）内保持最新值，
+    // 避免图片加载触发滚动判断时误以为用户仍在底部
+    const container = messageListContainerRef.value?.$el as HTMLDivElement
+    if (container) {
+      isUserNearBottom.value =
+        container.scrollTop + container.clientHeight >= container.scrollHeight - SCROLL_THRESHOLD
+    }
     if (scrollTimer) return
     scrollTimer = setTimeout(() => {
       scrollTimer = null
       const container = messageListContainerRef.value?.$el as HTMLDivElement
       if (!container) return
-      const threshold = 50 // 距离边缘的阈值（px）
-      // 记录用户是否在底部附近（用于输入框高度变化时判断是否需要自动滚动）
-      isUserNearBottom.value =
-        container.scrollTop + container.clientHeight >= container.scrollHeight - threshold
       // 滚动到顶部附近 → 加载更早的消息
-      if (container.scrollTop <= threshold) {
+      if (container.scrollTop <= SCROLL_THRESHOLD) {
         loadOlderMessages()
       }
       // 滚动到底部附近 → 加载更新的消息
@@ -1036,6 +1077,12 @@ import { type VCardText } from 'vuetify/components'
         }
       }
     })
+  }
+  // 图片加载完成后：仅当用户位于底部附近时才滚动到底部。
+  // 否则向上翻看历史消息时，新加载的旧消息里的图片会触发滚动，把用户拽回底部最新消息。
+  const handleImageLoaded = () => {
+    if (!isUserNearBottom.value) return
+    scrollToBottom(false)
   }
 </script>
 <style scoped>
@@ -1069,6 +1116,8 @@ import { type VCardText } from 'vuetify/components'
     color: #1565c0;
   }
   .message-card {
+    /* 气泡内字体统一 15px，子元素（@ 标签等）通过继承生效 */
+    font-size: 15px;
     border-radius: 12px;
   }
   .message-sent {
