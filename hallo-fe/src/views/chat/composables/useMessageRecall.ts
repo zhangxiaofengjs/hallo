@@ -56,11 +56,7 @@ export function useMessageRecall(options: UseMessageRecallOptions) {
   /** 撤回后的消息是否显示"重新编辑"链接 */
   function canReEdit(message: Message): boolean {
     if (!isOwnMessageWithinWindow(message)) return false
-    if (message.status !== MessageStatus.RECALLED) return false
-    const segments = message.content ?? []
-    return segments.some(
-      (s) => s.type !== MessageSegmentType.MENTION && s.type !== MessageSegmentType.MENTION_ALL
-    )
+    return message.status === MessageStatus.RECALLED
   }
 
   /** 发送撤回请求 */
