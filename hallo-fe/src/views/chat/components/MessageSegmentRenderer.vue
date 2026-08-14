@@ -12,12 +12,15 @@
       <!-- 文本（与 @ 提醒同为行内内容，流式排布在同一行） -->
       <span v-else-if="seg.type === MessageSegmentType.TEXT" class="text-body-2 message-text">
         <template v-for="(urlSeg, j) in parseUrls(asText(seg).content)" :key="j">
+          <!-- tabindex="-1"：禁止链接获得焦点。窗口重新聚焦时 Chrome 的焦点恢复机制会选中消息列表内的可聚焦元素并 scroll-into-view，
+               导致聊天容器自动滚到底部（消息历史里含链接时必现）。鼠标点击不受影响，仅失去键盘 Tab 可达性。 -->
           <a
             v-if="urlSeg.type === 'url'"
             :href="urlSeg.value"
             target="_blank"
             rel="noopener noreferrer"
             class="message-link"
+            tabindex="-1"
           >
             {{ urlSeg.value }}
           </a>

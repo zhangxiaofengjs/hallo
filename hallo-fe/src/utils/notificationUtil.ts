@@ -4,6 +4,7 @@ import router from '@/router'
 import { useLoginUserStore } from '@/stores/loginUserStore'
 import type { Message } from '@/types/message'
 import type { User } from '@/types/user'
+import { resolveAvatarUrl } from '@/utils/avatarUtil'
 import logService from '@/utils/logUtil'
 import toolService from '@/utils/toolUtil'
 
@@ -222,7 +223,9 @@ class NotificationUtil {
         resolve(canvas.toDataURL())
       }
 
-      const avatarUrl = sender.avatar
+      // 与全站一致：默认头像（纯文件名）经 resolveAvatarUrl 解析为本地资源 URL，
+      // 否则 img.src 指向相对路径 404，回落为字母图标而非真实头像
+      const avatarUrl = resolveAvatarUrl(sender.avatar)
       if (!avatarUrl) {
         drawFallback()
         return

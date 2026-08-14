@@ -21,6 +21,7 @@
       size="small"
       class="ml-2 file-download-btn"
       aria-label="下载文件"
+      tabindex="-1"
       @click.stop="handleDownload"
     />
   </div>

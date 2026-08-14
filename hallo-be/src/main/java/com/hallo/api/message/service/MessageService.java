@@ -10,6 +10,7 @@ import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
 
 import com.hallo.api.common.dto.Message;
+import com.hallo.api.common.dto.MessageUserRef;
 import com.hallo.api.common.dto.User;
 import com.hallo.api.common.enums.UserType;
 import com.hallo.api.message.dto.request.MessageRequest;
@@ -100,7 +101,7 @@ public class MessageService {
     List<Message> messages = messageList.stream().map(m -> {
       Message message = new Message();
       message.setId(m.getId());
-      message.setTo(User.from(group));
+      message.setTo(MessageUserRef.of(User.from(group)));
       message.setContent(m.getContent());
       message.setQuoteId(m.getQuoteId());
       message.setStatus(m.getStatus());
@@ -110,7 +111,7 @@ public class MessageService {
       if (sender != null) {
         UserModel dto = new UserModel();
         BeanUtils.copyProperties(sender, dto);
-        message.setFrom(User.from(dto));
+        message.setFrom(MessageUserRef.of(User.from(dto)));
       }
       return message;
     }).collect(Collectors.toList());
@@ -146,11 +147,11 @@ public class MessageService {
       message.setRead(m.getRead());
       message.setTimestamp(FWDate.toEpochMs(m.getTimestamp()));
       if (m.getFromId().equals(other.getId())) {
-        message.setFrom(User.from(other));
-        message.setTo(SecurityContext.getLoginUser());
+        message.setFrom(MessageUserRef.of(User.from(other)));
+        message.setTo(MessageUserRef.of(SecurityContext.getLoginUser()));
       } else {
-        message.setTo(User.from(other));
-        message.setFrom(SecurityContext.getLoginUser());
+        message.setTo(MessageUserRef.of(User.from(other)));
+        message.setFrom(MessageUserRef.of(SecurityContext.getLoginUser()));
       }
       return message;
     }).collect(Collectors.toList());

@@ -19,6 +19,7 @@ import com.hallo.api.components.cache.OnlineStatusCache;
 import com.hallo.api.chat.dto.request.ChatMessage;
 import com.hallo.api.chat.dto.request.ChatMessageRecallRequest;
 import com.hallo.api.common.dto.Message;
+import com.hallo.api.common.dto.MessageUserRef;
 import com.hallo.api.common.dto.User;
 import com.hallo.api.common.enums.ChatEventType;
 import com.hallo.api.common.enums.EventType;
@@ -42,6 +43,7 @@ import com.hallo.api.shared.repository.GroupRepository;
 import com.hallo.api.shared.repository.UserGroupRepository;
 import com.hallo.api.shared.repository.UserRepository;
 import com.hallo.fw.config.FileConfig;
+import com.hallo.fw.context.LoginUserContext;
 import com.hallo.fw.exception.BizException;
 import com.hallo.fw.util.FWDate;
 import com.hallo.fw.util.FWList;
@@ -63,6 +65,7 @@ public class ChatService {
 
   private final SimpMessagingTemplate messagingTemplate;
   private final OnlineStatusCache onlineStatusCache;
+  private final LoginUserContext loginUserContext;
 
   private final UserMessageMapper userMessageMapper;
   private final GroupMessageMapper groupMessageMapper;
@@ -83,6 +86,9 @@ public class ChatService {
    * @param message
    */
   public void sendMessage(Message message) {
+    // 发送端只上送 id/uid/type，昵称/头像由后端按缓存/DB 补齐（不信任前端值）
+    enrichFromTo(message);
+
     // 保存消息到数据库
     save(message);
 
@@ -108,6 +114,31 @@ public class ChatService {
       messagingTemplate.convertAndSend(
           "/user/" + message.getTo().getUid() + "/message",
           message);
+    }
+  }
+
+  /**
+   * 补齐 from/to 的展示字段（发送与撤回路径共用）：
+   * <ul>
+   *   <li>from：发送者昵称+头像（聊天气泡/通知图标/通知正文用），走用户缓存</li>
+   *   <li>to（群聊）：群名（群通知标题用），查一次群表</li>
+   *   <li>to（单聊）：前端只读 uid/type，无需补齐</li>
+   * </ul>
+   */
+  private void enrichFromTo(Message message) {
+    if (message.getFrom() != null) {
+      User sender = loginUserContext.getUser(message.getFrom().getUid());
+      if (sender != null) {
+        message.setFrom(MessageUserRef.of(sender));
+      }
+    }
+    if (message.getTo() != null && message.getTo().getType() == UserType.GROUP) {
+      GroupRepositoryParam groupParam = new GroupRepositoryParam();
+      groupParam.setUid(message.getTo().getUid());
+      List<GroupRepositoryModel> groupList = groupRepository.getGroupList(groupParam);
+      if (!FWList.isEmpty(groupList)) {
+        message.getTo().setNickname(groupList.get(0).getName());
+      }
     }
   }
 
@@ -388,16 +419,19 @@ public class ChatService {
     Message recalled = new Message();
     recalled.setId(request.getMessageId());
     recalled.setStatus(MessageStatus.RECALLED.getValue());
-    recalled.setFrom(new User()
+    recalled.setFrom(new MessageUserRef()
         .setId(fromUser.getId())
         .setUid(fromUser.getUid())
         .setNickname(fromUser.getNickname())
-        .setAvatar(fromUser.getAvatar()));
+        .setAvatar(fromUser.getAvatar())
+        .setType(UserType.USER));
     // 填充 to.uid 用于 WebSocket 路由
-    User to = new User();
+    MessageUserRef to = new MessageUserRef();
     to.setUid(request.getPeerUid());
     to.setType(request.getType());
     recalled.setTo(to);
+    // 与发送路径一致：补齐 to（群聊补群名），撤回通知标题才显示真实群名而非"群聊"
+    enrichFromTo(recalled);
     return recalled;
   }
 

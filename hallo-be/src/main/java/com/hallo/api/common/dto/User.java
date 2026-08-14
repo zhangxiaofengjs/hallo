@@ -1,5 +1,6 @@
 package com.hallo.api.common.dto;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.hallo.api.common.enums.UserRoleType;
 import com.hallo.api.common.enums.UserStatus;
 import com.hallo.api.common.enums.UserType;
@@ -18,6 +19,7 @@ import lombok.experimental.Accessors;
  */
 @Data
 @Accessors(chain = true)
+@JsonInclude(JsonInclude.Include.NON_NULL)
 public class User {
   private Integer id;
   private String uid;
