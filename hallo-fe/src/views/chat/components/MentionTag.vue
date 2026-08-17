@@ -20,8 +20,8 @@ const isSelf = computed(() => props.mentionAll || props.userUid === loginUser.va
 
 <style scoped>
 .mention-tag {
-  color: #1976d2;
-  background: #e3f2fd;
+  color: rgb(var(--v-theme-primary));
+  background: rgba(var(--v-theme-primary), 0.1);
   padding: 0 2px;
   border-radius: 2px;
   font-weight: 500;
@@ -29,5 +29,9 @@ const isSelf = computed(() => props.mentionAll || props.userUid === loginUser.va
 .mention-self {
   background: #fff3e0;
   color: #e65100;
+}
+.v-theme--dark .mention-self {
+  background: rgba(255, 152, 0, 0.18);
+  color: #ffb74d;
 }
 </style>

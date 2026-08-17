@@ -789,8 +789,8 @@ defineExpose<{
 }
 
 .chat-input-wrapper .ProseMirror .mention-node {
-  color: #1976d2;
-  background: #e3f2fd;
+  color: rgb(var(--v-theme-primary));
+  background: rgba(var(--v-theme-primary), 0.1);
   border-radius: 2px;
   font-weight: 500;
   padding: 0 1px;
@@ -800,6 +800,12 @@ defineExpose<{
 .chat-input-wrapper .ProseMirror .mention-node[data-mention-self="true"] {
   background: #fff3e0;
   color: #e65100;
+}
+
+.v-theme--dark .chat-input-wrapper .ProseMirror .mention-node[data-mention-all="true"],
+.v-theme--dark .chat-input-wrapper .ProseMirror .mention-node[data-mention-self="true"] {
+  background: rgba(255, 152, 0, 0.18);
+  color: #ffb74d;
 }
 
 .chat-input-wrapper .ProseMirror p {

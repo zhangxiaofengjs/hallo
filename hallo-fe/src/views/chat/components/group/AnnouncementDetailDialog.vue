@@ -176,7 +176,7 @@ useDialogController({
 }
 
 .announcement-content :deep(.content-link) {
-  color: #1976d2;
+  color: rgb(var(--v-theme-primary));
   text-decoration: underline;
 }
 </style>

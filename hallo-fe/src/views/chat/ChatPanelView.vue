@@ -1108,12 +1108,12 @@ import { type VCardText } from 'vuetify/components'
     word-break: break-word;
   }
   .message-link {
-    color: #1976d2;
+    color: rgb(var(--v-theme-primary));
     text-decoration: underline;
     cursor: pointer;
   }
   .message-link:hover {
-    color: #1565c0;
+    filter: brightness(0.85);
   }
   .message-card {
     /* 气泡内字体统一 15px，子元素（@ 标签等）通过继承生效 */
@@ -1184,13 +1184,13 @@ import { type VCardText } from 'vuetify/components'
   }
 
   .recalled-reedit-link {
-    color: #4a7cff;
+    color: rgb(var(--v-theme-primary));
     cursor: pointer;
     margin-left: 8px;
   }
 
   .recalled-reedit-link:hover {
-    color: #2a5ce0;
+    filter: brightness(0.85);
     text-decoration: underline;
   }
 
@@ -1232,5 +1232,49 @@ import { type VCardText } from 'vuetify/components'
     color: #999;
     margin-left: 24px;
     flex-shrink: 0;
+  }
+
+  /* ===== 黑夜主题适配：气泡底加深，让继承自 on-surface 的白字可见 ===== */
+  .v-theme--dark .message-sent {
+    background-color: rgba(76, 175, 80, 0.18);
+  }
+
+  .v-theme--dark .message-received {
+    background-color: rgba(255, 255, 255, 0.08);
+  }
+
+  .v-theme--dark .date-separator-text {
+    color: rgba(255, 255, 255, 0.6);
+    background-color: rgba(255, 255, 255, 0.1);
+  }
+
+  .v-theme--dark .loading-indicator-text {
+    color: rgba(255, 255, 255, 0.45);
+  }
+
+  .v-theme--dark .recalled-card {
+    border-color: rgba(255, 255, 255, 0.3) !important;
+    background-color: rgba(255, 255, 255, 0.06) !important;
+  }
+
+  .v-theme--dark .recall-context-menu {
+    background: #2a2a2a;
+    border-color: rgba(255, 255, 255, 0.12);
+  }
+
+  .v-theme--dark .recall-menu-item:hover {
+    background: rgba(255, 255, 255, 0.08);
+  }
+
+  .v-theme--dark .recall-menu-icon {
+    color: rgba(255, 255, 255, 0.6);
+  }
+
+  .v-theme--dark .recall-menu-label {
+    color: rgba(255, 255, 255, 0.85);
+  }
+
+  .v-theme--dark .recall-menu-shortcut {
+    color: rgba(255, 255, 255, 0.45);
   }
 </style>

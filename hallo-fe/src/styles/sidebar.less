@@ -1,0 +1,265 @@
+// =============================================================
+// 左侧边栏通用列表样式（参照 Rocket.chat 视觉风格，命名不采用 RC 前缀）
+// 会话列表（ConversationListView）与 通讯录（ContactListView）共用
+// 悬停 / 选中 / 置顶均使用主题色（--v-theme-primary），随主题色联动
+// =============================================================
+
+// 列表滚动容器
+.side-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 6px 8px;
+
+  scrollbar-width: thin;
+  scrollbar-color: rgba(var(--v-theme-on-surface), 0.3) transparent;
+
+  &::-webkit-scrollbar {
+    width: 6px;
+  }
+
+  &::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    background-color: rgba(var(--v-theme-on-surface), 0.3);
+    border-radius: 2px;
+  }
+
+  &::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(var(--v-theme-on-surface), 0.45);
+  }
+}
+
+// 分组标题（通讯录：收藏 / 群组 / 好友）
+.side-subheader {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 14px 8px 6px;
+  font-size: 15px; // 字体大小不变：与原有分组标题一致
+  font-weight: 500;
+  color: rgba(var(--v-theme-on-surface), 0.5);
+  letter-spacing: 0.3px;
+  cursor: pointer;
+  user-select: none;
+
+  .side-subheader__icon {
+    opacity: 0.75;
+  }
+
+  .side-subheader__title {
+    flex: 1;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .side-subheader__actions {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    opacity: 0;
+    transition: opacity 0.15s;
+    flex-shrink: 0;
+  }
+
+  &:hover {
+    color: rgba(var(--v-theme-on-surface), 0.7);
+
+    .side-subheader__actions {
+      opacity: 1;
+    }
+  }
+}
+
+// 单项行：头像 + 主体 + 右侧附加
+.side-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  margin: 1px 0;
+  border-radius: 8px;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 0.15s;
+
+  &:hover {
+    background-color: rgba(var(--v-theme-primary), 0.07);
+  }
+
+  // 置顶会话：浅主题色底 + 小图钉
+  &--pinned {
+    background-color: rgba(var(--v-theme-primary), 0.045);
+
+    &:hover {
+      background-color: rgba(var(--v-theme-primary), 0.09);
+    }
+  }
+
+  // 当前聊天高亮：主题色浅底 + 左侧小色条
+  &--active {
+    background-color: rgba(var(--v-theme-primary), 0.12);
+
+    &:hover {
+      background-color: rgba(var(--v-theme-primary), 0.16);
+    }
+
+    &::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 10px;
+      bottom: 10px;
+      width: 3px;
+      border-radius: 0 3px 3px 0;
+      background: rgb(var(--v-theme-primary));
+    }
+  }
+}
+
+.side-item__avatar {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+}
+
+.side-item__body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+// 首行：图钉 + 昵称 + @提醒 + 心情
+.side-item__name-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.side-item__pin {
+  flex-shrink: 0;
+  color: rgb(var(--v-theme-primary));
+}
+
+.side-item__name {
+  // 字体大小不变：与原有列表一致 14px
+  font-size: 14px;
+  font-weight: 500;
+  color: rgba(var(--v-theme-on-surface), 0.85);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.side-item--unread .side-item__name {
+  font-weight: 700;
+  color: rgba(var(--v-theme-on-surface), 0.95);
+}
+
+.side-item__mood {
+  flex-shrink: 0;
+  font-size: 14px;
+  line-height: 1.2;
+  cursor: default;
+}
+
+// 次行：时间
+.side-item__meta-row {
+  display: flex;
+  align-items: center;
+  min-height: 16px;
+}
+
+.side-item__time {
+  font-size: 12px;
+  color: rgba(var(--v-theme-on-surface), 0.4);
+  white-space: nowrap;
+  line-height: 1.2;
+}
+
+.side-item__extra {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+  gap: 4px;
+}
+
+// 未读角标
+.side-item__badge {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 10px;
+  background: #f3543e;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+// 悬停出现的更多操作
+.side-item__menu {
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.side-item:hover .side-item__menu,
+.side-item--active .side-item__menu {
+  opacity: 1;
+}
+
+// 空列表占位
+.side-empty {
+  padding: 32px 12px;
+  text-align: center;
+  color: rgba(var(--v-theme-on-surface), 0.35);
+  font-size: 13px;
+  user-select: none;
+}
+
+// =============================================================
+// 黑色主题色（#000000）适配：顶栏/侧边栏为不透明纯黑时，
+// 悬停 / 选中 / 置顶等原本用主题色（黑）的浅底在黑色上看不见，
+// 这里统一改为白色系浅底 + 白色高亮条。
+// （<html> 上的 .theme-black 类由 useTheme.ts 控制）
+// =============================================================
+html.theme-black .side-item:hover {
+  background-color: rgba(255, 255, 255, 0.07);
+}
+
+html.theme-black .side-item--pinned {
+  background-color: rgba(255, 255, 255, 0.05);
+
+  &:hover {
+    background-color: rgba(255, 255, 255, 0.09);
+  }
+}
+
+html.theme-black .side-item--active {
+  background-color: rgba(255, 255, 255, 0.12);
+
+  &:hover {
+    background-color: rgba(255, 255, 255, 0.16);
+  }
+
+  &::before {
+    background: #ffffff;
+  }
+}
+
+html.theme-black .side-item__pin {
+  color: #ffffff;
+}

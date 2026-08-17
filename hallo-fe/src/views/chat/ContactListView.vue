@@ -1,190 +1,172 @@
 <template>
-  <div class="d-flex align-center">
-    <v-text-field
-      v-model="searchKeyword"
-      class="pt-0 pl-2 pb-2 flex-grow-1 flex-shrink-0"
-      label="查找联系人"
-      placeholder="输入姓名、昵称或邮件"
-      prepend-inner-icon="mdi-magnify"
-      color="primary"
-      variant="plain"
-      hide-details
-      clearable
-      density="compact"
-      single-line
-    ></v-text-field>
-  </div>
-  <v-divider></v-divider>
-  <v-list
-    :lines="false"
-    density="comfortable"
-    class="text-left flex-grow-1 overflow-auto h-scrollbar"
-  >
-    <template v-for="userGroup in filteredUserGroups" :key="userGroup.type">
-      <div
-        class="d-flex align-center justify-space-between py-2 pl-4 pr-2 group-subheader"
-        @click="toggleGroupCollapse(userGroup.type)"
-      >
-        <div class="d-flex align-center group-subheader-left">
+  <div class="h-100 d-flex flex-column">
+    <div class="side-list">
+      <template v-for="userGroup in filteredUserGroups" :key="userGroup.type">
+        <!-- 分组标题：收藏 / 群组 / 好友 -->
+        <div class="side-subheader" @click="toggleGroupCollapse(userGroup.type)">
           <v-icon
             :icon="collapsedGroups[userGroup.type] ? 'mdi-chevron-right' : 'mdi-chevron-down'"
             size="18"
-            class="mr-2 group-subheader-chevron"
+            class="side-subheader__chevron"
           />
-          <v-icon
-            :icon="getGroupIcon(userGroup.type)"
-            size="18"
-            class="mr-2 group-subheader-icon"
-          />
-          <span>{{ USER_GROUP_TYPE_MAP[userGroup.type] }}</span>
-        </div>
-        <v-icon
-          v-if="userGroup.type === 'group'"
-          class="icon-hover-primary"
-          @click.stop="showAddGroupDialog = true"
-        >
-          mdi-account-multiple-plus
-        </v-icon>
-        <v-icon
-          v-if="userGroup.type === 'friend'"
-          class="icon-hover-primary"
-          @click.stop="showContactOverviewDialog = true"
-        >
-          mdi-account-plus
-        </v-icon>
-      </div>
-      <template v-if="!collapsedGroups[userGroup.type]">
-        <v-list-item
-          v-for="user in userGroup.users"
-          :key="user.uid"
-          @click="handleContactClick(user)"
-          :value="user"
-          color="primary"
-          :class="{ 'unread-item': user.unread }"
-        >
-          <template v-slot:prepend>
-            <div class="d-flex align-center">
-              <!-- 状态指示器 -->
-              <v-badge
-                dot
-                :color="colorService.getStatusColor(user)"
-                location="bottom right"
-                offset-x="6"
-                offset-y="0"
-              >
-                <v-avatar
-                  size="32"
-                  :color="colorService.getAvatarColor(user.uid)"
-                  :text="user.nickname?.substring(0, 1)"
-                  :image="resolveAvatarUrl(user.avatar)"
-                  class="mr-2"
-                ></v-avatar>
-              </v-badge>
-            </div>
-          </template>
-          <v-list-item-title class="text-truncate" style="font-size: 14px;">
-            {{ user.nickname }}
-            <!-- 未读@我的红字提醒（仅群聊） -->
-            <span
-              v-if="userGroup.type === 'group' && (user.mentionUnread ?? 0) > 0"
-              class="mention-reminder"
-            >[@你]</span>
-            <!-- 表情状态：tooltip显示文字 -->
-            <v-tooltip
-              v-if="user.personalStatus"
-              :text="user.personalSignature || ''"
-              :disabled="!user.personalSignature"
-              location="bottom"
-            >
-              <template v-slot:activator="{ props }">
-                <span v-bind="props" class="contact-emoji-status">{{ user.personalStatus }}</span>
-              </template>
-            </v-tooltip>
-            <!-- 仅文字、无表情：显示默认图标 -->
-            <v-tooltip
-              v-else-if="user.personalSignature"
-              :text="user.personalSignature"
-              location="bottom"
-            >
-              <template v-slot:activator="{ props }">
-                <v-icon
-                  v-bind="props"
-                  icon="mdi-chat-processing"
-                  size="22px"
-                  class="contact-text-icon text-medium-emphasis"
-                />
-              </template>
-            </v-tooltip>
-          </v-list-item-title>
-          <template v-slot:append>
-            <transition name="badge-pop">
-              <span v-if="user.unread" class="unread-badge">
-                {{ user.unread > 99 ? '99+' : user.unread }}
-              </span>
-            </transition>
-            <v-menu
+          <v-icon :icon="getGroupIcon(userGroup.type)" size="18" class="side-subheader__icon" />
+          <span class="side-subheader__title">{{ USER_GROUP_TYPE_MAP[userGroup.type] }}</span>
+          <div class="side-subheader__actions">
+            <v-icon
+              v-if="userGroup.type === 'group'"
+              class="icon-hover-primary"
+              title="添加群组"
+              @click.stop="showAddGroupDialog = true"
+            >mdi-account-multiple-plus</v-icon>
+            <v-icon
               v-if="userGroup.type === 'friend'"
-              location="end"
-              :close-on-content-click="true"
-              offset="4"
-            >
-              <template v-slot:activator="{ props: menuProps }">
-                <v-btn
-                  v-bind="menuProps"
-                  icon="mdi-dots-horizontal"
-                  variant="text"
-                  size="small"
-                  density="comfortable"
-                  class="contact-menu-trigger"
-                  @click.stop
-                />
-              </template>
-              <v-list density="compact" class="py-1" min-width="90">
-                <div
-                  class="contact-menu-delete-item d-flex align-center px-2 py-2"
-                  @click="handleDeleteContact(user)"
+              class="icon-hover-primary"
+              title="添加好友"
+              @click.stop="showContactOverviewDialog = true"
+            >mdi-account-plus</v-icon>
+          </div>
+        </div>
+
+        <template v-if="!collapsedGroups[userGroup.type]">
+          <v-list-item
+            v-for="user in userGroup.users"
+            :key="user.uid"
+            density="comfortable"
+            :lines="false"
+            @click="handleContactClick(user)"
+            :value="user"
+            color="primary"
+            :class="{ 'unread-item': user.unread }"
+          >
+            <template v-slot:prepend>
+              <div class="d-flex align-center">
+                <!-- 状态指示器 -->
+                <v-badge
+                  dot
+                  :color="colorService.getStatusColor(user)"
+                  location="bottom right"
+                  offset-x="6"
+                  offset-y="0"
                 >
-                  <v-icon icon="mdi-account-remove" size="16" color="error" class="mr-1" />
-                  <span style="font-size: 13px; color: rgb(var(--v-theme-error));">删除</span>
-                </div>
-              </v-list>
-            </v-menu>
-          </template>
-        </v-list-item>
+                  <v-avatar
+                    size="32"
+                    :color="colorService.getAvatarColor(user.uid)"
+                    :text="user.nickname?.substring(0, 1)"
+                    :image="resolveAvatarUrl(user.avatar)"
+                    class="mr-2"
+                  ></v-avatar>
+                </v-badge>
+              </div>
+            </template>
+            <v-list-item-title class="text-truncate" style="font-size: 14px;">
+              {{ user.nickname }}
+              <!-- 未读@我的红字提醒（仅群聊） -->
+              <span
+                v-if="userGroup.type === 'group' && (user.mentionUnread ?? 0) > 0"
+                class="mention-reminder"
+              >[@你]</span>
+              <!-- 表情状态：tooltip 显示签名 -->
+              <v-tooltip
+                v-if="user.personalStatus"
+                :text="user.personalSignature || ''"
+                :disabled="!user.personalSignature"
+                location="bottom"
+              >
+                <template v-slot:activator="{ props }">
+                  <span v-bind="props" class="contact-emoji-status">{{ user.personalStatus }}</span>
+                </template>
+              </v-tooltip>
+              <!-- 仅文字、无表情：显示默认图标 -->
+              <v-tooltip
+                v-else-if="user.personalSignature"
+                :text="user.personalSignature"
+                location="bottom"
+              >
+                <template v-slot:activator="{ props }">
+                  <v-icon
+                    v-bind="props"
+                    icon="mdi-chat-processing"
+                    size="22px"
+                    class="contact-text-icon text-medium-emphasis"
+                  />
+                </template>
+              </v-tooltip>
+            </v-list-item-title>
+            <template v-slot:append>
+              <transition name="badge-pop">
+                <span v-if="user.unread" class="unread-badge">
+                  {{ user.unread > 99 ? '99+' : user.unread }}
+                </span>
+              </transition>
+              <v-menu
+                v-if="userGroup.type === 'friend'"
+                location="end"
+                :close-on-content-click="true"
+                offset="4"
+              >
+                <template v-slot:activator="{ props: menuProps }">
+                  <v-btn
+                    v-bind="menuProps"
+                    icon="mdi-dots-horizontal"
+                    variant="text"
+                    size="small"
+                    density="comfortable"
+                    class="contact-menu-trigger"
+                    @click.stop
+                  />
+                </template>
+                <v-list density="compact" class="py-1" min-width="90">
+                  <div
+                    class="contact-menu-delete-item d-flex align-center px-2 py-2"
+                    @click="handleDeleteContact(user)"
+                  >
+                    <v-icon icon="mdi-account-remove" size="16" color="error" class="mr-1" />
+                    <span style="font-size: 13px; color: rgb(var(--v-theme-error));">删除</span>
+                  </div>
+                </v-list>
+              </v-menu>
+            </template>
+          </v-list-item>
+        </template>
       </template>
-    </template>
-  </v-list>
 
-  <contact-overview-dialog
-    v-model="showContactOverviewDialog"
-    mode="addFriend"
-    @confirm="handleAddFriends"
-  ></contact-overview-dialog>
+      <!-- 搜索无结果占位 -->
+      <div v-if="searchKeyword && !filteredUserGroups.length" class="side-empty">
+        无匹配联系人
+      </div>
+    </div>
 
-  <v-dialog v-model="showAddGroupDialog" max-width="400" persistent>
-    <v-card :ref="setDialogCardRef">
-      <v-card-title :ref="setTitleRef" style="cursor: move; user-select: none;">添加群组</v-card-title>
-      <v-divider></v-divider>
-      <v-card-text>
-        <v-text-field
-          v-model="newGroupName"
-          placeholder="请输入群组名称"
-          variant="outlined"
-          hide-details
-          density="compact"
-          @keyup.enter="handleAddGroup"
-        ></v-text-field>
-      </v-card-text>
-      <v-divider></v-divider>
-      <v-card-actions>
-        <v-spacer></v-spacer>
-        <v-btn color="grey" variant="flat" size="small" @click="showAddGroupDialog = false">
-          取消
-        </v-btn>
-        <v-btn color="primary" variant="flat" size="small" @click="handleAddGroup">确定</v-btn>
-      </v-card-actions>
-    </v-card>
-  </v-dialog>
+    <contact-overview-dialog
+      v-model="showContactOverviewDialog"
+      mode="addFriend"
+      @confirm="handleAddFriends"
+    ></contact-overview-dialog>
+
+    <v-dialog v-model="showAddGroupDialog" max-width="400" persistent>
+      <v-card :ref="setDialogCardRef">
+        <v-card-title :ref="setTitleRef" style="cursor: move; user-select: none;">添加群组</v-card-title>
+        <v-divider></v-divider>
+        <v-card-text>
+          <v-text-field
+            v-model="newGroupName"
+            placeholder="请输入群组名称"
+            variant="outlined"
+            hide-details
+            density="compact"
+            @keyup.enter="handleAddGroup"
+          ></v-text-field>
+        </v-card-text>
+        <v-divider></v-divider>
+        <v-card-actions>
+          <v-spacer></v-spacer>
+          <v-btn color="grey" variant="flat" size="small" @click="showAddGroupDialog = false">
+            取消
+          </v-btn>
+          <v-btn color="primary" variant="flat" size="small" @click="handleAddGroup">确定</v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
+  </div>
 </template>
 
 <script lang="ts" setup>
@@ -197,6 +179,7 @@ import '@styles/common.less'
   import ContactOverviewDialog from '@/components/ContactOverviewDialog.vue'
 import { useShowYesNoDialog } from '@/composables/useComDialog'
 import { useToast } from '@/composables/useToast'
+import { useContactSearch } from '@/composables/useContactSearch'
 import { USER_GROUP_TYPE_MAP } from '@/constants/userConstant'
 import { EventTypeEnum } from '@/enums/eventTypeEnum'
 import { MessageStatus } from '@/enums/messageEnum'
@@ -219,7 +202,6 @@ import { useRoute, useRouter } from 'vue-router'
 
   // 当前正在聊天的联系人
   const activeChatUid = computed(() => route.params.uid as string | undefined)
-  const searchKeyword = ref('')
   const showAddGroupDialog = ref(false)
   const showContactOverviewDialog = ref(false)
   const newGroupName = ref('')
@@ -236,6 +218,26 @@ import { useRoute, useRouter } from 'vue-router'
   const toggleGroupCollapse = (type: string) => {
     collapsedGroups.value[type] = !collapsedGroups.value[type]
   }
+
+  // 顶栏搜索关键词（与 MainLayoutView 共享）
+  const { keyword: searchKeyword } = useContactSearch()
+
+  /** 搜索过滤：按昵称 / 账号 / 邮箱模糊匹配，无关键词时原样返回 */
+  const filteredUserGroups = computed(() => {
+    const filter = searchKeyword.value.trim().toLowerCase()
+    if (!filter) return userGroups.value
+    return userGroups.value
+      .map((group) => ({
+        ...group,
+        users: group.users.filter(
+          (u) =>
+            u.nickname?.toLowerCase().includes(filter) ||
+            u.account?.toLowerCase().includes(filter) ||
+            u.mail?.toLowerCase().includes(filter)
+        ),
+      }))
+      .filter((g) => g.users.length > 0)
+  })
 
   const loadContacts = async () => {
     try {
@@ -378,28 +380,6 @@ import { useRoute, useRouter } from 'vue-router'
     if (!val) {
       newGroupName.value = ''
     }
-  })
-
-  /**
-   *  过滤联系人和群组
-   * @returns
-   */
-  const filteredUserGroups = computed(() => {
-    if (!searchKeyword.value) {
-      return userGroups.value
-    }
-
-    //返回过滤好的联系人和群组
-    const filter = searchKeyword.value.toLowerCase()
-    return userGroups.value.map((group) => ({
-      ...group,
-      users: group.users.filter(
-        (u) =>
-          u.nickname?.toLowerCase().includes(filter) ||
-          u.account?.toLowerCase().includes(filter) ||
-          u.mail?.toLowerCase().includes(filter)
-      ),
-    }))
   })
 
   /**
@@ -568,34 +548,6 @@ import { useRoute, useRouter } from 'vue-router'
     100% {
       transform: scale(0);
       opacity: 0;
-    }
-  }
-
-  .group-subheader {
-    font-size: 15px;
-    font-weight: 500;
-    color: rgba(var(--v-theme-on-surface), 0.6);
-    background-color: rgba(var(--v-theme-on-surface), 0.04);
-    border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.08);
-    cursor: pointer;
-    user-select: none;
-
-    .group-subheader-chevron {
-      display: none;
-    }
-
-    .group-subheader-icon {
-      display: inline-flex;
-    }
-
-    &:hover {
-      .group-subheader-chevron {
-        display: inline-flex;
-      }
-
-      .group-subheader-icon {
-        display: none;
-      }
     }
   }
 

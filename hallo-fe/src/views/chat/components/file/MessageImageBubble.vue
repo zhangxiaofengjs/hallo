@@ -189,4 +189,12 @@ onUnmounted(() => {
   background-color: #eeeeee;
 }
 
+/* 黑夜主题：加载占位底加深，避免白块突兀 */
+.v-theme--dark .image-overlay,
+.v-theme--dark .image-overlay-compact,
+.v-theme--dark .image-placeholder,
+.v-theme--dark .image-placeholder-compact {
+  background-color: rgba(255, 255, 255, 0.08);
+}
+
 </style>

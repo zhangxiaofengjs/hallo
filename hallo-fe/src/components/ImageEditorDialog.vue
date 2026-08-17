@@ -626,12 +626,12 @@ onUnmounted(() => {
 }
 
 .tool-btn-wrapper--active {
-  background-color: rgba(25, 118, 210, 0.08);
-  border-color: #1976d2;
+  background-color: rgba(var(--v-theme-primary), 0.08);
+  border-color: rgb(var(--v-theme-primary));
 }
 
 .tool-btn-wrapper--active:hover {
-  background-color: rgba(25, 118, 210, 0.14);
+  background-color: rgba(var(--v-theme-primary), 0.14);
 }
 
 /* 抑制 Vuetify 按钮默认的圆形 hover 效果 */

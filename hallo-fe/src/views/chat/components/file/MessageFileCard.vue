@@ -62,6 +62,11 @@ import { formatFileSize, getFileIcon } from '@/utils/fileUtil'
   width: 220px;
 }
 
+.v-theme--dark .file-card {
+  border-color: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+}
+
 .file-download-btn {
   /* 放大可点区域，便于点击 */
   min-width: 36px;

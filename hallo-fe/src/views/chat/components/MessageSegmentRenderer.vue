@@ -148,11 +148,11 @@ const isLastSegmentInline = computed(() => {
   display: inline;
 }
 .message-link {
-  color: #1976d2;
+  color: rgb(var(--v-theme-primary));
   text-decoration: underline;
   cursor: pointer;
 }
 .message-link:hover {
-  color: #1565c0;
+  filter: brightness(0.85);
 }
 </style>

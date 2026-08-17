@@ -20,6 +20,7 @@ class ToolUtil {
 
   /**
    * 取得状态指示的小圆点颜色
+   * 统一返回 CSS 可用的 hex 颜色，保证 v-badge/v-avatar 的 color 属性与 inline style 的 background 都能正确渲染
    * @param user
    */
   public getStatusColor(user: User): string {
@@ -29,11 +30,11 @@ class ToolUtil {
 
     switch (user.status) {
       case UserStatusEnum.ONLINE:
-        return 'success'
+        return '#2de0a5'
       case UserStatusEnum.AWAY:
-        return 'warning'
+        return '#ffb300'
       case UserStatusEnum.BUSY:
-        return 'error'
+        return '#f44336'
       case UserStatusEnum.OFFLINE:
       default:
         return '#a1a1a1'

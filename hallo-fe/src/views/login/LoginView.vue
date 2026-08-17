@@ -1,5 +1,6 @@
 <template>
-  <div class="login-page">
+  <v-theme-provider theme="light">
+    <div class="login-page">
     <!-- 动态背景粒子 -->
     <div class="bg-particles">
       <span v-for="i in 50" :key="i" class="particle" :style="particleStyle(i)" />
@@ -86,8 +87,9 @@
           <router-link to="/register" class="switch-action">去注册</router-link>
         </div>
       </v-card>
-    </transition>
-  </div>
+      </transition>
+    </div>
+  </v-theme-provider>
 </template>
 
 <script lang="ts" setup name="LoginView">
@@ -184,7 +186,7 @@
   .particle {
     position: absolute;
     border-radius: 50%;
-    background: @primary-color;
+    background: rgb(var(--v-theme-primary));
     animation-name: float-up;
     animation-timing-function: linear;
     animation-iteration-count: infinite;
@@ -298,7 +300,7 @@
   // ========== 输入框聚焦蓝色 ==========
   :deep(.v-field--focused .v-field__outline) {
     --v-field-border-opacity: 1;
-    color: @primary-color;
+    color: rgb(var(--v-theme-primary));
   }
 
   // ========== 密码可见切换 ==========

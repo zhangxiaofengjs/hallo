@@ -19,8 +19,15 @@
   import { onMounted, onUnmounted, watch } from 'vue'
   import { useLoginUserStore } from '@/stores/loginUserStore'
   import { useWebSocketStore } from '@/stores/websocketStore'
+  import { ConnectionStatus } from '@/enums/websocketEnum'
+  import { UserStatusEnum } from '@/enums/userEnum'
+  import { useTheme } from '@/composables/useTheme'
   import loginService from './services/loginService'
   import logService from './utils/logUtil'
+
+  // 恢复并应用用户保存的主题色（登录前后都生效）
+  const { initTheme } = useTheme()
+  initTheme()
 
   const loginUserStore = useLoginUserStore()
   const websocketStore = useWebSocketStore()
@@ -28,12 +35,25 @@
 
   // 获取全局错误对话框状态
 
+  // 同步登录用户在线状态：WebSocket 连接成功即视为在线，断开即离线
+  watch(
+    () => websocketStore.connectionStatus,
+    (status) => {
+      const current = loginUserStore.user
+      if (!current) return
+      const target = status === ConnectionStatus.CONNECTED ? UserStatusEnum.ONLINE : UserStatusEnum.OFFLINE
+      if (current.status === target) return
+      loginUserStore.setUser({ ...current, status: target })
+    }
+  )
+
   // 监听用户登录状态变化
   watch(
     () => loginUserStore.user,
     (newUser, oldUser) => {
-      if (newUser && newUser !== oldUser) {
+      if (newUser && newUser.uid !== oldUser?.uid) {
         // 用户登录，初始化 WebSocket 连接
+        // 按 uid 判断而非对象引用：在线状态翻转（同一用户新对象）不触发重连，避免 WebSocket 双连接
         logService.log('用户登录，初始化 WebSocket 连接')
         websocketStore.initConnection(newUser)
       } else if (!newUser && oldUser) {
