@@ -69,8 +69,10 @@
 </template>
 
 <script lang="ts" setup>
-import { ref, watch } from 'vue'
+import { onMounted, onUnmounted, ref, watch } from 'vue'
 import { useDialogController } from '@/composables/useDialogController'
+import { EventTypeEnum } from '@/enums/eventTypeEnum'
+import { useWebSocketStore } from '@/stores/websocketStore'
 import type { AnnouncementReadStatus } from '@/types/announcement'
 import toolService from '@/utils/toolUtil'
 import { resolveAvatarUrl } from '@/utils/avatarUtil'
@@ -113,6 +115,29 @@ const loadStatus = async () => {
 watch(() => props.announcementId, (val) => {
   if (val > 0) {
     loadStatus()
+  }
+})
+
+// 群成员已读该公告时实时刷新
+let unsubscribeEvent: (() => void) | null = null
+const handleEvent = (event: any) => {
+  if (
+    visible.value &&
+    event.eventType === EventTypeEnum.ANNOUNCEMENT_READ &&
+    event.groupUid === props.groupUid &&
+    event.announcementId === props.announcementId
+  ) {
+    loadStatus()
+  }
+}
+
+onMounted(() => {
+  unsubscribeEvent = useWebSocketStore().subscribeEvent(handleEvent)
+})
+onUnmounted(() => {
+  if (unsubscribeEvent) {
+    unsubscribeEvent()
+    unsubscribeEvent = null
   }
 })
 

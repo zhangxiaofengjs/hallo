@@ -8,6 +8,7 @@ import lombok.Data;
 public class GroupAnnouncementModel {
   private Integer id;
   private Integer groupId;
+  private String groupUid;
   private String content;
   private Integer pinned;
   private Integer createdUserId;
@@ -21,5 +22,4 @@ public class GroupAnnouncementModel {
   private Integer isEditable;
   private Integer readCount;
   private Integer userCount;
-  private Integer edited;
 }

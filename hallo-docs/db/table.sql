@@ -199,7 +199,6 @@ CREATE TABLE IF NOT EXISTS t_group_announcement (
     c_group_id INTEGER NOT NULL,
     c_content TEXT NOT NULL,
     c_pinned SMALLINT NOT NULL DEFAULT 0 CHECK (c_pinned IN (0, 1)),
-    c_edited SMALLINT NOT NULL DEFAULT 0 CHECK (c_edited IN (0, 1)),
     c_created_user_id INTEGER NOT NULL,
     c_updated_user_id INTEGER NOT NULL,
     c_created_time timestamp without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
@@ -211,7 +210,6 @@ COMMENT ON COLUMN t_group_announcement.c_id IS '公告ID';
 COMMENT ON COLUMN t_group_announcement.c_group_id IS '群组ID';
 COMMENT ON COLUMN t_group_announcement.c_content IS '公告内容';
 COMMENT ON COLUMN t_group_announcement.c_pinned IS '是否置顶 1:置顶 0:不置顶';
-COMMENT ON COLUMN t_group_announcement.c_edited IS '是否已编辑 1:已编辑 0:未编辑';
 COMMENT ON COLUMN t_group_announcement.c_created_user_id IS '创建者ID';
 COMMENT ON COLUMN t_group_announcement.c_updated_user_id IS '更新者ID';
 COMMENT ON COLUMN t_group_announcement.c_created_time IS '创建时间';

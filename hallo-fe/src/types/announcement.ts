@@ -16,8 +16,6 @@ export interface Announcement {
   readCount: number
   // 群成员总数
   userCount: number
-  // 是否已编辑 0-否 1-是
-  edited: number
 }
 
 // 公告已读状态明细

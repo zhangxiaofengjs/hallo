@@ -6,7 +6,10 @@
     SELECT
       gm.c_to_id AS groupId,
       COUNT(gm.c_id) FILTER (WHERE
-        gm.c_status = 0 AND gm.c_id <![CDATA[ > ]]> COALESCE(gmr.c_last_read_message_id, 0)
+        gm.c_status = 0
+        AND gm.c_id <![CDATA[ > ]]> COALESCE(gmr.c_last_read_message_id, 0)
+        -- 已删除的公告消息不计入未读（置灰消息不是新内容）
+         AND NOT COALESCE(gm.c_content @> CAST('[{"type":"announcement","deleted":1}]' AS jsonb), false)
       ) AS unread,
       COUNT(gm.c_id) FILTER (
         WHERE gm.c_status = 0
@@ -16,6 +19,12 @@
             OR gm.c_content @> jsonb_build_array(jsonb_build_object('type', 'mention-all'))
           )
       ) AS mentionUnread,
+      COUNT(gm.c_id) FILTER (
+        WHERE gm.c_status = 0
+          AND gm.c_id <![CDATA[ > ]]> COALESCE(gmr.c_last_read_message_id, 0)
+          AND gm.c_content @> jsonb_build_array(jsonb_build_object('type', 'announcement'))
+          AND NOT COALESCE(gm.c_content @> CAST('[{"type":"announcement","deleted":1}]' AS jsonb), false)
+      ) AS announcementUnread,
       MAX(gm.c_created_time) AS lastMessageTime
     FROM t_group_message gm
     LEFT JOIN t_group_message_read gmr

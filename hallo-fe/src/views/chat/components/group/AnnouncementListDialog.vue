@@ -100,17 +100,9 @@
                     color="grey"
                     variant="tonal"
                   >
-                    未读
-                  </v-chip>
-                </template>
-                <v-chip
-                  v-if="item.edited === 1"
-                  size="small"
-                  color="#f9a825"
-                  variant="tonal"
-                >
-                  已编辑
+                  未读
                 </v-chip>
+                </template>
                 <v-spacer />
                 <div class="d-flex ga-1">
                   <v-tooltip text="查看详情" color="primary">

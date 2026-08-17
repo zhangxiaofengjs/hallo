@@ -12,7 +12,7 @@ import com.hallo.api.group.mapper.model.GroupAnnouncementReadModel;
 public interface GroupAnnouncementMapper {
   List<GroupAnnouncementModel> getAnnouncementsByGroupId(@Param("groupId") Integer groupId, @Param("userId") Integer userId);
 
-  List<GroupAnnouncementModel> getUnreadAnnouncementsByGroupId(@Param("groupId") Integer groupId, @Param("userId") Integer userId, @Param("limit") Integer limit);
+  List<GroupAnnouncementModel> getUnreadAnnouncementsByGroupId(@Param("groupId") Integer groupId, @Param("userId") Integer userId);
 
   GroupAnnouncementModel getAnnouncementById(@Param("id") Integer id, @Param("userId") Integer userId);
 

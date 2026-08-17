@@ -40,14 +40,6 @@
             <div class="font-weight-bold" style="font-size: 15px">{{ item.createdUserNickname }}</div>
             <div class="text-body-2 text-medium-emphasis d-flex align-center ga-2 mt-1">
               {{ formatDate(item.updatedTime, 'yyyy-MM-dd HH:mm') }}
-              <v-chip
-                v-if="item.edited === 1"
-                size="small"
-                color="#f9a825"
-                variant="tonal"
-              >
-                已编辑
-              </v-chip>
             </div>
             <div v-if="isEditing" class="mt-3">
               <v-textarea
@@ -103,7 +95,13 @@ const emit = defineEmits<{
 
 const visible = ref(false)
 watch(() => props.modelValue, (val) => { visible.value = val })
-watch(visible, (val) => { emit('update:modelValue', val) })
+watch(visible, (val) => {
+  emit('update:modelValue', val)
+  if (!val) {
+    isEditing.value = false
+    editContent.value = ''
+  }
+})
 
 // 可拖拽对话框
 const dialogCardRef = ref<HTMLElement | null>(null)

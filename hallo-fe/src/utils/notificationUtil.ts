@@ -1,12 +1,12 @@
-import { UserEnum } from '@/enums/userEnum'
 import { MessageSegmentType } from '@/enums/messageEnum'
+import { UserEnum } from '@/enums/userEnum'
 import router from '@/router'
 import { useLoginUserStore } from '@/stores/loginUserStore'
 import type { Message } from '@/types/message'
 import type { User } from '@/types/user'
-import { resolveAvatarUrl } from '@/utils/avatarUtil'
 import logService from '@/utils/logUtil'
 import toolService from '@/utils/toolUtil'
+import { resolveAvatarUrl } from './avatarUtil'
 
 const ICON_SIZE = 128
 const RADIUS = 20 // 圆角半径，正方形头像四角微圆
@@ -59,9 +59,9 @@ class NotificationUtil {
 
   /** 弹出桌面通知 */
   async show(sender: User, message: Message): Promise<void> {
-    // 不在当前标签页时触发闪烁
-    if (document.visibilityState !== 'visible') {
-      this.applyUnread(sender, message)
+    // 不在主页时触发闪烁
+    if (document.visibilityState !== 'visible' && router.currentRoute.value.name !== 'system') {
+      this.applyUnread('新消息 - Hallo!')
     }
 
     if (!this.supported || Notification.permission !== 'granted') return
@@ -78,7 +78,10 @@ class NotificationUtil {
       if (seg.type === MessageSegmentType.MENTION) return seg.userUid === myUid
       return false
     })
-    const finalBody = isMentioned ? `【提到你】${body}` : body
+    const isAnnouncement = (message.content ?? []).some(
+      (s) => s.type === MessageSegmentType.ANNOUNCEMENT
+    )
+    const finalBody = isAnnouncement ? `【公告】${body}` : isMentioned ? `【提到你】${body}` : body
     const icon = await this.generateIcon(sender)
 
     let notification: Notification
@@ -100,8 +103,8 @@ class NotificationUtil {
     }
   }
 
-  /** 不在当前标签页时：标题固定 + 整个图标闪烁（红点+底图 ↔ 空白） */
-  private async applyUnread(_sender: User, _message: Message): Promise<void> {
+  /** 不在主页时：标题固定 + 整个图标闪烁（红点+底图 ↔ 空白） */
+  private async applyUnread(title: string): Promise<void> {
     // 生成红点 favicon 和空白 favicon
     this.badgedFavicon = await this.badgeFavicon()
     this.blankFavicon = this.generateBlankFavicon()
@@ -110,7 +113,7 @@ class NotificationUtil {
     if (this.flashTimer !== null) {
       clearInterval(this.flashTimer)
     }
-    document.title = '新消息 - Hallo!'
+    document.title = title
     let visible = true
     this.flashTimer = setInterval(() => {
       visible = !visible
@@ -118,15 +121,15 @@ class NotificationUtil {
     }, 800)
   }
 
-  /** 在当前标签页时：清除闪烁定时器、还原标题和 favicon */
+  /** 在主页时：清除闪烁定时器、还原标题和 favicon */
   private restore(): void {
     if (this.flashTimer !== null) {
       clearInterval(this.flashTimer)
       this.flashTimer = null
+      // 恢复为当前路由对应的标题，而不是固定值，避免覆盖后台管理等页面标题
+      document.title = (router.currentRoute.value.meta.title as string) || 'Hallo!'
+      this.restoreFavicon()
     }
-    // 恢复为当前路由对应的标题，而不是固定值，避免覆盖后台管理等页面标题
-    document.title = (router.currentRoute.value.meta.title as string) || 'Hallo!'
-    this.restoreFavicon()
   }
 
   /** 生成带红点的 favicon，返回 data URL */
@@ -271,8 +274,8 @@ class NotificationUtil {
     // 从 segments 生成摘要
     const parts: string[] = []
     for (const seg of segments) {
-      if (seg.type === MessageSegmentType.TEXT) {
-        parts.push(seg.content)
+      if (seg.type === MessageSegmentType.TEXT || seg.type === MessageSegmentType.ANNOUNCEMENT) {
+        parts.push(seg.content || '')
       } else if (seg.type === MessageSegmentType.IMAGE) {
         parts.push('[图片]')
       } else if (seg.type === MessageSegmentType.FILE) {

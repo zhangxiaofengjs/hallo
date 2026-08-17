@@ -112,6 +112,7 @@ public class UserService {
       GroupMessageInfo info = groupInfoMap.get(u.getId());
       u.setUnread(info != null ? info.getUnread() : 0);
       u.setMentionUnread(info != null && info.getMentionUnread() != null ? info.getMentionUnread() : 0);
+      u.setAnnouncementUnread(info != null && info.getAnnouncementUnread() != null ? info.getAnnouncementUnread() : 0);
       u.setLastMessageTime(info != null && info.getLastMessageTime() != null ? info.getLastMessageTime().atZone(ZoneId.systemDefault()).toInstant().toEpochMilli() : null);
     }
     userGroup.getUsers().sort(Comparator.comparing(User::getLastMessageTime, Comparator.nullsLast(Comparator.reverseOrder())));

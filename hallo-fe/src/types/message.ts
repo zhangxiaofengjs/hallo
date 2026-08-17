@@ -46,12 +46,23 @@ export interface MentionAllSegment {
   type: MessageSegmentType.MENTION_ALL
 }
 
+export interface AnnouncementSegment {
+  type: MessageSegmentType.ANNOUNCEMENT
+  /** 关联的公告ID */
+  announcementId?: number
+  /** 公告内容快照 */
+  content?: string
+  /** 0-正常 1-已删除 */
+  deleted?: number
+}
+
 export type MessageSegment =
   | TextSegment
   | ImageSegment
   | FileSegment
   | MentionSegment
   | MentionAllSegment
+  | AnnouncementSegment
 
 // ── 后端交互返回值定义 ──────────────────────────────────
 

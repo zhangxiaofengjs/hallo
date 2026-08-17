@@ -1,6 +1,7 @@
-import { ref, watch } from 'vue'
-import type { Announcement } from '@/types/announcement'
+import { EventTypeEnum } from '@/enums/eventTypeEnum'
 import groupService from '@/services/groupService'
+import type { Announcement } from '@/types/announcement'
+import { computed, ref, watch } from 'vue'
 
 interface UseGroupAnnouncementsOptions {
   groupUid: () => string | undefined
@@ -14,6 +15,8 @@ export function useAnnouncements(options: UseGroupAnnouncementsOptions) {
   const showAnnouncementDetailDialog = ref(false)
   const selectedAnnouncement = ref<Announcement | null>(null)
   const unreadAnnouncements = ref<Announcement[]>([])
+  // 横幅最多显示3条
+  const displayUnreadAnnouncements = computed(() => unreadAnnouncements.value.slice(0, 3))
   const announcements = ref<Announcement[]>([])
   const showCreateDialog = ref(false)
   const showReadStatusDialog = ref(false)
@@ -64,7 +67,9 @@ export function useAnnouncements(options: UseGroupAnnouncementsOptions) {
   async function handleViewAnnouncement(id: number) {
     const uid = groupUid()
     if (!uid) return
-    const found = unreadAnnouncements.value.find((a) => a.id === id) || announcements.value.find((a) => a.id === id)
+    const found =
+      unreadAnnouncements.value.find((a) => a.id === id) ||
+      announcements.value.find((a) => a.id === id)
     if (found) {
       selectedAnnouncement.value = found
     } else {
@@ -125,8 +130,7 @@ export function useAnnouncements(options: UseGroupAnnouncementsOptions) {
     if (!uid) return
     try {
       await groupService.markAllAnnouncementsAsRead(uid)
-      await loadAllAnnouncements()
-      await loadUnreadAnnouncements()
+      await refreshAnnouncements()
     } catch (error: any) {
       showError(error)
     }
@@ -149,8 +153,7 @@ export function useAnnouncements(options: UseGroupAnnouncementsOptions) {
     if (!uid) return
     try {
       await groupService.createAnnouncement(uid, content)
-      await loadAllAnnouncements()
-      await loadUnreadAnnouncements()
+      await refreshAnnouncements()
     } catch (error: any) {
       showError(error)
     }
@@ -167,15 +170,9 @@ export function useAnnouncements(options: UseGroupAnnouncementsOptions) {
     if (!uid) return
     try {
       await groupService.updateAnnouncement(uid, id, content)
-      await loadAllAnnouncements()
-      await loadUnreadAnnouncements()
+      await refreshAnnouncements()
       // 如果当前详情弹窗展示的是被编辑的公告，同步刷新
-      if (selectedAnnouncement.value?.id === id) {
-        const refreshed = announcements.value.find((a) => a.id === id)
-        if (refreshed) {
-          selectedAnnouncement.value = { ...refreshed }
-        }
-      }
+      syncSelectedAnnouncement(id)
     } catch (error: any) {
       showError(error)
     }
@@ -191,8 +188,7 @@ export function useAnnouncements(options: UseGroupAnnouncementsOptions) {
     if (!uid) return
     try {
       await groupService.deleteAnnouncement(uid, id)
-      await loadAllAnnouncements()
-      await loadUnreadAnnouncements()
+      await refreshAnnouncements()
     } catch (error: any) {
       showError(error)
     }
@@ -208,16 +204,65 @@ export function useAnnouncements(options: UseGroupAnnouncementsOptions) {
     if (!uid) return
     try {
       await groupService.togglePinAnnouncement(uid, id)
-      await loadAllAnnouncements()
-      await loadUnreadAnnouncements()
-      if (selectedAnnouncement.value?.id === id) {
-        const refreshed = announcements.value.find((a) => a.id === id)
-        if (refreshed) {
-          selectedAnnouncement.value = { ...refreshed }
-        }
-      }
+      await refreshAnnouncements()
+      syncSelectedAnnouncement(id)
     } catch (error: any) {
       showError(error)
+    }
+  }
+
+  /**
+   * 重新拉取公告列表与未读横幅（CRUD 与公告事件的统一刷新入口）
+   */
+  async function refreshAnnouncements() {
+    await loadAllAnnouncements()
+    await loadUnreadAnnouncements()
+  }
+
+  /**
+   * 详情弹窗正展示指定公告时，用最新列表数据同步其内容
+   */
+  function syncSelectedAnnouncement(id: number) {
+    const refreshed = announcements.value.find((a) => a.id === id)
+    if (refreshed) {
+      selectedAnnouncement.value = { ...refreshed }
+    }
+  }
+
+  /**
+   * 处理当前群的公告 WebSocket 事件：刷新横幅/列表、同步详情弹窗、关闭被删公告详情
+   */
+  async function handleAnnouncementEvent(event: any) {
+    switch (event.eventType) {
+      case EventTypeEnum.ANNOUNCEMENT_CREATED:
+        // 刷新横幅/列表
+        refreshAnnouncements()
+        break
+      case EventTypeEnum.ANNOUNCEMENT_UPDATED:
+      case EventTypeEnum.ANNOUNCEMENT_PINNED:
+        // 先刷新横幅/列表
+        await refreshAnnouncements()
+        // 再将新数据同步到详情
+        syncSelectedAnnouncement(event.announcementId)
+        break
+      case EventTypeEnum.ANNOUNCEMENT_DELETED:
+        // 刷新横幅/列表
+        refreshAnnouncements()
+        // 判断当前详情弹窗展示的是不是被删除的那条公告
+        if (selectedAnnouncement.value?.id === event.announcementId) {
+          selectedAnnouncement.value = null
+          showAnnouncementDetailDialog.value = false
+        }
+        break
+      case EventTypeEnum.ANNOUNCEMENT_READ: {
+        // 群成员已读某公告 → 仅更新该公告已读人数，无需整表重拉
+        const target = announcements.value.find((a) => a.id === event.announcementId)
+        if (target) {
+          if (typeof event.readCount === 'number') target.readCount = event.readCount
+          if (typeof event.userCount === 'number') target.userCount = event.userCount
+        }
+        break
+      }
     }
   }
 
@@ -239,9 +284,10 @@ export function useAnnouncements(options: UseGroupAnnouncementsOptions) {
     showCreateDialog,
     showReadStatusDialog,
     readStatusAnnouncementId,
-
+    displayUnreadAnnouncements,
     handleShowReadStatus,
     loadUnreadAnnouncements,
+    loadAllAnnouncements,
     handleViewAnnouncement,
     handleReadAnnouncement,
     openAnnouncementListDialog,
@@ -252,5 +298,7 @@ export function useAnnouncements(options: UseGroupAnnouncementsOptions) {
     handleUpdateAnnouncement,
     handleDeleteAnnouncement,
     handleTogglePin,
+    handleAnnouncementEvent,
+    refreshAnnouncements,
   }
 }

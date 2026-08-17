@@ -17,5 +17,4 @@ public class GroupAnnouncementResponse {
   private Integer editable;
   private Integer readCount;
   private Integer userCount;
-  private Integer edited;
 }

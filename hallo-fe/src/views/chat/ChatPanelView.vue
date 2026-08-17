@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <v-container
     fluid
     class="h-100 pa-0 d-flex flex-column position-relative"
@@ -46,7 +46,7 @@
       <!-- 群公告横幅 -->
       <GroupAnnouncementBanner
         v-if="isGroup"
-        :items="unreadAnnouncements"
+        :items="displayUnreadAnnouncements"
         @view="handleViewAnnouncement"
         @read="handleReadAnnouncement"
       />
@@ -107,7 +107,26 @@
                 class="d-flex align-start justify-end message-row"
               >
                 <div class="d-flex flex-column align-end flex-grow-1">
+                  <!-- 公告消息（可点击） -->
                   <v-card
+                    v-if="getAnnouncementSystemSegment(item.message)"
+                    flat
+                    class="message-card message-sent"
+                    :class="announcementCardClass(item.message)"
+                    @click="handleSystemAnnouncementClick(item.message)"
+                    @contextmenu.prevent
+                    :ripple="false"
+                  >
+                    <v-card-text class="pt-2 pl-3 pr-3 pb-2">
+                      <GroupAnnouncementMessageCard
+                        :key="`ann-${item.message.uid || item.message.id}-${getAnnouncementSystemSegment(item.message)?.deleted ?? 0}`"
+                        :message="item.message"
+                      />
+                    </v-card-text>
+                  </v-card>
+                  <!-- 普通消息 -->
+                  <v-card
+                    v-else
                     flat
                     class="message-card message-sent"
                     @contextmenu.prevent="openMessageContextMenu($event, item.message)"
@@ -165,7 +184,26 @@
                   <div v-if="isGroup" class="text-caption text-grey mb-1 mt-n1">
                     {{ item.message.from.nickname }}
                   </div>
+                  <!-- 公告消息（可点击） -->
                   <v-card
+                    v-if="getAnnouncementSystemSegment(item.message)"
+                    flat
+                    class="message-card message-received"
+                    :class="announcementCardClass(item.message)"
+                    @click="handleSystemAnnouncementClick(item.message)"
+                    @contextmenu.prevent
+                    :ripple="false"
+                  >
+                    <v-card-text class="pt-2 pl-3 pr-3 pb-2">
+                      <GroupAnnouncementMessageCard
+                        :key="`ann-${item.message.uid || item.message.id}-${getAnnouncementSystemSegment(item.message)?.deleted ?? 0}`"
+                        :message="item.message"
+                      />
+                    </v-card-text>
+                  </v-card>
+                  <!-- 普通消息 -->
+                  <v-card
+                    v-else
                     flat
                     class="message-card message-received"
                     @contextmenu.prevent="openMessageContextMenu($event, item.message)"
@@ -299,41 +337,42 @@
 </template>
 <script lang="ts" setup>
   import ContactOverviewDialog from '@/components/ContactOverviewDialog.vue'
-import ImageLightbox, { type LightboxImage } from '@/components/ImageLightbox.vue'
-import { useToast } from '@/composables/useToast'
-import { USER_STATUS_MAP } from '@/constants/userConstant'
-import { EventTypeEnum } from '@/enums/eventTypeEnum'
-import { MessageSegmentType, MessageStatus, SendStatus } from '@/enums/messageEnum'
-import { UserEnum, UserStatusEnum } from '@/enums/userEnum'
-import groupService from '@/services/groupService'
-import messageService from '@/services/messageService'
-import { useLoginUserStore } from '@/stores/loginUserStore'
-import { useWebSocketStore } from '@/stores/websocketStore'
-import type { ImageSegment, MessageSegment } from '@/types/message'
-import { type Message } from '@/types/message'
-import { type User } from '@/types/user'
-import { resolveAvatarUrl } from '@/utils/avatarUtil'
-import { trimBoundaryWhitespace } from '@/utils/mentionUtil'
-import toolService from '@/utils/toolUtil'
-import ChatInputArea from '@/views/chat/components/ChatInputArea.vue'
-import MessageSegmentRenderer from '@/views/chat/components/MessageSegmentRenderer.vue'
-import GroupAnnouncementBanner from '@/views/chat/components/group/AnnouncementBanner.vue'
-import GroupAnnouncementCreateDialog from '@/views/chat/components/group/AnnouncementCreateDialog.vue'
-import GroupAnnouncementDetailDialog from '@/views/chat/components/group/AnnouncementDetailDialog.vue'
-import GroupAnnouncementListDialog from '@/views/chat/components/group/AnnouncementListDialog.vue'
-import GroupAnnouncementReadStatusDialog from '@/views/chat/components/group/AnnouncementReadStatusDialog.vue'
-import GroupUsersDialog from '@/views/chat/components/group/UsersDialog.vue'
-import { useFileUpload } from '@/views/chat/composables/file/useFileUpload'
-import { useAnnouncements as useGroupAnnouncements } from '@/views/chat/composables/group/useAnnouncements'
-import { useUsers as useGroupUsers } from '@/views/chat/composables/group/useUsers'
-import { useMessageDisplay } from '@/views/chat/composables/useMessageDisplay'
-import { useMessageRecall } from '@/views/chat/composables/useMessageRecall'
+  import ImageLightbox, { type LightboxImage } from '@/components/ImageLightbox.vue'
+  import { useToast } from '@/composables/useToast'
+  import { USER_STATUS_MAP } from '@/constants/userConstant'
+  import { EventTypeEnum } from '@/enums/eventTypeEnum'
+  import { MessageSegmentType, MessageStatus, SendStatus } from '@/enums/messageEnum'
+  import { UserEnum, UserStatusEnum } from '@/enums/userEnum'
+  import groupService from '@/services/groupService'
+  import messageService from '@/services/messageService'
+  import { useLoginUserStore } from '@/stores/loginUserStore'
+  import { useWebSocketStore } from '@/stores/websocketStore'
+  import type { AnnouncementSegment, ImageSegment, MessageSegment } from '@/types/message'
+  import { type Message } from '@/types/message'
+  import { type User } from '@/types/user'
+  import { resolveAvatarUrl } from '@/utils/avatarUtil'
+  import { trimBoundaryWhitespace } from '@/utils/mentionUtil'
+  import toolService from '@/utils/toolUtil'
+  import ChatInputArea from '@/views/chat/components/ChatInputArea.vue'
+  import MessageSegmentRenderer from '@/views/chat/components/MessageSegmentRenderer.vue'
+  import GroupAnnouncementBanner from '@/views/chat/components/group/AnnouncementBanner.vue'
+  import GroupAnnouncementCreateDialog from '@/views/chat/components/group/AnnouncementCreateDialog.vue'
+  import GroupAnnouncementDetailDialog from '@/views/chat/components/group/AnnouncementDetailDialog.vue'
+  import GroupAnnouncementListDialog from '@/views/chat/components/group/AnnouncementListDialog.vue'
+  import GroupAnnouncementMessageCard from '@/views/chat/components/group/AnnouncementMessageCard.vue'
+  import GroupAnnouncementReadStatusDialog from '@/views/chat/components/group/AnnouncementReadStatusDialog.vue'
+  import GroupUsersDialog from '@/views/chat/components/group/UsersDialog.vue'
+  import { useFileUpload } from '@/views/chat/composables/file/useFileUpload'
+  import { useAnnouncements as useGroupAnnouncements } from '@/views/chat/composables/group/useAnnouncements'
+  import { useUsers as useGroupUsers } from '@/views/chat/composables/group/useUsers'
+  import { useMessageDisplay } from '@/views/chat/composables/useMessageDisplay'
+  import { useMessageRecall } from '@/views/chat/composables/useMessageRecall'
 
-import '@styles/common.less'
-import { storeToRefs } from 'pinia'
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
-import { type VCardText } from 'vuetify/components'
+  import '@styles/common.less'
+  import { storeToRefs } from 'pinia'
+  import { computed, nextTick, onMounted, onUnmounted, ref, triggerRef, watch } from 'vue'
+  import { useRouter } from 'vue-router'
+  import { type VCardText } from 'vuetify/components'
   const props = defineProps<{
     user: User | undefined
   }>()
@@ -393,7 +432,7 @@ import { type VCardText } from 'vuetify/components'
   const existingGroupMemberUids = computed(() => groupUsers.value.map((m) => m.uid))
   // 群成员 uid → 昵称 映射（渲染 @ 时把 uid 解析回昵称）
   const memberNameMap = computed<Record<string, string>>(() =>
-    Object.fromEntries(groupUsers.value.map((u) => [u.uid, u.nickname || u.uid])),
+    Object.fromEntries(groupUsers.value.map((u) => [u.uid, u.nickname || u.uid]))
   )
   // 添加选中联系人到当前群组
   const handleAddUsersToGroup = async (users: User[]) => {
@@ -413,7 +452,7 @@ import { type VCardText } from 'vuetify/components'
     showAnnouncementListDialog,
     showAnnouncementDetailDialog,
     selectedAnnouncement,
-    unreadAnnouncements,
+    displayUnreadAnnouncements,
     announcements,
     showCreateDialog,
     showReadStatusDialog,
@@ -430,14 +469,67 @@ import { type VCardText } from 'vuetify/components'
     handleUpdateAnnouncement,
     handleDeleteAnnouncement,
     handleTogglePin,
+    handleAnnouncementEvent,
   } = useGroupAnnouncements({
     groupUid: () => props.user?.uid,
     showError: (error: any) => showToastError(error, '群公告操作失败'),
   })
+
+  // 提取消息中的群公告卡片消息片段（无则 null）
+  const getAnnouncementSystemSegment = (message: Message): AnnouncementSegment | null => {
+    const seg = (message.content ?? []).find(
+      (s): s is AnnouncementSegment => s.type === MessageSegmentType.ANNOUNCEMENT
+    )
+    return seg ?? null
+  }
+
+  // 点击公告系统卡片 → 打开公告详情（已删除的不响应）
+  const handleSystemAnnouncementClick = (message: Message) => {
+    const seg = getAnnouncementSystemSegment(message)
+    if (!seg || seg.deleted === 1 || !seg.announcementId) return
+    handleViewAnnouncement(seg.announcementId)
+  }
+
+  // 公告消息气泡的附加样式类
+  const announcementCardClass = (message: Message): Record<string, boolean> => {
+    const seg = getAnnouncementSystemSegment(message)
+    if (!seg) return {}
+    return {
+      'announcement-bubble': true,
+      'announcement-bubble--deleted': seg.deleted === 1,
+    }
+  }
+
+  // 公告删除事件 → 本地会话流中对应公告卡片置灰显示「公告已删除」
+  const markAnnouncementMessagesDeleted = (announcementId: number) => {
+    for (const m of messages.value) {
+      const seg = getAnnouncementSystemSegment(m)
+      if (seg && seg.announcementId === announcementId && seg.deleted !== 1) {
+        seg.deleted = 1
+        updateMessage(m)
+      }
+    }
+  }
+
+  // 公告编辑 → 按消息ID仅将旧卡片置灰（新卡片同公告ID，需按消息ID区分）
+  const markAnnouncementMessageDeletedById = (messageId: number) => {
+    const items = displayItems.value
+    for (let i = items.length - 1; i >= 0; i--) {
+      const item = items[i]
+      if (item.type === 'message') {
+        const msg = item.message
+        const seg = getAnnouncementSystemSegment(msg)
+        if (seg && msg.id === messageId && seg.deleted !== 1) {
+          seg.deleted = 1
+          triggerRef(displayItems)
+          return
+        }
+      }
+    }
+  }
+
   // 当前的消息列表（原始数据，用于查找、图片灯箱等）
   const messages = ref<Message[]>([])
-
-
 
   // 时间分割线 + 视觉分组的显示列表（增量更新）
   const {
@@ -809,7 +901,7 @@ import { type VCardText } from 'vuetify/components'
           scrollToBottom(false)
           // 如果是群组，加载群公告
           if (isGroup.value) {
-            loadUnreadAnnouncements()
+            await loadUnreadAnnouncements()
           }
 
           // 进入聊天时发送已读回执（仅当这批消息里存在未读）
@@ -858,7 +950,10 @@ import { type VCardText } from 'vuetify/components'
 
     if (isRelevantMessage) {
       // 检查消息是否已存在（避免重复添加）
-      const existingMessage = messages.value.find((m) => m.uid === message.uid)
+      // 客户端消息带 uid（发送中 id=0）优先按 uid 匹配；服务端消息不带 uid，按 id 匹配
+      const existingMessage =
+        messages.value.find((m) => m.uid && m.uid === message.uid) ??
+        messages.value.find((m) => m.id > 0 && m.id === message.id)
       if (existingMessage) {
         // 更新消息ID、时间戳和服务端补充的内容（如 url）
         existingMessage.id = message.id
@@ -886,7 +981,7 @@ import { type VCardText } from 'vuetify/components'
     }
   }
 
-  // 处理 WebSocket 事件（撤回失败、好友上下线等）
+  // 处理 WebSocket 事件（撤回失败、好友上下线、群公告变化等）
   const handleEventMessage = (event: any) => {
     if (event.eventType === EventTypeEnum.RECALL_FAILED) {
       showToastError(new Error('撤回失败'), '撤回失败')
@@ -904,6 +999,21 @@ import { type VCardText } from 'vuetify/components'
       // 群聊：更新群在线人数
       if (isGroup.value) {
         handleStatusEvent(event.userUid, isOnline)
+      }
+    }
+    // 群公告事件（仅当前群）
+    if (isGroup.value && event.groupUid === props.user?.uid) {
+      handleAnnouncementEvent(event)
+      // 公告编辑 → 仅将旧卡片按消息ID置灰（新卡片由消息通道追加，二者同公告ID需按ID区分）
+      if (event.eventType === EventTypeEnum.ANNOUNCEMENT_UPDATED && event.oldMessageId) {
+        markAnnouncementMessageDeletedById(event.oldMessageId)
+        if (isUserNearBottom.value) {
+          scrollToBottom(false)
+        }
+      }
+      // 公告删除 → 本地会话流中对应公告卡片置灰显示「公告已删除」
+      if (event.eventType === EventTypeEnum.ANNOUNCEMENT_DELETED) {
+        markAnnouncementMessagesDeleted(event.announcementId)
       }
     }
   }
@@ -937,6 +1047,8 @@ import { type VCardText } from 'vuetify/components'
     // 清理键盘事件监听
     document.removeEventListener('keydown', handleContextMenuKeydown)
     document.removeEventListener('wheel', handleGlobalWheel)
+    // 离开聊天 → 清除当前浏览对象，避免残留导致桌面通知/未读徽标被误判为"正在看"
+    websocketStore.setCurrentViewingUid(null)
     // 组件卸载时取消订阅
     if (unsubscribeMessage) {
       unsubscribeMessage()
@@ -1115,6 +1227,7 @@ import { type VCardText } from 'vuetify/components'
   .message-link:hover {
     filter: brightness(0.85);
   }
+
   .message-card {
     /* 气泡内字体统一 15px，子元素（@ 标签等）通过继承生效 */
     font-size: 15px;
@@ -1181,6 +1294,17 @@ import { type VCardText } from 'vuetify/components'
     border-radius: 8px;
     border: 1px dashed #ccc !important;
     background-color: #f5f5f5 !important;
+  }
+
+  /* 公告消息气泡：比普通消息更宽（公告内容通常较长），可点击查看详情 */
+  .message-card.announcement-bubble {
+    max-width: 70%;
+    cursor: pointer;
+  }
+
+  .announcement-bubble--deleted {
+    opacity: 0.55;
+    cursor: default !important;
   }
 
   .recalled-reedit-link {

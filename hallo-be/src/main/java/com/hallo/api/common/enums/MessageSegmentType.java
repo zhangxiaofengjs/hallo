@@ -14,7 +14,8 @@ public enum MessageSegmentType {
     IMAGE("image"),
     FILE("file"),
     MENTION("mention"),
-    MENTION_ALL("mention-all");
+    MENTION_ALL("mention-all"),
+    ANNOUNCEMENT("announcement");
 
     private final String value;
 

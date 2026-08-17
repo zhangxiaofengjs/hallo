@@ -3,6 +3,9 @@
 <mapper namespace="com.hallo.api.group.mapper.GroupAnnouncementMapper">
   <resultMap id="announcementResultMap" type="com.hallo.api.group.mapper.model.GroupAnnouncementModel">
     <id column="c_id" property="id" />
+    <result column="c_group_id" property="groupId" />
+    <result column="group_uid" property="groupUid" />
+
     <result column="c_content" property="content" />
     <result column="c_pinned" property="pinned" />
     <result column="c_created_user_id" property="createdUserId" />
@@ -15,26 +18,27 @@
     <result column="is_editable" property="isEditable" />
     <result column="read_count" property="readCount" />
     <result column="user_count" property="userCount" />
-    <result column="c_edited" property="edited" />
   </resultMap>
 
   <select id="getAnnouncementsByGroupId" resultMap="announcementResultMap">
     SELECT
       a.c_id,
+      a.c_group_id,
       a.c_content,
       a.c_pinned,
+      g.c_uid AS group_uid,
       a.c_created_user_id,
       u.c_uid AS creator_uid,
       u.c_nickname AS creator_nickname,
       u.c_avatar AS creator_avatar,
       a.c_created_time,
       a.c_updated_time,
-      a.c_edited,
       CASE WHEN r.c_id IS NOT NULL THEN 1 ELSE 0 END AS has_read,
       CASE WHEN a.c_created_user_id = #{userId} THEN 1 ELSE 0 END AS is_editable,
       (SELECT COUNT(*) FROM t_group_announcement_read r2 INNER JOIN t_user_group ug2 ON r2.c_user_id = ug2.c_user_id AND ug2.c_group_id = a.c_group_id WHERE r2.c_announcement_id = a.c_id) AS read_count,
       (SELECT COUNT(*) FROM t_user_group ug WHERE ug.c_group_id = a.c_group_id) AS user_count
     FROM t_group_announcement a
+    INNER JOIN t_group g ON a.c_group_id = g.c_id
     LEFT JOIN t_user u ON a.c_created_user_id = u.c_id
     LEFT JOIN t_group_announcement_read r ON r.c_announcement_id = a.c_id AND r.c_user_id = #{userId}
     WHERE a.c_group_id = #{groupId}
@@ -44,46 +48,49 @@
   <select id="getUnreadAnnouncementsByGroupId" resultMap="announcementResultMap">
     SELECT
       a.c_id,
+      a.c_group_id,
       a.c_content,
       a.c_pinned,
+      g.c_uid AS group_uid,
       a.c_created_user_id,
       u.c_uid AS creator_uid,
       u.c_nickname AS creator_nickname,
       u.c_avatar AS creator_avatar,
       a.c_created_time,
       a.c_updated_time,
-      a.c_edited,
       0 AS has_read,
       CASE WHEN a.c_created_user_id = #{userId} THEN 1 ELSE 0 END AS is_editable,
       (SELECT COUNT(*) FROM t_group_announcement_read r2 INNER JOIN t_user_group ug2 ON r2.c_user_id = ug2.c_user_id AND ug2.c_group_id = a.c_group_id WHERE r2.c_announcement_id = a.c_id) AS read_count,
       (SELECT COUNT(*) FROM t_user_group ug WHERE ug.c_group_id = a.c_group_id) AS user_count
     FROM t_group_announcement a
+    INNER JOIN t_group g ON a.c_group_id = g.c_id
     LEFT JOIN t_user u ON a.c_created_user_id = u.c_id
     WHERE a.c_group_id = #{groupId}
       AND a.c_id NOT IN (
         SELECT r.c_announcement_id FROM t_group_announcement_read r WHERE r.c_user_id = #{userId}
       )
     ORDER BY a.c_pinned DESC, a.c_updated_time DESC
-    LIMIT #{limit}
   </select>
 
   <select id="getAnnouncementById" resultMap="announcementResultMap">
     SELECT
       a.c_id,
+      a.c_group_id,
       a.c_content,
       a.c_pinned,
+      g.c_uid AS group_uid,
       a.c_created_user_id,
       u.c_uid AS creator_uid,
       u.c_nickname AS creator_nickname,
       u.c_avatar AS creator_avatar,
       a.c_created_time,
       a.c_updated_time,
-      a.c_edited,
       CASE WHEN r.c_id IS NOT NULL THEN 1 ELSE 0 END AS has_read,
       CASE WHEN a.c_created_user_id = #{userId} THEN 1 ELSE 0 END AS is_editable,
       (SELECT COUNT(*) FROM t_group_announcement_read r2 INNER JOIN t_user_group ug2 ON r2.c_user_id = ug2.c_user_id AND ug2.c_group_id = a.c_group_id WHERE r2.c_announcement_id = a.c_id) AS read_count,
       (SELECT COUNT(*) FROM t_user_group ug WHERE ug.c_group_id = a.c_group_id) AS user_count
     FROM t_group_announcement a
+    INNER JOIN t_group g ON a.c_group_id = g.c_id
     LEFT JOIN t_user u ON a.c_created_user_id = u.c_id
     LEFT JOIN t_group_announcement_read r ON r.c_announcement_id = a.c_id AND r.c_user_id = #{userId}
     WHERE a.c_id = #{id}
@@ -107,7 +114,7 @@
 
   <update id="updateContent">
     UPDATE t_group_announcement
-    SET c_content = #{content}, c_updated_user_id = #{updatedUserId}, c_edited = 1
+    SET c_content = #{content}, c_updated_user_id = #{updatedUserId}
     WHERE c_id = #{id}
   </update>
 

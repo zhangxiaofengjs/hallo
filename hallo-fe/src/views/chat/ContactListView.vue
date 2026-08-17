@@ -17,13 +17,17 @@
               class="icon-hover-primary"
               title="添加群组"
               @click.stop="showAddGroupDialog = true"
-            >mdi-account-multiple-plus</v-icon>
+            >
+              mdi-account-multiple-plus
+            </v-icon>
             <v-icon
               v-if="userGroup.type === 'friend'"
               class="icon-hover-primary"
               title="添加好友"
               @click.stop="showContactOverviewDialog = true"
-            >mdi-account-plus</v-icon>
+            >
+              mdi-account-plus
+            </v-icon>
           </div>
         </div>
 
@@ -58,13 +62,24 @@
                 </v-badge>
               </div>
             </template>
-            <v-list-item-title class="text-truncate" style="font-size: 14px;">
+            <v-list-item-title class="text-truncate" style="font-size: 14px">
               {{ user.nickname }}
               <!-- 未读@我的红字提醒（仅群聊） -->
               <span
                 v-if="userGroup.type === 'group' && (user.mentionUnread ?? 0) > 0"
                 class="mention-reminder"
-              >[@你]</span>
+              >
+                [@你]
+              </span>
+              <!-- 未读[新公告]的红字提醒（仅群聊） -->
+              <transition name="badge-pop">
+                <span
+                  v-if="userGroup.type === 'group' && (user.announcementUnread ?? 0) > 0"
+                  class="announcement-reminder"
+                >
+                  [新公告]
+                </span>
+              </transition>
               <!-- 表情状态：tooltip 显示签名 -->
               <v-tooltip
                 v-if="user.personalStatus"
@@ -121,7 +136,7 @@
                     @click="handleDeleteContact(user)"
                   >
                     <v-icon icon="mdi-account-remove" size="16" color="error" class="mr-1" />
-                    <span style="font-size: 13px; color: rgb(var(--v-theme-error));">删除</span>
+                    <span style="font-size: 13px; color: rgb(var(--v-theme-error))">删除</span>
                   </div>
                 </v-list>
               </v-menu>
@@ -131,9 +146,7 @@
       </template>
 
       <!-- 搜索无结果占位 -->
-      <div v-if="searchKeyword && !filteredUserGroups.length" class="side-empty">
-        无匹配联系人
-      </div>
+      <div v-if="searchKeyword && !filteredUserGroups.length" class="side-empty">无匹配联系人</div>
     </div>
 
     <contact-overview-dialog
@@ -144,7 +157,9 @@
 
     <v-dialog v-model="showAddGroupDialog" max-width="400" persistent>
       <v-card :ref="setDialogCardRef">
-        <v-card-title :ref="setTitleRef" style="cursor: move; user-select: none;">添加群组</v-card-title>
+        <v-card-title :ref="setTitleRef" style="cursor: move; user-select: none">
+          添加群组
+        </v-card-title>
         <v-divider></v-divider>
         <v-card-text>
           <v-text-field
@@ -170,29 +185,28 @@
 </template>
 
 <script lang="ts" setup>
-  import { useDialogController } from '@/composables/useDialogController'
-import groupService from '@/services/groupService'
-import userService from '@/services/userService'
-import type { User, UserGroup } from '@/types/user'
-import '@styles/common.less'
-
   import ContactOverviewDialog from '@/components/ContactOverviewDialog.vue'
-import { useShowYesNoDialog } from '@/composables/useComDialog'
-import { useToast } from '@/composables/useToast'
-import { useContactSearch } from '@/composables/useContactSearch'
-import { USER_GROUP_TYPE_MAP } from '@/constants/userConstant'
-import { EventTypeEnum } from '@/enums/eventTypeEnum'
-import { MessageStatus } from '@/enums/messageEnum'
-import { UserEnum, UserGroupEnum, UserStatusEnum } from '@/enums/userEnum'
-import { useLoginUserStore } from '@/stores/loginUserStore'
-import { useWebSocketStore } from '@/stores/websocketStore'
-import type { Message } from '@/types/message'
-import { resolveAvatarUrl } from '@/utils/avatarUtil'
-import { isMentioningMe } from '@/utils/mentionUtil'
-import colorService from '@/utils/toolUtil'
-import { storeToRefs } from 'pinia'
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+  import { useShowYesNoDialog } from '@/composables/useComDialog'
+  import { useContactSearch } from '@/composables/useContactSearch'
+  import { useDialogController } from '@/composables/useDialogController'
+  import { useToast } from '@/composables/useToast'
+  import { USER_GROUP_TYPE_MAP } from '@/constants/userConstant'
+  import { EventTypeEnum } from '@/enums/eventTypeEnum'
+  import { MessageStatus } from '@/enums/messageEnum'
+  import { UserEnum, UserGroupEnum, UserStatusEnum } from '@/enums/userEnum'
+  import groupService from '@/services/groupService'
+  import userService from '@/services/userService'
+  import { useLoginUserStore } from '@/stores/loginUserStore'
+  import { useWebSocketStore } from '@/stores/websocketStore'
+  import type { Message } from '@/types/message'
+  import type { User, UserGroup } from '@/types/user'
+  import { resolveAvatarUrl } from '@/utils/avatarUtil'
+  import { isMentioningMe } from '@/utils/mentionUtil'
+  import colorService from '@/utils/toolUtil'
+  import '@styles/common.less'
+  import { storeToRefs } from 'pinia'
+  import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+  import { useRoute, useRouter } from 'vue-router'
 
   const router = useRouter()
   const route = useRoute()
@@ -209,8 +223,12 @@ import { useRoute, useRouter } from 'vue-router'
   // 可拖拽对话框（添加群组）
   const dialogCardRef = ref<HTMLElement | null>(null)
   const titleRef = ref<HTMLElement | null>(null)
-  function setDialogCardRef(el: any) { dialogCardRef.value = el instanceof HTMLElement ? el : el?.$el || null }
-  function setTitleRef(el: any) { titleRef.value = el instanceof HTMLElement ? el : el?.$el || null }
+  function setDialogCardRef(el: any) {
+    dialogCardRef.value = el instanceof HTMLElement ? el : el?.$el || null
+  }
+  function setTitleRef(el: any) {
+    titleRef.value = el instanceof HTMLElement ? el : el?.$el || null
+  }
   const userGroups = ref<UserGroup[]>([])
   const toast = useToast()
   const collapsedGroups = ref<Record<string, boolean>>({})
@@ -256,21 +274,55 @@ import { useRoute, useRouter } from 'vue-router'
 
   // 接收到 WebSocket 事件时更新联系人列表（好友增删、上下线等）
   const handleEventMessage = (message: any) => {
-    if (message.eventType === EventTypeEnum.FRIEND_REMOVED || message.eventType === EventTypeEnum.FRIEND_ADDED) {
+    if (
+      message.eventType === EventTypeEnum.FRIEND_REMOVED ||
+      message.eventType === EventTypeEnum.FRIEND_ADDED
+    ) {
       loadContacts()
       // 如果正在与被删联系人聊天，关闭右侧聊天界面
-      if (message.eventType === EventTypeEnum.FRIEND_REMOVED && activeChatUid.value === message.friendUid) {
+      if (
+        message.eventType === EventTypeEnum.FRIEND_REMOVED &&
+        activeChatUid.value === message.friendUid
+      ) {
         router.push('/')
       }
     }
     // 好友在线状态变更
-    if (message.eventType === EventTypeEnum.USER_ONLINE || message.eventType === EventTypeEnum.USER_OFFLINE) {
-      const status = message.eventType === EventTypeEnum.USER_ONLINE ? UserStatusEnum.ONLINE : UserStatusEnum.OFFLINE
+    if (
+      message.eventType === EventTypeEnum.USER_ONLINE ||
+      message.eventType === EventTypeEnum.USER_OFFLINE
+    ) {
+      const status =
+        message.eventType === EventTypeEnum.USER_ONLINE
+          ? UserStatusEnum.ONLINE
+          : UserStatusEnum.OFFLINE
       for (const group of userGroups.value) {
         const contact = group.users.find((u) => u.uid === message.userUid)
         if (contact) {
           contact.status = status
           break
+        }
+      }
+    }
+    // 群公告创建/编辑/删除
+    if (
+      message.eventType === EventTypeEnum.ANNOUNCEMENT_CREATED ||
+      message.eventType === EventTypeEnum.ANNOUNCEMENT_UPDATED ||
+      message.eventType === EventTypeEnum.ANNOUNCEMENT_DELETED
+    ) {
+      for (const group of userGroups.value) {
+        if (group.type === UserGroupEnum.GROUP) {
+          const g = group.users.find((u) => u.uid === message.groupUid)
+          if (g) {
+            if (g.uid === activeChatUid.value) {
+              g.unread = 0
+              g.announcementUnread = 0
+            } else {
+              g.unread = message.unread
+              g.announcementUnread = message.announcementUnread
+            }
+            break
+          }
         }
       }
     }
@@ -311,7 +363,10 @@ import { useRoute, useRouter } from 'vue-router'
           const g = group.users.find((u) => u.uid === message.to.uid)
           if (g) {
             if (!isSelfSent && !isActiveChat) {
-              g.unread = (g.unread || 0) + 1
+              const isAnnouncement = message.content?.some((s) => s.type === 'announcement')
+              if (!isAnnouncement) {
+                g.unread = (g.unread || 0) + 1
+              }
               if (isMentioningMe(message.content, loginUser.value?.uid)) {
                 g.mentionUnread = (g.mentionUnread || 0) + 1
               }
@@ -367,6 +422,7 @@ import { useRoute, useRouter } from 'vue-router'
             if (g) {
               g.unread = 0
               g.mentionUnread = 0
+              g.announcementUnread = 0
               break
             }
           }
@@ -460,10 +516,11 @@ import { useRoute, useRouter } from 'vue-router'
   useDialogController({
     dialogRef: dialogCardRef,
     dragHandleRef: titleRef,
-    onClose: () => { showAddGroupDialog.value = false },
+    onClose: () => {
+      showAddGroupDialog.value = false
+    },
     onConfirm: handleAddGroup,
   })
-
 </script>
 
 <style lang="less" scoped>
@@ -492,6 +549,13 @@ import { useRoute, useRouter } from 'vue-router'
 
   .unread-item {
     position: relative;
+  }
+
+  .announcement-reminder {
+    margin-left: 4px;
+    font-size: 12px;
+    color: #f3543e;
+    flex-shrink: 0;
   }
 
   .unread-item::before {
@@ -550,7 +614,6 @@ import { useRoute, useRouter } from 'vue-router'
       opacity: 0;
     }
   }
-
   .contact-menu-trigger {
     opacity: 0;
     transition: opacity 0.15s;

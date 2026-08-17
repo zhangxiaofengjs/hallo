@@ -144,4 +144,36 @@
     WHERE c_group_id = #{groupId}
       AND c_user_id = #{userId}
   </select>
+
+  <select id="getAnnouncementMessageId" resultType="java.lang.Long">
+    SELECT c_id
+    FROM t_group_message
+    WHERE c_to_id = #{groupId}
+       AND c_content @> CAST('[{"type":"announcement","announcementId":'
+        || #{announcementId} || '}]' AS jsonb)
+    ORDER BY c_id DESC
+    LIMIT 1
+  </select>
+
+  <select id="getMessageById" resultMap="messageResultMap">
+    SELECT
+      c_id,
+      c_from_id,
+      c_to_id,
+      c_content,
+      c_quote_id,
+      c_status,
+      c_created_time
+    FROM
+      t_group_message
+    WHERE c_id = #{id}
+  </select>
+
+  <update id="updateContent">
+    UPDATE t_group_message
+    SET c_content = #{content, typeHandler=com.hallo.fw.typehandler.JsonbTypeHandler},
+        c_updated_user_id = #{updatedUserId},
+        c_updated_time = CURRENT_TIMESTAMP
+    WHERE c_id = #{id}
+  </update>
 </mapper>

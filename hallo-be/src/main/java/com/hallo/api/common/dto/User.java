@@ -39,6 +39,9 @@ public class User {
   /** 未读消息中 @了本人（含 @所有人）的条数 */
   private Integer mentionUnread;
 
+  /** 未读消息中 群公告 的条数 */
+  private Integer announcementUnread;
+
   private Long lastMessageTime;
 
   public static User from(UserModel user) {

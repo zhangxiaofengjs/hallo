@@ -5,6 +5,7 @@ import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
+import com.hallo.api.common.vo.MessageSegment;
 import com.hallo.api.message.mapper.model.MessageModel;
 import com.hallo.api.message.mapper.parameter.MessageParameter;
 
@@ -31,4 +32,19 @@ public interface GroupMessageMapper {
    * 查询某用户在某群组的最后已读消息ID
    */
   Long getLastReadMessageId(@Param("groupId") Integer groupId, @Param("userId") Integer userId);
+
+  /**
+   * 查询群内某条公告对应的公告消息ID
+   */
+  Long getAnnouncementMessageId(@Param("groupId") Integer groupId, @Param("announcementId") Integer announcementId);
+
+  /**
+   * 按 ID 查询单条群消息
+   */
+  MessageModel getMessageById(@Param("id") Long id);
+
+  /**
+   * 更新单条群消息的 content
+   */
+  int updateContent(@Param("id") Long id, @Param("content") List<MessageSegment> content, @Param("updatedUserId") Integer updatedUserId);
 }
