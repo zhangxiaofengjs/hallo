@@ -14,33 +14,32 @@
     </div>
     <!-- 聊天头部 -->
     <v-card flat :loading="isLoadingMessage" class="d-flex flex-column h-100">
-      <v-card-title class="pa-2 d-flex align-center flex-grow-0 flex-shrink-0">
-        <div class="flex-grow-1">
-          <div class="text-h6 text-left text-truncate">{{ props.user?.nickname }}</div>
+      <v-card-title class="chat-header-bar pa-2 d-flex align-center flex-grow-0 flex-shrink-0">
+        <div class="flex-grow-1 d-flex align-baseline gap-2 chat-header-title-wrap">
+          <div class="chat-header-name">{{ props.user?.nickname }}</div>
           <div
             v-if="props.user?.status !== undefined"
-            class="text-caption text-medium-emphasis text-left"
+            class="text-caption text-medium-emphasis text-left chat-header-status"
           >
-            <template v-if="isGroup">[在线]{{ userOnlineCount }}/{{ userTotalCount }}</template>
-            <span v-else>[{{ USER_STATUS_MAP[peerStatus!]?.label }}]</span>
+            <template v-if="isGroup">({{ userOnlineCount }}/{{ userTotalCount }})</template>
           </div>
         </div>
-        <v-btn
-          v-if="isGroup"
-          class="icon-hover-gold"
-          icon="mdi-account-group"
-          color="primary"
-          variant="text"
-          @click="openUsersDialog"
-        />
-        <v-btn
-          v-if="isGroup"
-          class="icon-hover-gold"
-          icon="mdi-bullhorn"
-          color="primary"
-          variant="text"
-          @click="openAnnouncementListDialog"
-        />
+        <div v-if="isGroup" class="d-flex chat-header-actions">
+          <v-btn
+            class="icon-hover-gold"
+            icon="mdi-account-group"
+            color="primary"
+            variant="text"
+            @click="openUsersDialog"
+          />
+          <v-btn
+            class="icon-hover-gold"
+            icon="mdi-bullhorn"
+            color="primary"
+            variant="text"
+            @click="openAnnouncementListDialog"
+          />
+        </div>
       </v-card-title>
       <v-divider></v-divider>
       <!-- 群公告横幅 -->
@@ -337,42 +336,41 @@
 </template>
 <script lang="ts" setup>
   import ContactOverviewDialog from '@/components/ContactOverviewDialog.vue'
-  import ImageLightbox, { type LightboxImage } from '@/components/ImageLightbox.vue'
-  import { useToast } from '@/composables/useToast'
-  import { USER_STATUS_MAP } from '@/constants/userConstant'
-  import { EventTypeEnum } from '@/enums/eventTypeEnum'
-  import { MessageSegmentType, MessageStatus, SendStatus } from '@/enums/messageEnum'
-  import { UserEnum, UserStatusEnum } from '@/enums/userEnum'
-  import groupService from '@/services/groupService'
-  import messageService from '@/services/messageService'
-  import { useLoginUserStore } from '@/stores/loginUserStore'
-  import { useWebSocketStore } from '@/stores/websocketStore'
-  import type { AnnouncementSegment, ImageSegment, MessageSegment } from '@/types/message'
-  import { type Message } from '@/types/message'
-  import { type User } from '@/types/user'
-  import { resolveAvatarUrl } from '@/utils/avatarUtil'
-  import { trimBoundaryWhitespace } from '@/utils/mentionUtil'
-  import toolService from '@/utils/toolUtil'
-  import ChatInputArea from '@/views/chat/components/ChatInputArea.vue'
-  import MessageSegmentRenderer from '@/views/chat/components/MessageSegmentRenderer.vue'
-  import GroupAnnouncementBanner from '@/views/chat/components/group/AnnouncementBanner.vue'
-  import GroupAnnouncementCreateDialog from '@/views/chat/components/group/AnnouncementCreateDialog.vue'
-  import GroupAnnouncementDetailDialog from '@/views/chat/components/group/AnnouncementDetailDialog.vue'
-  import GroupAnnouncementListDialog from '@/views/chat/components/group/AnnouncementListDialog.vue'
-  import GroupAnnouncementMessageCard from '@/views/chat/components/group/AnnouncementMessageCard.vue'
-  import GroupAnnouncementReadStatusDialog from '@/views/chat/components/group/AnnouncementReadStatusDialog.vue'
-  import GroupUsersDialog from '@/views/chat/components/group/UsersDialog.vue'
-  import { useFileUpload } from '@/views/chat/composables/file/useFileUpload'
-  import { useAnnouncements as useGroupAnnouncements } from '@/views/chat/composables/group/useAnnouncements'
-  import { useUsers as useGroupUsers } from '@/views/chat/composables/group/useUsers'
-  import { useMessageDisplay } from '@/views/chat/composables/useMessageDisplay'
-  import { useMessageRecall } from '@/views/chat/composables/useMessageRecall'
+import ImageLightbox, { type LightboxImage } from '@/components/ImageLightbox.vue'
+import { useToast } from '@/composables/useToast'
+import { EventTypeEnum } from '@/enums/eventTypeEnum'
+import { MessageSegmentType, MessageStatus, SendStatus } from '@/enums/messageEnum'
+import { UserEnum, UserStatusEnum } from '@/enums/userEnum'
+import groupService from '@/services/groupService'
+import messageService from '@/services/messageService'
+import { useLoginUserStore } from '@/stores/loginUserStore'
+import { useWebSocketStore } from '@/stores/websocketStore'
+import type { AnnouncementSegment, ImageSegment, MessageSegment } from '@/types/message'
+import { type Message } from '@/types/message'
+import { type User } from '@/types/user'
+import { resolveAvatarUrl } from '@/utils/avatarUtil'
+import { trimBoundaryWhitespace } from '@/utils/mentionUtil'
+import toolService from '@/utils/toolUtil'
+import ChatInputArea from '@/views/chat/components/ChatInputArea.vue'
+import MessageSegmentRenderer from '@/views/chat/components/MessageSegmentRenderer.vue'
+import GroupAnnouncementBanner from '@/views/chat/components/group/AnnouncementBanner.vue'
+import GroupAnnouncementCreateDialog from '@/views/chat/components/group/AnnouncementCreateDialog.vue'
+import GroupAnnouncementDetailDialog from '@/views/chat/components/group/AnnouncementDetailDialog.vue'
+import GroupAnnouncementListDialog from '@/views/chat/components/group/AnnouncementListDialog.vue'
+import GroupAnnouncementMessageCard from '@/views/chat/components/group/AnnouncementMessageCard.vue'
+import GroupAnnouncementReadStatusDialog from '@/views/chat/components/group/AnnouncementReadStatusDialog.vue'
+import GroupUsersDialog from '@/views/chat/components/group/UsersDialog.vue'
+import { useFileUpload } from '@/views/chat/composables/file/useFileUpload'
+import { useAnnouncements as useGroupAnnouncements } from '@/views/chat/composables/group/useAnnouncements'
+import { useUsers as useGroupUsers } from '@/views/chat/composables/group/useUsers'
+import { useMessageDisplay } from '@/views/chat/composables/useMessageDisplay'
+import { useMessageRecall } from '@/views/chat/composables/useMessageRecall'
 
   import '@styles/common.less'
-  import { storeToRefs } from 'pinia'
-  import { computed, nextTick, onMounted, onUnmounted, ref, triggerRef, watch } from 'vue'
-  import { useRouter } from 'vue-router'
-  import { type VCardText } from 'vuetify/components'
+import { storeToRefs } from 'pinia'
+import { computed, nextTick, onMounted, onUnmounted, ref, triggerRef, watch } from 'vue'
+import { useRouter } from 'vue-router'
+import { type VCardText } from 'vuetify/components'
   const props = defineProps<{
     user: User | undefined
   }>()
@@ -1198,6 +1196,31 @@
   }
 </script>
 <style scoped>
+  /* ===== 聊天头部（单行紧凑布局）===== */
+  .chat-header-bar {
+    height: 50px;
+  }
+
+  .chat-header-title-wrap {
+    min-width: 0;
+  }
+
+  .chat-header-name {
+    font-size: 18px;
+    font-weight: 600;
+    line-height: 1.5;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .chat-header-status {
+    flex-shrink: 0;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+
   .message-context-menu-anchor {
     position: fixed;
     width: 0;

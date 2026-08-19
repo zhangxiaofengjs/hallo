@@ -156,7 +156,7 @@
           <template v-slot:activator="{ props: menuProps }">
             <v-btn
               v-bind="menuProps"
-              icon="mdi-cog"
+              icon="mdi-dots-vertical"
               size="34"
               variant="text"
               density="comfortable"
@@ -164,15 +164,21 @@
               title="设置"
             ></v-btn>
           </template>
-          <v-list density="compact" min-width="150">
-            <v-list-item
+          <div class="topbar-menu">
+            <button
               v-if="loginUser?.role === UserRoleEnum.ADMIN"
-              prepend-icon="mdi-shield-account"
-              title="后台管理"
+              type="button"
+              class="topbar-menu-item"
               @click="handleGoSystem"
-            />
-            <v-list-item prepend-icon="mdi-logout" title="退出登录" @click="handleLogout" />
-          </v-list>
+            >
+              <v-icon icon="mdi-shield-account" size="15" class="topbar-menu-icon" />
+              <span>后台管理</span>
+            </button>
+            <button type="button" class="topbar-menu-item" @click="handleLogout">
+              <v-icon icon="mdi-logout" size="15" class="topbar-menu-icon" />
+              <span>退出登录</span>
+            </button>
+          </div>
         </v-menu>
       </div>
     </div>
@@ -215,19 +221,19 @@
 
 <script lang="ts" setup>
   import { useContactSearch } from '@/composables/useContactSearch'
-  import { useTheme } from '@/composables/useTheme'
-  import { UserRoleEnum } from '@/enums/userEnum'
-  import { useLoginUserStore } from '@/stores/loginUserStore'
-  import type { User } from '@/types/user'
-  import { resolveAvatarUrl } from '@/utils/avatarUtil'
-  import colorService from '@/utils/toolUtil'
-  import ConversationListView from '@/views/chat/ConversationListView.vue'
-  import NotificationBanner from '@/views/layout/components/NotificationBanner.vue'
-  import AvatarPickerDialog from '@/views/user/components/AvatarPickerDialog.vue'
-  import SignatureDialog from '@/views/user/components/SignatureDialog.vue'
-  import { storeToRefs } from 'pinia'
-  import { computed, onMounted, onUnmounted, ref } from 'vue'
-  import { useRouter } from 'vue-router'
+import { useTheme } from '@/composables/useTheme'
+import { UserRoleEnum } from '@/enums/userEnum'
+import { useLoginUserStore } from '@/stores/loginUserStore'
+import type { User } from '@/types/user'
+import { resolveAvatarUrl } from '@/utils/avatarUtil'
+import colorService from '@/utils/toolUtil'
+import ConversationListView from '@/views/chat/ConversationListView.vue'
+import NotificationBanner from '@/views/layout/components/NotificationBanner.vue'
+import AvatarPickerDialog from '@/views/user/components/AvatarPickerDialog.vue'
+import SignatureDialog from '@/views/user/components/SignatureDialog.vue'
+import { storeToRefs } from 'pinia'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 
   const loginUserStore = useLoginUserStore()
   const { user: loginUser } = storeToRefs(loginUserStore)
@@ -487,13 +493,62 @@
   }
 
   // ---- 右侧 ----
+  // 主题色 / 设置 图标始终显示为主题色，hover 时轻微降低透明度作为反馈
   .topbar-btn {
     flex-shrink: 0;
-    color: rgba(var(--v-theme-on-surface), 0.6) !important;
+    color: rgb(var(--v-theme-primary)) !important;
 
     &:hover {
-      color: rgb(var(--v-theme-primary)) !important;
+      opacity: 0.85;
     }
+  }
+
+  // 选中黑色主题色时：顶栏为 50% 黑底，图标需反白保证可见
+  html.theme-black .global-topbar .topbar-btn {
+    color: #ffffff !important;
+  }
+
+  // ---- 设置菜单（自定义实现：不用 v-list，字号/间距/图标颜色完全可控）----
+  .topbar-menu {
+    min-width: 120px;
+    padding: 4px 0;
+    background: rgb(var(--v-theme-surface));
+    border: 1px solid rgba(var(--v-theme-on-surface), 0.1);
+    border-radius: 8px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
+    overflow: hidden;
+  }
+
+  .topbar-menu-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 7px 12px;
+    border: none;
+    background: transparent;
+    font-size: 13px;
+    line-height: 1.2;
+    color: rgba(var(--v-theme-on-surface), 0.85);
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+    user-select: none;
+    transition: background-color 0.15s;
+
+    &:hover {
+      background: rgba(var(--v-theme-on-surface), 0.08);
+    }
+  }
+
+  .topbar-menu-icon {
+    flex-shrink: 0;
+    color: rgb(var(--v-theme-primary));
+  }
+
+  // 黑色主题色 + 黑夜模式：菜单浮层为深底，图标反白保证可见
+  html.theme-black .v-theme--dark .topbar-menu-icon {
+    color: #ffffff;
   }
 
   .topbar-sep {
@@ -667,6 +722,7 @@
     display: flex;
     align-items: center;
     gap: 2px;
+    margin-top: 5px;
     font-size: 12px;
     color: rgb(var(--v-theme-on-surface));
     line-height: 1.25;
