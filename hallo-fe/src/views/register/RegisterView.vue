@@ -44,7 +44,7 @@
             variant="outlined"
             density="comfortable"
             :rules="accountRules"
-            :disabled="submitting"
+            :disabled="submitting || registerClosed"
           />
 
           <v-text-field
@@ -54,7 +54,7 @@
             variant="outlined"
             density="comfortable"
             :rules="nicknameRules"
-            :disabled="submitting"
+            :disabled="submitting || registerClosed"
           />
 
           <v-text-field
@@ -65,7 +65,7 @@
             variant="outlined"
             density="comfortable"
             :rules="passwordRules"
-            :disabled="submitting"
+            :disabled="submitting || registerClosed"
           >
             <template #append-inner>
               <v-icon
@@ -84,7 +84,7 @@
             variant="outlined"
             density="comfortable"
             :rules="confirmPasswordRules"
-            :disabled="submitting"
+            :disabled="submitting || registerClosed"
           >
             <template #append-inner>
               <v-icon
@@ -102,7 +102,7 @@
             variant="outlined"
             density="comfortable"
             :rules="mailRules"
-            :disabled="submitting"
+            :disabled="submitting || registerClosed"
           />
 
           <v-btn
@@ -111,7 +111,7 @@
             size="large"
             block
             :loading="submitting"
-            :disabled="submitting"
+            :disabled="submitting || registerClosed"
             class="register-btn"
           >
             注册
@@ -132,7 +132,7 @@
 <script lang="ts" setup name="RegisterView">
   import { useToast } from '@/composables/useToast'
   import registerService from '@/services/registerService'
-  import { ref } from 'vue'
+  import { onMounted, ref } from 'vue'
   import { useRouter } from 'vue-router'
   import type { VForm } from 'vuetify/components'
 
@@ -148,6 +148,23 @@
   const showPassword = ref<boolean>(false)
   const showConfirmPassword = ref<boolean>(false)
   const formRef = ref<VForm>()
+  // 注册权限已关闭：禁用表单，避免反复提交
+  const registerClosed = ref<boolean>(false)
+
+  // 进入页面时实时检查注册权限（绕过缓存），权限已关闭则提示后回到登录页
+  onMounted(async () => {
+    try {
+      const allow = await registerService.getRegisterAllow(true)
+      if (!allow) {
+        registerClosed.value = true
+        errorMessage.value = '注册权限已关闭'
+        // 稍作停留让用户看清提示后回到登录页
+        setTimeout(() => router.push('/login'), 1500)
+      }
+    } catch {
+      // 请求失败不阻断，提交时再次检查并由后端兜底
+    }
+  })
 
   // 随机粒子样式
   const particleStyle = (i: number) => {
@@ -191,6 +208,20 @@
   // 注册按钮点击事件处理函数
   const handleRegister = async () => {
     errorMessage.value = ''
+
+    // 先实时检查注册权限，权限已关闭则无需再校验表单
+    try {
+      const allow = await registerService.getRegisterAllow(true)
+      if (!allow) {
+        registerClosed.value = true
+        errorMessage.value = '注册权限已关闭'
+        // 稍作停留让用户看清提示后回到登录页
+        setTimeout(() => router.push('/login'), 1500)
+        return
+      }
+    } catch {
+      // 请求失败继续往下走，由后端兜底校验
+    }
 
     const { valid } = await formRef.value!.validate()
     if (!valid) return

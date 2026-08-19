@@ -22,9 +22,9 @@ class RegisterService {
     if (!response.success) return BizError.error(response.message)
   }
 
-  /** 检查系统是否允许用户自注册（结果缓存，仅首次请求） */
-  getRegisterAllow = async (): Promise<boolean> => {
-    if (this.registerAllowCache !== null) return this.registerAllowCache
+  /** 检查系统是否允许用户自注册（结果缓存；force=true 时绕过缓存实时请求） */
+  getRegisterAllow = async (force = false): Promise<boolean> => {
+    if (!force && this.registerAllowCache !== null) return this.registerAllowCache
     const response = await httpService.get<HttpResponse<boolean>>('/register-allow')
     if (!response.success) return BizError.error(response.message)
     this.registerAllowCache = response.data === true

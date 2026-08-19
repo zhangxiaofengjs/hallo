@@ -1,6 +1,7 @@
 package com.hallo.fw.config;
 
 import org.springframework.stereotype.Component;
+import com.hallo.api.common.enums.SystemConfigKey;
 import com.hallo.api.shared.repository.SystemConfigRepository;
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
@@ -18,9 +19,9 @@ public class FileConfig {
 
     @PostConstruct
     public void init() {
-        uploadDir = getDbConfig("file.upload-dir", System.getProperty("user.home") + "/.hallo/files");
-        maxSize = Long.parseLong(getDbConfig("file.max-size", "104857600"));
-        retainDays = Integer.parseInt(getDbConfig("file.retain-days", "180"));
+        uploadDir = getDbConfig(SystemConfigKey.FILE_UPLOAD_DIR.getKey(), System.getProperty("user.home") + "/.hallo/files");
+        maxSize = Long.parseLong(getDbConfig(SystemConfigKey.FILE_MAX_SIZE.getKey(), "104857600"));
+        retainDays = Integer.parseInt(getDbConfig(SystemConfigKey.FILE_RETAIN_DAYS.getKey(), "180"));
         FWLogUtil.info(String.format("file initialization: uploadDir=%s, maxSize=%d, retainDays=%d", uploadDir, maxSize, retainDays));
     }
 

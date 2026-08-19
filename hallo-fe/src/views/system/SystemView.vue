@@ -30,7 +30,7 @@
         />
         <v-list-item
           prepend-icon="mdi-cog-outline"
-          title="系统设定"
+          title="系统设置"
           value="config"
           :active="activeMenu === 'config'"
           color="primary"
@@ -40,7 +40,7 @@
       </v-list>
     </v-navigation-drawer>
 
-    <v-main class="pd-5" style="overflow-y: auto">
+    <v-main style="overflow-y: auto">
       <user-manage-panel v-if="activeMenu === 'users'" />
       <system-config-panel v-if="activeMenu === 'config'" />
     </v-main>
@@ -50,10 +50,10 @@
 <script setup lang="ts">
   import { useLoginUserStore } from '@/stores/loginUserStore'
   import { resolveAvatarUrl } from '@/utils/avatarUtil'
-  import UserManagePanel from '@/views/system/user/UserManagePanel.vue'
   import SystemConfigPanel from '@/views/system/SystemConfigPanel.vue'
+  import UserManagePanel from '@/views/system/user/UserManagePanel.vue'
   import { ref } from 'vue'
-  // 用户
+
   const { user } = useLoginUserStore()
 
   const activeMenu = ref<'users' | 'config'>('users')
@@ -71,9 +71,6 @@
   }
   .drawer-brand {
     background: #cbd6e9;
-  }
-  .system-main {
-    padding: 20px;
   }
 </style>
 
