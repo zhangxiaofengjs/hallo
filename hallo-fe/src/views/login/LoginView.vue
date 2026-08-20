@@ -1,98 +1,99 @@
 <template>
   <v-theme-provider theme="light">
     <div class="login-page">
-    <!-- 动态背景粒子 -->
-    <div class="bg-particles">
-      <span v-for="i in 50" :key="i" class="particle" :style="particleStyle(i)" />
-    </div>
+      <!-- 动态背景粒子 -->
+      <div class="bg-particles">
+        <span v-for="i in 50" :key="i" class="particle" :style="particleStyle(i)" />
+      </div>
 
-    <!-- 登录卡片 -->
-    <transition name="card-enter" appear>
-      <v-card class="login-card" elevation="8">
-        <!-- 品牌区 -->
-        <div class="brand-area">
-          <div class="brand-row">
-            <img src="/logo.png" class="brand-icon" alt="Hallo" />
-            <h1 class="brand-title">Hallo</h1>
+      <!-- 登录卡片 -->
+      <transition name="card-enter" appear>
+        <v-card class="login-card" elevation="8">
+          <!-- 品牌区 -->
+          <div class="brand-area">
+            <div class="brand-row">
+              <img src="/logo.png" class="brand-icon" alt="Hallo" />
+              <h1 class="brand-title">Hallo</h1>
+            </div>
+            <p class="brand-subtitle">欢迎回来，请登录您的账户</p>
           </div>
-          <p class="brand-subtitle">欢迎回来，请登录您的账户</p>
-        </div>
 
-        <!-- 错误提示区 -->
-        <transition name="alert-slide">
-          <v-alert
-            v-if="errorMessage"
-            type="error"
-            variant="tonal"
-            closable
-            class="error-alert"
-            @click:close="errorMessage = ''"
-          >
-            <template #prepend>
-              <v-icon>mdi-alert-circle-outline</v-icon>
-            </template>
-            {{ errorMessage }}
-          </v-alert>
-        </transition>
+          <!-- 错误提示区 -->
+          <transition name="alert-slide">
+            <v-alert
+              v-if="errorMessage"
+              type="error"
+              variant="tonal"
+              closable
+              class="error-alert"
+              @click:close="errorMessage = ''"
+            >
+              <template #prepend>
+                <v-icon>mdi-alert-circle-outline</v-icon>
+              </template>
+              {{ errorMessage }}
+            </v-alert>
+          </transition>
 
-        <!-- 登录表单 -->
-        <v-form ref="formRef" @submit.prevent="handleLogin">
-          <v-text-field
-            v-model="username"
-            placeholder="请输入账号"
-            prepend-inner-icon="mdi-account-outline"
-            variant="outlined"
-            density="comfortable"
-            :rules="usernameRules"
-            :disabled="submitting"
-            validate-on="submit"
-          />
+          <!-- 登录表单 -->
+          <v-form ref="formRef" @submit.prevent="handleLogin">
+            <v-text-field
+              v-model="username"
+              placeholder="请输入账号"
+              prepend-inner-icon="mdi-account-outline"
+              variant="outlined"
+              density="comfortable"
+              :rules="usernameRules"
+              :disabled="submitting"
+              validate-on="submit"
+            />
 
-          <v-text-field
-            v-model="password"
-            placeholder="请输入密码"
-            :type="showPassword ? 'text' : 'password'"
-            prepend-inner-icon="mdi-lock-outline"
-            variant="outlined"
-            density="comfortable"
-            :rules="passwordRules"
-            :disabled="submitting"
-            validate-on="submit"
-          >
-            <template #append-inner>
-              <v-icon
-                class="toggle-password"
-                :icon="showPassword ? 'mdi-eye-outline' : 'mdi-eye-off-outline'"
-                @mousedown.prevent="showPassword = !showPassword"
-              />
-            </template>
-          </v-text-field>
+            <v-text-field
+              v-model="password"
+              placeholder="请输入密码"
+              :type="showPassword ? 'text' : 'password'"
+              prepend-inner-icon="mdi-lock-outline"
+              variant="outlined"
+              density="comfortable"
+              :rules="passwordRules"
+              :disabled="submitting"
+              validate-on="submit"
+            >
+              <template #append-inner>
+                <v-icon
+                  class="toggle-password"
+                  :icon="showPassword ? 'mdi-eye-outline' : 'mdi-eye-off-outline'"
+                  @mousedown.prevent="showPassword = !showPassword"
+                />
+              </template>
+            </v-text-field>
 
-          <v-btn
-            type="submit"
-            color="primary"
-            size="large"
-            block
-            :loading="submitting"
-            :disabled="submitting"
-            class="login-btn"
-          >
-            登录
-          </v-btn>
-        </v-form>
+            <v-btn
+              type="submit"
+              color="primary"
+              size="large"
+              block
+              :loading="submitting"
+              :disabled="submitting"
+              class="login-btn"
+            >
+              登录
+            </v-btn>
+          </v-form>
 
-        <!-- 切换注册 -->
-        <div v-if="showRegisterLink" class="switch-link">
-          <span class="switch-text">还没有账户？</span>
-          <router-link to="/register" class="switch-action">去注册</router-link>
-        </div>
-      </v-card>
+          <!-- 切换注册 -->
+          <div v-if="showRegisterLink" class="switch-link">
+            <span class="switch-text">还没有账户？</span>
+            <a href="/register" class="switch-action" @click.prevent="handleGoRegister">去注册</a>
+          </div>
+        </v-card>
       </transition>
     </div>
   </v-theme-provider>
 </template>
 
 <script lang="ts" setup name="LoginView">
+  import { useToast } from '@/composables/useToast'
   import loginService from '@/services/loginService'
   import registerService from '@/services/registerService'
   import { useLoginUserStore } from '@/stores/loginUserStore'
@@ -103,6 +104,7 @@
 
   const loginUserStore = useLoginUserStore()
   const router = useRouter()
+  const toast = useToast()
   const username = ref<string>('')
   const password = ref<string>('')
   const errorMessage = ref<string>('')
@@ -117,6 +119,24 @@
       // 请求失败保持默认显示
     }
   })
+
+  // 点击"去注册"：实时检查注册权限，防止管理员关闭注册后链接仍残留
+  const handleGoRegister = async () => {
+    try {
+      const allow = await registerService.getRegisterAllow(true)
+      if (!allow) {
+        showRegisterLink.value = false
+        toast.error('注册权限已关闭')
+        // 权限已关闭：先提示，稍作停留让用户看清后再刷新页面，不跳转到注册页
+        setTimeout(() => window.location.reload(), 1500)
+        return
+      }
+    } catch {
+      // 请求失败放行，由注册页和后端兜底校验
+    }
+    router.push('/register')
+  }
+
   const showPassword = ref<boolean>(false)
   const formRef = ref<VForm>()
 

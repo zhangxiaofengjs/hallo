@@ -3,6 +3,7 @@ package com.hallo.api.auth.service;
 import org.springframework.stereotype.Service;
 
 import com.hallo.api.auth.dto.request.RegisterRequest;
+import com.hallo.api.common.enums.SystemConfigKey;
 import com.hallo.api.common.enums.UserRoleType;
 import com.hallo.api.common.enums.UserStatus;
 import com.hallo.api.shared.mapper.model.SystemConfigRepositoryModel;
@@ -28,6 +29,9 @@ public class RegisterService {
    * @param request
    */
   public void register(RegisterRequest request) {
+    if (!isRegisterAllowed()) {
+      BizException.throwException("注册权限已关闭");
+    }
     if (request.getAccount() == null || request.getAccount().trim().isEmpty()) {
       BizException.throwException("账号不能为空");
     }
@@ -75,7 +79,7 @@ public class RegisterService {
    * @return
    */
   public boolean isRegisterAllowed() {
-    SystemConfigRepositoryModel config = systemConfigRepository.getByKey("register.allow");
+    SystemConfigRepositoryModel config = systemConfigRepository.getByKey(SystemConfigKey.REGISTER_ALLOW.getKey());
     return config != null && "true".equalsIgnoreCase(config.getValue());
   }
 }
