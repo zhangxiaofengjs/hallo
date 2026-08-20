@@ -10,30 +10,32 @@ import com.fasterxml.jackson.annotation.JsonValue;
  */
 public enum MessageSegmentType {
 
-    TEXT("text"),
-    IMAGE("image"),
-    FILE("file"),
-    MENTION("mention"),
-    MENTION_ALL("mention-all"),
-    ANNOUNCEMENT("announcement");
+  TEXT("text"),
+  IMAGE("image"),
+  FILE("file"),
+  MENTION("mention"),
+  MENTION_ALL("mention-all"),
+  CODE("code"),
+  LINK("link"),
+  ANNOUNCEMENT("announcement");
 
-    private final String value;
+  private final String value;
 
-    MessageSegmentType(String value) {
-        this.value = value;
+  MessageSegmentType(String value) {
+    this.value = value;
+  }
+
+  @JsonValue
+  public String getValue() {
+    return value;
+  }
+
+  public static MessageSegmentType fromValue(String value) {
+    for (MessageSegmentType t : values()) {
+      if (t.value.equals(value)) {
+        return t;
+      }
     }
-
-    @JsonValue
-    public String getValue() {
-        return value;
-    }
-
-    public static MessageSegmentType fromValue(String value) {
-        for (MessageSegmentType t : values()) {
-            if (t.value.equals(value)) {
-                return t;
-            }
-        }
-        throw new IllegalArgumentException("Unknown MessageSegmentType: " + value);
-    }
+    throw new IllegalArgumentException("Unknown MessageSegmentType: " + value);
+  }
 }

@@ -336,41 +336,41 @@
 </template>
 <script lang="ts" setup>
   import ContactOverviewDialog from '@/components/ContactOverviewDialog.vue'
-import ImageLightbox, { type LightboxImage } from '@/components/ImageLightbox.vue'
-import { useToast } from '@/composables/useToast'
-import { EventTypeEnum } from '@/enums/eventTypeEnum'
-import { MessageSegmentType, MessageStatus, SendStatus } from '@/enums/messageEnum'
-import { UserEnum, UserStatusEnum } from '@/enums/userEnum'
-import groupService from '@/services/groupService'
-import messageService from '@/services/messageService'
-import { useLoginUserStore } from '@/stores/loginUserStore'
-import { useWebSocketStore } from '@/stores/websocketStore'
-import type { AnnouncementSegment, ImageSegment, MessageSegment } from '@/types/message'
-import { type Message } from '@/types/message'
-import { type User } from '@/types/user'
-import { resolveAvatarUrl } from '@/utils/avatarUtil'
-import { trimBoundaryWhitespace } from '@/utils/mentionUtil'
-import toolService from '@/utils/toolUtil'
-import ChatInputArea from '@/views/chat/components/ChatInputArea.vue'
-import MessageSegmentRenderer from '@/views/chat/components/MessageSegmentRenderer.vue'
-import GroupAnnouncementBanner from '@/views/chat/components/group/AnnouncementBanner.vue'
-import GroupAnnouncementCreateDialog from '@/views/chat/components/group/AnnouncementCreateDialog.vue'
-import GroupAnnouncementDetailDialog from '@/views/chat/components/group/AnnouncementDetailDialog.vue'
-import GroupAnnouncementListDialog from '@/views/chat/components/group/AnnouncementListDialog.vue'
-import GroupAnnouncementMessageCard from '@/views/chat/components/group/AnnouncementMessageCard.vue'
-import GroupAnnouncementReadStatusDialog from '@/views/chat/components/group/AnnouncementReadStatusDialog.vue'
-import GroupUsersDialog from '@/views/chat/components/group/UsersDialog.vue'
-import { useFileUpload } from '@/views/chat/composables/file/useFileUpload'
-import { useAnnouncements as useGroupAnnouncements } from '@/views/chat/composables/group/useAnnouncements'
-import { useUsers as useGroupUsers } from '@/views/chat/composables/group/useUsers'
-import { useMessageDisplay } from '@/views/chat/composables/useMessageDisplay'
-import { useMessageRecall } from '@/views/chat/composables/useMessageRecall'
-
+  import ImageLightbox, { type LightboxImage } from '@/components/ImageLightbox.vue'
+  import { useToast } from '@/composables/useToast'
+  import { EventTypeEnum } from '@/enums/eventTypeEnum'
+  import { MessageSegmentType, MessageStatus, SendStatus } from '@/enums/messageEnum'
+  import { UserEnum, UserStatusEnum } from '@/enums/userEnum'
+  import groupService from '@/services/groupService'
+  import messageService from '@/services/messageService'
+  import { useLoginUserStore } from '@/stores/loginUserStore'
+  import { useWebSocketStore } from '@/stores/websocketStore'
+  import type { AnnouncementSegment, ImageSegment, MessageSegment } from '@/types/message'
+  import { type Message } from '@/types/message'
+  import { type User } from '@/types/user'
+  import { resolveAvatarUrl } from '@/utils/avatarUtil'
+  import { convertMentionsToText, trimBoundaryWhitespace } from '@/utils/mentionUtil'
+  import toolService from '@/utils/toolUtil'
+  import ChatInputArea from '@/views/chat/components/ChatInputArea.vue'
+  import MessageSegmentRenderer from '@/views/chat/components/MessageSegmentRenderer.vue'
+  import GroupAnnouncementBanner from '@/views/chat/components/group/AnnouncementBanner.vue'
+  import GroupAnnouncementCreateDialog from '@/views/chat/components/group/AnnouncementCreateDialog.vue'
+  import GroupAnnouncementDetailDialog from '@/views/chat/components/group/AnnouncementDetailDialog.vue'
+  import GroupAnnouncementListDialog from '@/views/chat/components/group/AnnouncementListDialog.vue'
+  import GroupAnnouncementMessageCard from '@/views/chat/components/group/AnnouncementMessageCard.vue'
+  import GroupAnnouncementReadStatusDialog from '@/views/chat/components/group/AnnouncementReadStatusDialog.vue'
+  import GroupUsersDialog from '@/views/chat/components/group/UsersDialog.vue'
+  import { useFileUpload } from '@/views/chat/composables/file/useFileUpload'
+  import { useAnnouncements as useGroupAnnouncements } from '@/views/chat/composables/group/useAnnouncements'
+  import { useUsers as useGroupUsers } from '@/views/chat/composables/group/useUsers'
+  import { useMessageDisplay } from '@/views/chat/composables/useMessageDisplay'
+  import { useMessageRecall } from '@/views/chat/composables/useMessageRecall'
   import '@styles/common.less'
-import { storeToRefs } from 'pinia'
-import { computed, nextTick, onMounted, onUnmounted, ref, triggerRef, watch } from 'vue'
-import { useRouter } from 'vue-router'
-import { type VCardText } from 'vuetify/components'
+  import { storeToRefs } from 'pinia'
+  import { computed, nextTick, onMounted, onUnmounted, ref, triggerRef, watch } from 'vue'
+  import { useRouter } from 'vue-router'
+  import { type VCardText } from 'vuetify/components'
+
   const props = defineProps<{
     user: User | undefined
   }>()
@@ -664,9 +664,9 @@ import { type VCardText } from 'vuetify/components'
     return true
   }
 
-  /** 转发时直接返回原始 content（segments 结构保持不变） */
+  /** 转发时把 @成员/@所有人 段转成普通文本（目标会话不一定有原成员，且转发不应携带 @ 提醒语义） */
   const resolveForwardContent = (original: Message) => {
-    return original.content
+    return convertMentionsToText(original.content ?? [], memberNameMap.value)
   }
 
   const openMessageContextMenu = (event: MouseEvent, message: Message) => {
@@ -1244,10 +1244,11 @@ import { type VCardText } from 'vuetify/components'
   }
   .message-link {
     color: rgb(var(--v-theme-primary));
-    text-decoration: underline;
+    text-decoration: none;
     cursor: pointer;
   }
   .message-link:hover {
+    text-decoration: underline;
     filter: brightness(0.85);
   }
 

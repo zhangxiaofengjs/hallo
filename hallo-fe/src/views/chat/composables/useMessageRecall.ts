@@ -1,6 +1,6 @@
 ﻿import { RECALL_WINDOW_MS } from '@/constants/messageConstant'
 import { MessageSegmentType, MessageStatus } from '@/enums/messageEnum'
-import type { FileSegment, ImageSegment, MentionSegment } from '@/types/message'
+import type { CodeSegment, FileSegment, ImageSegment, LinkSegment, MentionSegment } from '@/types/message'
 import { type Message } from '@/types/message'
 import type { User } from '@/types/user'
 import errorService from '@/utils/logUtil'
@@ -81,12 +81,29 @@ export function useMessageRecall(options: UseMessageRecallOptions) {
     const ed = editor()
     if (!ed) return
 
-    // 构建 TipTap JSON content（paragraph > text + mention nodes）
-    const paragraphContent: any[] = []
+    // 构建 TipTap JSON content（paragraph > text + mention nodes；代码块为独立块级节点）
+    const docContent: any[] = []
+    let paragraphContent: any[] = []
+
+    /** 把累积的段内内容刷成一个 paragraph 节点（连续文本/@ 保持在同一段落） */
+    const flushParagraph = () => {
+      if (paragraphContent.length > 0) {
+        docContent.push({ type: 'paragraph', content: paragraphContent })
+        paragraphContent = []
+      }
+    }
 
     for (const seg of segments) {
       if (seg.type === MessageSegmentType.TEXT) {
         paragraphContent.push({ type: 'text', text: seg.content })
+      } else if (seg.type === MessageSegmentType.LINK) {
+        const link = seg as LinkSegment
+        // 恢复为输入框内 link mark（带 href），撤回重编辑后链接仍可再编辑
+        paragraphContent.push({
+          type: 'text',
+          text: link.content,
+          marks: [{ type: 'link', attrs: { href: link.href } }],
+        })
       } else if (seg.type === MessageSegmentType.MENTION) {
         const mention = seg as MentionSegment
         // 先用段内昵称（新消息已随消息持久化），历史消息无昵称时用群成员表把 uid 解析回昵称
@@ -94,6 +111,17 @@ export function useMessageRecall(options: UseMessageRecallOptions) {
         paragraphContent.push({ type: 'mention', attrs: { id: mention.userUid, label: nickname } })
       } else if (seg.type === MessageSegmentType.MENTION_ALL) {
         paragraphContent.push({ type: 'mention', attrs: { id: MENTION_ALL_ID } })
+      } else if (seg.type === MessageSegmentType.CODE) {
+        const code = seg as CodeSegment
+        flushParagraph()
+        const codeBlock: any = {
+          type: 'codeBlock',
+          content: [{ type: 'text', text: code.content }],
+        }
+        if (code.language) {
+          codeBlock.attrs = { language: code.language }
+        }
+        docContent.push(codeBlock)
       } else if (seg.type === MessageSegmentType.IMAGE || seg.type === MessageSegmentType.FILE) {
         const segData = seg as ImageSegment | FileSegment
         if (!segData.url) {
@@ -112,10 +140,11 @@ export function useMessageRecall(options: UseMessageRecallOptions) {
         }
       }
     }
+    flushParagraph()
 
-    if (paragraphContent.length > 0) {
+    if (docContent.length > 0) {
       ed.commands.clearContent()
-      ed.commands.setContent({ type: 'doc', content: [{ type: 'paragraph', content: paragraphContent }] })
+      ed.commands.setContent({ type: 'doc', content: docContent })
     }
   }
 

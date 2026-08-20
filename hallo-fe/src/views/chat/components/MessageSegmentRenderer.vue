@@ -9,29 +9,56 @@
           @loaded="$emit('imageLoaded')"
         />
       </div>
-      <!-- 文本（与 @ 提醒同为行内内容，流式排布在同一行） -->
-      <span v-else-if="seg.type === MessageSegmentType.TEXT" class="text-body-2 message-text">
-        <template v-for="(urlSeg, j) in parseUrls(asText(seg).content)" :key="j">
-          <!-- tabindex="-1"：禁止链接获得焦点。窗口重新聚焦时 Chrome 的焦点恢复机制会选中消息列表内的可聚焦元素并 scroll-into-view，
-               导致聊天容器自动滚到底部（消息历史里含链接时必现）。鼠标点击不受影响，仅失去键盘 Tab 可达性。 -->
-          <a
-            v-if="urlSeg.type === 'url'"
-            :href="urlSeg.value"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="message-link"
-            tabindex="-1"
-          >
-            {{ urlSeg.value }}
-          </a>
-          <span v-else>{{ urlSeg.value }}</span>
+      <!-- 文本（与 @ 提醒同为行内内容，流式排布在同一行）。两点都在渲染端保证：
+           1) 段内换行拆成行内 <br>（不能只靠 white-space，样式容器可能不是普通行内元素）；
+           2) 样式渲染成语义标签（strong/em/s/u，与编辑器 TipTap 输出一致）而非 CSS class，
+              这样从气泡复制文本粘贴回输入框时，ProseMirror 才能按标签还原 mark -->
+      <template v-else-if="seg.type === MessageSegmentType.TEXT">
+        <template v-for="(line, li) in textLines(asText(seg))" :key="li">
+          <br v-if="li > 0" />
+          <component
+            v-if="line.length > 0"
+            :is="renderStyledLine(asText(seg).marks, line)"
+          />
         </template>
-      </span>
+      </template>
+      <!-- 链接（行内内容，流式排布） -->
+      <!-- tabindex="-1"：禁止链接获得焦点。窗口重新聚焦时 Chrome 的焦点恢复机制会选中消息列表内的可聚焦元素并 scroll-into-view，
+           导致聊天容器自动滚到底部（消息历史里含链接时必现）。鼠标点击不受影响，仅失去键盘 Tab 可达性。 -->
+      <a
+        v-else-if="seg.type === MessageSegmentType.LINK"
+        :href="asLink(seg).href"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="message-link"
+        tabindex="-1"
+      >
+        {{ asLink(seg).content }}
+      </a>
       <!-- 文件（独占一行） -->
       <div v-else-if="seg.type === MessageSegmentType.FILE" class="segment-block">
         <MessageFileCard
           :attachment="asFile(seg)"
         />
+      </div>
+      <!-- 代码块（独占一行，右上角复制按钮） -->
+      <div v-else-if="seg.type === MessageSegmentType.CODE" class="segment-block">
+        <div class="message-code-wrap">
+          <div class="message-code-header">
+            <span v-if="asCode(seg).language" class="message-code-lang">{{ asCode(seg).language }}</span>
+            <v-btn
+              :icon="copiedIndex === si ? 'mdi-check' : 'mdi-content-copy'"
+              size="x-small"
+              variant="text"
+              density="comfortable"
+              :color="copiedIndex === si ? 'success' : undefined"
+              tabindex="-1"
+              class="message-code-copy"
+              @click="copyCode(asCode(seg).content, si)"
+            />
+          </div>
+          <pre class="message-code-block"><code>{{ asCode(seg).content }}</code></pre>
+        </div>
       </div>
       <!-- @提醒（与文本同为行内内容，流式排布） -->
       <MentionTag
@@ -55,34 +82,43 @@
 
 <script setup lang="ts">
 import { MessageSegmentType } from '@/enums/messageEnum'
-import type { FileSegment, ImageSegment, MentionSegment, MessageSegment, TextSegment } from '@/types/message'
+import type {
+  CodeSegment,
+  FileSegment,
+  ImageSegment,
+  LinkSegment,
+  MentionSegment,
+  MessageSegment,
+  TextSegment,
+} from '@/types/message'
 import MessageFileCard from '@/views/chat/components/file/MessageFileCard.vue'
 import MessageImageBubble from '@/views/chat/components/file/MessageImageBubble.vue'
 import MentionTag from '@/views/chat/components/MentionTag.vue'
-import { computed } from 'vue'
+import { computed, h, ref } from 'vue'
 
-interface TextSegmentUrl {
-  type: 'text' | 'url'
-  value: string
+/** mark → 语义标签：与编辑器 TipTap renderHTML 的输出一致，气泡复制粘贴回输入框时 ProseMirror 可还原样式 */
+const MARK_TAG: Record<string, string> = {
+  bold: 'strong',
+  italic: 'em',
+  strike: 's',
+  underline: 'u',
 }
+/** 多 mark 嵌套顺序固定 strong > em > s > u（顺序不影响语义，保持稳定即可） */
+const MARK_ORDER = ['bold', 'italic', 'strike', 'underline']
 
-const URL_REGEX = /(https?:\/\/[^\s]+)/g
-
-const parseUrls = (text: string): TextSegmentUrl[] => {
-  const parts: TextSegmentUrl[] = []
-  let lastIndex = 0
-  let match: RegExpExecArray | null
-  while ((match = URL_REGEX.exec(text)) !== null) {
-    if (match.index > lastIndex) {
-      parts.push({ type: 'text', value: text.slice(lastIndex, match.index) })
-    }
-    parts.push({ type: 'url', value: match[1] })
-    lastIndex = URL_REGEX.lastIndex
+/**
+ * 把一行文本按 mark 嵌套成语义标签结构，外层包 .message-text span。
+ * 加粗/删除线/下划线由浏览器对 strong/s/u 的默认样式呈现，无需 class；
+ * 斜体的视觉倾斜由 .mark-italic 的字体合成（font-style: oblique）实现。
+ */
+const renderStyledLine = (marks: string[] | undefined, text: string) => {
+  let node: any = text
+  for (let i = MARK_ORDER.length - 1; i >= 0; i--) {
+    const m = MARK_ORDER[i]
+    if (!marks?.includes(m)) continue
+    node = h(MARK_TAG[m], m === 'italic' ? { class: 'mark-italic' } : {}, node)
   }
-  if (lastIndex < text.length) {
-    parts.push({ type: 'text', value: text.slice(lastIndex) })
-  }
-  return parts
+  return h('span', { class: 'text-body-2 message-text' }, node)
 }
 
 const props = defineProps<{
@@ -101,17 +137,55 @@ const asImage = (s: MessageSegment) => s as ImageSegment
 const asFile = (s: MessageSegment) => s as FileSegment
 const asText = (s: MessageSegment) => s as TextSegment
 const asMention = (s: MessageSegment) => s as MentionSegment
+const asCode = (s: MessageSegment) => s as CodeSegment
+const asLink = (s: MessageSegment) => s as LinkSegment
+
+/** 文本段按换行拆行：段内换行由模板渲染成行内 <br>（见模板注释），空行仅保留 <br> */
+const textLines = (seg: TextSegment) => seg.content.split('\n')
+
+/** 代码块复制反馈：记录最近复制的段下标，1.5s 后复位（多代码块各自独立显示勾） */
+const copiedIndex = ref(-1)
+const copyCode = (content: string, index: number) => {
+  if (!content) return
+  const done = () => {
+    copiedIndex.value = index
+    setTimeout(() => {
+      if (copiedIndex.value === index) copiedIndex.value = -1
+    }, 1500)
+  }
+  if (navigator.clipboard?.writeText) {
+    navigator.clipboard.writeText(content).then(done).catch(() => {})
+  } else {
+    // 非安全上下文回退：隐藏 textarea + execCommand('copy')
+    const textarea = document.createElement('textarea')
+    textarea.value = content
+    textarea.setAttribute('readonly', '')
+    textarea.style.position = 'fixed'
+    textarea.style.left = '-9999px'
+    textarea.style.top = '-9999px'
+    document.body.appendChild(textarea)
+    textarea.select()
+    try {
+      document.execCommand('copy')
+      done()
+    } catch {
+      /* 复制失败不打扰用户 */
+    }
+    textarea.remove()
+  }
+}
 
 /** @ 段昵称：发送时填的昵称 > 群成员表解析 > 兜底 uid */
 const mentionNickname = (seg: MentionSegment) =>
   seg.nickname || props.memberNameMap?.[seg.userUid] || ''
 
-/** 最后一段是否为行内内容（文本/@提醒）：是则图标紧跟行内内容；否则为图片/文件独占一行，图标在下方右对齐 */
+/** 最后一段是否为行内内容（文本/链接/@提醒）：是则图标紧跟行内内容；否则为图片/文件独占一行，图标在下方右对齐 */
 const isLastSegmentInline = computed(() => {
   const last = props.segments[props.segments.length - 1]
   return (
     !!last &&
     (last.type === MessageSegmentType.TEXT ||
+      last.type === MessageSegmentType.LINK ||
       last.type === MessageSegmentType.MENTION ||
       last.type === MessageSegmentType.MENTION_ALL)
   )
@@ -140,6 +214,53 @@ const isLastSegmentInline = computed(() => {
   white-space: pre-wrap;
   word-break: break-word;
 }
+/* 斜体：CJK 字体无斜体字形，用 font-style: oblique + 字体合成强制倾斜（替代原 transform: skewX——
+   后者需要 inline-block 盒模型，会让段边界换行失效；oblique 是普通行内元素，无此问题）。
+   font-synthesis-style: oblique-only = 显式允许合成 oblique（font-style: italic 不触发合成） */
+.mark-italic {
+  font-style: italic !important;
+  font-synthesis: style;
+}
+/* 代码块：圆角容器 + 顶栏（语言/复制按钮）+ 等宽正文，保留空白、超长横向滚动 */
+.message-code-wrap {
+  background: rgba(var(--v-theme-on-surface), 0.06);
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.1);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.message-code-header {
+  display: flex;
+  align-items: center;
+  padding: 2px 4px 2px 12px;
+  background: rgba(var(--v-theme-on-surface), 0.05);
+  border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.06);
+}
+.message-code-lang {
+  font-family: 'Cascadia Code', Consolas, 'Courier New', monospace;
+  font-size: 11px;
+  color: rgba(var(--v-theme-on-surface), 0.45);
+  text-transform: lowercase;
+}
+.message-code-copy {
+  /* 无语言标签时按钮也要靠右：用 margin-left:auto 而非 space-between */
+  margin-left: auto;
+  opacity: 0.6;
+}
+.message-code-copy:hover {
+  opacity: 1;
+}
+.message-code-block {
+  margin: 0;
+  background: transparent;
+  padding: 8px 12px;
+  font-family: 'Cascadia Code', Consolas, 'Courier New', monospace;
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: pre;
+  overflow-x: auto;
+  max-height: 550px;
+  word-break: normal;
+}
 .segment-trailing {
   display: block;
   text-align: right;
@@ -149,10 +270,13 @@ const isLastSegmentInline = computed(() => {
 }
 .message-link {
   color: rgb(var(--v-theme-primary));
-  text-decoration: underline;
+  text-decoration: none;
   cursor: pointer;
+  font-size: 15px;
+  word-break: break-word;
 }
 .message-link:hover {
+  text-decoration: underline;
   filter: brightness(0.85);
 }
 </style>

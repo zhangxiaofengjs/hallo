@@ -17,5 +17,7 @@ export enum MessageSegmentType {
   FILE = 'file',
   MENTION = 'mention',
   MENTION_ALL = 'mention-all',
+  CODE = 'code',
+  LINK = 'link',
   ANNOUNCEMENT = 'announcement',
 }

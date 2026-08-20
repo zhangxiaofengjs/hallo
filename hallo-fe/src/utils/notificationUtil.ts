@@ -284,6 +284,10 @@ class NotificationUtil {
         parts.push(`@${seg.nickname || seg.userUid}`)
       } else if (seg.type === MessageSegmentType.MENTION_ALL) {
         parts.push('@所有人')
+      } else if (seg.type === MessageSegmentType.CODE) {
+        parts.push('[代码]')
+      } else if (seg.type === MessageSegmentType.LINK) {
+        parts.push(seg.content || seg.href || '')
       }
     }
 

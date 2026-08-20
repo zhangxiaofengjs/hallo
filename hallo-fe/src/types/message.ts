@@ -7,6 +7,8 @@ import type { User } from './user'
 export interface TextSegment {
   type: MessageSegmentType.TEXT
   content: string
+  /** 文字样式标记：bold / italic / strike / underline，缺省或空数组为纯文本 */
+  marks?: string[]
 }
 
 export interface ImageSegment {
@@ -46,6 +48,22 @@ export interface MentionAllSegment {
   type: MessageSegmentType.MENTION_ALL
 }
 
+export interface CodeSegment {
+  type: MessageSegmentType.CODE
+  /** 代码块文本（保留换行） */
+  content: string
+  /** 代码语言（可选，如 js/python），缺省为纯文本代码块 */
+  language?: string
+}
+
+export interface LinkSegment {
+  type: MessageSegmentType.LINK
+  /** 显示文字（通常即网址本身） */
+  content: string
+  /** 跳转目标 URL */
+  href: string
+}
+
 export interface AnnouncementSegment {
   type: MessageSegmentType.ANNOUNCEMENT
   /** 关联的公告ID */
@@ -62,6 +80,8 @@ export type MessageSegment =
   | FileSegment
   | MentionSegment
   | MentionAllSegment
+  | CodeSegment
+  | LinkSegment
   | AnnouncementSegment
 
 // ── 后端交互返回值定义 ──────────────────────────────────
