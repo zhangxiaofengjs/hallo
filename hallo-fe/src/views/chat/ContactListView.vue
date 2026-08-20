@@ -40,7 +40,7 @@
             @click="handleContactClick(user)"
             :value="user"
             color="primary"
-            :class="{ 'unread-item': user.unread }"
+            :class="{ 'unread-item': user.unread, 'active-item': user.uid === activeChatUid }"
           >
             <template v-slot:prepend>
               <div class="d-flex align-center">
@@ -583,6 +583,26 @@
     border-radius: 10px;
     line-height: 1;
     letter-spacing: 0.3px;
+  }
+
+  // 当前会话高亮
+  .active-item {
+    background-color: rgba(var(--v-theme-primary), 0.12) !important;
+
+    &:hover {
+      background-color: rgba(var(--v-theme-primary), 0.16) !important;
+    }
+
+    &::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 10px;
+      bottom: 10px;
+      width: 3px;
+      border-radius: 0 3px 3px 0;
+      background: rgb(var(--v-theme-primary));
+    }
   }
 
   .badge-pop-enter-active {
