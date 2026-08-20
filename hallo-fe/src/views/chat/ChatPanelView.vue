@@ -110,7 +110,7 @@
                   <v-card
                     v-if="getAnnouncementSystemSegment(item.message)"
                     flat
-                    class="message-card message-sent"
+                    class="message-card message-sent h-scrollbar"
                     :class="announcementCardClass(item.message)"
                     @click="handleSystemAnnouncementClick(item.message)"
                     @contextmenu.prevent
@@ -127,7 +127,7 @@
                   <v-card
                     v-else
                     flat
-                    class="message-card message-sent"
+                    class="message-card message-sent h-scrollbar"
                     @contextmenu.prevent="openMessageContextMenu($event, item.message)"
                   >
                     <v-card-text class="pt-2 pl-3 pr-3 pb-2">
@@ -187,7 +187,7 @@
                   <v-card
                     v-if="getAnnouncementSystemSegment(item.message)"
                     flat
-                    class="message-card message-received"
+                    class="message-card message-received h-scrollbar"
                     :class="announcementCardClass(item.message)"
                     @click="handleSystemAnnouncementClick(item.message)"
                     @contextmenu.prevent
@@ -204,7 +204,7 @@
                   <v-card
                     v-else
                     flat
-                    class="message-card message-received"
+                    class="message-card message-received h-scrollbar"
                     @contextmenu.prevent="openMessageContextMenu($event, item.message)"
                   >
                     <v-card-text class="pt-2 pl-3 pr-3 pb-2">
@@ -1256,6 +1256,8 @@
     /* 气泡内字体统一 15px，子元素（@ 标签等）通过继承生效 */
     font-size: 15px;
     border-radius: 12px;
+    max-height: 550px;
+    overflow-y: auto;
   }
   .message-sent {
     background-color: #e3fded;

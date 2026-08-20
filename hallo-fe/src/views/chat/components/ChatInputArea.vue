@@ -100,7 +100,7 @@
           <div
             v-if="mentionPanel && listItems.length > 0"
             ref="mentionPanelRef"
-            class="mention-panel"
+            class="mention-panel h-scrollbar"
             :style="mentionPanelStyle"
             @mousedown.prevent
           >
@@ -394,7 +394,7 @@ import { nextTick, ref, toRef, watch } from 'vue'
 
   .editor-container {
     position: relative;
-    padding: 10px 16px;
+    padding: 10px 0 10px 16px;
   }
 
   .mention-panel {
@@ -559,10 +559,26 @@ import { nextTick, ref, toRef, watch } from 'vue'
     overflow-y: auto;
     /* 斜体 skew 的绘制溢出可能撑出横向滚动条，隐藏之 */
     overflow-x: hidden;
+    padding-right: 16px;
     font-size: 16px;
     line-height: 1.5;
     white-space: pre-wrap;
     word-break: break-word;
+    scrollbar-width: thin;
+    scrollbar-color: #ccc transparent;
+  }
+  .chat-input-wrapper .ProseMirror::-webkit-scrollbar {
+    width: 6px;
+  }
+  .chat-input-wrapper .ProseMirror::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .chat-input-wrapper .ProseMirror::-webkit-scrollbar-thumb {
+    background-color: #ccc;
+    border-radius: 2px;
+  }
+  .chat-input-wrapper .ProseMirror::-webkit-scrollbar-thumb:hover {
+    background-color: #999;
   }
 
   .chat-input-wrapper .ProseMirror > * + * {

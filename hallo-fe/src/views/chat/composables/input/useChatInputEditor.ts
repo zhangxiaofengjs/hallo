@@ -1,3 +1,4 @@
+import { globalToast } from '@/composables/useToast'
 import { MessageSegmentType } from '@/enums/messageEnum'
 import { useLoginUserStore } from '@/stores/loginUserStore'
 import type {
@@ -21,14 +22,22 @@ import type { EditorState, Transaction } from '@tiptap/pm/state'
 import { TextSelection } from '@tiptap/pm/state'
 import StarterKit from '@tiptap/starter-kit'
 import { useEditor } from '@tiptap/vue-3'
-import { LinkWithPasteRespect } from './linkExtension'
 import { storeToRefs } from 'pinia'
 import { computed, nextTick, onMounted, ref, watch, type Ref } from 'vue'
+import { LinkWithPasteRespect } from './linkExtension'
 
 const MAX_TEXT_LENGTH = 5000
 const MENTION_ALL_ID = 'all'
 /** 支持的 inline 文字样式（对应 ProseMirror mark type），序列化时仅保留这些 */
 const TEXT_MARKS = new Set(['bold', 'italic', 'strike', 'underline'])
+
+/**
+ * 归一化剪贴板纯文本：统一换行符为 \n，并去掉首尾的空行。
+ * 复制来源（文件/编辑器/网页）常带结尾换行，若保留会在粘贴后多出空行；中间空行保留（用户可见内容）。
+ * 正常粘贴（clipboardTextParser）与超限截断（handlePaste）共用，保证两条路径的空行行为一致。
+ */
+const normalizePasteText = (raw: string) =>
+  raw.replace(/\r\n/g, '\n').replace(/\r/g, '\n').replace(/^\n+|\n+$/g, '')
 
 interface MentionListItem {
   id: string
@@ -62,8 +71,15 @@ export interface UseChatInputEditorOptions {
  * 上/下方工具栏的 UI 状态见 useChatFormatToolbar / useChatToolbar。
  */
 export function useChatInputEditor(options: UseChatInputEditorOptions) {
-  const { modelValue, mentionUsers, enableMentionAll, placeholder, onSend, onUpdateModelValue, onFileAdd } =
-    options
+  const {
+    modelValue,
+    mentionUsers,
+    enableMentionAll,
+    placeholder,
+    onSend,
+    onUpdateModelValue,
+    onFileAdd,
+  } = options
 
   // 当前登录用户（用于判断 @ 是否指向自己，渲染时与 @所有人 保持相同样式）
   const { user: loginUser } = storeToRefs(useLoginUserStore())
@@ -119,7 +135,8 @@ export function useChatInputEditor(options: UseChatInputEditorOptions) {
   }
 
   const positionMentionPanel = () => {
-    if (!mentionPanel.value || !mentionPanelRef.value || !editor.value || !mentionRange.value) return
+    if (!mentionPanel.value || !mentionPanelRef.value || !editor.value || !mentionRange.value)
+      return
     const coords = editor.value.view.coordsAtPos(mentionRange.value.from)
     if (!coords) return
 
@@ -173,17 +190,50 @@ export function useChatInputEditor(options: UseChatInputEditorOptions) {
     mentionIndex.value = 0
   })
 
-  // ========== 粘贴文件 ==========
+  // ========== 粘贴（文件 / 文本超限截断） ==========
   const handlePaste = (event: ClipboardEvent) => {
     const items = event.clipboardData?.items
-    if (!items) return false
-    for (let i = 0; i < items.length; i++) {
-      if (items[i].kind === 'file') {
-        event.preventDefault()
-        const file = items[i].getAsFile()
-        if (file) {
-          onFileAdd([file])
+    if (items) {
+      for (let i = 0; i < items.length; i++) {
+        if (items[i].kind === 'file') {
+          event.preventDefault()
+          const file = items[i].getAsFile()
+          if (file) {
+            onFileAdd([file])
+          }
+          return true
         }
+      }
+    }
+    // 纯文本粘贴会使总字数超过 MAX_TEXT_LENGTH 时：截断到剩余额度后插入，并给出提示。
+    let text = event.clipboardData?.getData('text/plain')
+    const ed = editor.value
+    if (text && ed) {
+      // 统一换行符并去掉首尾空行，保证截断路径与正常粘贴的空行行为一致
+      text = normalizePasteText(text)
+      // 与 CharacterCount 同一套计数（textBetween + text.length），保证和 limit 判断一致
+      const charCount = (
+        ed.storage as unknown as {
+          characterCount?: { characters?: () => number }
+        }
+      ).characterCount
+      const currentChars = charCount?.characters ? charCount.characters() : ed.getText().length
+      // 粘贴会替换当前选区（无选区时 selectedLen = 0），以"替换后的净字数"判断是否超限：
+      // 净字数 = 当前总字数 - 被替换选区字数 + 粘贴文本长度。若仍按 当前总字数 + 粘贴长度 判断，
+      const { from, to } = ed.state.selection
+      const selectedLen =
+        from === to ? 0 : (ed.state.doc.textBetween(from, to, void 0, ' ') ?? '').length
+      if (currentChars - selectedLen + text.length > MAX_TEXT_LENGTH) {
+        event.preventDefault()
+        const keep = Math.max(0, MAX_TEXT_LENGTH - currentChars + selectedLen)
+        const truncated = keep > 0 ? text.slice(0, keep) : ''
+        if (truncated) {
+          // 当 HTML（<div> 被当标签吞掉、&lt; 解码等），实际字数 < 截断额度，导致截断后还能继续输入。
+          const tr = ed.state.tr
+          tr.insertText(truncated, from, to)
+          ed.view.dispatch(tr)
+        }
+        globalToast.warning(`消息不能超过 ${MAX_TEXT_LENGTH} 字，粘贴内容已截断`)
         return true
       }
     }
@@ -230,7 +280,11 @@ export function useChatInputEditor(options: UseChatInputEditorOptions) {
           const mod = event.ctrlKey || event.metaKey
           if (
             mod &&
-            (k === 'b' || k === 'i' || k === 'u' || (k === 's' && event.altKey) || (k === 'c' && event.altKey))
+            (k === 'b' ||
+              k === 'i' ||
+              k === 'u' ||
+              (k === 's' && event.altKey) ||
+              (k === 'c' && event.altKey))
           ) {
             event.preventDefault()
             return true
@@ -265,6 +319,23 @@ export function useChatInputEditor(options: UseChatInputEditorOptions) {
       handlePaste: (_view, event) => {
         return handlePaste(event)
       },
+      // 自定义纯文本粘贴解析：保留中间空行，且不引入段落边界。
+      // PM 默认按 \n+ 切分会把连续空行吞掉（"第一行\n\n\n第二行" 只剩两段，空行消失）；
+      // 而本应用消息序列化（getSegments）把段落边界当作无（段与段之间不产换行），只有 hardBreak 才产 \n，
+      // 所以多段落结构反而会在发送时丢换行。这里归一化后按 \n 拆成"同一段落内 text + hardBreak"，
+      // 序列化精确得到字面 \n：中间空行保留、首尾空行剔除，且与 handlePaste 的截断路径（insertText 字面 \n）完全一致。
+      clipboardTextParser: (text, context, _plainText, view) => {
+        const { schema } = view.state
+        const marks = context.marks()
+        const nodes: Node[] = []
+        normalizePasteText(text)
+          .split('\n')
+          .forEach((line, i) => {
+            if (i > 0) nodes.push(schema.nodes.hardBreak.create())
+            if (line) nodes.push(schema.text(line, marks))
+          })
+        return new Slice(Fragment.fromArray([schema.nodes.paragraph.create(null, nodes)]), 0, 0)
+      },
       // 粘贴来自网页的链接时，Chromium 会把计算样式内联进 <a>（如 text-decoration: underline），
       // 被 Underline 等扩展的 style parse 规则解析成文字样式 mark。链接不参与文字样式（见 selectionHasProtectedNode），
       // 这里在插入前去掉链接文本上的 bold/italic/strike/underline mark——避免"编辑时能看见、发出去却丢"的假象，
@@ -280,7 +351,7 @@ export function useChatInputEditor(options: UseChatInputEditorOptions) {
             if (child.isText) {
               if (child.marks.some((m) => m.type === linkType)) {
                 const kept = child.marks.filter(
-                  (m) => m.type === linkType || !TEXT_MARKS.has(m.type.name),
+                  (m) => m.type === linkType || !TEXT_MARKS.has(m.type.name)
                 )
                 children.push(child.mark(kept))
               } else {
@@ -305,7 +376,8 @@ export function useChatInputEditor(options: UseChatInputEditorOptions) {
         const $from = view.state.doc.resolve(from)
         if (!$from.marks().some((m) => m.type === link)) return false
         const $to = view.state.doc.resolve(to)
-        const beforeInLink = from > $from.start() && view.state.doc.rangeHasMark(from - 1, from, link)
+        const beforeInLink =
+          from > $from.start() && view.state.doc.rangeHasMark(from - 1, from, link)
         const afterInLink = to < $to.end() && view.state.doc.rangeHasMark(to, to + 1, link)
         if (beforeInLink && afterInLink) return false
         const marks = $from.marks().filter((m) => m.type !== link)
@@ -344,10 +416,6 @@ export function useChatInputEditor(options: UseChatInputEditorOptions) {
         // 导致"行转代码块"后下方多出一行空内容。本输入框 Enter 即发送、结构由 toggle 自行管理，无需该保证。
         trailingNode: false,
       }),
-      // 链接：linkOnPaste 必须关闭——它注册的 pasteHandler 在"选区非空 + 粘贴单条网址"时会对选中文字执行
-      // setMark 而非替换选区（@tiptap/extension-link 的 Word 式"选中文字+贴网址=变链接"行为），
-      // 导致选中文本无法被网址替换、反而整段变成链接样式。粘贴网址→链接由自定义的边界感知粘贴规则完成
-      // （见 linkExtension.ts，范围内已有 link mark 则跳过）。autolink 关闭避免输入时误自动加链接；
       // markdownLinks 关闭避免 [text](url) 被悄悄转成链接。"粘贴后继续输入"的问题由 handleTextInput 处理。
       // openOnClick 关闭：输入框内的链接点击不跳转（避免编辑时误点打开新标签页），点进去只是放光标
       LinkWithPasteRespect.configure({
@@ -544,8 +612,7 @@ export function useChatInputEditor(options: UseChatInputEditorOptions) {
         const hasAfter = afterChildren.length > 0
 
         const blocks: Node[] = []
-        if (hasBefore)
-          blocks.push(schema.nodes.paragraph.create(null, beforeChildren))
+        if (hasBefore) blocks.push(schema.nodes.paragraph.create(null, beforeChildren))
         blocks.push(
           schema.nodes.codeBlock.create(null, coveredText ? schema.text(coveredText) : null)
         )
@@ -589,12 +656,18 @@ export function useChatInputEditor(options: UseChatInputEditorOptions) {
         const blocks: Node[] = []
         if (hasBefore)
           blocks.push(
-            schema.nodes.codeBlock.create({ ...parent.attrs }, beforeText ? schema.text(beforeText) : null)
+            schema.nodes.codeBlock.create(
+              { ...parent.attrs },
+              beforeText ? schema.text(beforeText) : null
+            )
           )
         blocks.push(schema.nodes.paragraph.create(null, paraContent))
         if (hasAfter)
           blocks.push(
-            schema.nodes.codeBlock.create({ ...parent.attrs }, afterText ? schema.text(afterText) : null)
+            schema.nodes.codeBlock.create(
+              { ...parent.attrs },
+              afterText ? schema.text(afterText) : null
+            )
           )
         tr.replaceWith(pStart, pEnd, Fragment.from(blocks))
         placeCursorAtTarget(pStart, blocks, 'paragraph')
@@ -679,12 +752,18 @@ export function useChatInputEditor(options: UseChatInputEditorOptions) {
       const blocks: Node[] = []
       if (hasBefore)
         blocks.push(
-          schema.nodes.codeBlock.create({ ...parent.attrs }, beforeText ? schema.text(beforeText) : null)
+          schema.nodes.codeBlock.create(
+            { ...parent.attrs },
+            beforeText ? schema.text(beforeText) : null
+          )
         )
       blocks.push(schema.nodes.paragraph.create(null, lineText ? schema.text(lineText) : null))
       if (hasAfter)
         blocks.push(
-          schema.nodes.codeBlock.create({ ...parent.attrs }, afterText ? schema.text(afterText) : null)
+          schema.nodes.codeBlock.create(
+            { ...parent.attrs },
+            afterText ? schema.text(afterText) : null
+          )
         )
       tr.replaceWith(pStart, pEnd, Fragment.from(blocks))
       return tr
