@@ -29,18 +29,18 @@ import com.hallo.api.common.vo.FileSegment;
 import com.hallo.api.common.vo.ImageSegment;
 import com.hallo.api.common.vo.MessageSegment;
 import com.hallo.api.components.cache.OnlineStatusCache;
-import com.hallo.api.message.mapper.GroupMessageMapper;
-import com.hallo.api.message.mapper.UserMessageMapper;
-import com.hallo.api.message.mapper.model.MessageModel;
-import com.hallo.api.message.mapper.parameter.MessageParameter;
 import com.hallo.api.shared.mapper.model.FileRepositoryModel;
 import com.hallo.api.shared.mapper.model.GroupRepositoryModel;
+import com.hallo.api.shared.mapper.model.MessageRepositoryModel;
 import com.hallo.api.shared.mapper.model.UserGroupRepositoryModel;
 import com.hallo.api.shared.mapper.model.UserRepositoryModel;
 import com.hallo.api.shared.mapper.parameter.GroupRepositoryParam;
+import com.hallo.api.shared.mapper.parameter.MessageRepositoryParam;
 import com.hallo.api.shared.repository.FileRepository;
+import com.hallo.api.shared.repository.GroupMessageRepository;
 import com.hallo.api.shared.repository.GroupRepository;
 import com.hallo.api.shared.repository.UserGroupRepository;
+import com.hallo.api.shared.repository.UserMessageRepository;
 import com.hallo.api.shared.repository.UserRepository;
 import com.hallo.fw.config.FileConfig;
 import com.hallo.fw.context.OnlineUserContext;
@@ -67,8 +67,8 @@ public class ChatService {
   private final OnlineStatusCache onlineStatusCache;
   private final OnlineUserContext loginUserContext;
 
-  private final UserMessageMapper userMessageMapper;
-  private final GroupMessageMapper groupMessageMapper;
+  private final UserMessageRepository userMessageRepository;
+  private final GroupMessageRepository groupMessageRepository;
 
   private final GroupRepository groupRepository;
   private final UserGroupRepository userGroupRepository;
@@ -181,7 +181,7 @@ public class ChatService {
     // 发消息时查一次文件表，把 url 写进 segment（后续持久化到 JSON）
     enrichFileInfo(message);
 
-    MessageModel m = new MessageModel()
+    MessageRepositoryModel m = new MessageRepositoryModel()
         .setFromId(message.getFrom().getId())
         .setToId(message.getTo().getId())
         .setContent(segments)
@@ -192,11 +192,11 @@ public class ChatService {
         .setCreatedUserId(message.getFrom().getId())
         .setUpdatedUserId(message.getFrom().getId());
     if (message.getTo().getType() == UserType.GROUP) {
-      groupMessageMapper.add(m);
+      groupMessageRepository.add(m);
       // 发送者自己默认已读
-      groupMessageMapper.addLastRead(m.getToId(), m.getFromId(), m.getId());
+      groupMessageRepository.addLastRead(m.getToId(), m.getFromId(), m.getId());
     } else {
-      userMessageMapper.add(m);
+      userMessageRepository.add(m);
     }
     // 更新消息ID，并用服务器时间覆盖前端时间戳
     message.setId(m.getId());
@@ -330,11 +330,11 @@ public class ChatService {
       BizException.throwException("指定用户不存在:{}", toUid);
     }
 
-    MessageParameter param = new MessageParameter();
+    MessageRepositoryParam param = new MessageRepositoryParam();
     param.setFrom(fromUser.getId());
     param.setTo(toUser.getId());
     param.setRead(MessageReadStatus.READ.getValue());
-    userMessageMapper.update(param);
+    userMessageRepository.update(param);
   }
 
   /**
@@ -355,7 +355,7 @@ public class ChatService {
       BizException.throwException("指定群组不存在:{}", groupUid);
     }
 
-    Long maxMessageId = groupMessageMapper.getMaxMessageId(groupList.get(0).getId());
+    Long maxMessageId = groupMessageRepository.getMaxMessageId(groupList.get(0).getId());
     if (maxMessageId != null && maxMessageId > 0) {
       markGroupMessageAsRead(groupUid, userUid, maxMessageId);
     }
@@ -385,7 +385,7 @@ public class ChatService {
       BizException.throwException("指定用户不存在:{}", userUid);
     }
 
-    groupMessageMapper.addLastRead(groupList.get(0).getId(), user.getId(), lastReadMessageId);
+    groupMessageRepository.addLastRead(groupList.get(0).getId(), user.getId(), lastReadMessageId);
   }
 
   /**
@@ -401,15 +401,15 @@ public class ChatService {
     }
     Long currentUserId = fromUser.getId();
 
-    MessageParameter param = new MessageParameter();
+    MessageRepositoryParam param = new MessageRepositoryParam();
     param.setId(request.getMessageId());
     param.setFrom(currentUserId);
     param.setStatus(MessageStatus.RECALLED.getValue());
     int affected;
     if (request.getType() == UserType.GROUP) {
-      affected = groupMessageMapper.update(param);
+      affected = groupMessageRepository.update(param);
     } else {
-      affected = userMessageMapper.update(param);
+      affected = userMessageRepository.update(param);
     }
     if (affected == 0) {
       BizException.throwException("撤回失败：消息不存在或非本人发送");

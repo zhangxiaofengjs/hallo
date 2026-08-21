@@ -2,6 +2,7 @@ package com.hallo.api.chat.handler;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.stream.Collectors;
 
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
@@ -11,11 +12,13 @@ import com.hallo.api.common.dto.MessageUserRef;
 import com.hallo.api.common.dto.User;
 import com.hallo.api.common.enums.WebhookEventType;
 import com.hallo.api.common.vo.TextSegment;
-import com.hallo.api.group.mapper.GroupUserMapper;
-import com.hallo.api.message.mapper.GroupMessageMapper;
-import com.hallo.api.message.mapper.model.MessageModel;
 import com.hallo.api.shared.mapper.model.GroupRepositoryModel;
+import com.hallo.api.shared.mapper.model.UserGroupRepositoryModel;
+import com.hallo.api.shared.mapper.model.MessageRepositoryModel;
 import com.hallo.api.shared.mapper.model.UserRepositoryModel;
+import com.hallo.api.shared.repository.GroupMessageRepository;
+import com.hallo.api.shared.repository.UserGroupRepository;
+import com.hallo.api.shared.repository.UserRepository;
 import com.hallo.api.webhook.dto.WebhookEvent;
 import com.hallo.api.webhook.handler.WebhookEventHandler;
 import com.hallo.fw.context.OnlineUserContext;
@@ -35,8 +38,9 @@ import lombok.extern.slf4j.Slf4j;
 public class MsgSendWebhookHandler implements WebhookEventHandler {
 
   private final MsgSendPayloadParser msgSendPayloadParser;
-  private final GroupMessageMapper groupMessageMapper;
-  private final GroupUserMapper groupUserMapper;
+  private final GroupMessageRepository groupMessageRepository;
+  private final UserGroupRepository userGroupRepository;
+  private final UserRepository userRepository;
   private final SimpMessagingTemplate messagingTemplate;
   private final OnlineUserContext onlineUserContext;
 
@@ -53,7 +57,7 @@ public class MsgSendWebhookHandler implements WebhookEventHandler {
 
     // 构造消息并落库（from=发送者, to=群组）
     TextSegment segment = new TextSegment(payload.getContent(), null);
-    MessageModel messageModel = new MessageModel()
+    MessageRepositoryModel messageModel = new MessageRepositoryModel()
         .setFromId(habot.getId())
         .setToId(group.getId())
         .setContent(List.of(segment))
@@ -62,7 +66,7 @@ public class MsgSendWebhookHandler implements WebhookEventHandler {
         .setTimestamp(LocalDateTime.now())
         .setCreatedUserId(habot.getId())
         .setUpdatedUserId(habot.getId());
-    groupMessageMapper.add(messageModel);
+    groupMessageRepository.add(messageModel);
 
     Message message = new Message();
     message.setId(messageModel.getId());
@@ -73,7 +77,10 @@ public class MsgSendWebhookHandler implements WebhookEventHandler {
     message.setTimestamp(FWDate.toEpochMs(messageModel.getTimestamp()));
 
     // 广播给所有群成员
-    List<UserRepositoryModel> users = groupUserMapper.getUsersByGroupId(group.getId());
+    List<Long> userIds = userGroupRepository.getUserGroupList(group.getId()).stream()
+        .map(UserGroupRepositoryModel::getUserId)
+        .collect(Collectors.toList());
+    List<UserRepositoryModel> users = userRepository.getUserListByIds(userIds);
     for (UserRepositoryModel user : users) {
       messagingTemplate.convertAndSend("/user/" + user.getUid() + "/message", message);
     }

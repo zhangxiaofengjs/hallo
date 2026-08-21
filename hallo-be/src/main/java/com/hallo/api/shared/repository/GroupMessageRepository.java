@@ -1,0 +1,92 @@
+package com.hallo.api.shared.repository;
+
+import java.util.List;
+
+import org.springframework.stereotype.Repository;
+
+import com.hallo.api.common.vo.MessageSegment;
+import com.hallo.api.shared.mapper.GroupMessageRepositoryMapper;
+import com.hallo.api.shared.mapper.model.MessageRepositoryModel;
+import com.hallo.api.shared.mapper.parameter.MessageRepositoryParam;
+
+import lombok.RequiredArgsConstructor;
+
+@Repository
+@RequiredArgsConstructor
+public class GroupMessageRepository {
+  private final GroupMessageRepositoryMapper groupMessageRepositoryMapper;
+
+  /**
+   * 添加群消息
+   *
+   * @param message
+   */
+  public void add(MessageRepositoryModel message) {
+    groupMessageRepositoryMapper.add(message);
+  }
+
+  /**
+   * 更新某用户在群聊中的最后已读消息游标
+   *
+   * @param groupId
+   * @param userId
+   * @param lastReadMessageId
+   * @return
+   */
+  public int addLastRead(Long groupId, Long userId, Long lastReadMessageId) {
+    return groupMessageRepositoryMapper.addLastRead(groupId, userId, lastReadMessageId);
+  }
+
+  /**
+   * 查询群内最新消息ID
+   *
+   * @param groupId
+   * @return
+   */
+  public Long getMaxMessageId(Long groupId) {
+    return groupMessageRepositoryMapper.getMaxMessageId(groupId);
+  }
+
+  /**
+   * 动态更新群聊消息（撤回/已读）
+   *
+   * @param parameter
+   * @return
+   */
+  public int update(MessageRepositoryParam parameter) {
+    return groupMessageRepositoryMapper.update(parameter);
+  }
+
+  /**
+   * 查询群内某条公告对应的公告消息ID
+   *
+   * @param groupId
+   * @param announcementId
+   * @return
+   */
+  public Long getAnnouncementMessageId(Long groupId, Long announcementId) {
+    return groupMessageRepositoryMapper.getAnnouncementMessageId(groupId, announcementId);
+  }
+
+  /**
+   * 按 ID 查询单条群消息
+   *
+   * @param id
+   * @return
+   */
+  public MessageRepositoryModel getMessageById(Long id) {
+    return groupMessageRepositoryMapper.getMessageById(id);
+  }
+
+  /**
+   * 更新单条群消息的 content
+   *
+   * @param id
+   * @param content
+   * @param updatedUserId
+   * @return
+   */
+  public int updateContent(Long id, List<MessageSegment> content, Long updatedUserId) {
+    return groupMessageRepositoryMapper.updateContent(id, content, updatedUserId);
+  }
+}

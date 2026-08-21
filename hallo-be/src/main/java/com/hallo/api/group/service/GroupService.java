@@ -36,12 +36,12 @@ import com.hallo.api.group.mapper.GroupAnnouncementMapper;
 import com.hallo.api.group.mapper.GroupUserMapper;
 import com.hallo.api.group.mapper.model.GroupAnnouncementModel;
 import com.hallo.api.group.mapper.model.GroupAnnouncementReadModel;
-import com.hallo.api.message.mapper.GroupMessageMapper;
-import com.hallo.api.message.mapper.model.MessageModel;
 import com.hallo.api.shared.mapper.model.GroupRepositoryModel;
+import com.hallo.api.shared.mapper.model.MessageRepositoryModel;
 import com.hallo.api.shared.mapper.model.UserGroupRepositoryModel;
 import com.hallo.api.shared.mapper.model.UserRepositoryModel;
 import com.hallo.api.shared.mapper.parameter.GroupRepositoryParam;
+import com.hallo.api.shared.repository.GroupMessageRepository;
 import com.hallo.api.shared.repository.GroupRepository;
 import com.hallo.api.shared.repository.UserGroupRepository;
 import com.hallo.api.shared.repository.UserRepository;
@@ -63,7 +63,7 @@ public class GroupService {
   private final UserRepository userRepository;
   private final GroupUserMapper groupUserMapper;
   private final GroupAnnouncementMapper announcementMapper;
-  private final GroupMessageMapper groupMessageMapper;
+  private final GroupMessageRepository groupMessageRepository;
   private final OnlineStatusCache onlineStatusCache;
   private final SimpMessagingTemplate messagingTemplate;
   private final GroupMessageInfoMapper groupMessageInfoMapper;
@@ -373,13 +373,13 @@ public class GroupService {
    */
   private Long markAnnouncementMessageDeleted(Long groupId, Long announcementId) {
     // 查群消息表中该公告对应的最新消息ID
-    Long messageId = groupMessageMapper.getAnnouncementMessageId(groupId, announcementId);
+    Long messageId = groupMessageRepository.getAnnouncementMessageId(groupId, announcementId);
     if (messageId == null) {
       return null;
     }
 
     // 查消息完整内容
-    MessageModel messageModel = groupMessageMapper.getMessageById(messageId);
+    MessageRepositoryModel messageModel = groupMessageRepository.getMessageById(messageId);
     if (messageModel == null || messageModel.getContent() == null) {
       return null;
     }
@@ -397,7 +397,7 @@ public class GroupService {
 
     // 更新消息内容
     if (changed) {
-      groupMessageMapper.updateContent(messageId, messageModel.getContent(),
+      groupMessageRepository.updateContent(messageId, messageModel.getContent(),
           SecurityContext.getUserId());
     }
 
@@ -625,7 +625,7 @@ public class GroupService {
     segment.setDeleted(0);
 
     // 添加公告消息
-    MessageModel messageModel = new MessageModel()
+    MessageRepositoryModel messageModel = new MessageRepositoryModel()
         .setFromId(creator.getId())
         .setToId(group.getId())
         .setContent(List.of(segment))
@@ -634,10 +634,10 @@ public class GroupService {
         .setTimestamp(LocalDateTime.now())
         .setCreatedUserId(creator.getId())
         .setUpdatedUserId(creator.getId());
-    groupMessageMapper.add(messageModel);
+    groupMessageRepository.add(messageModel);
 
     // 发布者的群消息已读游标推进到公告消息，避免公告计数显示为未读
-    groupMessageMapper.addLastRead(group.getId(), creator.getId(), messageModel.getId());
+    groupMessageRepository.addLastRead(group.getId(), creator.getId(), messageModel.getId());
 
     Message message = new Message();
     message.setId(messageModel.getId());

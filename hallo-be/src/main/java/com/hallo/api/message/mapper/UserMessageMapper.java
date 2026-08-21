@@ -13,8 +13,4 @@ import com.hallo.api.message.mapper.parameter.MessageParameter;
 @Mapper
 public interface UserMessageMapper {
   List<MessageModel> getMessageList(MessageParameter parameter);
-
-  void add(MessageModel m);
-
-  int update(MessageParameter parameter);
 }

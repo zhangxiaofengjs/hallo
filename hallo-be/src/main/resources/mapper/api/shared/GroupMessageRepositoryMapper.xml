@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hallo.api.shared.mapper.GroupMessageRepositoryMapper">
+  <resultMap id="messageResultMap" type="com.hallo.api.shared.mapper.model.MessageRepositoryModel">
+    <id column="c_id" property="id" />
+    <result column="c_from_id" property="fromId" />
+    <result column="c_to_id" property="toId" />
+    <result column="c_content" property="content" />
+    <result column="c_quote_id" property="quoteId" />
+    <result column="c_status" property="status" />
+    <result column="read" property="read" />
+    <result column="c_created_time" property="timestamp" />
+  </resultMap>
+
+  <update id="update">
+    UPDATE t_group_message
+    <set>
+      <if test="status != null">
+        c_status = #{status},
+      </if>
+      <if test="read != null">
+        c_read = #{read},
+      </if>
+    </set>
+    <where>
+      <if test="id != null">
+        AND c_id = #{id}
+      </if>
+      <if test="from != null">
+        AND c_from_id = #{from}
+      </if>
+      <if test="to != null">
+        AND c_to_id = #{to}
+      </if>
+      <if test="read != null">
+        AND c_read = 0
+      </if>
+    </where>
+  </update>
+
+  <insert id="add" parameterType="com.hallo.api.shared.mapper.model.MessageRepositoryModel" useGeneratedKeys="true"
+    keyProperty="id">
+    INSERT INTO
+      t_group_message
+      (
+        c_from_id,
+        c_to_id,
+        c_content,
+        c_quote_id,
+        c_status,
+        c_created_user_id,
+        c_updated_user_id
+      )
+    VALUES
+    (
+      #{fromId},
+      #{toId},
+      #{content},
+      #{quoteId},
+      #{status},
+      #{createdUserId},
+      #{updatedUserId}
+    )
+  </insert>
+
+  <insert id="addLastRead">
+    INSERT INTO t_group_message_read (
+      c_user_id,
+      c_group_id,
+      c_last_read_message_id,
+      c_created_user_id,
+      c_updated_user_id
+    ) VALUES (
+      #{userId},
+      #{groupId},
+      #{lastReadMessageId},
+      #{userId},
+      #{userId}
+    )
+    ON CONFLICT (c_user_id, c_group_id) DO UPDATE SET
+      c_last_read_message_id = GREATEST(t_group_message_read.c_last_read_message_id, EXCLUDED.c_last_read_message_id),
+      c_updated_user_id = EXCLUDED.c_updated_user_id
+  </insert>
+
+  <select id="getMaxMessageId" resultType="java.lang.Long">
+    SELECT COALESCE(MAX(c_id), 0)
+    FROM t_group_message
+    WHERE c_to_id = #{groupId}
+  </select>
+
+  <select id="getAnnouncementMessageId" resultType="java.lang.Long">
+    SELECT c_id
+    FROM t_group_message
+    WHERE c_to_id = #{groupId}
+       AND c_content @> CAST('[{"type":"announcement","announcementId":'
+        || #{announcementId} || '}]' AS jsonb)
+    ORDER BY c_id DESC
+    LIMIT 1
+  </select>
+
+  <select id="getMessageById" resultMap="messageResultMap">
+    SELECT
+      c_id,
+      c_from_id,
+      c_to_id,
+      c_content,
+      c_quote_id,
+      c_status,
+      c_created_time
+    FROM
+      t_group_message
+    WHERE c_id = #{id}
+  </select>
+
+  <update id="updateContent">
+    UPDATE t_group_message
+    SET c_content = #{content, typeHandler=com.hallo.api.common.enums.typehandler.JsonbTypeHandler},
+        c_updated_user_id = #{updatedUserId},
+        c_updated_time = CURRENT_TIMESTAMP
+    WHERE c_id = #{id}
+  </update>
+</mapper>
