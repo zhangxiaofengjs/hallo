@@ -6,6 +6,8 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
 import com.hallo.api.common.vo.MessageSegment;
+import com.hallo.api.message.mapper.model.ReplyCountModel;
+import com.hallo.api.message.mapper.model.ThreadParticipantModel;
 import com.hallo.api.shared.mapper.model.MessageRepositoryModel;
 import com.hallo.api.shared.mapper.parameter.MessageRepositoryParam;
 
@@ -41,4 +43,10 @@ public interface GroupMessageRepositoryMapper {
    */
   int updateContent(@Param("id") Long id, @Param("content") List<MessageSegment> content,
       @Param("updatedUserId") Long updatedUserId);
+
+  /** 批量统计根消息回复数（c_status=0，撤回的回复不计入） */
+  List<ReplyCountModel> getReplyCounts(@Param("rootIds") List<Long> rootIds);
+
+  /** 批量取根消息最近回复参与者（每个消息列最多 3 个，按最近回复倒序） */
+  List<ThreadParticipantModel> getThreadParticipants(@Param("rootIds") List<Long> rootIds);
 }

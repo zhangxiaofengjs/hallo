@@ -1,12 +1,15 @@
-﻿<template>
+<template>
   <div class="segment-list">
     <template v-for="(seg, si) in segments" :key="si">
       <!-- 图片（每张单独一行） -->
       <div v-if="seg.type === MessageSegmentType.IMAGE" class="segment-block">
+        <!-- 加载成功/失败都会改变图片占位高度，统一转发 imageLoaded：
+             父级收到后若用户贴底则重钉底部，避免失败图占位变高导致滚动条脱离底部 -->
         <MessageImageBubble
           :attachment="asImage(seg)"
           @click="$emit('lightbox', asImage(seg).fileUid)"
           @loaded="$emit('imageLoaded')"
+          @error="$emit('imageLoaded')"
         />
       </div>
       <!-- 文本（与 @ 提醒同为行内内容，流式排布在同一行）。两点都在渲染端保证：

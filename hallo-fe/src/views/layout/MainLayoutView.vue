@@ -1,7 +1,6 @@
 <template>
   <div class="h-100 d-flex flex-column">
     <NotificationBanner />
-
     <!-- ===== 全宽顶部栏 ===== -->
     <div class="global-topbar">
       <!-- 左侧：会话 / 通讯录 切换（当前先隐藏，默认显示通讯录；恢复时改为 true） -->
@@ -198,7 +197,25 @@
       </v-navigation-drawer>
 
       <v-main>
-        <router-view name="chat" />
+        <!-- 主聊天区 + 右侧副会话面板（可拖动分割线） -->
+        <div class="h-100 d-flex">
+          <div
+            class="main-chat-area flex-1-1-0 overflow-hidden"
+            style="min-width: 320px">
+            <router-view name="chat" />
+          </div>
+          <div
+            v-if="secondaryPanelStore.isOpen"
+            class="panel-resize-handle"
+            @mousedown="startPanelResize"
+          ></div>
+          <SecondaryPanelView
+            v-if="secondaryPanelStore.isOpen"
+            ref="panelRef"
+            :style="{ width: secondaryPanelStore.width + 'px' }"
+            class="flex-shrink-0 flex-grow-0"
+          />
+        </div>
       </v-main>
     </v-layout>
 
@@ -221,19 +238,98 @@
 
 <script lang="ts" setup>
   import { useContactSearch } from '@/composables/useContactSearch'
-import { useTheme } from '@/composables/useTheme'
-import { UserRoleEnum } from '@/enums/userEnum'
-import { useLoginUserStore } from '@/stores/loginUserStore'
-import type { User } from '@/types/user'
-import { resolveAvatarUrl } from '@/utils/avatarUtil'
-import colorService from '@/utils/toolUtil'
-import ConversationListView from '@/views/chat/ConversationListView.vue'
-import NotificationBanner from '@/views/layout/components/NotificationBanner.vue'
-import AvatarPickerDialog from '@/views/user/components/AvatarPickerDialog.vue'
-import SignatureDialog from '@/views/user/components/SignatureDialog.vue'
-import { storeToRefs } from 'pinia'
-import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+  import { useTheme } from '@/composables/useTheme'
+  import { UserRoleEnum } from '@/enums/userEnum'
+  import { useLoginUserStore } from '@/stores/loginUserStore'
+  import { useSecondaryPanelStore } from '@/stores/secondaryPanelStore'
+  import type { User } from '@/types/user'
+  import { resolveAvatarUrl } from '@/utils/avatarUtil'
+  import colorService from '@/utils/toolUtil'
+  import ConversationListView from '@/views/chat/ConversationListView.vue'
+  import NotificationBanner from '@/views/layout/components/NotificationBanner.vue'
+  import AvatarPickerDialog from '@/views/user/components/AvatarPickerDialog.vue'
+  import SignatureDialog from '@/views/user/components/SignatureDialog.vue'
+  import { storeToRefs } from 'pinia'
+  import { computed, onMounted, onUnmounted, ref } from 'vue'
+  import { useRouter } from 'vue-router'
+  import SecondaryPanelView from '@/views/layout/components/SecondaryPanelView.vue'
+
+  const secondaryPanelStore = useSecondaryPanelStore()
+
+  const PANEL_MIN_WIDTH = 280
+
+  let isPanelResizing = false
+  // 拖拽热路径共享状态：绕过 Vue 渲染，仅改面板 DOM style，mouseup 时才写回 store
+  let lastPanelWidth = 0
+  let pendingPanelWidth = 0
+  let panelRafId: number | null = null
+
+  // 主面板（主聊天区）最小宽度：与模板 style min-width 一致，副面板拖宽时主区不被挤没
+  const MAIN_AREA_MIN_WIDTH = 320
+  // 面板拖拽手柄宽度（与 .panel-resize-handle 一致）
+  const RESIZE_HANDLE_WIDTH = 4
+
+  const panelRef = ref<InstanceType<typeof SecondaryPanelView>>()
+
+  const startPanelResize = (e: MouseEvent) => {
+    isPanelResizing = true
+    const startX = e.clientX
+    const startWidth = secondaryPanelStore.width
+    lastPanelWidth = startWidth
+    // 面板元素：拖拽热路径直接改 DOM style（绕过 Vue 响应式渲染，避免每帧全量 patch）
+    const panelEl = panelRef.value?.$el as HTMLElement | undefined
+
+    // 动态上限 = min(视口宽 3/4, 视口 - 抽屉 - 主区最小宽 - 手柄)：
+    //   不再用固定 560 封顶（窗口较大时面板应能拖到接近主区，而非被 560 挡住）；
+    //   窗口较小时占宽受限，右缘不溢出视口且主区保底
+    const calcAvailMax = () =>
+      Math.min(
+        window.innerWidth * 0.75,
+        window.innerWidth - drawerWidth.value - MAIN_AREA_MIN_WIDTH - RESIZE_HANDLE_WIDTH
+      )
+
+    // 应用宽度：拖拽中仅改 DOM 内联样式，不写 store（不触发 Vue 渲染）
+    const applyWidth = (target: number) => {
+      const w = Math.max(PANEL_MIN_WIDTH, Math.min(calcAvailMax(), target))
+      lastPanelWidth = w
+      if (panelEl) {
+        panelEl.style.width = `${w}px`
+      }
+    }
+
+    // rAF 合并：mousemove 频率高于屏幕刷新率，每帧只布局一次
+    const onMove = (ev: MouseEvent) => {
+      if (!isPanelResizing) return
+      // 向左拖 = 面板变宽（与左侧抽屉拖动方向相反）
+      pendingPanelWidth = startWidth + (startX - ev.clientX)
+      if (panelRafId == null) {
+        panelRafId = requestAnimationFrame(() => {
+          panelRafId = null
+          applyWidth(pendingPanelWidth)
+        })
+      }
+    }
+
+    const onUp = () => {
+      isPanelResizing = false
+      document.removeEventListener('mousemove', onMove)
+      document.removeEventListener('mouseup', onUp)
+      document.body.style.cursor = ''
+      document.body.style.userSelect = ''
+      if (panelRafId != null) {
+        cancelAnimationFrame(panelRafId)
+        panelRafId = null
+      }
+      // 结束拖拽：最终宽度写回 store（触发 Vue 渲染同步 + 持久化），与 DOM 内联样式一致
+      secondaryPanelStore.setPanelWidth(lastPanelWidth, calcAvailMax())
+    }
+
+    document.addEventListener('mousemove', onMove)
+    document.addEventListener('mouseup', onUp)
+    document.body.style.cursor = 'col-resize'
+    document.body.style.userSelect = 'none'
+    e.preventDefault()
+  }
 
   const loginUserStore = useLoginUserStore()
   const { user: loginUser } = storeToRefs(loginUserStore)
@@ -754,6 +850,21 @@ import { useRouter } from 'vue-router'
   .v-theme--dark .left-panel {
     background: rgba(var(--v-theme-primary), 0.26) !important;
     border-right: 1px solid rgba(var(--v-theme-primary), 0.28) !important;
+  }
+
+  .main-chat-area {
+    min-width: 0;
+  }
+
+  .panel-resize-handle {
+    width: 4px;
+    cursor: col-resize;
+    flex-shrink: 0;
+    z-index: 10;
+
+    &:hover {
+      background-color: rgba(var(--v-theme-on-surface), 0.12);
+    }
   }
 
   .drawer-resize-handle {

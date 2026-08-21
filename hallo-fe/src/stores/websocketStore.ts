@@ -1,4 +1,5 @@
 import { ConnectionStatus } from '@/enums/websocketEnum'
+import { useSecondaryPanelStore } from '@/stores/secondaryPanelStore'
 import type { Message, MessageRecallRequest } from '@/types/message'
 import type { User } from '@/types/user'
 import logService from '@/utils/logUtil'
@@ -39,11 +40,22 @@ export const useWebSocketStore = defineStore('websocket', () => {
     const chatUid = message.to.type === 'group' ? message.to.uid : message.from.uid
     const isViewingChat = currentViewingUid.value === chatUid
 
-    // 桌面通知：非自己发送 且（标签页不可见 / 窗口失焦 / 未在浏览对应聊天）时弹出
-    if (!isSelf && !(isActive && isViewingChat)) {
-      notificationUtil.show(message.from, message).catch((e) => {
-        logService.log('桌面通知弹出失败:', e)
-      })
+    if (!isSelf) {
+      // 消息列回复（非广播）：仅关注者（后端按人标记 follow）且不在看该消息列时弹；
+      // 未关注一律不弹（回复数/红点同步不依赖通知）
+      if (message.threadId != null && !message.broadcast) {
+        const panelStore = useSecondaryPanelStore()
+        if (message.follow && !panelStore.isWatchingThread(message.to.type, message.threadId)) {
+          notificationUtil.show(message.from, message).catch((e) => {
+            logService.log('桌面通知弹出失败:', e)
+          })
+        }
+      } else if (!(isActive && isViewingChat)) {
+        // 普通消息：非自己发送 且（标签页不可见 / 窗口失焦 / 未在浏览对应聊天）时弹出
+        notificationUtil.show(message.from, message).catch((e) => {
+          logService.log('桌面通知弹出失败:', e)
+        })
+      }
     }
 
     // 通知所有订阅者

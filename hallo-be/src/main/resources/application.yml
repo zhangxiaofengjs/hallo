@@ -25,13 +25,3 @@ logging:
     "[org.mybatis]": ERROR
     # 应用日志级别
     "[com.hallo]": DEBUG
-
-# Webhook 模块配置
-hallo:
-  webhook:
-    token-header: X-Hallo-Webhook-Token
-    rate-limit-window-seconds: 60
-    rate-limit-max-requests: 100
-    thread-pool-core-size: 2
-    thread-pool-max-size: 4
-    thread-pool-queue-capacity: 500

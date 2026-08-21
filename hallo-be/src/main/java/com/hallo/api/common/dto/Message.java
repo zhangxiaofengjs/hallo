@@ -28,10 +28,26 @@ public class Message {
   private MessageUserRef from;
   private MessageUserRef to;
   private List<MessageSegment> content;
-  private Long quoteId;
+
+  /** 消息列根消息 id（原 c_quote_id 改名）：null = 根消息（主会话消息）；非 null = 指向该根消息的回复 */
+  private Long threadId;
+
+  /** 仅回复发送时有效：是否临时广播到主会话（仅传输，不落库） */
+  private Boolean broadcast;
+
+  /** 仅消息列回复（非广播）推送时按接收者标记：该接收者是否关注此消息列。
+   *  关注才弹桌面通知；未关注仅用于回复数 +1 / Tab 红点同步 */
+  private Boolean follow;
+
   private Integer status;
   private Integer read;
 
   /** 消息时间戳（epoch 毫秒） */
   private Long timestamp;
+
+  /** 根消息的回复数（仅主会话消息查询附带，恒非 null） */
+  private Integer replyCount;
+
+  /** 根消息最近回复的参与者（最多 3 个，按最近回复倒序；仅主会话消息查询附带） */
+  private List<MessageUserRef> threadParticipants;
 }

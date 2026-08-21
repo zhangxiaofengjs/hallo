@@ -16,17 +16,17 @@ import jakarta.servlet.MultipartConfigElement;
 @Configuration
 public class MultipartConfig {
 
-    /**
-     * 硬上限 500MB，只拦截明显异常的请求，正常超限请求穿透到业务层返回中文提示。
-     */
-    private static final long HARD_MAX_SIZE_MB = 500;
+  /**
+   * 硬上限 500MB，只拦截明显异常的请求，正常超限请求穿透到业务层返回中文提示。
+   */
+  private static final long HARD_MAX_SIZE_MB = 500;
 
-    @Bean
-    public MultipartConfigElement multipartConfigElement() {
-        MultipartConfigFactory factory = new MultipartConfigFactory();
-        DataSize maxSize = DataSize.ofMegabytes(HARD_MAX_SIZE_MB);
-        factory.setMaxFileSize(maxSize);
-        factory.setMaxRequestSize(maxSize);
-        return factory.createMultipartConfig();
-    }
+  @Bean
+  public MultipartConfigElement multipartConfigElement() {
+    MultipartConfigFactory factory = new MultipartConfigFactory();
+    DataSize maxSize = DataSize.ofMegabytes(HARD_MAX_SIZE_MB);
+    factory.setMaxFileSize(maxSize);
+    factory.setMaxRequestSize(maxSize);
+    return factory.createMultipartConfig();
+  }
 }

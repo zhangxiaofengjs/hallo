@@ -15,7 +15,8 @@
         t.c_status,
         t.c_created_time
       FROM t_user_message t
-      WHERE (t.c_from_id = #{userId} AND t.c_to_id IN
+      WHERE (
+        (t.c_from_id = #{userId} AND t.c_to_id IN
         <foreach collection="contactIds" item="contactId" open="(" separator="," close=")">
           #{contactId}
         </foreach>)
@@ -23,6 +24,8 @@
         <foreach collection="contactIds" item="contactId" open="(" separator="," close=")">
           #{contactId}
         </foreach>)
+      )
+      AND t.c_thread_id IS NULL
     ) sub
     GROUP BY sub.contact_id
   </select>

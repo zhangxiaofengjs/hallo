@@ -21,7 +21,7 @@ public class MessageRepositoryModel {
   private Long fromId;
   private Long toId;
   private List<MessageSegment> content;
-  private Long quoteId;
+  private Long threadId;
   private Integer status;
   private Integer read;
   private LocalDateTime timestamp;

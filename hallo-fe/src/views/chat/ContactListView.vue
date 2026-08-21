@@ -332,6 +332,9 @@
   const handleIncomingMessage = (message: Message) => {
     // 撤回消息不影响未读数
     if (message.status === MessageStatus.RECALLED) return
+    // 消息列回复（非广播）不进入主会话流：不动未读数/最后消息时间/置顶排序
+    // （回复数 +1 由消息气泡维护，红点由副面板 Tab 维护）
+    if (message.threadId != null && !message.broadcast) return
 
     const isSelfSent = message.from.uid === loginUser.value?.uid
 

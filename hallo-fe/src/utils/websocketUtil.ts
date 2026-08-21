@@ -4,8 +4,9 @@ import { Client, type StompSubscription } from '@stomp/stompjs'
 import SockJS from 'sockjs-client'
 
 // ============ 消息发送载荷（最小传输结构） ============
-// 发送请求只携带 uid + from/to + content：uid 用于服务端回显时关联乐观占位消息，
+// 发送请求只携带 uid + from/to + content + 消息列字段(threadId/broadcast)：uid 用于服务端回显时关联乐观占位消息，
 // id/timestamp/status 由服务端生成或覆盖，sendStatus 为前端本地状态，均不上送；
+// threadId/broadcast 仅在消息列回复时携带（threadId 指向根消息，broadcast 决定推送范围，均不落库）；
 // nickname/avatar 由后端按缓存/DB 补齐，前端不上送（避免携带过期或不可信的用户信息）
 
 /** 传输消息中的最小用户结构（对齐后端 MessageUserRef） */
@@ -23,12 +24,15 @@ const toTransportUser = (u: User): TransportUser => ({
   type: u.type,
 })
 
-/** 最小发送载荷：uid + from/to + content（其余字段由服务端生成/覆盖） */
+/** 最小发送载荷：uid + from/to + content + 消息列字段（其余字段由服务端生成/覆盖） */
 const toTransportMessage = (message: Message) => ({
   uid: message.uid,
   from: toTransportUser(message.from),
   to: toTransportUser(message.to),
   content: message.content,
+  // 消息列回复：threadId 指向根消息；broadcast 决定推送范围（仅传输，不落库）
+  threadId: message.threadId,
+  broadcast: message.broadcast,
 })
 
 class WebSocketUtil {

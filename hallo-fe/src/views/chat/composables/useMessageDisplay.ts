@@ -159,6 +159,19 @@ export function useMessageDisplay() {
     }
   }
 
+  /** 原地变更消息字段（如回复数/参与者/撤回状态）后触发视图刷新；
+   *  HTTP 加载的消息无 uid，须按 id 兜底匹配 */
+  function notifyChange(msg: Message) {
+    for (const item of displayItems.value) {
+      if (item.type !== 'message') continue
+      const mi = (item as MessageItem).message
+      if ((msg.uid && mi.uid === msg.uid) || (msg.id > 0 && mi.id === msg.id)) {
+        triggerRef(displayItems)
+        return
+      }
+    }
+  }
+
   return {
     displayItems,
     replaceAll,
@@ -166,5 +179,6 @@ export function useMessageDisplay() {
     prependMessages,
     appendMessages,
     updateMessage,
+    notifyChange,
   }
 }

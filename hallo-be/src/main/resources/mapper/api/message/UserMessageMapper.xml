@@ -6,7 +6,7 @@
     <result column="c_from_id" property="fromId" />
     <result column="c_to_id" property="toId" />
     <result column="c_content" property="content" />
-    <result column="c_quote_id" property="quoteId" />
+    <result column="c_thread_id" property="threadId" />
     <result column="c_status" property="status" />
     <result column="c_read" property="read" />
     <result column="c_created_time" property="timestamp" />
@@ -18,7 +18,7 @@
       c_from_id,
       c_to_id,
       c_content,
-      c_quote_id,
+      c_thread_id,
       c_status,
       c_read,
       c_created_time
@@ -27,6 +27,12 @@
     <where>
       AND ((c_from_id = #{from} AND c_to_id = #{to})
         OR (c_from_id = #{to} AND c_to_id = #{from}))
+      <if test="rootId != null">
+        AND c_thread_id = #{rootId}
+      </if>
+      <if test="rootId == null">
+        AND c_thread_id IS NULL
+      </if>
       <if test="status != null">
         AND c_status = #{status}
       </if>

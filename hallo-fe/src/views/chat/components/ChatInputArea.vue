@@ -188,6 +188,17 @@
           @click="insertMentionChar"
         />
 
+        <!-- 同时发送到主会话（仅消息列回复输入区显示） -->
+        <v-checkbox
+          v-if="showBroadcastToggle"
+          v-model="broadcastChecked"
+          label="同时发送到主会话"
+          density="compact"
+          hide-details
+          color="primary"
+          class="broadcast-checkbox ml-2"
+        />
+
         <v-spacer />
 
         <!-- 发送按钮 -->
@@ -243,7 +254,7 @@ import { useChatInputEditor } from '@/views/chat/composables/input/useChatInputE
 import { useChatToolbar } from '@/views/chat/composables/input/useChatToolbar'
 import { useTextFormatToolbar } from '@/views/chat/composables/input/useTextFormatToolbar'
 import { Editor, EditorContent } from '@tiptap/vue-3'
-import { nextTick, ref, toRef, watch } from 'vue'
+import { computed, nextTick, ref, toRef, watch } from 'vue'
 
   const props = withDefaults(
     defineProps<{
@@ -254,12 +265,18 @@ import { nextTick, ref, toRef, watch } from 'vue'
       mentionUsers: User[]
       enableMentionAll?: boolean
       placeholder?: string
+      /** 是否显示「同时发送到主会话」勾选框（消息列回复输入区专用） */
+      showBroadcastToggle?: boolean
+      /** 广播勾选状态（v-model:broadcast） */
+      broadcast?: boolean
     }>(),
     {
       mentionUsers: () => [],
       enableMentionAll: false,
       placeholder: '输入消息',
-    }
+      showBroadcastToggle: false,
+      broadcast: false,
+    },
   )
 
   const emit = defineEmits<{
@@ -267,7 +284,14 @@ import { nextTick, ref, toRef, watch } from 'vue'
     send: []
     'file-add': [files: FileList | File[]]
     'file-remove': [index: number]
+    'update:broadcast': [value: boolean]
   }>()
+
+  // 广播勾选（双向绑定：本地状态变更即通知父组件）
+  const broadcastChecked = computed({
+    get: () => props.broadcast,
+    set: (value: boolean) => emit('update:broadcast', value),
+  })
 
   // ========== TipTap 编辑器核心（编辑器实例/@ 选择器/样式命令/段序列化/草稿同步） ==========
   const {
@@ -511,6 +535,29 @@ import { nextTick, ref, toRef, watch } from 'vue'
     background: rgba(var(--v-theme-on-surface), 0.03);
     border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.06);
     border-radius: 12px 12px 0 0;
+  }
+
+  .broadcast-checkbox {
+    /* 默认 v-checkbox 根节点 min-height 40px（56-16px，compact 密度），会撑高工具栏行高
+       → 压到与发送键同高 32px，保证副面板输入区与主面板等高 */
+    max-width: 160px;
+    min-width: 0; /* 允许收缩，触发 label 省略，避免文字侵入发送按钮 */
+    min-height: 32px;
+    margin: 0;
+
+    :deep(.v-input__control),
+    :deep(.v-selection-control) {
+      min-height: 32px;
+    }
+
+    :deep(.v-label) {
+      font-size: 12px;
+      color: rgba(var(--v-theme-on-surface), 0.75);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+    }
   }
 
   .format-btn {

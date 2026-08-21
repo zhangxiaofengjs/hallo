@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hallo.api.thread.mapper.UserOpeningThreadMapper">
+  <resultMap id="userOpeningThreadResultMap" type="com.hallo.api.thread.mapper.model.UserOpeningThreadModel">
+    <id column="c_id" property="id" />
+    <result column="c_user_id" property="userId" />
+    <result column="c_chat_type" property="chatType" />
+    <result column="c_thread_id" property="threadId" />
+    <result column="c_created_time" property="createdTime" />
+    <result column="c_unread" property="unread" />
+  </resultMap>
+
+  <select id="getListByUser" resultMap="userOpeningThreadResultMap">
+    SELECT
+      uot.c_id,
+      uot.c_user_id,
+      uot.c_chat_type,
+      uot.c_thread_id,
+      uot.c_created_time,
+      -- 未读判定：关注者（tf 有行）且存在比已读游标更新的回复（排除本人发送与已撤回）
+      CASE
+        WHEN tf.c_id IS NULL THEN FALSE
+        WHEN uot.c_chat_type = 'GROUP' THEN COALESCE((
+          SELECT MAX(m.c_id) FROM t_group_message m
+          WHERE m.c_thread_id = uot.c_thread_id
+            AND m.c_status = 0
+            AND m.c_from_id != uot.c_user_id
+        ) > COALESCE(tf.c_last_read_reply_id, 0), FALSE)
+        ELSE COALESCE((
+          SELECT MAX(m.c_id) FROM t_user_message m
+          WHERE m.c_thread_id = uot.c_thread_id
+            AND m.c_status = 0
+            AND m.c_from_id != uot.c_user_id
+        ) > COALESCE(tf.c_last_read_reply_id, 0), FALSE)
+      END AS c_unread
+    FROM t_user_opening_thread uot
+    LEFT JOIN t_thread_follow tf
+      ON tf.c_user_id = uot.c_user_id
+     AND tf.c_chat_type = uot.c_chat_type
+     AND tf.c_thread_id = uot.c_thread_id
+    WHERE uot.c_user_id = #{userId}
+    ORDER BY uot.c_id ASC
+  </select>
+
+  <select id="getByUserAndThread" resultMap="userOpeningThreadResultMap">
+    SELECT c_id, c_user_id, c_chat_type, c_thread_id, c_created_time
+    FROM t_user_opening_thread
+    WHERE c_user_id = #{userId}
+      AND c_chat_type = #{chatType}
+      AND c_thread_id = #{threadId}
+  </select>
+
+  <insert id="add" parameterType="com.hallo.api.thread.mapper.model.UserOpeningThreadModel">
+    INSERT INTO t_user_opening_thread (
+      c_user_id, c_chat_type, c_thread_id, c_created_user_id, c_updated_user_id
+    ) VALUES (
+      #{userId}, #{chatType}, #{threadId}, #{createdUserId}, #{updatedUserId}
+    )
+    ON CONFLICT (c_user_id, c_chat_type, c_thread_id) DO NOTHING
+  </insert>
+
+  <delete id="deleteByUserAndThread">
+    DELETE FROM t_user_opening_thread
+    WHERE c_user_id = #{userId} AND c_chat_type = #{chatType} AND c_thread_id = #{threadId}
+  </delete>
+
+  <delete id="deleteAllByUser">
+    DELETE FROM t_user_opening_thread
+    WHERE c_user_id = #{userId}
+  </delete>
+</mapper>

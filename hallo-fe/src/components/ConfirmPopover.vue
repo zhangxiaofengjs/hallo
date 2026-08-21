@@ -8,6 +8,7 @@
     message     正文内容（也可用默认插槽），默认 ""
     confirmText 确认按钮文字，默认 "确定"
     cancelText  取消按钮文字，默认 "取消"
+    placement   弹出方向，"top"（触发器上方，默认）/ "left"（触发器左侧）
 
   Slots:
     default     正文区域，替代 message prop
@@ -41,6 +42,11 @@
         <div
           v-if="visible"
           class="confirm-popover-bubble"
+          :class="
+            props.placement === 'left'
+              ? 'confirm-popover-bubble--left'
+              : 'confirm-popover-bubble--top'
+          "
           :style="bubbleStyle"
         >
           <v-card class="confirm-popover-card" elevation="8" max-width="300" rounded="lg">
@@ -93,18 +99,21 @@ let closeActive: (() => void) | null = null
 <script lang="ts" setup>
 import { nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
 
-withDefaults(
+const props = withDefaults(
   defineProps<{
     title?: string
     message?: string
     confirmText?: string
     cancelText?: string
+    /** 气泡弹出方向：top = 触发器正上方（默认）；left = 触发器左侧垂直居中 */
+    placement?: 'top' | 'left'
   }>(),
   {
     title: '提示',
     message: '',
     confirmText: '确定',
     cancelText: '取消',
+    placement: 'top',
   }
 )
 
@@ -124,8 +133,15 @@ const calcPosition = () => {
   const trigger = root.firstElementChild
   if (!trigger) return
   const rect = trigger.getBoundingClientRect()
-  bubbleStyle.left = `${rect.left + rect.width / 2}px`
-  bubbleStyle.top = `${rect.top}px`
+  if (props.placement === 'left') {
+    // 左侧弹出：气泡右缘贴触发器左缘，垂直居中
+    bubbleStyle.left = `${rect.left}px`
+    bubbleStyle.top = `${rect.top + rect.height / 2}px`
+  } else {
+    // 上方弹出：气泡水平居中于触发器正上方
+    bubbleStyle.left = `${rect.left + rect.width / 2}px`
+    bubbleStyle.top = `${rect.top}px`
+  }
 }
 
 watch(visible, (val) => {
@@ -167,6 +183,10 @@ const confirm = () => {
 <style scoped>
 .confirm-popover-root {
   display: inline-block;
+  /* 消除触发器行框的基线下降高度：v-btn 是 inline-flex，在块级 activator div 内
+     会因 line-height 比直接作为 flex item 时高出 1-2px，导致包裹按钮后
+     所在容器（如 v-card-title 头部）边界向下移动 */
+  line-height: 0;
 }
 
 /* 全屏透明遮罩，点击外部即关闭 */
@@ -180,11 +200,23 @@ const confirm = () => {
 .confirm-popover-bubble {
   position: fixed;
   z-index: 2401;
+}
+
+/* 上方弹出：水平居中、向上平移一个箭头距 */
+.confirm-popover-bubble--top {
   transform: translate(-50%, calc(-100% - 12px));
+}
+
+/* 左侧弹出：右缘贴触发器、垂直居中、向左平移一个箭头距 */
+.confirm-popover-bubble--left {
+  transform: translate(calc(-100% - 12px), -50%);
 }
 
 .confirm-popover-card {
   font-family: 'Microsoft YaHei', '微软雅黑', sans-serif;
+  /* 固定宽度：fixed 定位气泡 shrink-to-fit 时卡片会塌缩到 min-content，
+     长文本被挤成一行一个词；定宽保证文字换行可读（< 模板 max-width 300） */
+  width: 260px;
 }
 
 /* 取消按钮：细边框 */
@@ -193,28 +225,50 @@ const confirm = () => {
   border-color: rgba(var(--v-theme-on-surface), 0.2);
 }
 
-/* 气泡三角箭头容器 */
+/* 气泡三角箭头容器（按 placement 区分方向） */
 .confirm-popover-arrow {
   position: absolute;
-  bottom: -5px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 16px;
-  height: 8px;
   overflow: hidden;
   pointer-events: none;
 }
 
 .confirm-popover-arrow-content {
   position: absolute;
-  left: 50%;
-  top: 0;
-  transform: translate(-50%, -50%) rotate(45deg);
   width: 11.3px;
   height: 11.3px;
   background: rgb(var(--v-theme-surface));
   box-shadow: 3px 3px 8px rgba(0, 0, 0, 0.15);
   border-radius: 2px;
+}
+
+/* 上方弹出：箭头盒在底部居中，菱形朝下 */
+.confirm-popover-bubble--top .confirm-popover-arrow {
+  bottom: -5px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 16px;
+  height: 8px;
+}
+
+.confirm-popover-bubble--top .confirm-popover-arrow-content {
+  left: 50%;
+  top: 0;
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+
+/* 左侧弹出：箭头盒在右侧垂直居中，菱形朝右 */
+.confirm-popover-bubble--left .confirm-popover-arrow {
+  right: -5px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 8px;
+  height: 16px;
+}
+
+.confirm-popover-bubble--left .confirm-popover-arrow-content {
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%) rotate(45deg);
 }
 
 .popover-title {
@@ -238,10 +292,16 @@ const confirm = () => {
 }
 .popover-zoom-enter-from {
   opacity: 0;
-  transform: translate(-50%, calc(-100% - 8px)) scale(0.85);
 }
 .popover-zoom-leave-to {
   opacity: 0;
+}
+.confirm-popover-bubble--top.popover-zoom-enter-from,
+.confirm-popover-bubble--top.popover-zoom-leave-to {
   transform: translate(-50%, calc(-100% - 8px)) scale(0.85);
+}
+.confirm-popover-bubble--left.popover-zoom-enter-from,
+.confirm-popover-bubble--left.popover-zoom-leave-to {
+  transform: translate(calc(-100% - 8px), -50%) scale(0.85);
 }
 </style>

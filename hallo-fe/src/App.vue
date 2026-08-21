@@ -22,6 +22,7 @@
   import { ConnectionStatus } from '@/enums/websocketEnum'
   import { UserStatusEnum } from '@/enums/userEnum'
   import { useTheme } from '@/composables/useTheme'
+  import { useSecondaryPanelStore } from '@/stores/secondaryPanelStore'
   import loginService from './services/loginService'
   import logService from './utils/logUtil'
 
@@ -31,6 +32,7 @@
 
   const loginUserStore = useLoginUserStore()
   const websocketStore = useWebSocketStore()
+  const secondaryPanelStore = useSecondaryPanelStore()
   const router = useRouter()
 
   // 获取全局错误对话框状态
@@ -56,9 +58,12 @@
         // 按 uid 判断而非对象引用：在线状态翻转（同一用户新对象）不触发重连，避免 WebSocket 双连接
         logService.log('用户登录，初始化 WebSocket 连接')
         websocketStore.initConnection(newUser)
+        // 消息列 Tab 由登录流程显式加载：手动登录（LoginView）仅加载不展开；
+        // 自动登录成功（onMounted）按本标签页会话状态恢复
       } else if (!newUser && oldUser) {
         // 用户登出，断开 WebSocket 连接
         logService.log('用户登出，断开 WebSocket 连接')
+        secondaryPanelStore.clear()
         websocketStore.disconnect()
         // 跳转到登录页面
         logService.log('跳转到登录页面')
@@ -76,7 +81,7 @@
   onMounted(async () => {
     logService.log('应用启动，检查登录状态')
 
-    let userToken = loginUserStore.loginToken
+    const userToken = loginUserStore.loginToken
     if (!userToken) {
       // 没有用户token，跳转到登录页面
       logService.log('应用启动，没有用户token，跳转到登录页面')
@@ -90,8 +95,12 @@
       loginUserStore.setLoginToken(response.token)
       loginUserStore.setUser(response.user)
 
+      // 自动登录成功：加载消息列 Tab。面板开合/激活状态仅按本标签页会话（sessionStorage）恢复——
+      // 上次会话残留的 localStorage 不再生效，新会话一律不展开面板
+      secondaryPanelStore.loadTabs({ restoreOpen: true })
+
       logService.log('应用启动，用户登录成功')
-    } catch (error: any) {
+    } catch (error) {
       logService.error(error)
       // 获取用户信息失败，跳转到登录页面
       logService.log('应用启动，用户登录失败，跳转到登录页面')

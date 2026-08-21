@@ -97,12 +97,14 @@
   import loginService from '@/services/loginService'
   import registerService from '@/services/registerService'
   import { useLoginUserStore } from '@/stores/loginUserStore'
+  import { useSecondaryPanelStore } from '@/stores/secondaryPanelStore'
   import { resolveError } from '@/utils/errorUtil'
   import { onMounted, ref } from 'vue'
   import { useRouter } from 'vue-router'
   import type { VForm } from 'vuetify/components'
 
   const loginUserStore = useLoginUserStore()
+  const secondaryPanelStore = useSecondaryPanelStore()
   const router = useRouter()
   const toast = useToast()
   const username = ref<string>('')
@@ -171,6 +173,10 @@
 
       loginUserStore.setLoginToken(response.token)
       loginUserStore.setUser(response.user)
+
+      // 手动登录：清空上次会话残留的面板状态（含 storage），仅加载消息列 Tab，不展开副面板
+      secondaryPanelStore.clear()
+      secondaryPanelStore.loadTabs()
 
       router.push('/')
     } catch (error: any) {

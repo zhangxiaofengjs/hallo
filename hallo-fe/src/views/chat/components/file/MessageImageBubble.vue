@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <div :class="compact ? 'image-bubble-compact' : 'image-bubble'">
     <!-- 图片加载失败（有 URL 但请求出错） -->
     <div v-if="attachment && hasValidUrl && imageError" :class="compact ? 'image-placeholder-compact rounded' : 'image-placeholder rounded'">
@@ -50,6 +50,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   click: []
   loaded: []
+  error: []
 }>()
 
 const imageLoaded = ref(false)
@@ -70,6 +71,8 @@ const startTimer = () => {
   loadTimer = setTimeout(() => {
     if (!imageLoaded.value) {
       imageError.value = true
+      // 超时转失败占位同样会引起布局高度变化，通知父级重钉底部
+      emit('error')
     }
   }, LOAD_TIMEOUT_MS)
 }
@@ -91,6 +94,8 @@ const onError = () => {
   clearTimer()
   imageLoaded.value = false
   imageError.value = true
+  // 失败切换到固定尺寸占位（200×150）会使消息块变高，通知父级重钉底部
+  emit('error')
 }
 
 const handleClick = () => {

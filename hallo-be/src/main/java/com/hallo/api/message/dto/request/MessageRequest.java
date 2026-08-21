@@ -29,4 +29,9 @@ public class MessageRequest {
    * 每次加载的消息条数，默认10
    */
   private int limit;
+
+  /**
+   * 消息列根消息ID：非 null 时加载该消息列的回复（此时 uid 不使用，会话上下文由根消息推导）
+   */
+  private Long rootId;
 }

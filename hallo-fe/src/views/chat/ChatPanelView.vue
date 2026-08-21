@@ -7,8 +7,13 @@
     @drop="handleDrop"
   >
     <!-- 拖拽区域提示 -->
-    <div v-if="isDragover" class="drag-overlay d-flex flex-column justify-center align-center">
-      <v-icon icon="mdi-cloud-upload" size="64" class="mb-3" />
+    <div
+      v-if="isDragover"
+      class="drag-overlay d-flex flex-column justify-center align-center">
+      <v-icon
+        icon="mdi-cloud-upload"
+        size="64"
+        class="mb-3" />
       <div class="text-h5 font-weight-bold mb-1">释放以发送文件</div>
       <div class="text-body-1">支持图片、文档、压缩包等任意文件</div>
     </div>
@@ -56,8 +61,12 @@
         @scroll="handleScroll"
       >
         <!-- 顶部状态提示：始终占位，避免出现/消失时页面抖动 -->
-        <div class="d-flex justify-center align-center" style="min-height: 36px">
-          <span v-show="isLoadingOlder" class="loading-indicator-text">消息加载中...</span>
+        <div
+          class="d-flex justify-center align-center"
+          style="min-height: 36px">
+          <span
+            v-show="isLoadingOlder"
+            class="loading-indicator-text">消息加载中...</span>
           <span
             v-show="!hasMoreOlder && hasTriedLoadOlder && !isLoadingOlder"
             class="loading-indicator-text"
@@ -66,7 +75,9 @@
           </span>
         </div>
         <v-list class="pa-0">
-          <template v-for="item in displayItems" :key="item.key">
+          <template
+            v-for="item in displayItems"
+            :key="item.key">
             <!-- 时间分割线 -->
             <div
               v-if="item.type === 'time-separator'"
@@ -75,13 +86,20 @@
               <span class="date-separator-text">{{ item.time }}</span>
             </div>
             <!-- 消息项 -->
-            <v-list-item v-else class="pl-2 pr-2 pt-1 pb-1">
+            <v-list-item
+              v-else
+              class="pl-2 pr-2 pt-1 pb-1">
               <!-- 已撤回的消息 -->
               <div
                 v-if="item.message.status === MessageStatus.RECALLED"
-                class="d-flex justify-center"
+                class="d-flex flex-column align-center"
               >
-                <v-card flat class="recalled-card" style="max-width: fit-content">
+                <v-card
+                  flat
+                  class="recalled-card"
+                  style="max-width: fit-content"
+                  @contextmenu.prevent="openMessageContextMenu($event, item.message)"
+                >
                   <v-card-text class="py-1 px-3 text-caption text-grey text-center">
                     <template v-if="item.message.from.uid === loginUser?.uid">
                       你撤回了一条消息
@@ -99,6 +117,25 @@
                     <template v-else>对方撤回了一条消息</template>
                   </v-card-text>
                 </v-card>
+                <div
+                  v-if="(item.message.replyCount ?? 0) > 0"
+                  class="thread-count-row"
+                  @click="openThreadPanel(item.message)"
+                >
+                  <div class="thread-count-avatars">
+                    <v-avatar
+                      v-for="(p, i) in (item.message.threadParticipants ?? []).slice(0, 3)"
+                      :key="p.uid"
+                      :color="toolService.getAvatarColor(p.uid)"
+                      :text="p.nickname?.substring(0, 1) || ''"
+                      :image="resolveAvatarUrl(p.avatar)"
+                      size="20"
+                      class="thread-count-avatar"
+                      :style="{ marginLeft: i > 0 ? '-8px' : '0' }"
+                    />
+                  </div>
+                  <span class="thread-count-text">{{ item.message.replyCount }} 条回复</span>
+                </div>
               </div>
               <!-- 自己发送的消息（右对齐） -->
               <div
@@ -139,7 +176,9 @@
                         "
                         @image-loaded="handleImageLoaded"
                       >
-                        <template v-if="item.message.sendStatus !== undefined" #trailing>
+                        <template
+                          v-if="item.message.sendStatus !== undefined"
+                          #trailing>
                           <v-icon
                             :icon="
                               item.message.sendStatus === SendStatus.SENDING
@@ -156,6 +195,25 @@
                       </MessageSegmentRenderer>
                     </v-card-text>
                   </v-card>
+                  <div
+                    v-if="(item.message.replyCount ?? 0) > 0"
+                    class="thread-count-row"
+                    @click="openThreadPanel(item.message)"
+                  >
+                    <div class="thread-count-avatars">
+                      <v-avatar
+                        v-for="(p, i) in (item.message.threadParticipants ?? []).slice(0, 3)"
+                        :key="p.uid"
+                        :color="toolService.getAvatarColor(p.uid)"
+                        :text="p.nickname?.substring(0, 1) || ''"
+                        :image="resolveAvatarUrl(p.avatar)"
+                        size="20"
+                        class="thread-count-avatar"
+                        :style="{ marginLeft: i > 0 ? '-8px' : '0' }"
+                      />
+                    </div>
+                    <span class="thread-count-text">{{ item.message.replyCount }} 条回复</span>
+                  </div>
                 </div>
                 <div class="pl-2">
                   <v-avatar
@@ -168,7 +226,9 @@
                 </div>
               </div>
               <!-- 对方发送的消息（左对齐） -->
-              <div v-else class="d-flex align-start message-row">
+              <div
+                v-else
+                class="d-flex align-start message-row">
                 <div class="pr-2">
                   <v-avatar
                     :color="toolService.getAvatarColor(item.message.from.uid)"
@@ -180,7 +240,9 @@
                 </div>
                 <div class="d-flex flex-column align-start flex-grow-1">
                   <!-- 群聊：对方名字左对齐（分组第一条消息） -->
-                  <div v-if="isGroup" class="text-caption text-grey mb-1 mt-n1">
+                  <div
+                    v-if="isGroup"
+                    class="text-caption text-grey mb-1 mt-n1">
                     {{ item.message.from.nickname }}
                   </div>
                   <!-- 公告消息（可点击） -->
@@ -218,13 +280,34 @@
                       />
                     </v-card-text>
                   </v-card>
+                  <div
+                    v-if="(item.message.replyCount ?? 0) > 0"
+                    class="thread-count-row"
+                    @click="openThreadPanel(item.message)"
+                  >
+                    <div class="thread-count-avatars">
+                      <v-avatar
+                        v-for="(p, i) in (item.message.threadParticipants ?? []).slice(0, 3)"
+                        :key="p.uid"
+                        :color="toolService.getAvatarColor(p.uid)"
+                        :text="p.nickname?.substring(0, 1) || ''"
+                        :image="resolveAvatarUrl(p.avatar)"
+                        size="20"
+                        class="thread-count-avatar"
+                        :style="{ marginLeft: i > 0 ? '-8px' : '0' }"
+                      />
+                    </div>
+                    <span class="thread-count-text">{{ item.message.replyCount }} 条回复</span>
+                  </div>
                 </div>
               </div>
             </v-list-item>
           </template>
         </v-list>
         <!-- 加载更新消息的指示器 -->
-        <div v-if="isLoadingNewer" class="d-flex justify-center py-4">
+        <div
+          v-if="isLoadingNewer"
+          class="d-flex justify-center py-4">
           <span class="loading-indicator-text">消息加载中...</span>
         </div>
       </v-card-text>
@@ -284,11 +367,25 @@
     >
       <div class="recall-context-menu">
         <div
+          v-if="contextMenu.message && canReplyMessage(contextMenu.message)"
+          class="recall-menu-item"
+          @click="handleContextReply"
+        >
+          <v-icon
+            icon="mdi-message-reply-text-outline"
+            size="15"
+            class="recall-menu-icon" />
+          <span class="recall-menu-label">回复</span>
+        </div>
+        <div
           v-if="contextMenu.message && canForwardMessage(contextMenu.message)"
           class="recall-menu-item"
           @click="handleContextForward"
         >
-          <v-icon icon="mdi-share" size="15" class="recall-menu-icon" />
+          <v-icon
+            icon="mdi-share"
+            size="15"
+            class="recall-menu-icon" />
           <span class="recall-menu-label">转发</span>
         </div>
         <div
@@ -296,7 +393,10 @@
           class="recall-menu-item"
           @click="recallContextMessage"
         >
-          <v-icon icon="mdi-arrow-u-left-top-bold" size="15" class="recall-menu-icon" />
+          <v-icon
+            icon="mdi-arrow-u-left-top-bold"
+            size="15"
+            class="recall-menu-icon" />
           <span class="recall-menu-label">撤回</span>
           <span class="recall-menu-shortcut">Ctrl+Z</span>
         </div>
@@ -326,7 +426,9 @@
     @close="handleCloseAnnouncementListDialog"
   />
   <!-- 新建公告弹窗 -->
-  <GroupAnnouncementCreateDialog v-model="showCreateDialog" @confirm="handleCreateAnnouncement" />
+  <GroupAnnouncementCreateDialog
+    v-model="showCreateDialog"
+    @confirm="handleCreateAnnouncement" />
   <!-- 已读状态明细弹窗 -->
   <GroupAnnouncementReadStatusDialog
     v-model="showReadStatusDialog"
@@ -344,6 +446,7 @@
   import groupService from '@/services/groupService'
   import messageService from '@/services/messageService'
   import { useLoginUserStore } from '@/stores/loginUserStore'
+  import { useSecondaryPanelStore } from '@/stores/secondaryPanelStore'
   import { useWebSocketStore } from '@/stores/websocketStore'
   import type { AnnouncementSegment, ImageSegment, MessageSegment } from '@/types/message'
   import { type Message } from '@/types/message'
@@ -377,10 +480,11 @@
   const loginUserStore = useLoginUserStore()
   const { user: loginUser } = storeToRefs(loginUserStore)
   const websocketStore = useWebSocketStore()
+  const secondaryPanelStore = useSecondaryPanelStore()
   const toast = useToast()
 
-  const showToastError = (error: any, fallback: string) => {
-    toast.error(error?.message || fallback)
+  const showToastError = (error: unknown, fallback: string) => {
+    toast.error((error as Error)?.message || fallback)
   }
   // 文件上传（composable）
   const {
@@ -420,7 +524,7 @@
   } = useGroupUsers({
     groupUid: () => props.user?.uid,
     loginUserUid: () => loginUser.value?.uid,
-    showError: (error: any) => showToastError(error, '群成员操作失败'),
+    showError: (error: unknown) => showToastError(error, '群成员操作失败'),
     onSelfRemoved: () => {
       window.dispatchEvent(new CustomEvent('refresh-contacts'))
       router.push('/')
@@ -441,7 +545,7 @@
       // 刷新群成员列表
       groupUsers.value = await groupService.getGroupUsers(props.user!.uid)
       updateUserStatus(groupUsers.value)
-    } catch (error: any) {
+    } catch (error) {
       showToastError(error, '添加群成员失败')
     }
   }
@@ -470,7 +574,7 @@
     handleAnnouncementEvent,
   } = useGroupAnnouncements({
     groupUid: () => props.user?.uid,
-    showError: (error: any) => showToastError(error, '群公告操作失败'),
+    showError: (error: unknown) => showToastError(error, '群公告操作失败'),
   })
 
   // 提取消息中的群公告卡片消息片段（无则 null）
@@ -537,6 +641,7 @@
     prependMessages,
     appendMessages,
     updateMessage,
+    notifyChange,
   } = useMessageDisplay()
 
   const showLightbox = ref(false)
@@ -662,6 +767,63 @@
     if (!message.id || message.id <= 0) return false
     if (message.status === 1) return false
     return true
+  }
+
+  /** 是否可回复：已落库（id > 0）即可，根消息已撤回仍可回复（消息列保留） */
+  const canReplyMessage = (message: Message | null) => {
+    if (!message) return false
+    if (!message.id || message.id <= 0) return false
+    return true
+  }
+
+  const handleContextReply = () => {
+    const message = contextMenu.value.message
+    contextMenu.value.show = false
+    if (!message || !canReplyMessage(message)) return
+    // 打开消息列并请求聚焦副面板输入框（ThreadPanelView 消费后聚焦）
+    secondaryPanelStore.openThread(message, { focus: true })
+  }
+
+  /** 点击「n 条回复」行打开消息列 Tab（广播回复的 threadId 指向根消息列） */
+  const openThreadPanel = (message: Message) => {
+    secondaryPanelStore.openThread(message)
+  }
+
+  // 本面板真实计数过回复数的回复 id：撤回时据此回减，避免群聊撤回广播对未计数成员过度回减
+  const countedReplyIds = new Set<number>()
+
+  /**
+   * 根消息回复数 +1（广播回复追加进流后、或非广播回复到达时）。
+   * 撤回消息列回复时回减（仅回减本面板计数过的回复），全部撤回归零后回复数行自动隐藏；
+   * 未读数不受影响，刷新后由服务端计数（c_status=0 过滤）校准。
+   *
+   * 回复数行出现使消息块变高：若用户贴底则跟随滚动到底部，
+   * 避免消息块扩张导致滚动条脱离底部（与收到新消息时的行为一致）。
+   */
+  const incrementReplyCount = (message: Message) => {
+    const root = messages.value.find((m) => m.id === message.threadId)
+    if (!root) return
+    root.replyCount = (root.replyCount ?? 0) + 1
+    root.threadParticipants = [
+      message.from,
+      ...(root.threadParticipants ?? []).filter((p) => p.uid !== message.from.uid),
+    ].slice(0, 3)
+    countedReplyIds.add(message.id)
+    notifyChange(root)
+    // 等回复数行渲染完成后，贴底则滚动到底部
+    nextTick(() => {
+      if (isUserNearBottom.value) {
+        scrollToBottom(false)
+      }
+    })
+  }
+
+  /** 撤回消息列回复后根消息回复数 -1（下限 0；头像列表不做本地重算）。回复数归零后行自动隐藏 */
+  const decrementReplyCount = (threadId: number) => {
+    const root = messages.value.find((m) => m.id === threadId)
+    if (!root) return
+    root.replyCount = Math.max(0, (root.replyCount ?? 1) - 1)
+    notifyChange(root)
   }
 
   /** 转发时把 @成员/@所有人 段转成普通文本（目标会话不一定有原成员，且转发不应携带 @ 提醒语义） */
@@ -801,9 +963,10 @@
           const result = await uploadSingleFile(pendingFiles.value[i])
           segments.push(result.segment)
           processed.push(i)
-        } catch (e: any) {
+        } catch (e) {
           // 提取后端返回的具体错误信息
-          uploadError = e?.response?.data?.message || e?.message
+          const err = e as { response?: { data?: { message?: string } }; message?: string }
+          uploadError = (err?.response?.data?.message || err?.message) ?? null
           break
         }
       }
@@ -860,6 +1023,8 @@
     () => [props.user],
     async () => {
       const sessionSeq = ++loadSessionSeq
+      // 跨会话清空计数集合：同表内 id 跨会话会碰撞，避免误伤新会话的根消息
+      countedReplyIds.clear()
       // 同步当前浏览对象（用于桌面通知判断）
       websocketStore.setCurrentViewingUid(props.user?.uid || null)
 
@@ -911,7 +1076,7 @@
           if (loginUser.value && hasUnread) {
             sendReadReceiptDebounced(getLastPersistedMessageId())
           }
-        } catch (error: any) {
+        } catch (error) {
           if (sessionSeq !== loadSessionSeq) return
           showToastError(error, '加载消息失败')
           isLoadingMessage.value = false
@@ -924,14 +1089,30 @@
   )
   // 处理收到的 WebSocket 消息
   const handleReceivedMessage = (message: Message) => {
+    // 用户/群消息表各自独立自增 id 会碰撞，先按会话类型过滤，避免其他会话的撤回/消息列回复误伤本会话消息
+    if (message.to.type !== props.user?.type) return
+
     if (message.status === MessageStatus.RECALLED) {
       // 关闭可能正在展示的右键菜单，防止对方正在右键菜单时撤回后遗留白色浮层
       contextMenu.value.show = false
       const existingMessage = messages.value.find((m: Message) => m.id === message.id)
       if (existingMessage) {
         existingMessage.status = MessageStatus.RECALLED
-        updateMessage(existingMessage)
+        // 撤回 DTO 无 uid → 用 id 兜底匹配刷新（自己消息恒有 uid，也兼容）
+        notifyChange(existingMessage)
       }
+      // 撤回消息列回复 → 根消息回复数 -1：仅回减本面板计数过该回复的 id
+      // （非广播回复从未进入主会话流，existingMessage 恒为 null；群聊撤回广播给全体成员，
+      // 未计数过该回复的成员不得回减）。全部撤回归零后回复数行自动隐藏。
+      if (message.threadId != null && countedReplyIds.delete(message.id)) {
+        decrementReplyCount(message.threadId)
+      }
+      return
+    }
+
+    // 消息列回复（非广播）：不追加进主会话流，只更新对应根消息的回复数与参与者
+    if (message.threadId != null && !message.broadcast) {
+      incrementReplyCount(message)
       return
     }
 
@@ -967,6 +1148,10 @@
       } else {
         messages.value.push(message)
         appendMessage(message)
+        // 广播回复追加进主会话流后，其根消息的回复数同样 +1
+        if (message.threadId != null) {
+          incrementReplyCount(message)
+        }
         // 仅当用户位于底部附近时才自动滚动到底部；向上翻看历史时新消息只追加、不把视图拽回底部
         if (isUserNearBottom.value) {
           scrollToBottom()
@@ -979,7 +1164,7 @@
     }
   }
 
-  // 处理 WebSocket 事件（撤回失败、好友上下线、群公告变化等）
+  // 处理 WebSocket 事件（撤回失败、好友上下线、群公告变化等；公告事件字段较多故用 any）
   const handleEventMessage = (event: any) => {
     if (event.eventType === EventTypeEnum.RECALL_FAILED) {
       showToastError(new Error('撤回失败'), '撤回失败')
@@ -996,7 +1181,7 @@
       }
       // 群聊：更新群在线人数
       if (isGroup.value) {
-        handleStatusEvent(event.userUid, isOnline)
+        handleStatusEvent(event.userUid!, isOnline)
       }
     }
     // 群公告事件（仅当前群）
@@ -1018,6 +1203,19 @@
 
   // 监听消息容器高度变化（输入框增高时容器缩小，保持在底部）
   let resizeObserver: ResizeObserver | null = null
+
+  // 副面板开合会改变主面板宽度 → 消息重新换行、内容变高/变矮；
+  // 若用户贴底，宽度变化后重新钉底，避免滚动条脱离底部（如刷新时面板恢复打开）
+  watch(
+    () => secondaryPanelStore.isOpen,
+    () => {
+      nextTick(() => {
+        if (isUserNearBottom.value) {
+          scrollToBottom(false)
+        }
+      })
+    }
+  )
 
   // 组件挂载后恢复滚动位置或滚动到底部，并订阅消息
   onMounted(() => {
@@ -1111,7 +1309,7 @@
           container.scrollTop = container.scrollHeight - prevScrollHeight
         }
       }
-    } catch (error: any) {
+    } catch (error) {
       showToastError(error, '加载更早消息失败')
     } finally {
       isLoadingOlder.value = false
@@ -1140,7 +1338,7 @@
         appendMessages(newerMessages)
         await nextTick()
       }
-    } catch (error: any) {
+    } catch (error) {
       showToastError(error, '加载更新消息失败')
     } finally {
       isLoadingNewer.value = false
@@ -1188,7 +1386,7 @@
       }
     })
   }
-  // 图片加载完成后：仅当用户位于底部附近时才滚动到底部。
+  // 图片布局变化（加载完成/加载失败切换占位）后：仅当用户位于底部附近时才滚动到底部。
   // 否则向上翻看历史消息时，新加载的旧消息里的图片会触发滚动，把用户拽回底部最新消息。
   const handleImageLoaded = () => {
     if (!isUserNearBottom.value) return
@@ -1426,5 +1624,33 @@
 
   .v-theme--dark .recall-menu-shortcut {
     color: rgba(255, 255, 255, 0.45);
+  }
+
+  .thread-count-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 4px;
+    padding: 2px 8px 2px 0;
+    border-radius: 10px;
+    cursor: pointer;
+    font-size: 12px;
+    color: rgba(var(--v-theme-on-surface), 0.6);
+    width: fit-content;
+  }
+  .thread-count-row:hover {
+    background: rgba(var(--v-theme-on-surface), 0.06);
+    color: rgb(var(--v-theme-primary));
+  }
+  .thread-count-avatars {
+    display: flex;
+    align-items: center;
+    padding-left: 8px;
+  }
+  .thread-count-avatar {
+    border: 1px solid rgb(var(--v-theme-surface));
+  }
+  .thread-count-text {
+    white-space: nowrap;
   }
 </style>

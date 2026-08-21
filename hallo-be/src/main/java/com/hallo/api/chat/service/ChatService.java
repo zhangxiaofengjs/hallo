@@ -3,6 +3,7 @@ package com.hallo.api.chat.service;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -23,10 +24,12 @@ import com.hallo.api.common.dto.User;
 import com.hallo.api.common.enums.ChatEventType;
 import com.hallo.api.common.enums.EventType;
 import com.hallo.api.common.enums.MessageReadStatus;
+import com.hallo.api.common.enums.MessageSegmentType;
 import com.hallo.api.common.enums.MessageStatus;
 import com.hallo.api.common.enums.UserType;
 import com.hallo.api.common.vo.FileSegment;
 import com.hallo.api.common.vo.ImageSegment;
+import com.hallo.api.common.vo.MentionSegment;
 import com.hallo.api.common.vo.MessageSegment;
 import com.hallo.api.components.cache.OnlineStatusCache;
 import com.hallo.api.shared.mapper.model.FileRepositoryModel;
@@ -42,6 +45,7 @@ import com.hallo.api.shared.repository.GroupRepository;
 import com.hallo.api.shared.repository.UserGroupRepository;
 import com.hallo.api.shared.repository.UserMessageRepository;
 import com.hallo.api.shared.repository.UserRepository;
+import com.hallo.api.thread.service.ThreadFollowService;
 import com.hallo.fw.config.FileConfig;
 import com.hallo.fw.context.OnlineUserContext;
 import com.hallo.fw.exception.BizException;
@@ -77,6 +81,8 @@ public class ChatService {
   private final FileRepository fileRepository;
   private final FileConfig fileConfig;
 
+  private final ThreadFollowService threadFollowService;
+
   // STOMP sessionId → userUid 映射（用于断线时识别用户）
   private final ConcurrentHashMap<String, String> sessionUserMap = new ConcurrentHashMap<>();
 
@@ -97,7 +103,16 @@ public class ChatService {
         "/user/" + message.getFrom().getUid() + "/message",
         message);
 
-    // 群聊：发送给所有群成员
+    // 消息列回复（非广播）：推送给会话全体成员（群聊全群 / 单聊对端，排除发送者）。
+    // 会话内每个人都需要收到回复以更新主消息上的回复数；是否弹通知/亮红点由接收端
+    // 按消息副本上的 follow 标记（是否关注）与自身浏览状态自决
+    boolean isReply = message.getThreadId() != null;
+    if (isReply && !Boolean.TRUE.equals(message.getBroadcast())) {
+      pushThreadReply(message);
+      return;
+    }
+
+    // 根消息 / 广播回复：发送给整个会话（群聊全群成员 / 单聊对端）
     if (message.getTo().getType() == UserType.GROUP) {
       String groupUid = message.getTo().getUid();
       List<String> userUids = getGroupUserUids(groupUid);
@@ -115,6 +130,64 @@ public class ChatService {
           "/user/" + message.getTo().getUid() + "/message",
           message);
     }
+  }
+
+  /**
+   * 消息列回复（非广播）的推送：会话全体成员（群聊全群成员 / 单聊对端，排除发送者本人）。
+   * 关注者集合只用于给各接收者的消息副本打 follow 标记（关注才弹桌面通知），不参与受众筛选。
+   */
+  private void pushThreadReply(Message message) {
+    String chatType = message.getTo().getType().name();
+    Set<Long> followerIds = new HashSet<>(
+        threadFollowService.getFollowerUserIds(chatType, message.getThreadId()));
+    List<UserRepositoryModel> recipients = collectConversationMembers(message);
+    for (UserRepositoryModel user : recipients) {
+      if (user.getId().equals(message.getFrom().getId())) {
+        continue;
+      }
+      Message copy = copyMessage(message);
+      copy.setFollow(followerIds.contains(user.getId()));
+      messagingTemplate.convertAndSend("/user/" + user.getUid() + "/message", copy);
+    }
+  }
+
+  /** 会话成员（群聊全群成员 / 单聊对端），用于回复推送受众 */
+  private List<UserRepositoryModel> collectConversationMembers(Message message) {
+    if (message.getTo().getType() == UserType.GROUP) {
+      GroupRepositoryParam groupParam = new GroupRepositoryParam();
+      groupParam.setUid(message.getTo().getUid());
+      List<GroupRepositoryModel> groupList = groupRepository.getGroupList(groupParam);
+      if (FWList.isEmpty(groupList)) {
+        return Collections.emptyList();
+      }
+      List<Long> userIds = userGroupRepository.getUserGroupList(groupList.get(0).getId()).stream()
+          .map(UserGroupRepositoryModel::getUserId)
+          .collect(Collectors.toList());
+      if (FWList.isEmpty(userIds)) {
+        return Collections.emptyList();
+      }
+      return userRepository.getUserListByIds(userIds);
+    }
+    UserRepositoryModel peer = userRepository.getUserByUid(message.getTo().getUid());
+    return peer != null ? List.of(peer) : Collections.emptyList();
+  }
+
+  /** 浅拷贝消息：各接收者的 follow 标记互不干扰（发送者回显与历史消息不带 follow） */
+  private Message copyMessage(Message source) {
+    Message copy = new Message();
+    copy.setId(source.getId());
+    copy.setUid(source.getUid());
+    copy.setFrom(source.getFrom());
+    copy.setTo(source.getTo());
+    copy.setContent(source.getContent());
+    copy.setThreadId(source.getThreadId());
+    copy.setBroadcast(source.getBroadcast());
+    copy.setStatus(source.getStatus());
+    copy.setRead(source.getRead());
+    copy.setTimestamp(source.getTimestamp());
+    copy.setReplyCount(source.getReplyCount());
+    copy.setThreadParticipants(source.getThreadParticipants());
+    return copy;
   }
 
   /**
@@ -185,7 +258,7 @@ public class ChatService {
         .setFromId(message.getFrom().getId())
         .setToId(message.getTo().getId())
         .setContent(segments)
-        .setQuoteId(message.getQuoteId())
+        .setThreadId(message.getThreadId())
         .setStatus(message.getStatus() != null ? message.getStatus() : 0)
         .setRead(MessageReadStatus.UNREAD.getValue())
         .setTimestamp(LocalDateTime.now())
@@ -197,6 +270,45 @@ public class ChatService {
       groupMessageRepository.addLastRead(m.getToId(), m.getFromId(), m.getId());
     } else {
       userMessageRepository.add(m);
+    }
+    // 自动关注：仅当发送回复时，回复者、被回复者（根消息作者）、被 @ 的人、以及 @所有人 时的
+    // 会话全体成员都关注所属消息列。目标用 Set 去重后统一写入，避免同一用户重复写库
+    if (message.getThreadId() != null) {
+      Long threadId = message.getThreadId();
+      String chatType = message.getTo().getType().name();
+      Set<Long> followTargets = new HashSet<>();
+      followTargets.add(m.getFromId()); // 回复者
+      MessageRepositoryModel rootMsg = message.getTo().getType() == UserType.GROUP
+          ? groupMessageRepository.getMessageById(threadId)
+          : userMessageRepository.getMessageById(threadId);
+      if (rootMsg != null) {
+        followTargets.add(rootMsg.getFromId()); // 被回复者（根消息作者）
+      }
+      // @所有人：会话全体成员都关注（持久订阅，后续该消息列回复都会通知全员），
+      // 全员已覆盖被 @ 的人，无需再逐个循环
+      boolean mentionsAll = segments.stream()
+          .anyMatch(seg -> seg.getType() == MessageSegmentType.MENTION_ALL);
+      if (mentionsAll) {
+        for (UserRepositoryModel member : collectConversationMembers(message)) {
+          followTargets.add(member.getId());
+        }
+      } else {
+        // 被 @ 的人逐个关注
+        for (MessageSegment seg : segments) {
+          if (seg instanceof MentionSegment) {
+            String uid = ((MentionSegment) seg).getUserUid();
+            if (uid != null && !uid.isEmpty()) {
+              UserRepositoryModel mentioned = userRepository.getUserByUid(uid);
+              if (mentioned != null) {
+                followTargets.add(mentioned.getId());
+              }
+            }
+          }
+        }
+      }
+      for (Long userId : followTargets) {
+        threadFollowService.autoFollowOnSend(userId, chatType, threadId);
+      }
     }
     // 更新消息ID，并用服务器时间覆盖前端时间戳
     message.setId(m.getId());
@@ -405,6 +517,11 @@ public class ChatService {
     param.setId(request.getMessageId());
     param.setFrom(currentUserId);
     param.setStatus(MessageStatus.RECALLED.getValue());
+    // 撤回消息列回复时，通知消息带上 threadId（消息列上下文）；撤回不改动未读，
+    // 也不实时调整前台回复数（刷新后由服务端计数 c_status=0 口径校准）
+    MessageRepositoryModel origin = request.getType() == UserType.GROUP
+        ? groupMessageRepository.getMessageById(request.getMessageId())
+        : userMessageRepository.getMessageById(request.getMessageId());
     int affected;
     if (request.getType() == UserType.GROUP) {
       affected = groupMessageRepository.update(param);
@@ -430,6 +547,9 @@ public class ChatService {
     to.setUid(request.getPeerUid());
     to.setType(request.getType());
     recalled.setTo(to);
+    if (origin != null && origin.getThreadId() != null) {
+      recalled.setThreadId(origin.getThreadId());
+    }
     // 与发送路径一致：补齐 to（群聊补群名），撤回通知标题才显示真实群名而非"群聊"
     enrichFromTo(recalled);
     return recalled;

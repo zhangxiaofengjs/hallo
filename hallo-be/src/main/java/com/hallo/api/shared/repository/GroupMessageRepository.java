@@ -5,6 +5,8 @@ import java.util.List;
 import org.springframework.stereotype.Repository;
 
 import com.hallo.api.common.vo.MessageSegment;
+import com.hallo.api.message.mapper.model.ReplyCountModel;
+import com.hallo.api.message.mapper.model.ThreadParticipantModel;
 import com.hallo.api.shared.mapper.GroupMessageRepositoryMapper;
 import com.hallo.api.shared.mapper.model.MessageRepositoryModel;
 import com.hallo.api.shared.mapper.parameter.MessageRepositoryParam;
@@ -88,5 +90,25 @@ public class GroupMessageRepository {
    */
   public int updateContent(Long id, List<MessageSegment> content, Long updatedUserId) {
     return groupMessageRepositoryMapper.updateContent(id, content, updatedUserId);
+  }
+
+  /**
+   * 批量统计根消息回复数（c_status=0，撤回的回复不计入）
+   *
+   * @param rootIds
+   * @return
+   */
+  public List<ReplyCountModel> getReplyCounts(List<Long> rootIds) {
+    return groupMessageRepositoryMapper.getReplyCounts(rootIds);
+  }
+
+  /**
+   * 批量取根消息最近回复参与者（每个消息列最多 3 个，按最近回复倒序）
+   *
+   * @param rootIds
+   * @return
+   */
+  public List<ThreadParticipantModel> getThreadParticipants(List<Long> rootIds) {
+    return groupMessageRepositoryMapper.getThreadParticipants(rootIds);
   }
 }

@@ -6,7 +6,7 @@
     <result column="c_from_id" property="fromId" />
     <result column="c_to_id" property="toId" />
     <result column="c_content" property="content" />
-    <result column="c_quote_id" property="quoteId" />
+    <result column="c_thread_id" property="threadId" />
     <result column="c_status" property="status" />
     <result column="read" property="read" />
     <result column="c_created_time" property="timestamp" />
@@ -46,7 +46,7 @@
         c_from_id,
         c_to_id,
         c_content,
-        c_quote_id,
+        c_thread_id,
         c_status,
         c_created_user_id,
         c_updated_user_id
@@ -56,7 +56,7 @@
       #{fromId},
       #{toId},
       #{content},
-      #{quoteId},
+      #{threadId},
       #{status},
       #{createdUserId},
       #{updatedUserId}
@@ -104,12 +104,52 @@
       c_from_id,
       c_to_id,
       c_content,
-      c_quote_id,
+      c_thread_id,
       c_status,
       c_created_time
     FROM
       t_group_message
     WHERE c_id = #{id}
+  </select>
+
+  <select id="getReplyCounts" resultType="com.hallo.api.message.mapper.model.ReplyCountModel">
+    SELECT c_thread_id AS rootId, COUNT(*) AS replyCount
+    FROM t_group_message
+    WHERE c_status = 0
+      AND c_thread_id IN
+      <foreach collection="rootIds" item="rootId" open="(" separator="," close=")">
+        #{rootId}
+      </foreach>
+    GROUP BY c_thread_id
+  </select>
+
+  <select id="getThreadParticipants" resultType="com.hallo.api.message.mapper.model.ThreadParticipantModel">
+    SELECT
+      t3.root_id AS rootId,
+      t3.from_id AS userId,
+      u.c_uid AS uid,
+      u.c_nickname AS nickname,
+      u.c_avatar AS avatar
+    FROM (
+      SELECT
+        t2.root_id,
+        t2.from_id,
+        t2.max_id,
+        ROW_NUMBER() OVER (PARTITION BY t2.root_id ORDER BY t2.max_id DESC) AS rn
+      FROM (
+        SELECT r.c_thread_id AS root_id, r.c_from_id AS from_id, MAX(r.c_id) AS max_id
+        FROM t_group_message r
+        WHERE r.c_status = 0
+          AND r.c_thread_id IN
+          <foreach collection="rootIds" item="rootId" open="(" separator="," close=")">
+            #{rootId}
+          </foreach>
+        GROUP BY r.c_thread_id, r.c_from_id
+      ) t2
+    ) t3
+    JOIN t_user u ON u.c_id = t3.from_id
+    WHERE t3.rn <![CDATA[ <= ]]> 3
+    ORDER BY t3.root_id, t3.max_id DESC
   </select>
 
   <update id="updateContent">

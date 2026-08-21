@@ -2,6 +2,7 @@ import { MessageSegmentType } from '@/enums/messageEnum'
 import { UserEnum } from '@/enums/userEnum'
 import router from '@/router'
 import { useLoginUserStore } from '@/stores/loginUserStore'
+import { useSecondaryPanelStore } from '@/stores/secondaryPanelStore'
 import type { Message } from '@/types/message'
 import type { User } from '@/types/user'
 import logService from '@/utils/logUtil'
@@ -96,9 +97,15 @@ class NotificationUtil {
 
     notification.onclick = () => {
       window.focus()
-      const type = isGroup ? 'group' : 'user'
-      const uid = isGroup ? message.to.uid : sender.uid
-      router.push({ name: 'chat', params: { type, uid } })
+      // 消息列回复通知（含广播，broadcast 为运行时标志不落库）：只打开对应消息列面板
+      // （Tab 不存在则新建，标题在根消息加载后校正），不跳转主会话
+      if (message.threadId != null) {
+        useSecondaryPanelStore().openThread(message)
+      } else {
+        const type = isGroup ? 'group' : 'user'
+        const uid = isGroup ? message.to.uid : sender.uid
+        router.push({ name: 'chat', params: { type, uid } })
+      }
       notification.close()
     }
   }

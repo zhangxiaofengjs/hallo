@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hallo.api.thread.mapper.ThreadFollowMapper">
+  <resultMap id="threadFollowResultMap" type="com.hallo.api.thread.mapper.model.ThreadFollowModel">
+    <id column="c_id" property="id" />
+    <result column="c_user_id" property="userId" />
+    <result column="c_chat_type" property="chatType" />
+    <result column="c_thread_id" property="threadId" />
+    <result column="c_last_read_reply_id" property="lastReadReplyId" />
+  </resultMap>
+
+  <insert id="add" parameterType="com.hallo.api.thread.mapper.model.ThreadFollowModel">
+    INSERT INTO t_thread_follow (
+      c_user_id, c_chat_type, c_thread_id, c_last_read_reply_id,
+      c_created_user_id, c_updated_user_id
+    ) VALUES (
+      #{userId}, #{chatType}, #{threadId}, #{lastReadReplyId},
+      #{createdUserId}, #{updatedUserId}
+    )
+    -- 已存在的关注行不更新（避免重复写库；关注是布尔状态，无需刷新 updated_user_id/time）
+    ON CONFLICT (c_user_id, c_chat_type, c_thread_id) DO NOTHING
+  </insert>
+
+  <delete id="deleteByUserAndThread">
+    DELETE FROM t_thread_follow
+    WHERE c_user_id = #{userId} AND c_chat_type = #{chatType} AND c_thread_id = #{threadId}
+  </delete>
+
+  <select id="getFollowedUserIds" resultType="java.lang.Integer">
+    SELECT c_user_id
+    FROM t_thread_follow
+    WHERE c_chat_type = #{chatType} AND c_thread_id = #{threadId}
+  </select>
+
+  <select id="getByUserAndThread" resultMap="threadFollowResultMap">
+    SELECT c_id, c_user_id, c_chat_type, c_thread_id, c_last_read_reply_id
+    FROM t_thread_follow
+    WHERE c_user_id = #{userId} AND c_chat_type = #{chatType} AND c_thread_id = #{threadId}
+  </select>
+
+  <update id="advanceReadCursor">
+    UPDATE t_thread_follow
+    SET c_last_read_reply_id = GREATEST(COALESCE(c_last_read_reply_id, 0), #{lastReadReplyId}),
+        c_updated_user_id = #{userId},
+        c_updated_time = CURRENT_TIMESTAMP
+    WHERE c_user_id = #{userId} AND c_chat_type = #{chatType} AND c_thread_id = #{threadId}
+  </update>
+</mapper>

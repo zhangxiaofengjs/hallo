@@ -86,7 +86,7 @@ export type MessageSegment =
 
 // ── 后端交互返回值定义 ──────────────────────────────────
 
-export interface MessageResponse extends HttpResponse<Message[]> {}
+export type MessageResponse = HttpResponse<Message[]>
 
 // 消息请求参数
 export interface MessageRequest {
@@ -98,6 +98,8 @@ export interface MessageRequest {
   forward?: boolean
   /** 每次加载的消息条数，默认20 */
   limit?: number
+  /** 消息列根消息ID：非 null 时加载该消息列的回复（此时 uid 不使用） */
+  rootId?: number | null
 }
 
 // 消息撤回请求
@@ -117,10 +119,19 @@ export interface Message {
   from: User
   to: User
   content: MessageSegment[]
-  quoteId?: number
+  /** 消息列根消息 id：null = 根消息；非 null = 消息列回复（指向根消息） */
+  threadId?: number
+  /** 仅回复发送时有效：是否临时广播到主会话（仅传输，不落库） */
+  broadcast?: boolean
+  /** 消息列回复推送时按接收者标记：该接收者是否关注此消息列（关注才弹桌面通知；未关注仅同步回复数/红点） */
+  follow?: boolean
   status?: number
   read?: number
   /** 消息时间戳（epoch 毫秒） */
   timestamp: number
   sendStatus?: SendStatus
+  /** 根消息的回复数（主会话消息查询附带） */
+  replyCount?: number
+  /** 根消息最近回复的参与者（最多 3 个） */
+  threadParticipants?: User[]
 }
