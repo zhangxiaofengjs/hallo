@@ -22,7 +22,7 @@ import lombok.NoArgsConstructor;
 public class AnnouncementSegment extends MessageSegment {
 
   /** 公告ID */
-  private Integer announcementId;
+  private Long announcementId;
 
   /** 公告内容快照（公告删除后卡片仍展示原文） */
   private String content;

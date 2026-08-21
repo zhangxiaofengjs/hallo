@@ -6,7 +6,7 @@ import lombok.Data;
 
 @Data
 public class GroupAnnouncementResponse {
-  private Integer id;
+  private Long id;
   private String content;
   private Integer pinned;
   private String createdUserUid;

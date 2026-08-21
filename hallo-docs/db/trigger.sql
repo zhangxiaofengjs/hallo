@@ -61,3 +61,15 @@ CREATE TRIGGER trg_t_group_message_read_set_updated_time
 BEFORE UPDATE ON t_group_message_read
 FOR EACH ROW
 EXECUTE FUNCTION set_updated_time();
+
+-- t_webhook_event
+CREATE TRIGGER trg_t_webhook_event_set_updated_time
+BEFORE UPDATE ON t_webhook_event
+FOR EACH ROW
+EXECUTE FUNCTION set_updated_time();
+
+-- t_webhook_token
+CREATE TRIGGER trg_t_webhook_token_set_updated_time
+BEFORE UPDATE ON t_webhook_token
+FOR EACH ROW
+EXECUTE FUNCTION set_updated_time();

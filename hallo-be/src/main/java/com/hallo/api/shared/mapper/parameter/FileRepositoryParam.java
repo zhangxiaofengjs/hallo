@@ -13,10 +13,10 @@ import lombok.Data;
  */
 @Data
 public class FileRepositoryParam {
-    private List<Long> ids;
-    private List<String> uids;
-    private Integer userId;
-    private String relativePath;
-    /** 查询创建时间早于该值的文件（用于过期清理） */
-    private LocalDateTime createdBefore;
+  private List<Long> ids;
+  private List<String> uids;
+  private Long userId;
+  private String relativePath;
+  /** 查询创建时间早于该值的文件（用于过期清理） */
+  private LocalDateTime createdBefore;
 }

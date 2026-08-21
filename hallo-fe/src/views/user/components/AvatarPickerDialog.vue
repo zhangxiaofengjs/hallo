@@ -134,6 +134,14 @@ import { computed, ref, watch } from 'vue'
         selectedAvatar.value = matchedDefault
         return
       }
+
+      // 纯文件名的非 png 默认头像（如 hallobot.jpg）不在可选列表里，
+      // 解析成真实 URL 放到自定义上传方块中占位显示
+      const resolved = resolveAvatarUrl(props.currentAvatar)
+      if (resolved) {
+        previewUrl.value = resolved
+        return
+      }
     }
 
     if (props.currentAvatar) {

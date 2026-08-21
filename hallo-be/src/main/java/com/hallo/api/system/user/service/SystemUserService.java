@@ -3,13 +3,14 @@ package com.hallo.api.system.user.service;
 import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Collectors;
+
 import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.hallo.api.components.cache.OnlineStatusCache;
 import com.hallo.api.common.dto.request.UserRequest;
 import com.hallo.api.common.enums.UserStatus;
+import com.hallo.api.components.cache.OnlineStatusCache;
 import com.hallo.api.shared.mapper.model.UserRepositoryModel;
 import com.hallo.api.shared.mapper.parameter.UserRepositoryParam;
 import com.hallo.api.shared.repository.UserGroupRepository;
@@ -20,131 +21,131 @@ import com.hallo.fw.config.PasswordEncoder;
 import com.hallo.fw.context.SecurityContext;
 import com.hallo.fw.exception.BizException;
 import com.hallo.fw.util.FWList;
-import com.hallo.fw.util.FWString;
 import com.hallo.fw.util.FWPinyinUtil;
+import com.hallo.fw.util.FWString;
 
 import lombok.RequiredArgsConstructor;
 
 @Service
 @RequiredArgsConstructor
 public class SystemUserService {
-    private final UserRepository userRepository;
-    
-    private final PasswordEncoder passwordEncoder;
+  private final UserRepository userRepository;
 
-    private final UserGroupRepository userGroupRepository;
+  private final PasswordEncoder passwordEncoder;
 
-    private final OnlineStatusCache onlineStatusCache;
+  private final UserGroupRepository userGroupRepository;
 
-    // 取得所有用户
-    public List<SystemUserResponse> getUserList(String nickname) {
-        UserRepositoryParam parameter = new UserRepositoryParam();
-        parameter.setNickname(nickname);
-        List<UserRepositoryModel> userList = userRepository.getUserList(parameter);
-        List<SystemUserResponse> targetList = userList.stream()
+  private final OnlineStatusCache onlineStatusCache;
+
+  // 取得所有用户
+  public List<SystemUserResponse> getUserList(String nickname) {
+    UserRepositoryParam parameter = new UserRepositoryParam();
+    parameter.setNickname(nickname);
+    List<UserRepositoryModel> userList = userRepository.getUserList(parameter);
+    List<SystemUserResponse> targetList = userList.stream()
         .map(source -> {
-            SystemUserResponse target = new SystemUserResponse();
-            BeanUtils.copyProperties(source, target);
-            // JVM 缓存覆写在线状态
-            target.setStatus(onlineStatusCache.getStatus(source.getUid()));
-            return target;
+          SystemUserResponse target = new SystemUserResponse();
+          BeanUtils.copyProperties(source, target);
+          // JVM 缓存覆写在线状态
+          target.setStatus(onlineStatusCache.getStatus(source.getUid()));
+          return target;
         })
         .sorted(Comparator.comparing(SystemUserResponse::getAccount))
         .collect(Collectors.toList());
-        return targetList;
+    return targetList;
+  }
+
+  public void addUser(UpdateUseRequest request) {
+    if (FWString.isNullOrEmpty(request.getAccount())) {
+      BizException.throwException("账户不能为空");
+    }
+    if (FWString.isNullOrEmpty(request.getNickname())) {
+      BizException.throwException("姓名不能为空");
+    }
+    if (!FWString.isNullOrEmpty(request.getMail())) {
+      if (!FWString.isEmail(request.getMail())) {
+        BizException.throwException("邮箱格式不正确");
+      }
+    }
+    if (request.getRole() == null) {
+      BizException.throwException("用户权限不能为空");
     }
 
-    public void addUser(UpdateUseRequest request) {
-        if (FWString.isNullOrEmpty(request.getAccount())) {
-            BizException.throwException("账户不能为空");
-        }
-        if (FWString.isNullOrEmpty(request.getNickname())) {
-            BizException.throwException("姓名不能为空");
-        }
-        if(!FWString.isNullOrEmpty(request.getMail())){
-            if (!FWString.isEmail(request.getMail())) {
-                BizException.throwException("邮箱格式不正确");
-            }
-        }
-        if (request.getRole() == null) {
-            BizException.throwException("用户权限不能为空");
-        }
+    String account = request.getAccount().trim();
+    String nickname = request.getNickname().trim();
 
-        String account = request.getAccount().trim();
-        String nickname = request.getNickname().trim();
-
-        UserRepositoryParam parameter = new UserRepositoryParam();
-        parameter.setAccount(account);
-        if (!userRepository.getUserList(parameter).isEmpty()) {
-            BizException.throwException("账户已存在:{}", account);
-        }
-
-        UserRepositoryModel user = new UserRepositoryModel();
-        user.setAccount(account);
-        user.setNickname(nickname);
-        user.setMail(request.getMail());
-        user.setPassword(passwordEncoder.encode("123"));
-        user.setStatus(UserStatus.OFFLINE);
-        user.setRole(request.getRole());
-        user.setCreatedUserId(SecurityContext.getLoginUserId());
-        user.setUpdatedUserId(SecurityContext.getLoginUserId());
-        user.setNicknameInitial(FWPinyinUtil.getNicknameInitial(nickname));
-        user.setNicknameKey(FWPinyinUtil.getNicknameKey(nickname));
-        userRepository.add(user);
+    UserRepositoryParam parameter = new UserRepositoryParam();
+    parameter.setAccount(account);
+    if (!userRepository.getUserList(parameter).isEmpty()) {
+      BizException.throwException("账户已存在:{}", account);
     }
 
-    /**
-     * 更新用户信息
-     *
-     * @param request
-     */
-    public void updateUser(UpdateUseRequest request) {
-        if (FWString.isNullOrEmpty(request.getUid())) {
-            BizException.throwException("用户标识不能为空");
-        }
-        if (FWString.isNullOrEmpty(request.getAccount())) {
-            BizException.throwException("账户不能为空");
-        }
-        if (FWString.isNullOrEmpty(request.getNickname())) {
-            BizException.throwException("姓名不能为空");
-        }
-        if (!FWString.isNullOrEmpty(request.getMail())) {
-            if (!FWString.isEmail(request.getMail())) {
-                BizException.throwException("邮箱格式不正确");
-            }
-        }
-        if (request.getRole() == null) {
-            BizException.throwException("用户权限不能为空");
-        }
-        UserRepositoryModel userDB = userRepository.getUserByUid(request.getUid());
-        if (userDB == null) {
-            BizException.throwException("指定用户不存在:{}", request.getUid());
-        }
+    UserRepositoryModel user = new UserRepositoryModel();
+    user.setAccount(account);
+    user.setNickname(nickname);
+    user.setMail(request.getMail());
+    user.setPassword(passwordEncoder.encode("123"));
+    user.setStatus(UserStatus.OFFLINE);
+    user.setRole(request.getRole());
+    user.setCreatedUserId(SecurityContext.getUserId());
+    user.setUpdatedUserId(SecurityContext.getUserId());
+    user.setNicknameInitial(FWPinyinUtil.getNicknameInitial(nickname));
+    user.setNicknameKey(FWPinyinUtil.getNicknameKey(nickname));
+    userRepository.add(user);
+  }
 
-        String newAccount = request.getAccount().trim();
-        UserRepositoryModel userDto = new UserRepositoryModel(); 
-        if (!newAccount.equals(userDB.getAccount())) {
-            UserRepositoryParam parameter = new UserRepositoryParam();
-            parameter.setAccount(newAccount);
-            if (!FWList.isEmpty(userRepository.getUserList(parameter))) {
-                BizException.throwException("账户已存在:{}", newAccount);
-            }
-            userDto.setAccount(newAccount);
-        }
-        userDto.setId(userDB.getId());
-        String newNickname = request.getNickname().trim();
-        userDto.setNickname(newNickname);
-        if (!newNickname.equals(userDB.getNickname())) {
-          userDto.setNicknameInitial(FWPinyinUtil.getNicknameInitial(newNickname));
-          userDto.setNicknameKey(FWPinyinUtil.getNicknameKey(newNickname));
-        }
-        userDto.setMail(request.getMail().trim());
-        userDto.setRole(request.getRole());
-        userDto.setUpdatedUserId(SecurityContext.getLoginUserId());
-        userRepository.update(userDto);
+  /**
+   * 更新用户信息
+   *
+   * @param request
+   */
+  public void updateUser(UpdateUseRequest request) {
+    if (FWString.isNullOrEmpty(request.getUid())) {
+      BizException.throwException("用户标识不能为空");
+    }
+    if (FWString.isNullOrEmpty(request.getAccount())) {
+      BizException.throwException("账户不能为空");
+    }
+    if (FWString.isNullOrEmpty(request.getNickname())) {
+      BizException.throwException("姓名不能为空");
+    }
+    if (!FWString.isNullOrEmpty(request.getMail())) {
+      if (!FWString.isEmail(request.getMail())) {
+        BizException.throwException("邮箱格式不正确");
+      }
+    }
+    if (request.getRole() == null) {
+      BizException.throwException("用户权限不能为空");
+    }
+    UserRepositoryModel userDB = userRepository.getUserByUid(request.getUid());
+    if (userDB == null) {
+      BizException.throwException("指定用户不存在:{}", request.getUid());
     }
 
-     /**
+    String newAccount = request.getAccount().trim();
+    UserRepositoryModel userDto = new UserRepositoryModel();
+    if (!newAccount.equals(userDB.getAccount())) {
+      UserRepositoryParam parameter = new UserRepositoryParam();
+      parameter.setAccount(newAccount);
+      if (!FWList.isEmpty(userRepository.getUserList(parameter))) {
+        BizException.throwException("账户已存在:{}", newAccount);
+      }
+      userDto.setAccount(newAccount);
+    }
+    userDto.setId(userDB.getId());
+    String newNickname = request.getNickname().trim();
+    userDto.setNickname(newNickname);
+    if (!newNickname.equals(userDB.getNickname())) {
+      userDto.setNicknameInitial(FWPinyinUtil.getNicknameInitial(newNickname));
+      userDto.setNicknameKey(FWPinyinUtil.getNicknameKey(newNickname));
+    }
+    userDto.setMail(request.getMail().trim());
+    userDto.setRole(request.getRole());
+    userDto.setUpdatedUserId(SecurityContext.getUserId());
+    userRepository.update(userDto);
+  }
+
+  /**
    * 注销用户（软删除）：
    * 1) 用户状态置为已注销
    * 2) 退出所有群组（删除用户-群关系）
@@ -160,21 +161,20 @@ public class SystemUserService {
     if (user == null) {
       BizException.throwException("指定用户不存在:{}", request.getUid());
     }
-    Integer targetUserId = user.getId();
-    Integer loginUserId = SecurityContext.getLoginUserId();
+    Long targetUserId = user.getId();
+    Long loginUserId = SecurityContext.getUserId();
 
-    if (targetUserId != null && targetUserId == loginUserId ) {
+    if (targetUserId != null && targetUserId.equals(loginUserId)) {
       BizException.throwException("不允许注销当前登录用户");
     }
 
     if (user.getStatus() == UserStatus.CANCELED) {
       return;
     }
-    //更新用户状态
+    // 更新用户状态
     userRepository.updateStatusById(targetUserId, UserStatus.CANCELED);
-    //注销用户自动解绑群组
+    // 注销用户自动解绑群组
     userGroupRepository.delete(null, targetUserId);
   }
 
-    
 }

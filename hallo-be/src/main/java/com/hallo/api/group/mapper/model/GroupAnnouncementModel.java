@@ -6,13 +6,13 @@ import lombok.Data;
 
 @Data
 public class GroupAnnouncementModel {
-  private Integer id;
-  private Integer groupId;
+  private Long id;
+  private Long groupId;
   private String groupUid;
   private String content;
   private Integer pinned;
-  private Integer createdUserId;
-  private Integer updatedUserId;
+  private Long createdUserId;
+  private Long updatedUserId;
   private LocalDateTime createdTime;
   private LocalDateTime updatedTime;
   private String createdUserUid;

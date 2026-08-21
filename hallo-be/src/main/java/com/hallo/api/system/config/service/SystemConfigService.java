@@ -91,7 +91,7 @@ public class SystemConfigService {
     SystemConfigRepositoryModel model = new SystemConfigRepositoryModel();
     model.setId(request.getId());
     model.setValue(value);
-    model.setUpdatedUserId(SecurityContext.getLoginUserId());
+    model.setUpdatedUserId(SecurityContext.getUserId());
     systemConfigRepository.update(model);
   }
 

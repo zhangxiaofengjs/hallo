@@ -1,0 +1,75 @@
+@baseUrl = http://172.24.9.21:9000/v1
+@model = Qwen3.8-27B
+
+### 1. 基础聊天请求（非流式）
+POST {{baseUrl}}/chat/completions
+Content-Type: application/json
+
+{
+  "model": "{{model}}",
+  "messages": [
+    {
+      "role": "system",
+      "content": "你是一个友好的AI助手，请用中文回答问题。"
+    },
+    {
+      "role": "user",
+      "content": "你好，请介绍一下你自己！"
+    }
+  ],
+  "temperature": 0.7,
+  "max_tokens": 512,
+  "stream": false
+}
+
+### 2. 流式聊天请求（Stream = true，常用于打字机效果）
+POST {{baseUrl}}/chat/completions
+Content-Type: application/json
+
+{
+  "model": "{{model}}",
+  "messages": [
+    {
+      "role": "user",
+      "content": "用简短的话解释一下什么是量子计算？"
+    }
+  ],
+  "temperature": 0.7,
+  "max_tokens": 300,
+  "stream": true
+}
+
+### 3. 多轮对话测试（携带历史记录）
+POST {{baseUrl}}/chat/completions
+Content-Type: application/json
+
+{
+  "model": "{{model}}",
+  "messages": [
+    {
+      "role": "system",
+      "content": "你是一个有帮助的助手，必须记住之前的对话内容。"
+    },
+    {
+      "role": "user",
+      "content": "我的名字叫李四。"
+    },
+    {
+      "role": "assistant",
+      "content": "你好李四！很高兴认识你。"
+    },
+    {
+      "role": "user",
+      "content": "你还记得我的名字吗？"
+    }
+  ],
+  "temperature": 0.7,
+  "max_tokens": 100,
+  "stream": false
+}
+
+### 4. 健康检查（验证服务是否正常运行）
+GET http://172.24.9.21:9000/health
+
+### 5. 查看已加载的模型列表
+GET {{baseUrl}}/models

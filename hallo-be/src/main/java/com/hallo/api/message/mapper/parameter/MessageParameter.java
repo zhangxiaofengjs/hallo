@@ -9,8 +9,8 @@ import lombok.Data;
  */
 @Data
 public class MessageParameter {
-  private Integer from;
-  private Integer to;
+  private Long from;
+  private Long to;
 
   /**
    * 消息ID，用于精确更新某条消息（撤回等场景）
@@ -35,7 +35,7 @@ public class MessageParameter {
   /**
    * 当前登录用户ID，群聊消息查询时用于计算每条消息的已读状态（与已读游标对比）
    */
-  private Integer loginUserId;
+  private Long loginUserId;
 
   /**
    * 消息状态过滤（查询）/ 要更新的目标状态（更新），null表示不过滤/不更新

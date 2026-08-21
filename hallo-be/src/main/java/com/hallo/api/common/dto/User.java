@@ -21,7 +21,7 @@ import lombok.experimental.Accessors;
 @Accessors(chain = true)
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class User {
-  private Integer id;
+  private Long id;
   private String uid;
   private String account;
   private String nickname;

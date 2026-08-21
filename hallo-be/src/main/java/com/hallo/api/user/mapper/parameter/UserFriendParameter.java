@@ -9,7 +9,7 @@ import lombok.Data;
  */
 @Data
 public class UserFriendParameter {
-  private Integer userId;
-  private Integer friendId;
+  private Long userId;
+  private Long friendId;
   private String friendUid;
 }

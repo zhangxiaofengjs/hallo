@@ -10,31 +10,34 @@ import com.hallo.api.group.mapper.model.GroupAnnouncementReadModel;
 
 @Mapper
 public interface GroupAnnouncementMapper {
-  List<GroupAnnouncementModel> getAnnouncementsByGroupId(@Param("groupId") Integer groupId, @Param("userId") Integer userId);
+  List<GroupAnnouncementModel> getAnnouncementsByGroupId(@Param("groupId") Long groupId, @Param("userId") Long userId);
 
-  List<GroupAnnouncementModel> getUnreadAnnouncementsByGroupId(@Param("groupId") Integer groupId, @Param("userId") Integer userId);
+  List<GroupAnnouncementModel> getUnreadAnnouncementsByGroupId(@Param("groupId") Long groupId,
+      @Param("userId") Long userId);
 
-  GroupAnnouncementModel getAnnouncementById(@Param("id") Integer id, @Param("userId") Integer userId);
+  GroupAnnouncementModel getAnnouncementById(@Param("id") Long id, @Param("userId") Long userId);
 
   int add(GroupAnnouncementModel announcement);
 
-  int updateContent(@Param("id") Integer id, @Param("content") String content, @Param("updatedUserId") Integer updatedUserId);
+  int updateContent(@Param("id") Long id, @Param("content") String content,
+      @Param("updatedUserId") Long updatedUserId);
 
-  int delete(@Param("id") Integer id);
+  int delete(@Param("id") Long id);
 
-  int deleteReadByAnnouncementId(@Param("announcementId") Integer announcementId);
+  int deleteReadByAnnouncementId(@Param("announcementId") Long announcementId);
 
-  int deleteReadByUserInGroup(@Param("groupId") Integer groupId, @Param("userId") Integer userId);
+  int deleteReadByUserInGroup(@Param("groupId") Long groupId, @Param("userId") Long userId);
 
-  int togglePin(@Param("id") Integer id);
+  int togglePin(@Param("id") Long id);
 
-  int addRead(@Param("announcementId") Integer announcementId, @Param("userId") Integer userId);
+  int addRead(@Param("announcementId") Long announcementId, @Param("userId") Long userId);
 
-  int hasRead(@Param("announcementId") Integer announcementId, @Param("userId") Integer userId);
+  int hasRead(@Param("announcementId") Long announcementId, @Param("userId") Long userId);
 
-  int addReadBatch(@Param("groupId") Integer groupId, @Param("userId") Integer userId);
+  int addReadBatch(@Param("groupId") Long groupId, @Param("userId") Long userId);
 
-  int addReadBatchForOwnAnnouncements(@Param("groupId") Integer groupId, @Param("userId") Integer userId);
+  int addReadBatchForOwnAnnouncements(@Param("groupId") Long groupId, @Param("userId") Long userId);
 
-  List<GroupAnnouncementReadModel> getReadStatusByAnnouncementId(@Param("groupId") Integer groupId, @Param("announcementId") Integer announcementId);
+  List<GroupAnnouncementReadModel> getReadStatusByAnnouncementId(@Param("groupId") Long groupId,
+      @Param("announcementId") Long announcementId);
 }

@@ -1,0 +1,92 @@
+package com.hallo.api.webhook.service;
+
+import java.util.List;
+import java.util.stream.Collectors;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.hallo.api.webhook.controller.response.WebhookTokenIssueResponse;
+import com.hallo.api.webhook.controller.response.WebhookTokenResponse;
+import com.hallo.api.webhook.mapper.WebhookTokenMapper;
+import com.hallo.api.webhook.mapper.model.WebhookTokenModel;
+import com.hallo.api.webhook.mapper.parameter.WebhookTokenParameter;
+import com.hallo.api.webhook.util.WebhookTokenUtil;
+import com.hallo.fw.context.SecurityContext;
+import com.hallo.fw.exception.BizException;
+
+import lombok.extern.slf4j.Slf4j;
+
+/**
+ * webhook 令牌管理服务：签发/列表/吊销（签发人自管，管理员兜底）
+ *
+ * @author zhangxiaofeng
+ */
+@Service
+@Slf4j
+public class WebhookTokenService {
+
+  private final WebhookTokenMapper webhookTokenMapper;
+
+  public WebhookTokenService(WebhookTokenMapper webhookTokenMapper) {
+    this.webhookTokenMapper = webhookTokenMapper;
+  }
+
+  /**
+   * 签发令牌：同一 caller 只允许一个令牌，已存在时提示重新命名（不再旋转覆盖）
+   */
+  @Transactional(rollbackFor = Exception.class)
+  public WebhookTokenIssueResponse issue(String caller) {
+    // 预检：同一 caller 已存在直接拒绝，提示更换名称
+    WebhookTokenParameter parameter = new WebhookTokenParameter();
+    parameter.setCaller(caller);
+    if (!webhookTokenMapper.getList(parameter).isEmpty()) {
+      throw new BizException("该名称不可使用，请更换 caller 名称");
+    }
+
+    Long currentUserId = SecurityContext.getUserId();
+    String rawToken = WebhookTokenUtil.generateToken();
+    WebhookTokenModel record = new WebhookTokenModel();
+    record.setCaller(caller);
+    record.setTokenHash(WebhookTokenUtil.hashToken(rawToken));
+    record.setCreatedUserId(currentUserId);
+    record.setUpdatedUserId(currentUserId);
+    Long id = webhookTokenMapper.insert(record);
+    log.info("webhook 令牌签发完成 caller={}", caller);
+    return new WebhookTokenIssueResponse(id, caller, rawToken);
+  }
+
+  /**
+   * 令牌列表：非管理员只看自己签发的令牌，管理员可见全部
+   */
+  public List<WebhookTokenResponse> list() {
+    WebhookTokenParameter parameter = new WebhookTokenParameter();
+    if (!SecurityContext.isAdmin()) {
+      parameter.setCreatedUserId(SecurityContext.getUserId());
+    }
+    return webhookTokenMapper.getList(parameter).stream()
+        .map(t -> new WebhookTokenResponse(t.getId(), t.getCaller(), t.getLastUsedAt()))
+        .collect(Collectors.toList());
+  }
+
+  /**
+   * 吊销令牌
+   */
+  @Transactional(rollbackFor = Exception.class)
+  public void revoke(Long id) {
+    WebhookTokenParameter parameter = new WebhookTokenParameter();
+    parameter.setId(id);
+    WebhookTokenModel record = webhookTokenMapper.getList(parameter).stream()
+        .findFirst().orElse(null);
+    if (record == null) {
+      throw new BizException("令牌不存在");
+    }
+    // 授权校验：管理员可吊销任意令牌，普通用户只能吊销自己签发的（防止恶意枚举 id 批量吊销）
+    Long currentUserId = SecurityContext.getUserId();
+    if (!SecurityContext.isAdmin() && !currentUserId.equals(record.getCreatedUserId())) {
+      throw new BizException("只能吊销自己签发的令牌");
+    }
+    webhookTokenMapper.delete(id);
+    log.info("webhook 令牌吊销 tokenId={} operatorId={}", id, currentUserId);
+  }
+}

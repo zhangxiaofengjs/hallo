@@ -1,0 +1,50 @@
+@jwt = eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJmZmEwNmZhMS0zMmFjLTQ2MWQtYjllZi02NzliNzBhNDQ5MGQiLCJleHAiOjE3ODc4MTAwNDl9.BtOU_tlF0FhS9ZLA-Hj5314V0ZT5KJ6X0UW0laxtkFo
+@webhookToken = 089016e73616f175dcd264a3eca0687b0d3567f494bcceb1d663cf5a5fa66fb2
+
+### 登录获取 JWT（zhangxiaofeng / 123456）
+POST http://localhost:8080/hallo/api/login
+Content-Type: application/json
+
+{
+  "account": "zhang",
+  "password": "123"
+}
+
+> {%
+  client.global.set("jwt", response.body.data.token);
+  client.log("jwt: " + response.body.data.token);
+%}
+
+### 签发 webhook 令牌（需要登录态，明文仅返回一次）
+POST http://localhost:8080/hallo/api/webhook/token
+Authorization: Bearer {{jwt}}
+Content-Type: application/json
+
+{
+  "caller": "test-caller-123"
+}
+
+> {%
+  client.global.set("webhookToken", response.body.token);
+  client.log("webhookToken: " + response.body.token);
+%}
+
+### 发送 MSG_SEND webhook 事件（异步受理，立即回 accepted；重复事件回 duplicate）
+POST http://localhost:8080/hallo/api/webhook/event
+X-Hallo-Webhook-Token: {{webhookToken}}
+Content-Type: application/json
+
+{
+  "eventId": "robot-00313",
+  "eventType": "msg.send",
+  "payload": {
+    "groupId": "e0b302dc-bd34-4fb7-afdd-78eac8606db7",
+    "type": "text",
+    "content": "来自 webhook 的消息内容",
+    "sender": "shen"
+  }
+}
+
+### 查询事件执行状态（轮询此接口直到 SUCCESS/FAILED）
+GET http://localhost:8080/hallo/api/webhook/event/status?eventId=robot-003
+X-Hallo-Webhook-Token: {{webhookToken}}

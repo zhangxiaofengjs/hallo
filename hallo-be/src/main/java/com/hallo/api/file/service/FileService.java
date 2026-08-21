@@ -21,49 +21,49 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class FileService {
 
-    private static final Set<String> AVATAR_EXTENSIONS = Set.of(".jpg", ".jpeg", ".png", ".gif", ".webp");
-    private static final long AVATAR_MAX_SIZE = 5 * 1024 * 1024; // 5MB
+  private static final Set<String> AVATAR_EXTENSIONS = Set.of(".jpg", ".jpeg", ".png", ".gif", ".webp");
+  private static final long AVATAR_MAX_SIZE = 5 * 1024 * 1024; // 5MB
 
-    private final FileStorageService fileStorageService;
-    private final FileRepository fileRepository;
-    private final FileConfig fileConfig;
+  private final FileStorageService fileStorageService;
+  private final FileRepository fileRepository;
+  private final FileConfig fileConfig;
 
-    public FileInfo upload(MultipartFile file) {
-        if (file == null) {
-            BizException.throwException("请选择要上传的文件");
-        }
-        return fileStorageService.store(file, SecurityContext.getLoginUserUid());
+  public FileInfo upload(MultipartFile file) {
+    if (file == null) {
+      BizException.throwException("请选择要上传的文件");
+    }
+    return fileStorageService.store(file, SecurityContext.getUserUid());
+  }
+
+  public FileInfo uploadAvatar(MultipartFile file, String oldAvatarUrl) {
+    if (file == null || file.isEmpty()) {
+      BizException.throwException("请选择要上传的头像文件");
+    }
+    if (file.getSize() > AVATAR_MAX_SIZE) {
+      BizException.throwException("头像文件大小不能超过5MB");
     }
 
-    public FileInfo uploadAvatar(MultipartFile file, String oldAvatarUrl) {
-        if (file == null || file.isEmpty()) {
-            BizException.throwException("请选择要上传的头像文件");
-        }
-        if (file.getSize() > AVATAR_MAX_SIZE) {
-            BizException.throwException("头像文件大小不能超过5MB");
-        }
-
-        String originalFilename = file.getOriginalFilename();
-        String ext = "";
-        if (originalFilename != null && originalFilename.contains(".")) {
-            ext = originalFilename.substring(originalFilename.lastIndexOf(".")).toLowerCase(Locale.ROOT);
-        }
-        if (!AVATAR_EXTENSIONS.contains(ext)) {
-            BizException.throwException("仅支持 jpg、jpeg、png、gif、webp 格式的图片");
-        }
-
-        // 重新上传：删除旧头像文件
-        if (oldAvatarUrl != null && !oldAvatarUrl.isEmpty()) {
-            String oldRelativePath = FWPath.stripPrefix(oldAvatarUrl, fileConfig.getUrlPrefix());
-            Integer userId = SecurityContext.getLoginUserId();
-            FileRepositoryModel oldFile = fileRepository.getByUserIdAndRelativePath(userId, oldRelativePath);
-            if (oldFile != null) {
-                String fullUrl = fileConfig.getUrlPrefix() + oldFile.getRelativePath();
-                fileStorageService.delete(fullUrl);
-                fileRepository.delete(oldFile.getId());
-            }
-        }
-
-        return fileStorageService.storeAvatar(file, SecurityContext.getLoginUserUid());
+    String originalFilename = file.getOriginalFilename();
+    String ext = "";
+    if (originalFilename != null && originalFilename.contains(".")) {
+      ext = originalFilename.substring(originalFilename.lastIndexOf(".")).toLowerCase(Locale.ROOT);
     }
+    if (!AVATAR_EXTENSIONS.contains(ext)) {
+      BizException.throwException("仅支持 jpg、jpeg、png、gif、webp 格式的图片");
+    }
+
+    // 重新上传：删除旧头像文件
+    if (oldAvatarUrl != null && !oldAvatarUrl.isEmpty()) {
+      String oldRelativePath = FWPath.stripPrefix(oldAvatarUrl, fileConfig.getUrlPrefix());
+      Long userId = SecurityContext.getUserId();
+      FileRepositoryModel oldFile = fileRepository.getByUserIdAndRelativePath(userId, oldRelativePath);
+      if (oldFile != null) {
+        String fullUrl = fileConfig.getUrlPrefix() + oldFile.getRelativePath();
+        fileStorageService.delete(fullUrl);
+        fileRepository.delete(oldFile.getId());
+      }
+    }
+
+    return fileStorageService.storeAvatar(file, SecurityContext.getUserUid());
+  }
 }

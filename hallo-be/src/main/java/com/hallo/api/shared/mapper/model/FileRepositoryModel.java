@@ -14,15 +14,15 @@ import lombok.experimental.Accessors;
 @Data
 @Accessors(chain = true)
 public class FileRepositoryModel {
-    private Long id;
-    private String uid;
-    private Integer userId;
-    private String fileName;
-    private String relativePath;
-    private Long fileSize;
-    private String mimeType;
-    private LocalDateTime createdTime;
-    private LocalDateTime updatedTime;
-    private Integer createdUserId;
-    private Integer updatedUserId;
+  private Long id;
+  private String uid;
+  private Long userId;
+  private String fileName;
+  private String relativePath;
+  private Long fileSize;
+  private String mimeType;
+  private LocalDateTime createdTime;
+  private LocalDateTime updatedTime;
+  private Long createdUserId;
+  private Long updatedUserId;
 }

@@ -15,7 +15,6 @@ import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.web.socket.messaging.SessionDisconnectEvent;
 
-import com.hallo.api.components.cache.OnlineStatusCache;
 import com.hallo.api.chat.dto.request.ChatMessage;
 import com.hallo.api.chat.dto.request.ChatMessageRecallRequest;
 import com.hallo.api.common.dto.Message;
@@ -29,6 +28,7 @@ import com.hallo.api.common.enums.UserType;
 import com.hallo.api.common.vo.FileSegment;
 import com.hallo.api.common.vo.ImageSegment;
 import com.hallo.api.common.vo.MessageSegment;
+import com.hallo.api.components.cache.OnlineStatusCache;
 import com.hallo.api.message.mapper.GroupMessageMapper;
 import com.hallo.api.message.mapper.UserMessageMapper;
 import com.hallo.api.message.mapper.model.MessageModel;
@@ -43,7 +43,7 @@ import com.hallo.api.shared.repository.GroupRepository;
 import com.hallo.api.shared.repository.UserGroupRepository;
 import com.hallo.api.shared.repository.UserRepository;
 import com.hallo.fw.config.FileConfig;
-import com.hallo.fw.context.LoginUserContext;
+import com.hallo.fw.context.OnlineUserContext;
 import com.hallo.fw.exception.BizException;
 import com.hallo.fw.util.FWDate;
 import com.hallo.fw.util.FWList;
@@ -65,7 +65,7 @@ public class ChatService {
 
   private final SimpMessagingTemplate messagingTemplate;
   private final OnlineStatusCache onlineStatusCache;
-  private final LoginUserContext loginUserContext;
+  private final OnlineUserContext loginUserContext;
 
   private final UserMessageMapper userMessageMapper;
   private final GroupMessageMapper groupMessageMapper;
@@ -120,9 +120,9 @@ public class ChatService {
   /**
    * 补齐 from/to 的展示字段（发送与撤回路径共用）：
    * <ul>
-   *   <li>from：发送者昵称+头像（聊天气泡/通知图标/通知正文用），走用户缓存</li>
-   *   <li>to（群聊）：群名（群通知标题用），查一次群表</li>
-   *   <li>to（单聊）：前端只读 uid/type，无需补齐</li>
+   * <li>from：发送者昵称+头像（聊天气泡/通知图标/通知正文用），走用户缓存</li>
+   * <li>to（群聊）：群名（群通知标题用），查一次群表</li>
+   * <li>to（单聊）：前端只读 uid/type，无需补齐</li>
    * </ul>
    */
   private void enrichFromTo(Message message) {
@@ -295,8 +295,8 @@ public class ChatService {
       return BizException.throwException("指定群组不存在:{}", groupUid);
     }
 
-    Integer groupId = groupList.get(0).getId();
-    List<Integer> userIds = userGroupRepository.getUserGroupList(groupId).stream()
+    Long groupId = groupList.get(0).getId();
+    List<Long> userIds = userGroupRepository.getUserGroupList(groupId).stream()
         .map(UserGroupRepositoryModel::getUserId)
         .collect(Collectors.toList());
     if (FWList.isEmpty(userIds)) {
@@ -399,7 +399,7 @@ public class ChatService {
     if (fromUser == null) {
       BizException.throwException("发送者不存在:{}", request.getFromUid());
     }
-    Integer currentUserId = fromUser.getId();
+    Long currentUserId = fromUser.getId();
 
     MessageParameter param = new MessageParameter();
     param.setId(request.getMessageId());
@@ -481,7 +481,8 @@ public class ChatService {
    */
   private void broadcastStatusChange(String userUid, EventType eventType) {
     var user = userRepository.getUserByUid(userUid);
-    if (user == null) return;
+    if (user == null)
+      return;
 
     // 收集所有需要通知的 UID（好友 + 群成员）
     Set<String> recipientUids = new LinkedHashSet<>();
@@ -504,15 +505,13 @@ public class ChatService {
 
     Map<String, String> payload = Map.of(
         "eventType", eventType.name(),
-        "userUid", userUid
-    );
+        "userUid", userUid);
 
     for (String recipientUid : recipientUids) {
       try {
         messagingTemplate.convertAndSend(
             "/user/" + recipientUid + "/events",
-            payload
-        );
+            payload);
       } catch (Exception e) {
         log.warn("广播状态变更失败: userUid={}, recipientUid={}", userUid, recipientUid, e);
       }

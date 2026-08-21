@@ -1,6 +1,7 @@
-package com.hallo.fw.typehandler;
+package com.hallo.api.common.enums.typehandler;
 
 import com.hallo.api.common.enums.UserRoleType;
+import com.hallo.fw.typehandler.AbstractIntegerEnumTypeHandler;
 
 /**
  * UserRoleType 枚举类型处理器

@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hallo.api.webhook.mapper.WebhookEventMapper">
+
+    <!-- 去重插入：同一 caller 下 eventId 冲突忽略，RETURNING id 由 SQL 层返回；null = 重复事件 -->
+    <select id="insert" resultType="java.lang.Long">
+        INSERT INTO t_webhook_event
+            (c_caller, c_event_id, c_event_type, c_payload, c_status, c_created_user_id, c_updated_user_id)
+        VALUES
+            (#{caller}, #{eventId}, #{eventType}, #{payload}::jsonb,
+             #{status}, #{createdUserId}, #{updatedUserId})
+        ON CONFLICT (c_caller, c_event_id) DO NOTHING
+        RETURNING c_id
+    </select>
+
+    <!-- 按条件查询单条事件 -->
+    <select id="getList" resultType="com.hallo.api.webhook.mapper.model.WebhookEventModel">
+        SELECT c_id as id
+            , c_caller as caller
+            , c_event_id as eventId
+            , c_event_type as eventType
+            , c_payload as payload
+            , c_status as status
+            , c_error_message as errorMessage
+            , c_processed_at as processedAt
+            , c_created_user_id as createdUserId
+            , c_updated_user_id as updatedUserId
+            , c_created_time as createdTime
+            , c_updated_time as updatedTime
+        FROM t_webhook_event
+        <where>
+            <if test="id != null">
+                AND c_id = #{id}
+            </if>
+            <if test="caller != null">
+                AND c_caller = #{caller}
+            </if>
+            <if test="eventId != null">
+                AND c_event_id = #{eventId}
+            </if>
+        </where>
+    </select>
+
+    <!-- 状态更新：先查 DB 记录再整行更新，不做 if 动态部分更新 -->
+    <update id="update">
+        UPDATE t_webhook_event
+        SET c_caller = #{caller}
+            , c_event_id = #{eventId}
+            , c_event_type = #{eventType}
+            , c_payload = #{payload}::jsonb
+            , c_status = #{status}
+            , c_error_message = #{errorMessage}
+            , c_processed_at = #{processedAt}
+            , c_updated_user_id = #{updatedUserId}
+            , c_updated_time = CURRENT_TIMESTAMP
+        WHERE c_id = #{id}
+    </update>
+
+</mapper>

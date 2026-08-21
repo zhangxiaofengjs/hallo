@@ -11,7 +11,7 @@ import lombok.experimental.Accessors;
 @Data
 @Accessors(chain = true)
 public class GroupMessageInfo {
-  private Integer groupId;
+  private Long groupId;
   private Integer unread;
   /** 未读消息中 @了本人（含 @所有人）的条数 */
   private Integer mentionUnread;

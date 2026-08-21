@@ -9,11 +9,11 @@ import lombok.Data;
  */
 @Data
 public class UserParameter {
-  private Integer id;
+  private Long id;
   private String uid;
   private String account;
   private String nickname;
-  private Integer excludeUserId;
+  private Long excludeUserId;
   private String keyword;
   private Integer excludeStatus;
 }

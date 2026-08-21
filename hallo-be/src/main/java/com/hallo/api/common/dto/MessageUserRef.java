@@ -2,6 +2,8 @@ package com.hallo.api.common.dto;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.hallo.api.common.enums.UserType;
+import com.hallo.api.shared.mapper.model.GroupRepositoryModel;
+import com.hallo.api.shared.mapper.model.UserRepositoryModel;
 
 import lombok.Data;
 import lombok.experimental.Accessors;
@@ -18,7 +20,7 @@ import lombok.experimental.Accessors;
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class MessageUserRef {
   /** 后端落库所需（fromId / toId） */
-  private Integer id;
+  private Long id;
   private String uid;
   private String nickname;
   private String avatar;
@@ -35,5 +37,31 @@ public class MessageUserRef {
         .setNickname(user.getNickname())
         .setAvatar(user.getAvatar())
         .setType(user.getType());
+  }
+
+  /** 从用户仓库模型直接裁剪，避免 User/Model 中间层复制 */
+  public static MessageUserRef of(UserRepositoryModel user) {
+    if (user == null) {
+      return null;
+    }
+    return new MessageUserRef()
+        .setId(user.getId())
+        .setUid(user.getUid())
+        .setNickname(user.getNickname())
+        .setAvatar(user.getAvatar())
+        .setType(UserType.USER);
+  }
+
+  /** 从群组仓库模型直接裁剪，避免 User/Model 中间层复制 */
+  public static MessageUserRef of(GroupRepositoryModel group) {
+    if (group == null) {
+      return null;
+    }
+    return new MessageUserRef()
+        .setId(group.getId())
+        .setUid(group.getUid())
+        .setNickname(group.getName())
+        .setAvatar(group.getAvatar())
+        .setType(UserType.GROUP);
   }
 }

@@ -82,15 +82,15 @@ public class MessageService {
     parameter.setAnchorId(request.getAnchorId());
     parameter.setLimit(request.getLimit() > 0 ? request.getLimit() : DEFAULT_LIMIT);
     // 群聊无 c_read 列，已读状态由登录用户的已读游标实时计算
-    parameter.setLoginUserId(SecurityContext.getLoginUserId());
+    parameter.setLoginUserId(SecurityContext.getUserId());
     List<MessageModel> messageList = groupMessageMapper.getMessageList(parameter);
 
     // 批量查询所有发送者，避免 N+1
-    List<Integer> senderIds = messageList.stream()
+    List<Long> senderIds = messageList.stream()
         .map(MessageModel::getFromId)
         .distinct()
         .collect(Collectors.toList());
-    final Map<Integer, UserRepositoryModel> senderMap;
+    final Map<Long, UserRepositoryModel> senderMap;
     if (!senderIds.isEmpty()) {
       senderMap = userRepository.getUserListByIds(senderIds).stream()
           .collect(Collectors.toMap(UserRepositoryModel::getId, Function.identity()));
@@ -131,7 +131,7 @@ public class MessageService {
     BeanUtils.copyProperties(user, other);
 
     MessageParameter parameter = new MessageParameter();
-    parameter.setFrom(SecurityContext.getLoginUserId());
+    parameter.setFrom(SecurityContext.getUserId());
     parameter.setTo(other.getId());
     parameter.setForward(request.isForward());
     parameter.setAnchorId(request.getAnchorId());
@@ -148,10 +148,10 @@ public class MessageService {
       message.setTimestamp(FWDate.toEpochMs(m.getTimestamp()));
       if (m.getFromId().equals(other.getId())) {
         message.setFrom(MessageUserRef.of(User.from(other)));
-        message.setTo(MessageUserRef.of(SecurityContext.getLoginUser()));
+        message.setTo(MessageUserRef.of(SecurityContext.getUser()));
       } else {
         message.setTo(MessageUserRef.of(User.from(other)));
-        message.setFrom(MessageUserRef.of(SecurityContext.getLoginUser()));
+        message.setFrom(MessageUserRef.of(SecurityContext.getUser()));
       }
       return message;
     }).collect(Collectors.toList());

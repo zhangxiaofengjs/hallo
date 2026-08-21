@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hallo.api.webhook.mapper.WebhookTokenMapper">
+
+    <!-- 签发令牌：caller 已存在由唯一约束兜底（Service 预检后提示重新命名） -->
+    <select id="insert" resultType="java.lang.Long">
+        INSERT INTO t_webhook_token
+            (c_caller, c_token_hash, c_created_user_id, c_updated_user_id)
+        VALUES
+            (#{caller}, #{tokenHash}, #{createdUserId}, #{updatedUserId})
+        RETURNING c_id
+    </select>
+
+    <!-- 令牌查询（唯一 get）：按 id / caller / tokenHash / createdUserId 动态过滤，列表/按哈希校验复用 -->
+    <select id="getList" resultType="com.hallo.api.webhook.mapper.model.WebhookTokenModel">
+        SELECT c_id as id
+            , c_caller as caller
+            , c_token_hash as tokenHash
+            , c_last_used_at as lastUsedAt
+            , c_created_user_id as createdUserId
+            , c_updated_user_id as updatedUserId
+            , c_created_time as createdTime
+            , c_updated_time as updatedTime
+        FROM t_webhook_token
+        <where>
+            <if test="id != null">
+                AND c_id = #{id}
+            </if>
+            <if test="caller != null">
+                AND c_caller = #{caller}
+            </if>
+            <if test="tokenHash != null">
+                AND c_token_hash = #{tokenHash}
+            </if>
+            <if test="createdUserId != null">
+                AND c_created_user_id = #{createdUserId}
+            </if>
+        </where>
+        ORDER BY c_id ASC
+    </select>
+
+    <!-- 更新最近使用时间（校验通过后） -->
+    <update id="update">
+        UPDATE t_webhook_token
+        SET c_last_used_at = #{lastUsedAt}
+            , c_updated_user_id = #{updatedUserId}
+            , c_updated_time = CURRENT_TIMESTAMP
+        WHERE c_id = #{id}
+    </update>
+
+    <!-- 吊销（物理删除） -->
+    <delete id="delete">
+        DELETE FROM t_webhook_token
+        WHERE c_id = #{id}
+    </delete>
+
+</mapper>

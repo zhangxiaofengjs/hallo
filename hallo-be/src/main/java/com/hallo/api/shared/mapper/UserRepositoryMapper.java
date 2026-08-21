@@ -7,15 +7,16 @@ import org.apache.ibatis.annotations.Param;
 
 import com.hallo.api.shared.mapper.model.UserRepositoryModel;
 import com.hallo.api.shared.mapper.parameter.UserRepositoryParam;
+
 @Mapper
 public interface UserRepositoryMapper {
-    List<UserRepositoryModel> getUserList(UserRepositoryParam parameter);
+  List<UserRepositoryModel> getUserList(UserRepositoryParam parameter);
 
-    List<UserRepositoryModel> getUserListByIds(@Param("ids") List<Integer> ids);
+  List<UserRepositoryModel> getUserListByIds(@Param("ids") List<Long> ids);
 
-    List<String> getFriendUids(@Param("userId") Integer userId);
+  List<String> getFriendUids(@Param("userId") Long userId);
 
-    int add(UserRepositoryModel user);
+  int add(UserRepositoryModel user);
 
-    int update(UserRepositoryModel user);
+  int update(UserRepositoryModel user);
 }

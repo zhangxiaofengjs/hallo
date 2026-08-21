@@ -41,7 +41,7 @@ public class GroupRepository {
      * 删除群组
      * @param groupId
      */
-    public void deleteGroup(Integer groupId) {
+    public void deleteGroup(Long groupId) {
         groupRepositoryMapper.delete(groupId);
     }
 

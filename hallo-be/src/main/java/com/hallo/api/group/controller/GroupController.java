@@ -99,7 +99,7 @@ public class GroupController {
    * 更新群公告
    */
   @PutMapping("/{groupUid}/announcements/{announcementId}")
-  public HttpResponse updateAnnouncement(@PathVariable String groupUid, @PathVariable Integer announcementId,
+  public HttpResponse updateAnnouncement(@PathVariable String groupUid, @PathVariable Long announcementId,
       @RequestBody UpdateGroupAnnouncementRequest request) {
     groupService.updateAnnouncement(groupUid, announcementId, request);
     return HttpResponse.success(null);
@@ -109,7 +109,7 @@ public class GroupController {
    * 删除群公告
    */
   @DeleteMapping("/{groupUid}/announcements/{announcementId}")
-  public HttpResponse deleteAnnouncement(@PathVariable String groupUid, @PathVariable Integer announcementId) {
+  public HttpResponse deleteAnnouncement(@PathVariable String groupUid, @PathVariable Long announcementId) {
     groupService.deleteAnnouncement(groupUid, announcementId);
     return HttpResponse.success(null);
   }
@@ -118,7 +118,7 @@ public class GroupController {
    * 标记群公告为已读
    */
   @PostMapping("/{groupUid}/announcements/{announcementId}/read")
-  public HttpResponse markAsRead(@PathVariable String groupUid, @PathVariable Integer announcementId) {
+  public HttpResponse markAsRead(@PathVariable String groupUid, @PathVariable Long announcementId) {
     groupService.markAsRead(groupUid, announcementId);
     return HttpResponse.success(null);
   }
@@ -136,7 +136,7 @@ public class GroupController {
    * 切换群公告置顶状态
    */
   @PostMapping("/{groupUid}/announcements/{announcementId}/pin")
-  public HttpResponse togglePin(@PathVariable String groupUid, @PathVariable Integer announcementId) {
+  public HttpResponse togglePin(@PathVariable String groupUid, @PathVariable Long announcementId) {
     groupService.togglePin(groupUid, announcementId);
     return HttpResponse.success(null);
   }
@@ -145,7 +145,7 @@ public class GroupController {
    * 查询群公告已读状态
    */
   @GetMapping("/{groupUid}/announcements/{announcementId}/read-status")
-  public HttpResponse getReadStatus(@PathVariable String groupUid, @PathVariable Integer announcementId) {
+  public HttpResponse getReadStatus(@PathVariable String groupUid, @PathVariable Long announcementId) {
     GroupAnnouncementReadStatusResponse result = groupService.getReadStatus(groupUid, announcementId);
     return HttpResponse.success(result);
   }

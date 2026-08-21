@@ -12,5 +12,6 @@ import com.hallo.api.user.dto.UserMessageInfo;
  */
 @Mapper
 public interface UserMessageInfoMapper {
-  List<UserMessageInfo> getUserMessageInfoList(@Param("userId") Integer userId, @Param("contactIds") List<Integer> contactIds);
+  List<UserMessageInfo> getUserMessageInfoList(@Param("userId") Long userId,
+      @Param("contactIds") List<Long> contactIds);
 }

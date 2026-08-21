@@ -58,6 +58,12 @@
       <artifactId>spring-messaging</artifactId>
     </dependency>
 
+    <!-- Spring validation -->
+    <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-validation</artifactId>
+    </dependency>
+
     <!-- PostgreSQL JDBC Driver -->
     <dependency>
       <groupId>org.postgresql</groupId>

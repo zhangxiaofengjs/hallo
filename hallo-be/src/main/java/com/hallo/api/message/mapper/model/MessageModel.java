@@ -18,13 +18,13 @@ import lombok.experimental.Accessors;
 @Accessors(chain = true)
 public class MessageModel {
   private Long id;
-  private Integer fromId;
-  private Integer toId;
+  private Long fromId;
+  private Long toId;
   private List<MessageSegment> content;
   private Long quoteId;
   private Integer status;
   private Integer read;
   private LocalDateTime timestamp;
-  private Integer createdUserId;
-  private Integer updatedUserId;
+  private Long createdUserId;
+  private Long updatedUserId;
 }

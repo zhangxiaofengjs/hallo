@@ -10,11 +10,11 @@ import lombok.Data;
  */
 @Data
 public class GroupModel {
-  private Integer id;
+  private Long id;
   private String uid;
   private String name;
   private String description;
   private String avatar;
-  private Integer createdUserId;
-  private Integer updatedUserId;
+  private Long createdUserId;
+  private Long updatedUserId;
 }

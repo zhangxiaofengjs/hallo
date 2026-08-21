@@ -171,7 +171,7 @@
 
   <update id="updateContent">
     UPDATE t_group_message
-    SET c_content = #{content, typeHandler=com.hallo.fw.typehandler.JsonbTypeHandler},
+    SET c_content = #{content, typeHandler=com.hallo.api.common.enums.typehandler.JsonbTypeHandler},
         c_updated_user_id = #{updatedUserId},
         c_updated_time = CURRENT_TIMESTAMP
     WHERE c_id = #{id}

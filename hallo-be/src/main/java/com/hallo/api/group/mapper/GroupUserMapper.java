@@ -8,5 +8,5 @@ import com.hallo.api.shared.mapper.model.UserRepositoryModel;
 
 @Mapper
 public interface GroupUserMapper {
-    List<UserRepositoryModel> getUsersByGroupId(Integer groupId);
+  List<UserRepositoryModel> getUsersByGroupId(Long groupId);
 }

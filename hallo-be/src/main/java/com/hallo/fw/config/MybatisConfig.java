@@ -48,7 +48,7 @@ public class MybatisConfig {
     factoryBean.setConfigurationProperties(properties);
 
     // 自动扫描 TypeHandler，MyBatis 3.5+ 会通过 TypeReference 从泛型自动推导类型
-    factoryBean.setTypeHandlersPackage("com.hallo.fw.typehandler");
+    factoryBean.setTypeHandlersPackage("com.hallo.api.common.enums.typehandler");
 
     // 设置 mapper 文件位置
     PathMatchingResourcePatternResolver resolver = new PathMatchingResourcePatternResolver();

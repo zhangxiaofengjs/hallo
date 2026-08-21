@@ -18,10 +18,10 @@ public interface GroupMessageMapper {
 
   void add(MessageModel m);
 
-  int addLastRead(@Param("groupId") Integer groupId, @Param("userId") Integer userId,
+  int addLastRead(@Param("groupId") Long groupId, @Param("userId") Long userId,
       @Param("lastReadMessageId") Long lastReadMessageId);
 
-  Long getMaxMessageId(@Param("groupId") Integer groupId);
+  Long getMaxMessageId(@Param("groupId") Long groupId);
 
   /**
    * 动态更新群聊消息
@@ -31,12 +31,12 @@ public interface GroupMessageMapper {
   /**
    * 查询某用户在某群组的最后已读消息ID
    */
-  Long getLastReadMessageId(@Param("groupId") Integer groupId, @Param("userId") Integer userId);
+  Long getLastReadMessageId(@Param("groupId") Long groupId, @Param("userId") Long userId);
 
   /**
    * 查询群内某条公告对应的公告消息ID
    */
-  Long getAnnouncementMessageId(@Param("groupId") Integer groupId, @Param("announcementId") Integer announcementId);
+  Long getAnnouncementMessageId(@Param("groupId") Long groupId, @Param("announcementId") Long announcementId);
 
   /**
    * 按 ID 查询单条群消息
@@ -46,5 +46,6 @@ public interface GroupMessageMapper {
   /**
    * 更新单条群消息的 content
    */
-  int updateContent(@Param("id") Long id, @Param("content") List<MessageSegment> content, @Param("updatedUserId") Integer updatedUserId);
+  int updateContent(@Param("id") Long id, @Param("content") List<MessageSegment> content,
+      @Param("updatedUserId") Long updatedUserId);
 }

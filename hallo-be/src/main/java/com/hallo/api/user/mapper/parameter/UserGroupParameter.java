@@ -9,6 +9,6 @@ import lombok.Data;
  */
 @Data
 public class UserGroupParameter {
-  private Integer userId;
+  private Long userId;
   private String uid;
 }

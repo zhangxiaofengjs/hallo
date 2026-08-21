@@ -11,7 +11,7 @@ import lombok.experimental.Accessors;
 @Data
 @Accessors(chain = true)
 public class UserMessageInfo {
-  private Integer contactId;
+  private Long contactId;
   private Integer unread;
   private LocalDateTime lastMessageTime;
 }

@@ -67,8 +67,8 @@ public class RegisterService {
     }
     newUser.setStatus(UserStatus.OFFLINE);
     newUser.setRole(UserRoleType.USER);
-    newUser.setCreatedUserId(0);
-    newUser.setUpdatedUserId(0);
+    newUser.setCreatedUserId(0L);
+    newUser.setUpdatedUserId(0L);
 
     userRepository.add(newUser);
   }

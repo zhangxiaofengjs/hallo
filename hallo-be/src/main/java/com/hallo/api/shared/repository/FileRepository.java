@@ -79,7 +79,7 @@ public class FileRepository {
    * @param relativePath
    * @return
    */
-  public FileRepositoryModel getByUserIdAndRelativePath(Integer userId, String relativePath) {
+  public FileRepositoryModel getByUserIdAndRelativePath(Long userId, String relativePath) {
     FileRepositoryParam param = new FileRepositoryParam();
     param.setUserId(userId);
     param.setRelativePath(relativePath);

@@ -1,5 +1,6 @@
-package com.hallo.fw.typehandler;
+package com.hallo.api.common.enums.typehandler;
 import com.hallo.api.common.enums.UserStatus;
+import com.hallo.fw.typehandler.AbstractIntegerEnumTypeHandler;
 /**
  * UserStatus 枚举类型处理器
  * 

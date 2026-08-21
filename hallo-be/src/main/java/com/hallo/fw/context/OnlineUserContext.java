@@ -5,24 +5,28 @@ import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Component;
 
+import com.hallo.api.common.HalloConstants;
 import com.hallo.api.common.dto.User;
 import com.hallo.api.shared.mapper.model.UserRepositoryModel;
 import com.hallo.api.shared.repository.UserRepository;
 import com.hallo.api.user.mapper.model.UserModel;
+import com.hallo.fw.exception.BizException;
 
 import lombok.RequiredArgsConstructor;
 
 /**
- *
+ * 在线用户缓存管理
+ * 
  * @author zhangxiaofeng
  * @create 2025年10月11日 14:24:08
  */
 @Component
 @RequiredArgsConstructor
-public class LoginUserContext {
+public class OnlineUserContext {
   private static final String CACHE_KEY = "login-user-cache";
 
   private final UserRepository userRepository;
+  private User HALLO_BOT;
 
   /**
    * 从缓存中获取用户信息
@@ -41,6 +45,27 @@ public class LoginUserContext {
     UserModel dto = new UserModel();
     BeanUtils.copyProperties(user, dto);
     return User.from(dto);
+  }
+
+  /**
+   * 取得系统机器人
+   * 
+   * @return
+   */
+  public User getHalloBot() {
+    if (HALLO_BOT != null) {
+      return HALLO_BOT;
+    }
+
+    UserRepositoryModel habot = userRepository.getUserByAccount(HalloConstants.SYSTEM_BOT_ACCOUNT);
+    if (habot == null) {
+      throw new BizException("请初始化聊天机器人");
+    }
+    UserModel dto = new UserModel();
+    BeanUtils.copyProperties(habot, dto);
+    HALLO_BOT = User.from(dto);
+
+    return HALLO_BOT;
   }
 
   /**

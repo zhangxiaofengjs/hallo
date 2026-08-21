@@ -4,9 +4,9 @@ import lombok.Data;
 
 @Data
 public class UserGroupRepositoryModel {
-  private Integer id;
-  private Integer userId;
-  private Integer groupId;
-  private Integer createdUserId;
-  private Integer updatedUserId;
+  private Long id;
+  private Long userId;
+  private Long groupId;
+  private Long createdUserId;
+  private Long updatedUserId;
 }

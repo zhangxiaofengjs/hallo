@@ -9,7 +9,7 @@ import lombok.Data;
  */
 @Data
 public class UserRepositoryParam {
-  private Integer id;
+  private Long id;
   private String uid;
   private String account;
   private String nickname;

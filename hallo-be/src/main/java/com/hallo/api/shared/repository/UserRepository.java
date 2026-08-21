@@ -54,7 +54,7 @@ public class UserRepository {
    * @param uid
    * @return
    */
-  public UserRepositoryModel getUserById(Integer id) {
+  public UserRepositoryModel getUserById(Long id) {
     UserRepositoryParam parameter = new UserRepositoryParam();
     parameter.setId(id);
     List<UserRepositoryModel> users = getUserList(parameter);
@@ -86,7 +86,7 @@ public class UserRepository {
    * @param ids
    * @return
    */
-  public List<UserRepositoryModel> getUserListByIds(List<Integer> ids) {
+  public List<UserRepositoryModel> getUserListByIds(List<Long> ids) {
     if (FWList.isEmpty(ids)) {
       return FWList.create();
     }
@@ -116,11 +116,11 @@ public class UserRepository {
    *
    * @param 用户对象
    */
-  public void updateStatusById(Integer id, UserStatus status) {
+  public void updateStatusById(Long id, UserStatus status) {
     UserRepositoryModel user = new UserRepositoryModel();
     user.setId(id);
     user.setStatus(status);
-    user.setUpdatedUserId(SecurityContext.getLoginUserId());
+    user.setUpdatedUserId(SecurityContext.getUserId());
     update(user);
   }
 
@@ -130,11 +130,11 @@ public class UserRepository {
    * @param id
    * @param avatar
    */
-  public void updateAvatarById(Integer id, String avatar) {
+  public void updateAvatarById(Long id, String avatar) {
     UserRepositoryModel user = new UserRepositoryModel();
     user.setId(id);
     user.setAvatar(avatar);
-    user.setUpdatedUserId(SecurityContext.getLoginUserId());
+    user.setUpdatedUserId(SecurityContext.getUserId());
     update(user);
   }
 
@@ -144,7 +144,7 @@ public class UserRepository {
    * @param userId
    * @return
    */
-  public List<String> getFriendUids(Integer userId) {
+  public List<String> getFriendUids(Long userId) {
     return userRepositoryMapper.getFriendUids(userId);
   }
 

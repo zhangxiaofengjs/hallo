@@ -1,43 +1,43 @@
 package com.hallo.api.user.service;
 
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
-import java.time.ZoneId;
 
 import org.springframework.beans.BeanUtils;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 
-import com.hallo.api.components.cache.OnlineStatusCache;
-import com.hallo.api.common.enums.UserStatus;
-import com.hallo.api.common.enums.UserType;
-import com.hallo.api.common.enums.EventType;
 import com.hallo.api.common.dto.User;
 import com.hallo.api.common.dto.request.UserRequest;
+import com.hallo.api.common.enums.EventType;
 import com.hallo.api.common.enums.UserGroupType;
+import com.hallo.api.common.enums.UserStatus;
+import com.hallo.api.common.enums.UserType;
+import com.hallo.api.components.cache.OnlineStatusCache;
+import com.hallo.api.shared.mapper.model.GroupRepositoryModel;
+import com.hallo.api.shared.mapper.model.UserRepositoryModel;
+import com.hallo.api.shared.mapper.parameter.GroupRepositoryParam;
+import com.hallo.api.shared.repository.GroupRepository;
+import com.hallo.api.shared.repository.UserRepository;
 import com.hallo.api.user.dto.GroupMessageInfo;
 import com.hallo.api.user.dto.UserMessageInfo;
 import com.hallo.api.user.mapper.GroupMessageInfoMapper;
-import com.hallo.api.user.mapper.UserMessageInfoMapper;
-import com.hallo.api.shared.mapper.model.UserRepositoryModel;
-import com.hallo.api.shared.repository.GroupRepository;
-import com.hallo.api.shared.repository.UserRepository;
 import com.hallo.api.user.mapper.UserFriendMapper;
 import com.hallo.api.user.mapper.UserGroupMapper;
 import com.hallo.api.user.mapper.UserMapper;
+import com.hallo.api.user.mapper.UserMessageInfoMapper;
 import com.hallo.api.user.mapper.model.GroupModel;
 import com.hallo.api.user.mapper.model.UserModel;
-import com.hallo.api.shared.mapper.model.GroupRepositoryModel;
-import com.hallo.api.shared.mapper.parameter.GroupRepositoryParam;
 import com.hallo.api.user.mapper.parameter.UserFriendParameter;
 import com.hallo.api.user.mapper.parameter.UserGroupParameter;
 import com.hallo.api.user.mapper.parameter.UserParameter;
 import com.hallo.api.user.models.UserGroup;
-import com.hallo.fw.context.LoginUserContext;
+import com.hallo.fw.context.OnlineUserContext;
 import com.hallo.fw.context.SecurityContext;
 import com.hallo.fw.exception.BizException;
 import com.hallo.fw.util.FWList;
@@ -49,7 +49,7 @@ import lombok.RequiredArgsConstructor;
 public class UserService {
   private final UserRepository userRepository;
 
-  private final LoginUserContext loginUserContext;
+  private final OnlineUserContext loginUserContext;
 
   private final UserGroupMapper userGroupMapper;
 
@@ -71,7 +71,7 @@ public class UserService {
    * @return
    */
   public List<UserGroup> getLoginUserGroups() {
-    Integer userId = SecurityContext.getLoginUserId();
+    Long userId = SecurityContext.getUserId();
 
     List<UserGroup> result = new ArrayList<>();
 
@@ -94,11 +94,11 @@ public class UserService {
     groups.stream().map(g -> User.from(g)).forEach(userGroup.getUsers()::add);
 
     // 批量查询群组的未读数和最后消息时间
-    List<Integer> groupIds = groups.stream().map(GroupModel::getId).collect(Collectors.toList());
-    Map<Integer, GroupMessageInfo> groupInfoMap = new HashMap<>();
+    List<Long> groupIds = groups.stream().map(GroupModel::getId).collect(Collectors.toList());
+    Map<Long, GroupMessageInfo> groupInfoMap = new HashMap<>();
     if (!groupIds.isEmpty()) {
-      List<GroupMessageInfo> groupInfoList =
-          groupMessageInfoMapper.getGroupMessageInfoList(userId, groupIds, SecurityContext.getLoginUserUid());
+      List<GroupMessageInfo> groupInfoList = groupMessageInfoMapper.getGroupMessageInfoList(userId, groupIds,
+          SecurityContext.getUserUid());
       if (groupInfoList != null) {
         for (GroupMessageInfo info : groupInfoList) {
           groupInfoMap.put(info.getGroupId(), info);
@@ -113,9 +113,12 @@ public class UserService {
       u.setUnread(info != null ? info.getUnread() : 0);
       u.setMentionUnread(info != null && info.getMentionUnread() != null ? info.getMentionUnread() : 0);
       u.setAnnouncementUnread(info != null && info.getAnnouncementUnread() != null ? info.getAnnouncementUnread() : 0);
-      u.setLastMessageTime(info != null && info.getLastMessageTime() != null ? info.getLastMessageTime().atZone(ZoneId.systemDefault()).toInstant().toEpochMilli() : null);
+      u.setLastMessageTime(info != null && info.getLastMessageTime() != null
+          ? info.getLastMessageTime().atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+          : null);
     }
-    userGroup.getUsers().sort(Comparator.comparing(User::getLastMessageTime, Comparator.nullsLast(Comparator.reverseOrder())));
+    userGroup.getUsers()
+        .sort(Comparator.comparing(User::getLastMessageTime, Comparator.nullsLast(Comparator.reverseOrder())));
 
     // 取得联系人
     UserFriendParameter parameter = new UserFriendParameter();
@@ -123,8 +126,8 @@ public class UserService {
     List<UserModel> users = userFriendMapper.getFriendList(parameter);
 
     // 批量查询联系人的未读数和最后消息时间
-    List<Integer> contactIds = users.stream().map(UserModel::getId).collect(Collectors.toList());
-    Map<Integer, UserMessageInfo> infoMap = new HashMap<>();
+    List<Long> contactIds = users.stream().map(UserModel::getId).collect(Collectors.toList());
+    Map<Long, UserMessageInfo> infoMap = new HashMap<>();
     if (!contactIds.isEmpty()) {
       List<UserMessageInfo> infoList = userMessageInfoMapper.getUserMessageInfoList(userId, contactIds);
       if (infoList != null) {
@@ -147,7 +150,9 @@ public class UserService {
       }
       UserMessageInfo info = infoMap.get(c.getId());
       u.setUnread(info != null ? info.getUnread() : 0);
-      u.setLastMessageTime(info != null && info.getLastMessageTime() != null ? info.getLastMessageTime().atZone(ZoneId.systemDefault()).toInstant().toEpochMilli() : null);
+      u.setLastMessageTime(info != null && info.getLastMessageTime() != null
+          ? info.getLastMessageTime().atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+          : null);
       return u;
     }).sorted(Comparator.comparing(User::getLastMessageTime, Comparator.nullsLast(Comparator.reverseOrder())))
         .forEach(friendUserGroup.getUsers()::add);
@@ -162,9 +167,9 @@ public class UserService {
    * @return
    */
   public User getLoginUser() {
-    UserRepositoryModel user = userRepository.getUserById(SecurityContext.getLoginUserId());
+    UserRepositoryModel user = userRepository.getUserById(SecurityContext.getUserId());
     if (user == null) {
-      BizException.throwException("指定用户不存在:{}", SecurityContext.getLoginUserId());
+      BizException.throwException("指定用户不存在:{}", SecurityContext.getUserId());
     }
     UserModel dto = new UserModel();
     BeanUtils.copyProperties(user, dto);
@@ -210,7 +215,7 @@ public class UserService {
    * 取得所有用户（排除自身和已注销用户），支持关键词搜索
    */
   public List<User> getAllUsers(String keyword) {
-    Integer loginUserId = SecurityContext.getLoginUserId();
+    Long loginUserId = SecurityContext.getUserId();
 
     UserParameter parameter = new UserParameter();
     parameter.setExcludeUserId(loginUserId);
@@ -234,8 +239,8 @@ public class UserService {
    * 批量添加好友（双向）
    */
   public void addFriends(List<String> userUids) {
-    Integer loginUserId = SecurityContext.getLoginUserId();
-    String loginUserUid = SecurityContext.getLoginUserUid();
+    Long loginUserId = SecurityContext.getUserId();
+    String loginUserUid = SecurityContext.getUserUid();
     if (userUids == null || userUids.isEmpty()) {
       return;
     }
@@ -268,8 +273,8 @@ public class UserService {
    * 删除好友（双向删除）
    */
   public void removeFriend(String friendUid) {
-    Integer loginUserId = SecurityContext.getLoginUserId();
-    String loginUserUid = SecurityContext.getLoginUserUid();
+    Long loginUserId = SecurityContext.getUserId();
+    String loginUserUid = SecurityContext.getUserUid();
 
     UserRepositoryModel friendUser = userRepository.getUserByUid(friendUid);
     if (friendUser == null) {
@@ -288,7 +293,8 @@ public class UserService {
 
     // Notify both parties via point-to-point WebSocket
     Map<String, String> payloadToSelf = Map.of("eventType", EventType.FRIEND_REMOVED.name(), "friendUid", friendUid);
-    Map<String, String> payloadToFriend = Map.of("eventType", EventType.FRIEND_REMOVED.name(), "friendUid", loginUserUid);
+    Map<String, String> payloadToFriend = Map.of("eventType", EventType.FRIEND_REMOVED.name(), "friendUid",
+        loginUserUid);
     messagingTemplate.convertAndSendToUser(loginUserUid, "/events", payloadToSelf);
     messagingTemplate.convertAndSendToUser(friendUid, "/events", payloadToFriend);
   }
@@ -301,8 +307,8 @@ public class UserService {
       BizException.throwException("头像地址不能为空");
     }
 
-    Integer userId = SecurityContext.getLoginUserId();
-    String uid = SecurityContext.getLoginUserUid();
+    Long userId = SecurityContext.getUserId();
+    String uid = SecurityContext.getUserUid();
     userRepository.updateAvatarById(userId, avatar);
     loginUserContext.clearUserCache(uid);
     return getLoginUser();
@@ -312,14 +318,14 @@ public class UserService {
    * 更新当前用户个性签名
    */
   public User updatePersonalSignature(String personalSignature, String personalStatus) {
-    Integer userId = SecurityContext.getLoginUserId();
-    String uid = SecurityContext.getLoginUserUid();
+    Long userId = SecurityContext.getUserId();
+    String uid = SecurityContext.getUserUid();
 
     UserRepositoryModel user = new UserRepositoryModel();
     user.setId(userId);
     user.setPersonalSignature(personalSignature);
     user.setPersonalStatus(personalStatus);
-    user.setUpdatedUserId(SecurityContext.getLoginUserId());
+    user.setUpdatedUserId(SecurityContext.getUserId());
     userRepository.update(user);
     loginUserContext.clearUserCache(uid);
     return getLoginUser();
