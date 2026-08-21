@@ -142,7 +142,7 @@
                 v-else-if="item.message.from.uid === loginUser?.uid"
                 class="d-flex align-start justify-end message-row"
               >
-                <div class="d-flex flex-column align-end flex-grow-1">
+                <div class="d-flex flex-column align-end flex-grow-1 message-col">
                   <!-- 公告消息（可点击） -->
                   <v-card
                     v-if="getAnnouncementSystemSegment(item.message)"
@@ -238,7 +238,7 @@
                     class="text-h6"
                   ></v-avatar>
                 </div>
-                <div class="d-flex flex-column align-start flex-grow-1">
+                <div class="d-flex flex-column align-start flex-grow-1 message-col">
                   <!-- 群聊：对方名字左对齐（分组第一条消息） -->
                   <div
                     v-if="isGroup"
@@ -1435,6 +1435,9 @@
   }
   .message-row:hover .message-hover-actions {
     opacity: 1;
+  }
+  .message-col {
+    min-width: 0;
   }
   .message-text {
     white-space: pre-wrap;

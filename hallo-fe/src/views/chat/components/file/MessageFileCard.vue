@@ -59,7 +59,9 @@ import { formatFileSize, getFileIcon } from '@/utils/fileUtil'
   border: 1px solid #e0e0e0;
   border-radius: 8px;
   background: #fafafa;
-  width: 220px;
+  /* 宽度由内容决定（fit-content），最宽不超过气泡（气泡最大 45% 面板），窄面板时随气泡收缩 */
+  width: fit-content;
+  max-width: 100%;
 }
 
 .v-theme--dark .file-card {

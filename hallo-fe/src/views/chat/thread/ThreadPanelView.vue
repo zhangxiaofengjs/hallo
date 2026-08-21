@@ -93,7 +93,7 @@
                 v-else-if="root.from.uid === loginUser?.uid"
                 class="d-flex align-start justify-end message-row"
               >
-                <div class="d-flex flex-column align-end flex-grow-1">
+                <div class="d-flex flex-column align-end flex-grow-1 message-col">
                   <v-card
                     flat
                     class="message-card message-sent"
@@ -131,7 +131,7 @@
                     class="text-h6"
                   ></v-avatar>
                 </div>
-                <div class="d-flex flex-column align-start flex-grow-1">
+                <div class="d-flex flex-column align-start flex-grow-1 message-col">
                   <div
                     v-if="isGroupThread"
                     class="text-caption text-grey mb-1 mt-n1">
@@ -194,7 +194,7 @@
                 v-else-if="item.message.from.uid === loginUser?.uid"
                 class="d-flex align-start justify-end message-row"
               >
-                <div class="d-flex flex-column align-end flex-grow-1">
+                <div class="d-flex flex-column align-end flex-grow-1 message-col">
                   <v-card
                     flat
                     class="message-card message-sent"
@@ -249,7 +249,7 @@
                     class="text-h6"
                   ></v-avatar>
                 </div>
-                <div class="d-flex flex-column align-start flex-grow-1">
+                <div class="d-flex flex-column align-start flex-grow-1 message-col">
                   <div
                     v-if="isGroupThread"
                     class="text-caption text-grey mb-1 mt-n1">
@@ -1029,6 +1029,9 @@ import { type VCardText } from 'vuetify/components'
     background-color: #f5f5f5;
     max-width: 45%;
     width: fit-content;
+  }
+  .message-col {
+    min-width: 0;
   }
   .rotating {
     animation: rotate 1.5s linear infinite;
