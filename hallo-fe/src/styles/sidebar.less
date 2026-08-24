@@ -263,3 +263,16 @@ html.theme-black .side-item--active {
 html.theme-black .side-item__pin {
   color: #ffffff;
 }
+
+// 黑色主题色（#000000，白天/黑天均可能）：分组标题右侧「添加群组 / 添加好友」图标
+// 保持原有「悬停分组标题才显示（opacity:0）」逻辑，此处只修图标自身颜色：
+// 1) 显示时显式反白，避免继承 on-surface 的半透明灰在深色侧栏上偏暗；
+// 2) hover 用主色（黑）会变黑不可见，改为浅蓝（与链接/@提及一致的深色底强调色）。
+// 侧栏在黑色主题下背景固定为 rgba(0,0,0,.5)（见 MainLayoutView），与明暗模式无关，故用 .theme-black 覆盖两种模式。
+html.theme-black .side-subheader__actions .v-icon {
+  color: rgba(255, 255, 255, 0.85) !important;
+}
+
+html.theme-black .side-subheader__actions .v-icon:hover {
+  color: #64b5f6 !important;
+}

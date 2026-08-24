@@ -310,7 +310,7 @@
     transition: color 0.2s ease;
 
     &--selected {
-      color: rgb(24, 103, 192);
+      color: rgb(var(--v-theme-primary));
       font-weight: 500;
     }
   }

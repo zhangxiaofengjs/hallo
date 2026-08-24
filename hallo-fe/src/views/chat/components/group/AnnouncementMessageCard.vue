@@ -67,4 +67,9 @@
     word-break: break-word;
     color: #aaa;
   }
+
+  /* 黑天模式：分隔线改浅暗色 */
+  .v-theme--dark .announcement-separator {
+    border-top: 1px solid rgba(255, 255, 255, 0.15);
+  }
 </style>

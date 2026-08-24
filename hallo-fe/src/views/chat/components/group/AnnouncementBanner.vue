@@ -87,4 +87,14 @@
   .announcement-close-btn:hover {
     opacity: 0.8;
   }
+
+  /* 黑天模式：琥珀浅底横幅改暗色 */
+  .v-theme--dark .announcement-banner {
+    background: rgba(249, 168, 37, 0.08);
+    border-left: 2px solid #f9a825;
+    border-bottom: 1px solid rgba(249, 168, 37, 0.2);
+  }
+  .v-theme--dark .announcement-text {
+    color: #ffd54f;
+  }
 </style>

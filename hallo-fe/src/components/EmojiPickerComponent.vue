@@ -320,6 +320,12 @@
     font-size: 13px;
   }
 
+  /* 黑天模式：加载遮罩白底改暗色 */
+  .v-theme--dark .emoji-loading-overlay {
+    background: rgba(30, 30, 30, 0.9);
+    color: rgba(255, 255, 255, 0.55);
+  }
+
   .emoji-picker-native {
     --emoji-size: 1.4rem;
     --num-columns: 8;

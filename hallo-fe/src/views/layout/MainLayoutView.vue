@@ -46,68 +46,8 @@
         />
       </div>
 
-      <!-- 右侧：时间 / 主题色 / 用户卡片 / 菜单 -->
+      <!-- 右侧：用户卡片 / 菜单 -->
       <div class="topbar-side topbar-side--right">
-        <!-- 当前时间 -->
-        <div class="topbar-clock" :title="fullDate">
-          <span class="clock-digit">{{ nowHours }}</span>
-          <span class="clock-colon">:</span>
-          <span class="clock-digit">{{ nowMinutes }}</span>
-        </div>
-
-        <div class="topbar-sep"></div>
-
-        <!-- 主题色 -->
-        <v-menu location="bottom end" :close-on-content-click="true">
-          <template v-slot:activator="{ props: menuProps }">
-            <v-btn
-              v-bind="menuProps"
-              icon="mdi-palette-outline"
-              size="34"
-              variant="text"
-              density="comfortable"
-              class="topbar-btn"
-              title="主题色"
-            ></v-btn>
-          </template>
-          <v-card class="theme-picker" width="220">
-            <div class="theme-picker-title">主题色</div>
-            <div class="theme-picker-grid">
-              <div
-                v-for="color in themeColors"
-                :key="color"
-                class="theme-swatch"
-                :class="{ 'theme-swatch--active': primaryColor === color }"
-                :style="{ background: color }"
-                @click="handleThemeColor(color)"
-              >
-                <v-icon v-if="primaryColor === color" icon="mdi-check" size="14" color="white" />
-              </div>
-            </div>
-            <v-divider class="theme-picker-divider"></v-divider>
-            <div class="theme-mode-row">
-              <button
-                class="theme-mode-btn"
-                :class="{ 'theme-mode-btn--active': !isDark }"
-                @click="setThemeMode('light')"
-              >
-                <v-icon icon="mdi-white-balance-sunny" size="15" />
-                <span>白天</span>
-              </button>
-              <button
-                class="theme-mode-btn"
-                :class="{ 'theme-mode-btn--active': isDark }"
-                @click="setThemeMode('dark')"
-              >
-                <v-icon icon="mdi-weather-night" size="15" />
-                <span>黑夜</span>
-              </button>
-            </div>
-          </v-card>
-        </v-menu>
-
-        <div class="topbar-sep"></div>
-
         <!-- 用户卡片：头像 + 昵称 + 心情 -->
         <div class="topbar-user" @click="signatureDialogVisible = true" title="设置心情配方">
           <div class="topbar-avatar-wrap" @click.stop="avatarDialogVisible = true" title="修改头像">
@@ -160,10 +100,14 @@
               variant="text"
               density="comfortable"
               class="topbar-btn"
-              title="设置"
+              title="菜单"
             ></v-btn>
           </template>
           <div class="topbar-menu">
+            <button type="button" class="topbar-menu-item" @click="themeDialogVisible = true">
+              <v-icon icon="mdi-theme-light-dark" size="15" class="topbar-menu-icon" />
+              <span>主题</span>
+            </button>
             <button
               v-if="loginUser?.role === UserRoleEnum.ADMIN"
               type="button"
@@ -233,12 +177,14 @@
       :current-personal-status="loginUser?.personalStatus"
       @success="handleSignatureUpdated"
     />
+
+    <!-- 主题（白天/黑天 + 主题色） -->
+    <ThemeDialog v-model="themeDialogVisible" />
   </div>
 </template>
 
 <script lang="ts" setup>
   import { useContactSearch } from '@/composables/useContactSearch'
-  import { useTheme } from '@/composables/useTheme'
   import { UserRoleEnum } from '@/enums/userEnum'
   import { useLoginUserStore } from '@/stores/loginUserStore'
   import { useSecondaryPanelStore } from '@/stores/secondaryPanelStore'
@@ -247,6 +193,7 @@
   import colorService from '@/utils/toolUtil'
   import ConversationListView from '@/views/chat/ConversationListView.vue'
   import NotificationBanner from '@/views/layout/components/NotificationBanner.vue'
+  import ThemeDialog from '@/views/layout/components/ThemeDialog.vue'
   import AvatarPickerDialog from '@/views/user/components/AvatarPickerDialog.vue'
   import SignatureDialog from '@/views/user/components/SignatureDialog.vue'
   import { storeToRefs } from 'pinia'
@@ -341,6 +288,7 @@
   const modeSwitchVisible = ref(false)
   const avatarDialogVisible = ref(false)
   const signatureDialogVisible = ref(false)
+  const themeDialogVisible = ref(false)
 
   // 右上角头像状态点颜色：与通讯录/会话列表一致（基于用户状态）
   const selfStatusColor = computed(() => {
@@ -348,30 +296,8 @@
     return colorService.getStatusColor(loginUser.value)
   })
 
-  // ===== 主题色 + 明暗模式 =====
-  const {
-    primaryColor,
-    THEME_COLORS: themeColors,
-    setPrimaryColor,
-    isDark,
-    setThemeMode,
-  } = useTheme()
-  const handleThemeColor = (color: string) => setPrimaryColor(color)
-
   // ===== 搜索联系人（与通讯录列表共享关键词） =====
   const { keyword: searchKeyword } = useContactSearch()
-
-  // ===== 实时时钟 =====
-  const pad = (n: number) => String(n).padStart(2, '0')
-  const now = ref(new Date())
-  const nowHours = computed(() => pad(now.value.getHours()))
-  const nowMinutes = computed(() => pad(now.value.getMinutes()))
-  const fullDate = computed(() => {
-    const d = now.value
-    const week = ['日', '一', '二', '三', '四', '五', '六']
-    return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日 星期${week[d.getDay()]}`
-  })
-  let clockInterval: ReturnType<typeof setInterval>
 
   // ===== 侧边栏拖拽调整宽度 =====
   const MIN_WIDTH = 220
@@ -432,15 +358,11 @@
 
   // 后台预加载 ChatView，首次点击进入聊天时无需等待网络请求
   onMounted(() => {
-    clockInterval = setInterval(() => {
-      now.value = new Date()
-    }, 1000)
     import('@/views/chat/ChatView.vue')
   })
 
   onUnmounted(() => {
     stopResize()
-    clearInterval(clockInterval)
   })
 </script>
 
@@ -455,17 +377,19 @@
     height: 48px;
     padding: 0 10px;
     gap: 8px;
-    background: rgba(var(--v-theme-primary), 0.12);
-    border-bottom: 1px solid rgba(var(--v-theme-primary), 0.14);
+    background: linear-gradient(
+      90deg,
+      rgba(var(--v-theme-primary), 0.26) 0%,
+      rgba(var(--v-theme-primary), 0.11) 50%,
+      rgba(var(--v-theme-primary), 0.26) 100%
+    );
     flex-shrink: 0;
     z-index: 20;
     overflow: hidden;
-  }
-
-  // 黑夜主题：顶栏深色底（主题色深色），分割线提高对比度保证可见
-  .v-theme--dark .global-topbar {
-    background: rgba(var(--v-theme-primary), 0.26);
-    border-bottom: 1px solid rgba(var(--v-theme-primary), 0.3);
+    // 明暗切换时背景/边框平滑过渡
+    transition:
+      background-color 0.3s ease,
+      border-color 0.3s ease;
   }
 
   // ---- 左右两侧弹性区：各占一半权重，让中间搜索框始终居中 ----
@@ -546,11 +470,6 @@
       border-color: rgb(var(--v-theme-primary));
       box-shadow: 0 0 0 3px rgba(var(--v-theme-primary), 0.15);
     }
-  }
-
-  // 黑夜主题：搜索框边框加深，黑底上更清晰
-  .v-theme--dark .topbar-search {
-    border-color: rgba(var(--v-theme-primary), 0.4);
   }
 
   .topbar-search-icon {
@@ -642,132 +561,12 @@
     color: rgb(var(--v-theme-primary));
   }
 
-  // 黑色主题色 + 黑夜模式：菜单浮层为深底，图标反白保证可见
-  html.theme-black .v-theme--dark .topbar-menu-icon {
-    color: #ffffff;
-  }
-
   .topbar-sep {
     width: 1px;
     height: 22px;
     background: rgba(var(--v-theme-on-surface), 0.12);
     margin: 0 4px;
     flex-shrink: 0;
-  }
-
-  // 时间
-  .topbar-clock {
-    display: flex;
-    align-items: center;
-    gap: 1px;
-    padding: 0 6px;
-    font-family: 'SF Mono', 'Cascadia Code', Consolas, monospace;
-    font-variant-numeric: tabular-nums;
-    cursor: default;
-    user-select: none;
-    flex-shrink: 0;
-  }
-
-  .clock-digit {
-    font-size: 14px;
-    font-weight: 600;
-    color: rgba(var(--v-theme-on-surface), 0.85);
-    letter-spacing: 0.5px;
-  }
-
-  .clock-colon {
-    font-size: 14px;
-    font-weight: 600;
-    color: rgba(var(--v-theme-on-surface), 0.45);
-    animation: clock-blink 1s step-end infinite;
-  }
-
-  @keyframes clock-blink {
-    0%,
-    100% {
-      opacity: 1;
-    }
-    50% {
-      opacity: 0.3;
-    }
-  }
-
-  // 主题色选择
-  .theme-picker-title {
-    font-size: 13px;
-    font-weight: 600;
-    color: rgba(var(--v-theme-on-surface), 0.6);
-    padding: 12px 12px 6px;
-  }
-
-  .theme-picker-grid {
-    display: grid;
-    grid-template-columns: repeat(5, 1fr);
-    gap: 8px;
-    padding: 8px 12px 10px;
-  }
-
-  .theme-swatch {
-    width: 28px;
-    height: 28px;
-    border-radius: 50%;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border: 2px solid transparent;
-    transition:
-      transform 0.15s,
-      border-color 0.15s;
-
-    &:hover {
-      transform: scale(1.12);
-    }
-
-    &--active {
-      border-color: rgba(var(--v-theme-on-surface), 0.35);
-    }
-  }
-
-  // 白天 / 黑夜 明暗主题切换
-  .theme-picker-divider {
-    margin: 0 12px 8px !important;
-  }
-
-  .theme-mode-row {
-    display: flex;
-    gap: 6px;
-    padding: 0 12px 12px;
-  }
-
-  .theme-mode-btn {
-    flex: 1;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 4px;
-    padding: 6px 0;
-    border: none;
-    border-radius: 8px;
-    background: rgba(var(--v-theme-on-surface), 0.06);
-    color: rgba(var(--v-theme-on-surface), 0.6);
-    font-size: 13px;
-    font-family: inherit;
-    line-height: 1;
-    cursor: pointer;
-    user-select: none;
-    transition: all 0.15s;
-
-    &:hover {
-      background: rgba(var(--v-theme-on-surface), 0.1);
-    }
-
-    &--active {
-      background: rgb(var(--v-theme-primary));
-      color: #fff;
-      font-weight: 600;
-      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
-    }
   }
 
   // 用户卡片：头像 + 昵称 + 心情
@@ -843,13 +642,17 @@
 
   // ===== 侧边栏（背景随主题色联动：白天浅底 / 黑夜深底） =====
   .left-panel {
-    background: rgba(var(--v-theme-primary), 0.12) !important;
-    border-right: 1px solid rgba(var(--v-theme-primary), 0.12) !important;
-  }
-
-  .v-theme--dark .left-panel {
-    background: rgba(var(--v-theme-primary), 0.26) !important;
-    border-right: 1px solid rgba(var(--v-theme-primary), 0.28) !important;
+    background: linear-gradient(
+      180deg,
+      rgba(var(--v-theme-primary), 0.26) 0%,
+      rgba(var(--v-theme-primary), 0.11) 50%,
+      rgba(var(--v-theme-primary), 0.26) 100%
+    ) !important;
+    border-right: 1px solid rgba(var(--v-theme-primary), 0.08) !important;
+    // 明暗切换时背景/边框平滑过渡
+    transition:
+      background-color 0.3s ease,
+      border-color 0.3s ease;
   }
 
   .main-chat-area {
@@ -881,9 +684,19 @@
     }
   }
 
+  // ===== 黑天模式：顶栏/侧边栏近黑底 + 细浅边框（Vuetify 切 dark 时 <v-app> 根带 .v-theme--dark） =====
+  .v-theme--dark .global-topbar {
+    background: rgb(var(--v-theme-background));
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  .v-theme--dark .left-panel {
+    background: rgb(var(--v-theme-background)) !important;
+    border-right: 1px solid rgba(255, 255, 255, 0.08) !important;
+  }
+
   // ===== 选中黑色主题色时：顶栏/侧边栏 50% 不透明度黑，内部文字反白 =====
   // （主题色为 #000000 时 <html> 上有 .theme-black 类，见 useTheme.ts）
-  // 用 html. 前缀提高优先级，覆盖上方 .v-theme--dark 的同等特异性规则
   html.theme-black .global-topbar {
     background: rgba(0, 0, 0, 0.5);
     border-bottom: 1px solid rgba(255, 255, 255, 0.14);

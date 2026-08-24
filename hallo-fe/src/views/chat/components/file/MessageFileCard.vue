@@ -64,14 +64,15 @@ import { formatFileSize, getFileIcon } from '@/utils/fileUtil'
   max-width: 100%;
 }
 
-.v-theme--dark .file-card {
-  border-color: rgba(255, 255, 255, 0.14);
-  background: rgba(255, 255, 255, 0.06);
-}
-
 .file-download-btn {
   /* 放大可点区域，便于点击 */
   min-width: 36px;
   min-height: 36px;
+}
+
+/* 黑天模式：文件卡片白底改暗色，避免白字落白底不可见 */
+.v-theme--dark .file-card {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
 }
 </style>

@@ -184,4 +184,12 @@ useDialogController({
 .status-user-item + .status-user-item {
   border-top: 1px solid #fafafa;
 }
+
+/* 黑天模式：近白分隔线改浅暗色 */
+.v-theme--dark .status-section-title {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+.v-theme--dark .status-user-item + .status-user-item {
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
 </style>

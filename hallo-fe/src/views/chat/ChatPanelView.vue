@@ -20,28 +20,41 @@
     <!-- 聊天头部 -->
     <v-card flat :loading="isLoadingMessage" class="d-flex flex-column h-100">
       <v-card-title class="chat-header-bar pa-2 d-flex align-center flex-grow-0 flex-shrink-0">
+        <v-icon
+          :icon="isGroup ? 'mdi-account-group' : 'mdi-account'"
+          color="primary"
+          size="22"
+          class="mr-2"
+        />
         <div class="flex-grow-1 d-flex align-baseline gap-2 chat-header-title-wrap">
           <div class="chat-header-name">{{ props.user?.nickname }}</div>
           <div
             v-if="props.user?.status !== undefined"
             class="text-caption text-medium-emphasis text-left chat-header-status"
           >
-            <template v-if="isGroup">({{ userOnlineCount }}/{{ userTotalCount }})</template>
+            <template v-if="isGroup">
+              <span
+                class="chat-header-count"
+                :title="`在线：${userOnlineCount}人 / 总人数：${userTotalCount}人`"
+              >
+                {{ userOnlineCount }} / {{ userTotalCount }}
+              </span>
+            </template>
           </div>
         </div>
         <div v-if="isGroup" class="d-flex chat-header-actions">
           <v-btn
-            class="icon-hover-gold"
             icon="mdi-account-group"
             color="primary"
             variant="text"
+            title="群成员管理"
             @click="openUsersDialog"
           />
           <v-btn
-            class="icon-hover-gold"
             icon="mdi-bullhorn"
             color="primary"
             variant="text"
+            title="群公告"
             @click="openAnnouncementListDialog"
           />
         </div>
@@ -1417,6 +1430,22 @@
     flex-shrink: 0;
     line-height: 1.2;
     white-space: nowrap;
+    align-self: center;
+  }
+
+  .chat-header-count {
+    display: inline-flex;
+    align-items: center;
+    height: 22px;
+    margin-left: 4px;
+    padding: 0 10px;
+    border-radius: 999px;
+    background: rgba(var(--v-theme-primary), 0.12);
+    color: rgb(var(--v-theme-primary));
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1;
+    white-space: nowrap;
   }
 
   .message-context-menu-anchor {
@@ -1584,51 +1613,6 @@
     margin-left: 24px;
     flex-shrink: 0;
   }
-
-  /* ===== 黑夜主题适配：气泡底加深，让继承自 on-surface 的白字可见 ===== */
-  .v-theme--dark .message-sent {
-    background-color: rgba(76, 175, 80, 0.18);
-  }
-
-  .v-theme--dark .message-received {
-    background-color: rgba(255, 255, 255, 0.08);
-  }
-
-  .v-theme--dark .date-separator-text {
-    color: rgba(255, 255, 255, 0.6);
-    background-color: rgba(255, 255, 255, 0.1);
-  }
-
-  .v-theme--dark .loading-indicator-text {
-    color: rgba(255, 255, 255, 0.45);
-  }
-
-  .v-theme--dark .recalled-card {
-    border-color: rgba(255, 255, 255, 0.3) !important;
-    background-color: rgba(255, 255, 255, 0.06) !important;
-  }
-
-  .v-theme--dark .recall-context-menu {
-    background: #2a2a2a;
-    border-color: rgba(255, 255, 255, 0.12);
-  }
-
-  .v-theme--dark .recall-menu-item:hover {
-    background: rgba(255, 255, 255, 0.08);
-  }
-
-  .v-theme--dark .recall-menu-icon {
-    color: rgba(255, 255, 255, 0.6);
-  }
-
-  .v-theme--dark .recall-menu-label {
-    color: rgba(255, 255, 255, 0.85);
-  }
-
-  .v-theme--dark .recall-menu-shortcut {
-    color: rgba(255, 255, 255, 0.45);
-  }
-
   .thread-count-row {
     display: flex;
     align-items: center;
@@ -1655,5 +1639,54 @@
   }
   .thread-count-text {
     white-space: nowrap;
+  }
+
+  /* ===== 黑天模式：硬编码浅色覆盖为暗色，保证黑底上可读 ===== */
+  .v-theme--dark .message-sent {
+    background-color: rgba(76, 175, 80, 0.18);
+  }
+  .v-theme--dark .message-received {
+    background-color: rgba(255, 255, 255, 0.08);
+  }
+  .v-theme--dark .date-separator-text {
+    color: rgba(255, 255, 255, 0.55);
+    background-color: rgba(255, 255, 255, 0.08);
+  }
+  .v-theme--dark .loading-indicator-text {
+    color: rgba(255, 255, 255, 0.45);
+  }
+  .v-theme--dark .recalled-card {
+    border: 1px dashed rgba(255, 255, 255, 0.3) !important;
+    background-color: rgba(255, 255, 255, 0.06) !important;
+  }
+  .v-theme--dark .recall-context-menu {
+    background: #2a2a2a;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+  }
+  .v-theme--dark .recall-menu-item:hover {
+    background: rgba(255, 255, 255, 0.08);
+  }
+  .v-theme--dark .recall-menu-icon {
+    color: rgba(255, 255, 255, 0.7);
+  }
+  .v-theme--dark .recall-menu-label {
+    color: rgba(255, 255, 255, 0.9);
+  }
+  .v-theme--dark .recall-menu-shortcut {
+    color: rgba(255, 255, 255, 0.5);
+  }
+
+  /* 黑色主题色 + 黑天模式：聊天头部 color="primary" 图标（头像图标、群成员管理、群公告）
+     在黑色主色下渲染为纯黑，与深色底几乎同色不可见，统一反白 */
+  html.theme-black.theme-dark .chat-header-bar .v-icon,
+  html.theme-black.theme-dark .chat-header-actions .v-btn {
+    color: rgba(255, 255, 255, 0.78) !important;
+  }
+
+  /* 同场景下「在线 X / 总人数 Y」胶囊：文字用主色（黑）也一并反白 */
+  html.theme-black.theme-dark .chat-header-count {
+    color: rgba(255, 255, 255, 0.78) !important;
+    background: rgba(255, 255, 255, 0.12) !important;
   }
 </style>

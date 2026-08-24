@@ -18,6 +18,9 @@ const vuetify = createVuetify({
     locale: 'zhHans',
     messages: { zhHans },
   },
+  theme: {
+    defaultTheme: 'light',
+  },
 })
 
 const pinia = createPinia()

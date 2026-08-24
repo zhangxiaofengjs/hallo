@@ -37,17 +37,23 @@
 
   // 获取全局错误对话框状态
 
-  // 同步登录用户在线状态：WebSocket 连接成功即视为在线，断开即离线
-  watch(
-    () => websocketStore.connectionStatus,
-    (status) => {
-      const current = loginUserStore.user
-      if (!current) return
-      const target = status === ConnectionStatus.CONNECTED ? UserStatusEnum.ONLINE : UserStatusEnum.OFFLINE
-      if (current.status === target) return
-      loginUserStore.setUser({ ...current, status: target })
-    }
-  )
+  // 同步登录用户在线状态：WebSocket 连接成功即视为在线，断开即离线。
+  // 同时监听 connectionStatus 与 user 两个来源，规避竞态：登录接口返回的 DB 状态是「离线」，
+  // 若它晚于 WebSocket 连接成功才写入 user（自动登录/手动登录均可能），非 immediate 的
+  // connectionStatus 监听不会再触发，状态点便无法翻回绿色。这里只要 user 变化且 WS 已连接，
+  // 就立即纠正回「在线」。
+  const syncUserOnlineStatus = () => {
+    const current = loginUserStore.user
+    if (!current) return
+    const target =
+      websocketStore.connectionStatus === ConnectionStatus.CONNECTED
+        ? UserStatusEnum.ONLINE
+        : UserStatusEnum.OFFLINE
+    if (current.status === target) return
+    loginUserStore.setUser({ ...current, status: target })
+  }
+  watch(() => websocketStore.connectionStatus, syncUserOnlineStatus)
+  watch(() => loginUserStore.user, syncUserOnlineStatus)
 
   // 监听用户登录状态变化
   watch(

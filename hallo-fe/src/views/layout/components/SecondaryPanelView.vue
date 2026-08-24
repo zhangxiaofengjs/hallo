@@ -241,7 +241,7 @@ import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 </script>
 
 <style lang="less" scoped>
-  // 主题适配：背景/边框/文字全部用 surface/on-surface 变量，亮暗模式自动联动（useTheme 切换 .v-theme--dark）
+  // 主题适配：背景/边框/文字统一使用 Vuetify surface/on-surface 变量
   .secondary-panel {
     background: rgb(var(--v-theme-surface));
     border-left: 1px solid rgba(var(--v-theme-on-surface), 0.12);
@@ -354,18 +354,6 @@ import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
     padding: 3px 4px 0 8px;
     gap: 5px;
     align-items: flex-end;
-  }
-
-  // 黑夜主题：工具栏深色底（主题色深色），分割线提高对比度保证可见（同 .global-topbar）
-  .v-theme--dark .panel-header,
-  .v-theme--dark .tab-bar {
-    background: rgba(var(--v-theme-primary), 0.26);
-  }
-
-  // Tab 行暗色下再深一档（与亮色保持一致的层次差）
-  .v-theme--dark .tab-bar {
-    background: rgba(var(--v-theme-primary), 0.32);
-    border-bottom: 1px solid rgba(var(--v-theme-primary), 0.34);
   }
 
   .tab-list {

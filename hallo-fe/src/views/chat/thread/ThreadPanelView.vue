@@ -1092,26 +1092,22 @@ import { type VCardText } from 'vuetify/components'
     flex: 1;
   }
 
-  /* ===== 黑夜主题适配（与主面板 ChatPanelView 一致） ===== */
+  /* ===== 黑天模式：硬编码浅色覆盖为暗色，保证黑底上可读 ===== */
   .v-theme--dark .message-sent {
     background-color: rgba(76, 175, 80, 0.18);
   }
-
   .v-theme--dark .message-received {
     background-color: rgba(255, 255, 255, 0.08);
   }
-
   .v-theme--dark .date-separator-text {
-    color: rgba(255, 255, 255, 0.6);
-    background-color: rgba(255, 255, 255, 0.1);
+    color: rgba(255, 255, 255, 0.55);
+    background-color: rgba(255, 255, 255, 0.08);
   }
-
   .v-theme--dark .loading-indicator-text {
     color: rgba(255, 255, 255, 0.45);
   }
-
   .v-theme--dark .recalled-card {
-    border-color: rgba(255, 255, 255, 0.3) !important;
+    border: 1px dashed rgba(255, 255, 255, 0.3) !important;
     background-color: rgba(255, 255, 255, 0.06) !important;
   }
 </style>

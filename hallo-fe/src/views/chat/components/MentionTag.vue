@@ -29,8 +29,9 @@ const isSelf = computed(() => props.mentionAll || props.userUid === loginUser.va
   background: #fff3e0;
   color: #e65100;
 }
+/* 黑天模式：@自己/所有人的橙底高亮改用暗色透明底 + 亮橙字 */
 .v-theme--dark .mention-self {
-  background: rgba(255, 152, 0, 0.18);
+  background: rgba(230, 81, 0, 0.22);
   color: #ffb74d;
 }
 </style>

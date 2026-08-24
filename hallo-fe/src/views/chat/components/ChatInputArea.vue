@@ -145,6 +145,7 @@
           variant="text"
           color="grey-darken-1"
           class="toolbar-btn icon-hover-primary"
+          title="上传文件"
           @click="toggleFilePicker"
         />
         <input
@@ -162,6 +163,8 @@
           variant="text"
           color="grey-darken-1"
           class="toolbar-btn ml-1 icon-hover-primary"
+          :class="{ 'format-toggle-active': showEmojiPicker }"
+          title="表情"
           @click="openEmojiPicker"
         />
 
@@ -172,6 +175,7 @@
           variant="text"
           color="grey-darken-1"
           class="toolbar-btn ml-1 icon-hover-primary"
+          title="文本"
           :class="{ 'format-toggle-active': showFormatToolbar }"
           @click="showFormatToolbar = !showFormatToolbar"
         />
@@ -184,6 +188,8 @@
           variant="text"
           color="grey-darken-1"
           class="toolbar-btn ml-1 icon-hover-primary"
+          :class="{ 'format-toggle-active': mentionPanel }"
+          title="提及某成员"
           :disabled="isCodeBlockActive"
           @click="insertMentionChar"
         />
@@ -243,18 +249,18 @@
 
 <script lang="ts" setup>
   import EmojiPicker from '@/components/EmojiPickerComponent.vue'
-import ImageEditorDialog from '@/components/ImageEditorDialog.vue'
-import { type EditResult } from '@/composables/useImageEditor'
-import type { PendingFile } from '@/types/file'
-import type { MessageSegment } from '@/types/message'
-import type { User } from '@/types/user'
-import toolService from '@/utils/toolUtil'
-import PendingFilePreview from '@/views/chat/components/file/PendingFilePreview.vue'
-import { useChatInputEditor } from '@/views/chat/composables/input/useChatInputEditor'
-import { useChatToolbar } from '@/views/chat/composables/input/useChatToolbar'
-import { useTextFormatToolbar } from '@/views/chat/composables/input/useTextFormatToolbar'
-import { Editor, EditorContent } from '@tiptap/vue-3'
-import { computed, nextTick, ref, toRef, watch } from 'vue'
+  import ImageEditorDialog from '@/components/ImageEditorDialog.vue'
+  import { type EditResult } from '@/composables/useImageEditor'
+  import type { PendingFile } from '@/types/file'
+  import type { MessageSegment } from '@/types/message'
+  import type { User } from '@/types/user'
+  import toolService from '@/utils/toolUtil'
+  import PendingFilePreview from '@/views/chat/components/file/PendingFilePreview.vue'
+  import { useChatInputEditor } from '@/views/chat/composables/input/useChatInputEditor'
+  import { useChatToolbar } from '@/views/chat/composables/input/useChatToolbar'
+  import { useTextFormatToolbar } from '@/views/chat/composables/input/useTextFormatToolbar'
+  import { Editor, EditorContent } from '@tiptap/vue-3'
+  import { computed, nextTick, ref, toRef, watch } from 'vue'
 
   const props = withDefaults(
     defineProps<{
@@ -660,12 +666,6 @@ import { computed, nextTick, ref, toRef, watch } from 'vue'
     background: #fff3e0;
     color: #e65100;
   }
-  
-  .v-theme--dark .chat-input-wrapper .ProseMirror .mention-node[data-mention-all="true"],
-  .v-theme--dark .chat-input-wrapper .ProseMirror .mention-node[data-mention-self="true"] {
-    background: rgba(255, 152, 0, 0.18);
-    color: #ffb74d;
-  }
 
   /* 链接：输入框与气泡一致（WeChat 风格）——纯主题蓝、默认不下划线；悬停时显示下划线 */
   .chat-input-wrapper .ProseMirror a {
@@ -704,5 +704,47 @@ import { computed, nextTick, ref, toRef, watch } from 'vue'
     color: inherit;
     background: none;
     padding: 0;
+  }
+
+  /* 黑天模式：@自己/所有人高亮 + 输入框滚动条改用暗色，保证黑底可读 */
+  .v-theme--dark .chat-input-wrapper .ProseMirror .mention-node[data-mention-all='true'],
+  .v-theme--dark .chat-input-wrapper .ProseMirror .mention-node[data-mention-self='true'] {
+    background: rgba(230, 81, 0, 0.22);
+    color: #ffb74d;
+  }
+  .v-theme--dark .chat-input-wrapper .ProseMirror {
+    scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
+  }
+  .v-theme--dark .chat-input-wrapper .ProseMirror::-webkit-scrollbar-thumb {
+    background-color: rgba(255, 255, 255, 0.25);
+  }
+  .v-theme--dark .chat-input-wrapper .ProseMirror::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(255, 255, 255, 0.4);
+  }
+
+  /* 黑天模式：输入区工具栏图标默认深灰（.text-grey-darken-1 带 !important）在黑底不可见，
+     改为自适应浅灰；激活/悬停态仍以主色高亮（specificity 更高以覆盖默认浅灰） */
+  .v-theme--dark .chat-input-card .format-btn,
+  .v-theme--dark .chat-input-card .toolbar-btn,
+  .v-theme--dark .chat-input-card .send-btn {
+    color: rgba(var(--v-theme-on-surface), 0.55) !important;
+  }
+
+  .v-theme--dark .chat-input-card .format-btn.format-btn-active,
+  .v-theme--dark .chat-input-card .toolbar-btn.format-toggle-active,
+  .v-theme--dark .chat-input-card .format-btn:hover,
+  .v-theme--dark .chat-input-card .toolbar-btn:hover,
+  .v-theme--dark .chat-input-card .send-btn:hover {
+    color: rgb(var(--v-theme-primary)) !important;
+  }
+
+  /* 黑色主题色 + 黑天模式：激活/悬停态用主色（黑）在黑底不可见，
+     改用与链接一致的浅蓝高亮（specificity 更高以覆盖上面的主色规则与 .icon-hover-primary） */
+  html.theme-black.theme-dark .chat-input-card .format-btn.format-btn-active,
+  html.theme-black.theme-dark .chat-input-card .toolbar-btn.format-toggle-active,
+  html.theme-black.theme-dark .chat-input-card .format-btn:hover,
+  html.theme-black.theme-dark .chat-input-card .toolbar-btn:hover,
+  html.theme-black.theme-dark .chat-input-card .send-btn:hover {
+    color: #64b5f6 !important;
   }
 </style>

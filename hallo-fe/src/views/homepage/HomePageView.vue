@@ -102,9 +102,9 @@
     pointer-events: none;
     opacity: 0.25;
     background-image:
-      radial-gradient(circle at 20% 30%, rgba(64, 150, 255, 0.08) 0%, transparent 50%),
+      radial-gradient(circle at 20% 30%, rgba(97, 153, 221, 0.08) 0%, transparent 50%),
       radial-gradient(circle at 75% 65%, rgba(100, 120, 200, 0.06) 0%, transparent 50%),
-      radial-gradient(circle at 50% 50%, rgba(64, 150, 255, 0.04) 0%, transparent 60%);
+      radial-gradient(circle at 50% 50%, rgba(97, 153, 221, 0.04) 0%, transparent 60%);
   }
 
   // ==================== CSS 3D 立方体 ====================
@@ -144,8 +144,8 @@
     position: absolute;
     width: 100%;
     height: 100%;
-    border: 1.5px solid rgba(64, 150, 255, 0.18);
-    background: rgba(64, 150, 255, 0.04);
+    border: 1.5px solid rgba(97, 153, 221, 0.18);
+    background: rgba(97, 153, 221, 0.04);
     border-radius: 2px;
   }
 
@@ -198,14 +198,14 @@
     height: 0;
     border-left: 18px solid transparent;
     border-right: 18px solid transparent;
-    border-bottom: 31px solid rgba(64, 150, 255, 0.06);
+    border-bottom: 31px solid rgba(97, 153, 221, 0.06);
     transform-origin: 50% 100%;
   }
 
-  .tri-1 { transform: rotateY(0deg) rotateX(54.7deg) translateZ(15px); border-bottom-color: rgba(64, 150, 255, 0.07); }
-  .tri-2 { transform: rotateY(90deg) rotateX(54.7deg) translateZ(15px); border-bottom-color: rgba(64, 150, 255, 0.05); }
-  .tri-3 { transform: rotateY(180deg) rotateX(54.7deg) translateZ(15px); border-bottom-color: rgba(64, 150, 255, 0.07); }
-  .tri-4 { transform: rotateY(270deg) rotateX(54.7deg) translateZ(15px); border-bottom-color: rgba(64, 150, 255, 0.05); }
+  .tri-1 { transform: rotateY(0deg) rotateX(54.7deg) translateZ(15px); border-bottom-color: rgba(97, 153, 221, 0.07); }
+  .tri-2 { transform: rotateY(90deg) rotateX(54.7deg) translateZ(15px); border-bottom-color: rgba(97, 153, 221, 0.05); }
+  .tri-3 { transform: rotateY(180deg) rotateX(54.7deg) translateZ(15px); border-bottom-color: rgba(97, 153, 221, 0.07); }
+  .tri-4 { transform: rotateY(270deg) rotateX(54.7deg) translateZ(15px); border-bottom-color: rgba(97, 153, 221, 0.05); }
   .tri-5 { transform: rotateY(0deg) rotateX(-54.7deg) translateZ(15px) rotateX(180deg); border-bottom-color: rgba(100, 120, 200, 0.05); }
   .tri-6 { transform: rotateY(90deg) rotateX(-54.7deg) translateZ(15px) rotateX(180deg); border-bottom-color: rgba(100, 120, 200, 0.04); }
   .tri-7 { transform: rotateY(180deg) rotateX(-54.7deg) translateZ(15px) rotateX(180deg); border-bottom-color: rgba(100, 120, 200, 0.05); }
@@ -229,8 +229,8 @@
     height: 6px;
     top: 30%;
     right: 28%;
-    background: rgba(64, 150, 255, 0.5);
-    box-shadow: 0 0 12px rgba(64, 150, 255, 0.3);
+    background: rgba(97, 153, 221, 0.5);
+    box-shadow: 0 0 12px rgba(97, 153, 221, 0.3);
     animation: dot-pulse 3s ease-in-out infinite;
   }
 
@@ -249,8 +249,8 @@
     height: 5px;
     top: 15%;
     left: 40%;
-    background: rgba(64, 150, 255, 0.4);
-    box-shadow: 0 0 10px rgba(64, 150, 255, 0.2);
+    background: rgba(97, 153, 221, 0.4);
+    box-shadow: 0 0 10px rgba(97, 153, 221, 0.2);
     animation: dot-pulse 4s ease-in-out 2s infinite;
   }
 
@@ -275,7 +275,7 @@
     margin-bottom: 20px;
     object-fit: contain;
     animation: character-float 4s ease-in-out infinite;
-    filter: drop-shadow(0 4px 24px rgba(64, 150, 255, 0.1));
+    filter: drop-shadow(0 4px 24px rgba(97, 153, 221, 0.1));
   }
 
   @keyframes character-float {

@@ -337,7 +337,7 @@
   .brand-title {
     font-size: 1.75rem;
     font-weight: 700;
-    color: #0d47a1;
+    color: rgb(var(--v-theme-primary));
     margin: 0;
     letter-spacing: 0.5px;
   }
@@ -423,7 +423,7 @@
   }
 
   .switch-action {
-    color: rgb(24, 103, 192);
+    color: rgb(var(--v-theme-primary));
     font-size: 0.9rem;
     font-weight: 500;
     text-decoration: none;

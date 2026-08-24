@@ -25,6 +25,7 @@
             color="primary"
             variant="tonal"
             prepend-icon="mdi-account-plus"
+            class="add-member-btn"
             @click="$emit('add')"
           >
             添加成员
@@ -144,6 +145,12 @@ useDialogController({
 :deep(.v-list-item) {
   padding-inline-start: 0 !important;
   padding-inline-end: 0 !important;
+}
+
+/* 黑色主题色 + 黑天模式：tonal「添加成员」按钮文字/图标用主色（黑）在黑底不可见，反白；
+   tonal 底色由 currentColor 决定，反白后底色也随之变浅、清晰可见 */
+html.theme-black.theme-dark .add-member-btn {
+  color: rgba(255, 255, 255, 0.85) !important;
 }
 
 </style>

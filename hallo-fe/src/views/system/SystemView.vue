@@ -1,50 +1,55 @@
 <template>
-  <v-layout class="system-layout">
-    <v-navigation-drawer permanent width="240" class="system-drawer">
-      <div class="drawer-brand px-4 py-3">
-        <div class="text-subtitle-1 font-weight-bold">Hallo Admin</div>
-        <div class="text-caption text-medium-emphasis">后台管理</div>
-      </div>
+  <!-- 后台管理固定白天主题，不随全局明暗变化。
+       with-background：让主题提供层自身铺白色背景，否则 .system-layout 的半透明浅底
+       会透出 <v-app> 的黑天底色，导致后台页背景仍偏黑 -->
+  <v-theme-provider theme="light" with-background>
+    <v-layout class="system-layout">
+      <v-navigation-drawer permanent width="240" class="system-drawer">
+        <div class="drawer-brand px-4 py-3">
+          <div class="text-subtitle-1 font-weight-bold">Hallo Admin</div>
+          <div class="text-caption text-medium-emphasis">后台管理</div>
+        </div>
 
-      <v-divider />
+        <v-divider />
 
-      <v-list class="py-2">
-        <v-list-item
-          :prepend-avatar="resolveAvatarUrl(user?.avatar)"
-          :title="user?.nickname"
-          :subtitle="user?.mail"
-        />
-      </v-list>
+        <v-list class="py-2">
+          <v-list-item
+            :prepend-avatar="resolveAvatarUrl(user?.avatar)"
+            :title="user?.nickname"
+            :subtitle="user?.mail"
+          />
+        </v-list>
 
-      <v-divider />
+        <v-divider />
 
-      <v-list nav density="comfortable" class="py-2">
-        <v-list-item
-          prepend-icon="mdi-account-group"
-          title="用户管理"
-          value="users"
-          :active="activeMenu === 'users'"
-          color="primary"
-          rounded="lg"
-          @click="activeMenu = 'users'"
-        />
-        <v-list-item
-          prepend-icon="mdi-cog-outline"
-          title="系统设置"
-          value="config"
-          :active="activeMenu === 'config'"
-          color="primary"
-          rounded="lg"
-          @click="activeMenu = 'config'"
-        />
-      </v-list>
-    </v-navigation-drawer>
+        <v-list nav density="comfortable" class="py-2">
+          <v-list-item
+            prepend-icon="mdi-account-group"
+            title="用户管理"
+            value="users"
+            :active="activeMenu === 'users'"
+            color="primary"
+            rounded="lg"
+            @click="activeMenu = 'users'"
+          />
+          <v-list-item
+            prepend-icon="mdi-cog-outline"
+            title="系统设置"
+            value="config"
+            :active="activeMenu === 'config'"
+            color="primary"
+            rounded="lg"
+            @click="activeMenu = 'config'"
+          />
+        </v-list>
+      </v-navigation-drawer>
 
-    <v-main style="overflow-y: auto">
-      <user-manage-panel v-if="activeMenu === 'users'" />
-      <system-config-panel v-if="activeMenu === 'config'" />
-    </v-main>
-  </v-layout>
+      <v-main style="overflow-y: auto">
+        <user-manage-panel v-if="activeMenu === 'users'" />
+        <system-config-panel v-if="activeMenu === 'config'" />
+      </v-main>
+    </v-layout>
+  </v-theme-provider>
 </template>
 
 <script setup lang="ts">
@@ -62,15 +67,19 @@
 <style scoped>
   .system-layout {
     height: 100vh;
-    background: #f6f8fb;
+    background: rgba(var(--v-theme-primary), 0.04);
     overflow: hidden;
+    /* 后台管理固定使用默认蓝作为 primary（覆盖全局主题色，含黑色 #000000），
+       保证抽屉渐变/主色按钮/激活态始终是白天观感，不随用户所选主题色变化 */
+    --v-theme-primary: 97, 153, 221;
+    --v-theme-on-primary: 255, 255, 255;
   }
   .system-drawer {
-    border-right: 1px solid #e9edf3;
-    background: linear-gradient(180deg, #f8fbff 0%, #2e5085 100%);
+    border-right: 1px solid rgba(var(--v-theme-primary), 0.12);
+    background: linear-gradient(180deg, rgba(var(--v-theme-primary), 0.06) 0%, rgba(var(--v-theme-primary), 0.4) 100%);
   }
   .drawer-brand {
-    background: #cbd6e9;
+    background: rgba(var(--v-theme-primary), 0.12);
   }
 </style>
 

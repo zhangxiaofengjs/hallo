@@ -50,6 +50,12 @@ body {
   background-color: #f0f2f5;
 }
 
+// 黑天模式：body 位于 <v-app> 之外，需借助 <html> 上的 .theme-dark 类（见 useTheme.ts）联动
+html.theme-dark body {
+  color: rgba(255, 255, 255, 0.87);
+  background-color: #121212;
+}
+
 #app {
   width: 100%;
   height: 100vh;
@@ -79,6 +85,42 @@ body {
   background-color: #999;
 }
 
+// 黑天模式：滚动条变暗变浅
+html.theme-dark .h-scrollbar {
+  scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
+}
+html.theme-dark .h-scrollbar::-webkit-scrollbar-thumb {
+  background-color: rgba(255, 255, 255, 0.25);
+}
+html.theme-dark .h-scrollbar::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(255, 255, 255, 0.4);
+}
+
+// 黑色主题色（primary=#000000）时，链接/@提及等交互文本改用固定强调蓝：
+// 否则白天黑字与普通正文难辨，黑天黑字黑底不可见。
+// （.theme-black 类由 useTheme.ts 在 primary=#000000 时打到 <html> 上，.theme-dark 为黑天模式）
+html.theme-black .message-link,
+html.theme-black .content-link,
+html.theme-black .recalled-reedit-link,
+html.theme-black .mention-tag:not(.mention-self),
+html.theme-black
+  .chat-input-wrapper
+  .ProseMirror
+  .mention-node:not([data-mention-self='true']):not([data-mention-all='true']) {
+  color: #4096ff;
+}
+html.theme-black.theme-dark .message-link,
+html.theme-black.theme-dark .content-link,
+html.theme-black.theme-dark .recalled-reedit-link,
+html.theme-black.theme-dark .mention-tag:not(.mention-self),
+html.theme-black.theme-dark .topbar-menu-icon,
+html.theme-black.theme-dark
+  .chat-input-wrapper
+  .ProseMirror
+  .mention-node:not([data-mention-self='true']):not([data-mention-all='true']) {
+  color: #64b5f6;
+}
+
 // 全局头像样式：方形圆角
 .v-avatar {
   border-radius: 6px !important;
@@ -86,16 +128,3 @@ body {
 
 // 左侧边栏通用列表样式（Rocket.chat 风格）
 @import './sidebar.less';
-
-@media (prefers-color-scheme: light) {
-  :root {
-    color: #213547;
-    background-color: #ffffff;
-  }
-  a:hover {
-    color: #747bff;
-  }
-  button {
-    background-color: #f9f9f9;
-  }
-}
