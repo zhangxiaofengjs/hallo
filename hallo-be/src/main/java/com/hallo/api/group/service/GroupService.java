@@ -9,7 +9,6 @@ import java.util.Map;
 import java.util.Set;
 
 import org.springframework.beans.BeanUtils;
-import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -24,6 +23,7 @@ import com.hallo.api.common.enums.UserType;
 import com.hallo.api.common.vo.AnnouncementSegment;
 import com.hallo.api.common.vo.MessageSegment;
 import com.hallo.api.components.cache.OnlineStatusCache;
+import com.hallo.api.components.ws.WsMessageSender;
 import com.hallo.api.group.dto.request.AddUsersToGroupRequest;
 import com.hallo.api.group.dto.request.CreateGroupAnnouncementRequest;
 import com.hallo.api.group.dto.request.CreateGroupRequest;
@@ -65,7 +65,7 @@ public class GroupService {
   private final GroupAnnouncementMapper announcementMapper;
   private final GroupMessageRepository groupMessageRepository;
   private final OnlineStatusCache onlineStatusCache;
-  private final SimpMessagingTemplate messagingTemplate;
+  private final WsMessageSender wsMessageSender;
   private final GroupMessageInfoMapper groupMessageInfoMapper;
 
   /**
@@ -651,7 +651,7 @@ public class GroupService {
     List<UserRepositoryModel> users = groupUserMapper.getUsersByGroupId(group.getId());
     runAfterCommit(() -> {
       for (UserRepositoryModel user : users) {
-        messagingTemplate.convertAndSendToUser(user.getUid(), "/message", message);
+        wsMessageSender.sendMessageToUser(user.getUid(), message);
       }
     });
   }
@@ -677,7 +677,7 @@ public class GroupService {
         userPayload.put("unread", info != null && info.getUnread() != null ? info.getUnread() : 0);
         userPayload.put("announcementUnread",
             info != null && info.getAnnouncementUnread() != null ? info.getAnnouncementUnread() : 0);
-        messagingTemplate.convertAndSendToUser(user.getUid(), "/events", userPayload);
+        wsMessageSender.sendEventToUser(user.getUid(), userPayload);
       }
     });
   }
@@ -695,6 +695,6 @@ public class GroupService {
     payload.put("announcementId", model.getId());
     payload.put("readCount", model.getReadCount());
     payload.put("userCount", model.getUserCount());
-    messagingTemplate.convertAndSendToUser(model.getCreatedUserUid(), "/events", payload);
+    wsMessageSender.sendEventToUser(model.getCreatedUserUid(), payload);
   }
 }

@@ -12,7 +12,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
 import org.springframework.context.event.EventListener;
-import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.web.socket.messaging.SessionDisconnectEvent;
 
@@ -32,6 +31,7 @@ import com.hallo.api.common.vo.ImageSegment;
 import com.hallo.api.common.vo.MentionSegment;
 import com.hallo.api.common.vo.MessageSegment;
 import com.hallo.api.components.cache.OnlineStatusCache;
+import com.hallo.api.components.ws.WsMessageSender;
 import com.hallo.api.shared.mapper.model.FileRepositoryModel;
 import com.hallo.api.shared.mapper.model.GroupRepositoryModel;
 import com.hallo.api.shared.mapper.model.MessageRepositoryModel;
@@ -67,7 +67,7 @@ import lombok.extern.slf4j.Slf4j;
 @RequiredArgsConstructor
 public class ChatService {
 
-  private final SimpMessagingTemplate messagingTemplate;
+  private final WsMessageSender wsMessageSender;
   private final OnlineStatusCache onlineStatusCache;
   private final OnlineUserContext loginUserContext;
 
@@ -99,9 +99,7 @@ public class ChatService {
     save(message);
 
     // 发送给自己（更新消息ID，更新状态）
-    messagingTemplate.convertAndSend(
-        "/user/" + message.getFrom().getUid() + "/message",
-        message);
+    wsMessageSender.sendMessageToUser(message.getFrom().getUid(), message);
 
     // 消息列回复（非广播）：推送给会话全体成员（群聊全群 / 单聊对端，排除发送者）。
     // 会话内每个人都需要收到回复以更新主消息上的回复数；是否弹通知/亮红点由接收端
@@ -119,16 +117,12 @@ public class ChatService {
       for (String userUid : userUids) {
         // 不重复发给自己
         if (!userUid.equals(message.getFrom().getUid())) {
-          messagingTemplate.convertAndSend(
-              "/user/" + userUid + "/message",
-              message);
+          wsMessageSender.sendMessageToUser(userUid, message);
         }
       }
     } else {
       // 单聊：发送给对方
-      messagingTemplate.convertAndSend(
-          "/user/" + message.getTo().getUid() + "/message",
-          message);
+      wsMessageSender.sendMessageToUser(message.getTo().getUid(), message);
     }
   }
 
@@ -147,7 +141,7 @@ public class ChatService {
       }
       Message copy = copyMessage(message);
       copy.setFollow(followerIds.contains(user.getId()));
-      messagingTemplate.convertAndSend("/user/" + user.getUid() + "/message", copy);
+      wsMessageSender.sendMessageToUser(user.getUid(), copy);
     }
   }
 
@@ -629,9 +623,7 @@ public class ChatService {
 
     for (String recipientUid : recipientUids) {
       try {
-        messagingTemplate.convertAndSend(
-            "/user/" + recipientUid + "/events",
-            payload);
+        wsMessageSender.sendEventToUser(recipientUid, payload);
       } catch (Exception e) {
         log.warn("广播状态变更失败: userUid={}, recipientUid={}", userUid, recipientUid, e);
       }

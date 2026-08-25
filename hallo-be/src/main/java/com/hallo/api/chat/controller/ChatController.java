@@ -6,7 +6,6 @@ import java.util.Map;
 import org.springframework.messaging.handler.annotation.MessageMapping;
 import org.springframework.messaging.handler.annotation.Payload;
 import org.springframework.messaging.simp.SimpMessageHeaderAccessor;
-import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Controller;
 
 import com.hallo.api.chat.dto.request.ChatMessage;
@@ -17,6 +16,7 @@ import com.hallo.api.common.dto.Message;
 import com.hallo.api.common.enums.ChatEventType;
 import com.hallo.api.common.enums.EventType;
 import com.hallo.api.common.enums.UserType;
+import com.hallo.api.components.ws.WsMessageSender;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -31,8 +31,8 @@ import lombok.extern.slf4j.Slf4j;
 @RequiredArgsConstructor
 public class ChatController {
 
-  private final SimpMessagingTemplate messagingTemplate;
   private final ChatService chatService;
+  private final WsMessageSender wsMessageSender;
 
   /**
    * 处理发送消息
@@ -62,10 +62,7 @@ public class ChatController {
     chatMessage.setType(ChatEventType.TYPING);
 
     // 发送通知给接收者
-    messagingTemplate.convertAndSendToUser(
-        chatMessage.getFromId().toString(),
-        "/queue/typing",
-        chatMessage);
+    wsMessageSender.sendTyping(chatMessage.getFromId().toString(), chatMessage);
   }
 
   /**
@@ -85,7 +82,7 @@ public class ChatController {
     chatMessage.setContent(chatMessage.getFromId() + " 已上线");
 
     // 广播用户加入通知
-    messagingTemplate.convertAndSend("/topic/public", chatMessage);
+    wsMessageSender.broadcast(chatMessage);
   }
 
   // 处理用户离开通知
@@ -95,7 +92,7 @@ public class ChatController {
     chatMessage.setContent(chatMessage.getFromId() + " 已离线");
 
     // 广播用户离开通知
-    messagingTemplate.convertAndSend("/topic/public", chatMessage);
+    wsMessageSender.broadcast(chatMessage);
   }
 
   /**
@@ -109,30 +106,23 @@ public class ChatController {
       Message recalled = chatService.recallMessage(request);
 
       // 推送撤回通知给发送者
-      messagingTemplate.convertAndSend(
-          "/user/" + recalled.getFrom().getUid() + "/message",
-          recalled);
+      wsMessageSender.sendMessageToUser(recalled.getFrom().getUid(), recalled);
 
       // 群聊：推送给所有群成员
       if (request.getType() == UserType.GROUP) {
         List<String> userUids = chatService.getGroupUserUids(request.getPeerUid());
         for (String userUid : userUids) {
           if (!userUid.equals(recalled.getFrom().getUid())) {
-            messagingTemplate.convertAndSend(
-                "/user/" + userUid + "/message",
-                recalled);
+            wsMessageSender.sendMessageToUser(userUid, recalled);
           }
         }
       } else {
         // 单聊：推送给对方
-        messagingTemplate.convertAndSend(
-            "/user/" + recalled.getTo().getUid() + "/message",
-            recalled);
+        wsMessageSender.sendMessageToUser(recalled.getTo().getUid(), recalled);
       }
     } catch (Exception e) {
       log.warn("撤回消息失败: messageId={}, fromUid={}", request.getMessageId(), request.getFromUid(), e);
-      messagingTemplate.convertAndSend(
-          "/user/" + request.getFromUid() + "/events",
+      wsMessageSender.sendEventToUser(request.getFromUid(),
           Map.of("eventType", EventType.RECALL_FAILED, "messageId", request.getMessageId()));
     }
   }

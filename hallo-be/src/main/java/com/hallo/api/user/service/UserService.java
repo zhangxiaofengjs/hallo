@@ -9,7 +9,6 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 import org.springframework.beans.BeanUtils;
-import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 
 import com.hallo.api.common.dto.User;
@@ -19,6 +18,7 @@ import com.hallo.api.common.enums.UserGroupType;
 import com.hallo.api.common.enums.UserStatus;
 import com.hallo.api.common.enums.UserType;
 import com.hallo.api.components.cache.OnlineStatusCache;
+import com.hallo.api.components.ws.WsMessageSender;
 import com.hallo.api.shared.mapper.model.GroupRepositoryModel;
 import com.hallo.api.shared.mapper.model.UserRepositoryModel;
 import com.hallo.api.shared.mapper.parameter.GroupRepositoryParam;
@@ -61,7 +61,7 @@ public class UserService {
 
   private final UserMessageInfoMapper userMessageInfoMapper;
   private final GroupMessageInfoMapper groupMessageInfoMapper;
-  private final SimpMessagingTemplate messagingTemplate;
+  private final WsMessageSender wsMessageSender;
   private final OnlineStatusCache onlineStatusCache;
 
   /**
@@ -264,8 +264,8 @@ public class UserService {
 
       // Notify both parties
       Map<String, String> payload = Map.of("eventType", EventType.FRIEND_ADDED.name());
-      messagingTemplate.convertAndSendToUser(loginUserUid, "/events", payload);
-      messagingTemplate.convertAndSendToUser(friendUid, "/events", payload);
+      wsMessageSender.sendEventToUser(loginUserUid, payload);
+      wsMessageSender.sendEventToUser(friendUid, payload);
     }
   }
 
@@ -295,8 +295,8 @@ public class UserService {
     Map<String, String> payloadToSelf = Map.of("eventType", EventType.FRIEND_REMOVED.name(), "friendUid", friendUid);
     Map<String, String> payloadToFriend = Map.of("eventType", EventType.FRIEND_REMOVED.name(), "friendUid",
         loginUserUid);
-    messagingTemplate.convertAndSendToUser(loginUserUid, "/events", payloadToSelf);
-    messagingTemplate.convertAndSendToUser(friendUid, "/events", payloadToFriend);
+    wsMessageSender.sendEventToUser(loginUserUid, payloadToSelf);
+    wsMessageSender.sendEventToUser(friendUid, payloadToFriend);
   }
 
   /**

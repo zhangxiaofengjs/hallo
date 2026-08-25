@@ -4,7 +4,6 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.stream.Collectors;
 
-import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 
 import com.hallo.api.common.dto.Message;
@@ -12,6 +11,7 @@ import com.hallo.api.common.dto.MessageUserRef;
 import com.hallo.api.common.dto.User;
 import com.hallo.api.common.enums.WebhookEventType;
 import com.hallo.api.common.vo.TextSegment;
+import com.hallo.api.components.ws.WsMessageSender;
 import com.hallo.api.shared.mapper.model.GroupRepositoryModel;
 import com.hallo.api.shared.mapper.model.UserGroupRepositoryModel;
 import com.hallo.api.shared.mapper.model.MessageRepositoryModel;
@@ -41,7 +41,7 @@ public class MsgSendWebhookHandler implements WebhookEventHandler {
   private final GroupMessageRepository groupMessageRepository;
   private final UserGroupRepository userGroupRepository;
   private final UserRepository userRepository;
-  private final SimpMessagingTemplate messagingTemplate;
+  private final WsMessageSender wsMessageSender;
   private final OnlineUserContext onlineUserContext;
 
   @Override
@@ -81,9 +81,8 @@ public class MsgSendWebhookHandler implements WebhookEventHandler {
         .map(UserGroupRepositoryModel::getUserId)
         .collect(Collectors.toList());
     List<UserRepositoryModel> users = userRepository.getUserListByIds(userIds);
-    for (UserRepositoryModel user : users) {
-      messagingTemplate.convertAndSend("/user/" + user.getUid() + "/message", message);
-    }
+    wsMessageSender.sendMessageToUsers(
+        users.stream().map(UserRepositoryModel::getUid).collect(Collectors.toList()), message);
     log.info("webhook 消息已转发到群组 groupUid={} sender={} messageId={}", payload.getGroupUid(),
         payload.getSenderAccount(), messageModel.getId());
   }
