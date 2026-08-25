@@ -8,15 +8,12 @@ import com.hallo.api.common.enums.WebhookEventType;
 import com.hallo.api.webhook.dto.WebhookEvent;
 import com.hallo.fw.exception.WebhookFormatException;
 
-import lombok.extern.slf4j.Slf4j;
-
 /**
  * webhook 信封解析器：校验必填字段，转成 WebhookEvent；格式非法抛 WebhookFormatException
  *
  * @author zhangxiaofeng
  */
 @Component
-@Slf4j
 public class WebhookEnvelopeParser {
 
   private final ObjectMapper objectMapper;

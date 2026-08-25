@@ -14,8 +14,7 @@ import com.hallo.api.webhook.mapper.parameter.WebhookTokenParameter;
 import com.hallo.api.webhook.util.WebhookTokenUtil;
 import com.hallo.fw.context.SecurityContext;
 import com.hallo.fw.exception.BizException;
-
-import lombok.extern.slf4j.Slf4j;
+import com.hallo.fw.util.FWLogUtil;
 
 /**
  * webhook 令牌管理服务：签发/列表/吊销（签发人自管，管理员兜底）
@@ -23,7 +22,6 @@ import lombok.extern.slf4j.Slf4j;
  * @author zhangxiaofeng
  */
 @Service
-@Slf4j
 public class WebhookTokenService {
 
   private final WebhookTokenMapper webhookTokenMapper;
@@ -52,7 +50,7 @@ public class WebhookTokenService {
     record.setCreatedUserId(currentUserId);
     record.setUpdatedUserId(currentUserId);
     Long id = webhookTokenMapper.insert(record);
-    log.info("webhook 令牌签发完成 caller={}", caller);
+    FWLogUtil.info(String.format("webhook 令牌签发完成 caller=%s", caller));
     return new WebhookTokenIssueResponse(id, caller, rawToken);
   }
 
@@ -87,6 +85,6 @@ public class WebhookTokenService {
       throw new BizException("只能吊销自己签发的令牌");
     }
     webhookTokenMapper.delete(id);
-    log.info("webhook 令牌吊销 tokenId={} operatorId={}", id, currentUserId);
+    FWLogUtil.info(String.format("webhook 令牌吊销 tokenId=%s operatorId=%s", id, currentUserId));
   }
 }

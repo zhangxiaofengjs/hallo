@@ -51,10 +51,10 @@ import com.hallo.fw.context.OnlineUserContext;
 import com.hallo.fw.exception.BizException;
 import com.hallo.fw.util.FWDate;
 import com.hallo.fw.util.FWList;
+import com.hallo.fw.util.FWLogUtil;
 import com.hallo.fw.util.FWPath;
 
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 
 /**
  * 聊天业务服务
@@ -63,7 +63,6 @@ import lombok.extern.slf4j.Slf4j;
  * @date 2026/07/30
  */
 @Service
-@Slf4j
 @RequiredArgsConstructor
 public class ChatService {
 
@@ -625,7 +624,7 @@ public class ChatService {
       try {
         wsMessageSender.sendEventToUser(recipientUid, payload);
       } catch (Exception e) {
-        log.warn("广播状态变更失败: userUid={}, recipientUid={}", userUid, recipientUid, e);
+        FWLogUtil.warn("广播状态变更失败: userUid=%s, recipientUid=%s", userUid, recipientUid, e);
       }
     }
   }

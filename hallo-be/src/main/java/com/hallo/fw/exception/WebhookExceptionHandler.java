@@ -11,8 +11,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import com.hallo.api.webhook.controller.WebhookEventController;
 import com.hallo.fw.config.WebhookConfig;
-
-import lombok.extern.slf4j.Slf4j;
+import com.hallo.fw.util.FWLogUtil;
 
 /**
  * webhook 接收接口专用异常处理：401/400 → {code, message}
@@ -30,7 +29,6 @@ import lombok.extern.slf4j.Slf4j;
  */
 @RestControllerAdvice(assignableTypes = WebhookEventController.class)
 @Order(Ordered.HIGHEST_PRECEDENCE)
-@Slf4j
 public class WebhookExceptionHandler {
 
   private final long windowSeconds;
@@ -42,7 +40,7 @@ public class WebhookExceptionHandler {
   /** 令牌校验失败 → 401 */
   @ExceptionHandler(WebhookSignatureException.class)
   public ResponseEntity<Map<String, Object>> handleSignature(WebhookSignatureException e) {
-    log.warn("webhook 鉴权失败: {}", e.getMessage());
+    FWLogUtil.warn("webhook 鉴权失败: %s", e.getMessage());
     return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
         .body(Map.of("code", 401, "message", e.getMessage()));
   }
@@ -50,7 +48,7 @@ public class WebhookExceptionHandler {
   /** 信封非法 → 400 */
   @ExceptionHandler(WebhookFormatException.class)
   public ResponseEntity<Map<String, Object>> handleFormat(WebhookFormatException e) {
-    log.warn("webhook 信封非法: {}", e.getMessage());
+    FWLogUtil.warn("webhook 信封非法: %s", e.getMessage());
     return ResponseEntity.status(HttpStatus.BAD_REQUEST)
         .body(Map.of("code", 400, "message", e.getMessage()));
   }
@@ -58,7 +56,7 @@ public class WebhookExceptionHandler {
   /** 接收超频 → 429 + Retry-After */
   @ExceptionHandler(WebhookRateLimitException.class)
   public ResponseEntity<Map<String, Object>> handleRateLimit(WebhookRateLimitException e) {
-    log.warn("webhook 接收超频: {}", e.getMessage());
+    FWLogUtil.warn("webhook 接收超频: %s", e.getMessage());
     return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
         .header("Retry-After", String.valueOf(windowSeconds))
         .body(Map.of("code", 429, "message", e.getMessage()));

@@ -13,8 +13,6 @@ import com.hallo.fw.config.WebhookConfig;
 import com.hallo.fw.exception.WebhookSignatureException;
 import com.hallo.fw.util.FWLogUtil;
 
-import lombok.extern.slf4j.Slf4j;
-
 /**
  * webhook 令牌校验器：仅服务接收链路（无登录用户、系统标记写审计）
  *
@@ -25,7 +23,6 @@ import lombok.extern.slf4j.Slf4j;
  * @author zhangxiaofeng
  */
 @Service
-@Slf4j
 public class WebhookTokenVerifier {
 
   private final WebhookTokenMapper webhookTokenMapper;

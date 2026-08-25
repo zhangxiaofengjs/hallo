@@ -23,9 +23,9 @@ import com.hallo.api.webhook.dto.WebhookEvent;
 import com.hallo.api.webhook.handler.WebhookEventHandler;
 import com.hallo.fw.context.OnlineUserContext;
 import com.hallo.fw.util.FWDate;
+import com.hallo.fw.util.FWLogUtil;
 
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 
 /**
  * MSG_SEND 事件处理器：将 webhook 消息转发到指定群组（落库 + 广播给群成员）
@@ -33,7 +33,6 @@ import lombok.extern.slf4j.Slf4j;
  * @author zhangxiaofeng
  */
 @Service
-@Slf4j
 @RequiredArgsConstructor
 public class MsgSendWebhookHandler implements WebhookEventHandler {
 
@@ -83,7 +82,7 @@ public class MsgSendWebhookHandler implements WebhookEventHandler {
     List<UserRepositoryModel> users = userRepository.getUserListByIds(userIds);
     wsMessageSender.sendMessageToUsers(
         users.stream().map(UserRepositoryModel::getUid).collect(Collectors.toList()), message);
-    log.info("webhook 消息已转发到群组 groupUid={} sender={} messageId={}", payload.getGroupUid(),
-        payload.getSenderAccount(), messageModel.getId());
+    FWLogUtil.info(String.format("webhook 消息已转发到群组 groupUid=%s sender=%s messageId=%s", payload.getGroupUid(),
+        payload.getSenderAccount(), messageModel.getId()));
   }
 }

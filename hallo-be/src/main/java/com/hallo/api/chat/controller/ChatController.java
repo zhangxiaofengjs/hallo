@@ -17,8 +17,8 @@ import com.hallo.api.common.enums.ChatEventType;
 import com.hallo.api.common.enums.EventType;
 import com.hallo.api.common.enums.UserType;
 import com.hallo.api.components.ws.WsMessageSender;
+import com.hallo.fw.util.FWLogUtil;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 
 /**
  * websocket 聊天控制器
@@ -27,7 +27,6 @@ import lombok.extern.slf4j.Slf4j;
  * @create 2025年10月3日 14:45:14
  */
 @Controller
-@Slf4j
 @RequiredArgsConstructor
 public class ChatController {
 
@@ -121,7 +120,7 @@ public class ChatController {
         wsMessageSender.sendMessageToUser(recalled.getTo().getUid(), recalled);
       }
     } catch (Exception e) {
-      log.warn("撤回消息失败: messageId={}, fromUid={}", request.getMessageId(), request.getFromUid(), e);
+      FWLogUtil.warn("撤回消息失败: messageId=%s, fromUid=%s", request.getMessageId(), request.getFromUid(), e);
       wsMessageSender.sendEventToUser(request.getFromUid(),
           Map.of("eventType", EventType.RECALL_FAILED, "messageId", request.getMessageId()));
     }

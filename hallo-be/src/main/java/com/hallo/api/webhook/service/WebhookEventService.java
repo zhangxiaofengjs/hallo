@@ -15,8 +15,7 @@ import com.hallo.api.webhook.mapper.parameter.WebhookEventParameter;
 import com.hallo.fw.exception.WebhookFormatException;
 import com.hallo.fw.exception.WebhookRateLimitException;
 import com.hallo.fw.exception.WebhookSignatureException;
-
-import lombok.extern.slf4j.Slf4j;
+import com.hallo.fw.util.FWLogUtil;
 
 /**
  * webhook 接收服务：同步部分只做「令牌校验 → 信封解析 → 入库去重」
@@ -24,7 +23,6 @@ import lombok.extern.slf4j.Slf4j;
  * @author zhangxiaofeng
  */
 @Service
-@Slf4j
 public class WebhookEventService {
 
   private final WebhookTokenVerifier webhookTokenVerifier;
@@ -73,11 +71,11 @@ public class WebhookEventService {
 
     Long id = webhookEventMapper.insert(record);
     if (id == null) {
-      log.info("webhook 事件 {} 已存在，去重忽略", event.getEventId());
+      FWLogUtil.info(String.format("webhook 事件 %s 已存在，去重忽略", event.getEventId()));
       return new WebhookReceiveResult(event, true);
     }
     event.setId(id);
-    log.info("webhook 事件已受理 caller={} eventId={}", event.getCaller(), event.getEventId());
+    FWLogUtil.info(String.format("webhook 事件已受理 caller=%s eventId=%s", event.getCaller(), event.getEventId()));
     return new WebhookReceiveResult(event, false);
   }
 
