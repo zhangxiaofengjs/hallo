@@ -1,5 +1,5 @@
-import { useTheme as useVuetifyTheme } from 'vuetify'
 import { computed, ref } from 'vue'
+import { useTheme as useVuetifyTheme } from 'vuetify'
 
 /** 主题色本地存储 key */
 const KEY = 'hallo-theme-color'

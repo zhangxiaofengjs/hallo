@@ -76,10 +76,15 @@
   }
   .system-drawer {
     border-right: 1px solid rgba(var(--v-theme-primary), 0.12);
-    background: linear-gradient(180deg, rgba(var(--v-theme-primary), 0.06) 0%, rgba(var(--v-theme-primary), 0.4) 100%);
+    /* 与前端左侧栏一致：去渐变，纯色底 + 掺 60% 灰 */
+    background: color-mix(
+      in srgb,
+      rgba(var(--v-theme-primary), 0.5) 40%,
+      rgba(128, 128, 128, 0.5) 60%
+    );
   }
   .drawer-brand {
-    background: rgba(var(--v-theme-primary), 0.12);
+    background: transparent;
   }
 </style>
 

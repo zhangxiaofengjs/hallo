@@ -259,7 +259,8 @@ useDialogController({
   word-break: break-word;
   line-height: 1.6;
   font-size: 15px;
-  color: #333;
+  /* 主题自适应文字色：浅色=深字，黑夜=白字（原硬编码 #333 在黑夜模式不可见） */
+  color: rgba(var(--v-theme-on-surface), 0.87);
   display: -webkit-box;
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;

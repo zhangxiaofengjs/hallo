@@ -377,11 +377,11 @@
     height: 48px;
     padding: 0 10px;
     gap: 8px;
-    background: linear-gradient(
-      90deg,
-      rgba(var(--v-theme-primary), 0.26) 0%,
-      rgba(var(--v-theme-primary), 0.11) 50%,
-      rgba(var(--v-theme-primary), 0.26) 100%
+    // 去掉渐变，改为纯色底；复古：加深(不透明度 0.5) + 掺入 60% 灰，降低明亮度与饱和度
+    background: color-mix(
+      in srgb,
+      rgba(var(--v-theme-primary), 0.5) 40%,
+      rgba(128, 128, 128, 0.5) 60%
     );
     flex-shrink: 0;
     z-index: 20;
@@ -642,11 +642,10 @@
 
   // ===== 侧边栏（背景随主题色联动：白天浅底 / 黑夜深底） =====
   .left-panel {
-    background: linear-gradient(
-      180deg,
-      rgba(var(--v-theme-primary), 0.26) 0%,
-      rgba(var(--v-theme-primary), 0.11) 50%,
-      rgba(var(--v-theme-primary), 0.26) 100%
+    background: color-mix(
+      in srgb,
+      rgba(var(--v-theme-primary), 0.5) 40%,
+      rgba(128, 128, 128, 0.5) 60%
     ) !important;
     border-right: 1px solid rgba(var(--v-theme-primary), 0.08) !important;
     // 明暗切换时背景/边框平滑过渡
@@ -657,6 +656,15 @@
 
   .main-chat-area {
     min-width: 0;
+  }
+
+  // ===== 修复拖宽侧边栏时聊天面板滞后/重叠 =====
+  // v-main 默认带 0.2s transition，会对其 padding-left（--v-layout-left）做补间；
+  // 而 .left-panel 已把抽屉自身的 width 过渡覆盖为即时（仅保留背景/边框过渡），
+  // 于是拖拽时抽屉宽度即时变化、聊天面板却延迟 0.2s 跟随，造成短暂重叠。
+  // 这里去掉 v-main 的过渡，让 padding-left 与抽屉宽度同步即时变化，实现实时拖动。
+  :deep(.v-main) {
+    transition: none;
   }
 
   .panel-resize-handle {
