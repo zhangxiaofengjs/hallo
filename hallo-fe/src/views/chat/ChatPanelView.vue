@@ -845,6 +845,17 @@
   }
 
   const openMessageContextMenu = (event: MouseEvent, message: Message) => {
+    // 发送中/失败未落库等：三项操作都不可用时不弹出空菜单（否则只剩一条白框）
+    const hasAnyAction =
+      canReplyMessage(message) || canForwardMessage(message) || canRecall(message)
+    if (!hasAnyAction) {
+      if (message.sendStatus === SendStatus.SENDING) {
+        toast.info('消息发送中，请稍后再试')
+      } else if (message.sendStatus === SendStatus.SEND_FAIL) {
+        toast.info('消息发送失败，无法操作')
+      }
+      return
+    }
     contextMenu.value = {
       show: false,
       x: event.clientX,
