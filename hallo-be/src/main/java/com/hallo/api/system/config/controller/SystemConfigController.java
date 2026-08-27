@@ -37,4 +37,12 @@ public class SystemConfigController {
     systemConfigService.update(request);
     return HttpResponse.success(null);
   }
+
+  /**
+   * 获取 WebRTC ICE 服务器配置（本地 coturn + 公网备选，管理后台"通话设置"可改）
+   */
+  @GetMapping("/ice-config")
+  public HttpResponse iceConfig() {
+    return HttpResponse.success(systemConfigService.getIceServers());
+  }
 }

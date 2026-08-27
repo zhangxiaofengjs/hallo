@@ -2,9 +2,7 @@
   <!-- 单根节点包裹：父组件 v-show 作用于多根组件（Fragment）时不生效（el 为文本锚点），
        会导致所有 Tab 的消息列面板同时渲染堆叠；单根后 v-show 才能正确隐藏非激活 Tab -->
   <div class="h-100 thread-panel-root">
-    <v-card
-      flat
-      class="d-flex flex-column h-100 thread-panel">
+    <v-card flat class="d-flex flex-column h-100 thread-panel">
       <!-- 头部：会话名 + 关注按钮（min-w-0 允许收缩，标题文本自动省略，按钮保持完整） -->
       <v-card-title class="pa-2 d-flex align-center flex-wrap flex-grow-0 min-w-0">
         <div class="flex-grow-1 min-w-0">
@@ -53,16 +51,9 @@
       >
         <!-- 顶部状态提示：始终占位，避免出现/消失时页面抖动。「消息列开始」在 hasMoreOlder 翻尽时显示——
              不满一页的消息列初次加载后即显示，满一页则向上翻到底后显示（与主面板「消息已到顶部」不同：不要求翻页触发过） -->
-        <div
-          class="d-flex justify-center align-center"
-          style="min-height: 36px">
-          <span
-            v-show="isLoadingOlder"
-            class="loading-indicator-text">消息加载中...</span>
-          <span
-            v-show="!hasMoreOlder && !isLoadingOlder"
-            class="loading-indicator-text"
-          >
+        <div class="d-flex justify-center align-center" style="min-height: 36px">
+          <span v-show="isLoadingOlder" class="loading-indicator-text">消息加载中...</span>
+          <span v-show="!hasMoreOlder && !isLoadingOlder" class="loading-indicator-text">
             消息列开始
           </span>
         </div>
@@ -70,10 +61,7 @@
           <!-- 根消息：惰性加载（初次只加载最新回复，翻到最顶部后再补加载），失败由 toast + 自动关闭 Tab（懒校验）处理，无需加载中/失败占位 -->
           <v-list-item class="pl-2 pr-2 pt-2 pb-1">
             <template v-if="showRoot && root">
-              <div
-                v-if="root.status === MessageStatus.RECALLED"
-                class="d-flex justify-center"
-              >
+              <div v-if="root.status === MessageStatus.RECALLED" class="d-flex justify-center">
                 <v-card
                   flat
                   class="recalled-card"
@@ -119,9 +107,7 @@
                   ></v-avatar>
                 </div>
               </div>
-              <div
-                v-else
-                class="d-flex align-start message-row">
+              <div v-else class="d-flex align-start message-row">
                 <div class="pr-2">
                   <v-avatar
                     :color="toolService.getAvatarColor(root.from.uid)"
@@ -132,9 +118,7 @@
                   ></v-avatar>
                 </div>
                 <div class="d-flex flex-column align-start flex-grow-1 message-col">
-                  <div
-                    v-if="isGroupThread"
-                    class="text-caption text-grey mb-1 mt-n1">
+                  <div v-if="isGroupThread" class="text-caption text-grey mb-1 mt-n1">
                     {{ root.from.nickname }}
                   </div>
                   <v-card
@@ -157,18 +141,14 @@
             </template>
           </v-list-item>
           <!-- 回复列表 -->
-          <template
-            v-for="item in displayItems"
-            :key="item.key">
+          <template v-for="item in displayItems" :key="item.key">
             <div
               v-if="item.type === 'time-separator'"
               class="d-flex align-center justify-center py-2"
             >
               <span class="date-separator-text">{{ item.time }}</span>
             </div>
-            <v-list-item
-              v-else
-              class="pl-2 pr-2 pt-1 pb-1">
+            <v-list-item v-else class="pl-2 pr-2 pt-1 pb-1">
               <div
                 v-if="item.message.status === MessageStatus.RECALLED"
                 class="d-flex justify-center"
@@ -204,12 +184,12 @@
                       <MessageSegmentRenderer
                         :segments="item.message.content ?? []"
                         :member-name-map="memberNameMap"
-                        @lightbox="(fileUid: string) => openLightboxBySegment(item.message, fileUid)"
+                        @lightbox="
+                          (fileUid: string) => openLightboxBySegment(item.message, fileUid)
+                        "
                         @image-loaded="handleImageLoaded"
                       >
-                        <template
-                          v-if="item.message.sendStatus !== undefined"
-                          #trailing>
+                        <template v-if="item.message.sendStatus !== undefined" #trailing>
                           <v-icon
                             :icon="
                               item.message.sendStatus === SendStatus.SENDING
@@ -237,9 +217,7 @@
                   ></v-avatar>
                 </div>
               </div>
-              <div
-                v-else
-                class="d-flex align-start message-row">
+              <div v-else class="d-flex align-start message-row">
                 <div class="pr-2">
                   <v-avatar
                     :color="toolService.getAvatarColor(item.message.from.uid)"
@@ -250,9 +228,7 @@
                   ></v-avatar>
                 </div>
                 <div class="d-flex flex-column align-start flex-grow-1 message-col">
-                  <div
-                    v-if="isGroupThread"
-                    class="text-caption text-grey mb-1 mt-n1">
+                  <div v-if="isGroupThread" class="text-caption text-grey mb-1 mt-n1">
                     {{ item.message.from.nickname }}
                   </div>
                   <v-card
@@ -264,7 +240,9 @@
                       <MessageSegmentRenderer
                         :segments="item.message.content ?? []"
                         :member-name-map="memberNameMap"
-                        @lightbox="(fileUid: string) => openLightboxBySegment(item.message, fileUid)"
+                        @lightbox="
+                          (fileUid: string) => openLightboxBySegment(item.message, fileUid)
+                        "
                         @image-loaded="handleImageLoaded"
                       />
                     </v-card-text>
@@ -323,10 +301,7 @@
             class="recall-menu-item"
             @click="handleContextReply"
           >
-            <v-icon
-              icon="mdi-message-reply-text-outline"
-              size="15"
-              class="recall-menu-icon" />
+            <v-icon icon="mdi-message-reply-text-outline" size="15" class="recall-menu-icon" />
             <span class="recall-menu-label">回复</span>
           </div>
           <div
@@ -334,10 +309,7 @@
             class="recall-menu-item"
             @click="handleContextForward"
           >
-            <v-icon
-              icon="mdi-share"
-              size="15"
-              class="recall-menu-icon" />
+            <v-icon icon="mdi-share" size="15" class="recall-menu-icon" />
             <span class="recall-menu-label">转发</span>
           </div>
           <div
@@ -345,10 +317,7 @@
             class="recall-menu-item"
             @click="recallContextMessage"
           >
-            <v-icon
-              icon="mdi-arrow-u-left-top-bold"
-              size="15"
-              class="recall-menu-icon" />
+            <v-icon icon="mdi-arrow-u-left-top-bold" size="15" class="recall-menu-icon" />
             <span class="recall-menu-label">撤回</span>
           </div>
         </div>
@@ -359,32 +328,32 @@
 
 <script lang="ts" setup>
   import ConfirmPopover from '@/components/ConfirmPopover.vue'
-import ContactOverviewDialog from '@/components/ContactOverviewDialog.vue'
-import ImageLightbox, { type LightboxImage } from '@/components/ImageLightbox.vue'
-import { useToast } from '@/composables/useToast'
-import { MessageSegmentType, MessageStatus, SendStatus } from '@/enums/messageEnum'
-import { UserEnum } from '@/enums/userEnum'
-import messageService from '@/services/messageService'
-import threadService from '@/services/threadService'
-import { useLoginUserStore } from '@/stores/loginUserStore'
-import { useSecondaryPanelStore, type PanelTab } from '@/stores/secondaryPanelStore'
-import { useWebSocketStore } from '@/stores/websocketStore'
-import type { ImageSegment, Message, MessageSegment } from '@/types/message'
-import type { User } from '@/types/user'
-import { resolveAvatarUrl } from '@/utils/avatarUtil'
-import { trimBoundaryWhitespace } from '@/utils/mentionUtil'
-import { buildThreadTitleSuffix, truncateThreadTitleName } from '@/utils/threadUtil'
-import toolService from '@/utils/toolUtil'
-import ChatInputArea from '@/views/chat/components/ChatInputArea.vue'
-import MessageSegmentRenderer from '@/views/chat/components/MessageSegmentRenderer.vue'
-import { useFileUpload } from '@/views/chat/composables/file/useFileUpload'
-import { useUsers as useGroupUsers } from '@/views/chat/composables/group/useUsers'
-import { useMessageDisplay } from '@/views/chat/composables/useMessageDisplay'
-import { useMessageRecall } from '@/views/chat/composables/useMessageRecall'
+  import ContactOverviewDialog from '@/components/ContactOverviewDialog.vue'
+  import ImageLightbox, { type LightboxImage } from '@/components/ImageLightbox.vue'
+  import { useToast } from '@/composables/useToast'
+  import { MessageSegmentType, MessageStatus, SendStatus } from '@/enums/messageEnum'
+  import { UserEnum } from '@/enums/userEnum'
+  import messageService from '@/services/messageService'
+  import threadService from '@/services/threadService'
+  import { useLoginUserStore } from '@/stores/loginUserStore'
+  import { useSecondaryPanelStore, type PanelTab } from '@/stores/secondaryPanelStore'
+  import { useWebSocketStore } from '@/stores/websocketStore'
+  import type { ImageSegment, Message, MessageSegment } from '@/types/message'
+  import type { User } from '@/types/user'
+  import { resolveAvatarUrl } from '@/utils/avatarUtil'
+  import { trimBoundaryWhitespace } from '@/utils/mentionUtil'
+  import { buildThreadTitleSuffix, truncateThreadTitleName } from '@/utils/threadUtil'
+  import toolService from '@/utils/toolUtil'
+  import ChatInputArea from '@/views/chat/components/ChatInputArea.vue'
+  import MessageSegmentRenderer from '@/views/chat/components/MessageSegmentRenderer.vue'
+  import { useFileUpload } from '@/views/chat/composables/file/useFileUpload'
+  import { useUsers as useGroupUsers } from '@/views/chat/composables/group/useUsers'
+  import { useMessageDisplay } from '@/views/chat/composables/useMessageDisplay'
+  import { useMessageRecall } from '@/views/chat/composables/useMessageRecall'
 
   import { storeToRefs } from 'pinia'
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
-import { type VCardText } from 'vuetify/components'
+  import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+  import { type VCardText } from 'vuetify/components'
 
   const props = defineProps<{ tab: PanelTab }>()
 
@@ -451,7 +420,7 @@ import { type VCardText } from 'vuetify/components'
     showError: (error) => toast.error((error as Error)?.message || '群成员加载失败'),
   })
   const memberNameMap = computed<Record<string, string>>(() =>
-    Object.fromEntries(groupUsers.value.map((u) => [u.uid, u.nickname || u.uid])),
+    Object.fromEntries(groupUsers.value.map((u) => [u.uid, u.nickname || u.uid]))
   )
 
   // ========== 文件上传 ==========
@@ -465,7 +434,7 @@ import { type VCardText } from 'vuetify/components'
     removeProcessedFiles,
   } = useFileUpload(
     () => root.value?.to,
-    () => loginUser.value,
+    () => loginUser.value
   )
 
   // ========== 关注状态 ==========
@@ -608,7 +577,9 @@ import { type VCardText } from 'vuetify/components'
   // ========== WebSocket 消息 ==========
   let unsubscribeMessage: (() => void) | null = null
 
-  const handleThreadMessage = (message: Message) => {
+  const handleThreadMessage = (type: string, message: Message) => {
+    if (type !== 'message') return
+
     // 用户/群消息表各自独立自增 id 会碰撞，先按会话类型过滤，避免其他会话的撤回误伤本消息列消息
     if (message.to.type !== props.tab.chatType) return
     if (message.status === MessageStatus.RECALLED) {
@@ -833,7 +804,7 @@ import { type VCardText } from 'vuetify/components'
     const all = [...(root.value ? [root.value] : []), ...replies.value]
     for (const m of all) {
       const imageSegs = (m.content ?? []).filter(
-        (s) => s.type === MessageSegmentType.IMAGE && s.url,
+        (s) => s.type === MessageSegmentType.IMAGE && s.url
       ) as ImageSegment[]
       for (const seg of imageSegs) {
         entries.push({ message: m, segment: seg })
@@ -850,7 +821,7 @@ import { type VCardText } from 'vuetify/components'
       idx = allEntries.findIndex(
         (e) =>
           (message.uid && e.message.uid === message.uid) ||
-          (message.id > 0 && e.message.id === message.id),
+          (message.id > 0 && e.message.id === message.id)
       )
     }
     lightboxImages.value = allEntries
@@ -984,7 +955,7 @@ import { type VCardText } from 'vuetify/components'
     // 气泡推迟到翻到最顶部（hasMoreOlder 翻尽）才渲染
     loadReplies()
     loadRootMessage()
-    unsubscribeMessage = websocketStore.subscribeMessage(handleThreadMessage)
+    unsubscribeMessage = websocketStore.subscribe(handleThreadMessage)
     document.addEventListener('wheel', handleGlobalWheel, { passive: true })
     // 新挂载的 Tab：openThread({focus:true}) 的聚焦请求可能发生在挂载之前（watch 不触发），
     // 这里补一次消费（仅当请求指向本 Tab 且本 Tab 激活）

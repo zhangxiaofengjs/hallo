@@ -304,7 +304,11 @@ INSERT INTO t_system_config (c_key, c_value, c_comment, c_created_user_id, c_upd
   ('file.upload-dir',  'c:/hallo/files',       '文件上传根目录',     0, 0),
   ('file.max-size',    '104857600',             '最大文件大小，默认100MB', 0, 0),
   ('file.retain-days', '180',                   '文件保留天数',     0, 0),
-  ('register.allow',   'true',                  '是否允许用户自注册', 0, 0)
+  ('register.allow',   'true',                  '是否允许用户自注册', 0, 0),
+  ('webrtc.turn-url',  '172.24.9.19:3478',      'TURN 服务器地址(host:port，留空则只用公网 STUN)', 0, 0),
+  ('webrtc.turn-username', 'hallo',             'TURN 用户名',      0, 0),
+  ('webrtc.turn-credential', '换成真实密码',     'TURN 密码',        0, 0),
+  ('webrtc.stun-urls', 'stun:stun.l.google.com:19302,stun:stun1.l.google.com:19302', '备选公网 STUN(逗号分隔，可留空)', 0, 0)
 ON CONFLICT (c_key) DO NOTHING;
 
 
