@@ -1,16 +1,18 @@
 import { ConnectionStatus } from '@/enums/websocketEnum'
-import { useSecondaryPanelStore } from '@/stores/secondaryPanelStore'
+import webSocketClient from '@/services/webSocketClient'
+import { useLoginUserStore } from '@/stores/loginUserStore'
 import type { Message, MessageRecallRequest } from '@/types/message'
 import type { User } from '@/types/user'
+import type { VoiceCallEvent, VoiceSignalRequest } from '@/types/voiceCall'
 import logService from '@/utils/logUtil'
 import notificationUtil from '@/utils/notificationUtil'
-import websocketService from '@/utils/websocketUtil'
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
+import { useSecondaryPanelStore } from './secondaryPanelStore'
 
-// 消息/事件订阅回调函数类型
-type MessageSubscriber = (message: Message) => void
-type EventSubscriber = (event: any) => void
+// 事件类型
+type WsEventType = 'message' | 'event' | 'voiceCall' | 'connect'
+type WsSubscriber = (type: WsEventType, data?: any) => void
 
 export const useWebSocketStore = defineStore('websocket', () => {
   // 状态
@@ -23,13 +25,22 @@ export const useWebSocketStore = defineStore('websocket', () => {
   // 当前正在浏览的联系人 uid（用于桌面通知判断）
   const currentViewingUid = ref<string | null>(null)
 
-  // 消息订阅者列表（聊天消息）
-  const messageSubscribers = ref<Set<MessageSubscriber>>(new Set())
-  // 事件订阅者列表（好友变化、群组变化等系统事件）
-  const eventSubscribers = ref<Set<EventSubscriber>>(new Set())
+  // 订阅者列表
+  const subscribers = ref<Set<WsSubscriber>>(new Set())
+
+  // 分发
+  const notifySubscribers = (type: WsEventType, data?: any) => {
+    subscribers.value.forEach((subscriber) => {
+      try {
+        subscriber(type, data)
+      } catch (error: any) {
+        logService.error(error, false, `${type} 订阅者处理失败`)
+      }
+    })
+  }
 
   // 聊天消息分发函数
-  const distributeMessage = (message: Message) => {
+  const messageHandler = (message: Message) => {
     logService.log('收到 WebSocket 消息:', message)
 
     // 是否是自己发送
@@ -58,55 +69,33 @@ export const useWebSocketStore = defineStore('websocket', () => {
       }
     }
 
-    // 通知所有订阅者
-    messageSubscribers.value.forEach((subscriber) => {
-      try {
-        subscriber(message)
-      } catch (error: any) {
-        logService.error(error, false, '消息订阅者处理失败')
-      }
-    })
+    notifySubscribers('message', message)
   }
 
-  // 系统事件分发函数
-  const distributeEvent = (event: any) => {
+  const eventHandler = (event: any) => {
     logService.log('收到 WebSocket 事件:', event)
-
-    eventSubscribers.value.forEach((subscriber) => {
-      try {
-        subscriber(event)
-      } catch (error: any) {
-        logService.error(error, false, '事件订阅者处理失败')
-      }
-    })
+    notifySubscribers('event', event)
   }
 
-  // 订阅聊天消息
-  const subscribeMessage = (callback: MessageSubscriber) => {
-    messageSubscribers.value.add(callback)
-    logService.log('添加消息订阅者，当前订阅者数量:', messageSubscribers.value.size)
+  const voiceCallHandler = (event: VoiceCallEvent) => {
+    logService.log('收到语音通话信令:', event.type, event.callUid)
+    notifySubscribers('voiceCall', event)
+  }
 
-    // 返回取消订阅函数
+  const connectedHandler = () => {
+    logService.log('WebSocket 连接建立，通知对账订阅者')
+    notifySubscribers('connect')
+  }
+
+  // 订阅
+  const subscribe = (callback: WsSubscriber) => {
+    subscribers.value.add(callback)
     return () => {
-      messageSubscribers.value.delete(callback)
-      logService.log('移除消息订阅者，当前订阅者数量:', messageSubscribers.value.size)
+      subscribers.value.delete(callback)
     }
   }
 
-  // 订阅系统事件
-  const subscribeEvent = (callback: EventSubscriber) => {
-    eventSubscribers.value.add(callback)
-    logService.log('添加事件订阅者，当前订阅者数量:', eventSubscribers.value.size)
-
-    // 返回取消订阅函数
-    return () => {
-      eventSubscribers.value.delete(callback)
-      logService.log('移除事件订阅者，当前订阅者数量:', eventSubscribers.value.size)
-    }
-  }
-
-  // 初始化 WebSocket 连接
-  const initConnection = async (u: User) => {
+  const connect = async (u: User) => {
     if (connectionStatus.value === ConnectionStatus.CONNECTED && user.value?.uid === u.uid) {
       logService.log('WebSocket 已连接，跳过重复初始化')
       return
@@ -119,7 +108,13 @@ export const useWebSocketStore = defineStore('websocket', () => {
 
       logService.log('初始化 WebSocket 连接:' + u.uid)
 
-      await websocketService.init(u.uid, distributeMessage, distributeEvent)
+      const loginUserStore = useLoginUserStore()
+      await webSocketClient.init(u.uid, loginUserStore.loginToken || '', {
+        connectedHandler: connectedHandler,
+        messageHandler: messageHandler,
+        eventHandler: eventHandler,
+        voiceCallHandler: voiceCallHandler,
+      })
 
       connectionStatus.value = ConnectionStatus.CONNECTED
       logService.log('WebSocket 连接成功')
@@ -136,13 +131,10 @@ export const useWebSocketStore = defineStore('websocket', () => {
   const disconnect = () => {
     try {
       logService.log('断开 WebSocket 连接')
-      websocketService.disconnect()
+      webSocketClient.disconnect()
       connectionStatus.value = ConnectionStatus.DISCONNECTED
       user.value = null
       connectionError.value = null
-      // 清空所有订阅者
-      messageSubscribers.value.clear()
-      eventSubscribers.value.clear()
     } catch (error: any) {
       logService.error(error, false, '断开 WebSocket 连接失败')
     }
@@ -153,7 +145,19 @@ export const useWebSocketStore = defineStore('websocket', () => {
     if (connectionStatus.value !== ConnectionStatus.CONNECTED) {
       throw new Error('WebSocket 未连接')
     }
-    return websocketService.sendMessage(message)
+    return webSocketClient.send('/server/send-message', {
+      uid: message.uid,
+      from: {
+        id: message.from.id,
+        uid: message.from.uid,
+        type: message.from.type,
+      },
+      to: { id: message.to.id, uid: message.to.uid, type: message.to.type },
+      content: message.content,
+      // 消息列回复：threadId 指向根消息；broadcast 决定推送范围（仅传输，不落库）
+      threadId: message.threadId,
+      broadcast: message.broadcast,
+    })
   }
 
   // 发送已读回执
@@ -164,7 +168,13 @@ export const useWebSocketStore = defineStore('websocket', () => {
     lastReadMessageId?: number
   ) => {
     if (connectionStatus.value === ConnectionStatus.CONNECTED) {
-      websocketService.sendReadReceipt(fromUid, toUid, targetType, lastReadMessageId)
+      webSocketClient.send('/server/chat.read', {
+        type: 'READ',
+        fromId: fromUid,
+        toId: toUid,
+        targetType,
+        lastReadMessageId,
+      })
     }
   }
 
@@ -173,7 +183,16 @@ export const useWebSocketStore = defineStore('websocket', () => {
     if (connectionStatus.value !== ConnectionStatus.CONNECTED) {
       throw new Error('WebSocket 未连接')
     }
-    return websocketService.sendRecallRequest(request)
+    return webSocketClient.send('/server/chat.recall', request)
+  }
+
+  const sendVoiceCall = (
+    type: 'offer' | 'answer' | 'reject' | 'hangup',
+    payload: VoiceSignalRequest
+  ) => {
+    if (connectionStatus.value === ConnectionStatus.CONNECTED) {
+      webSocketClient.send(`/server/voice.${type}`, payload)
+    }
   }
 
   // 设置当前正在浏览的联系人
@@ -189,36 +208,26 @@ export const useWebSocketStore = defineStore('websocket', () => {
       disconnect()
 
       setTimeout(() => {
-        initConnection(currentUser)
+        connect(currentUser)
       }, 1000)
     }
   }
 
-  // 清理连接状态
-  const cleanup = () => {
-    logService.log('清理 WebSocket 连接状态')
-
-    disconnect()
-    connectionStatus.value = ConnectionStatus.DISCONNECTED
-    connectionError.value = null
-  }
-
   return {
-    // 状态
     user,
     connectionError,
     connectionStatus,
-
-    // 方法
-    initConnection,
+    connect,
+    reconnect,
     disconnect,
+    //属性设定: 当前打开的聊天对象
+    setCurrentViewingUid,
+    //监听ws事件
+    subscribe,
+    //发送ws事件
     sendMessage,
     sendReadReceipt,
     sendRecallRequest,
-    setCurrentViewingUid,
-    reconnect,
-    cleanup,
-    subscribeMessage,
-    subscribeEvent,
+    sendVoiceCall,
   }
 })

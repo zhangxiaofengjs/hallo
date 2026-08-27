@@ -286,26 +286,23 @@
     return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`
   }
 
-  let unsubscribeMessage: (() => void) | null = null
-  let unsubscribeEvent: (() => void) | null = null
+  let unsubscribeWs: (() => void) | null = null
 
   onMounted(() => {
     loadConversations()
     loadConvState()
     window.addEventListener('refresh-contacts', loadConversations)
-    unsubscribeMessage = websocketStore.subscribeMessage(handleIncomingMessage)
-    unsubscribeEvent = websocketStore.subscribeEvent(handleEventMessage)
+    unsubscribeWs = websocketStore.subscribe((type, data) => {
+      if (type === 'message') handleIncomingMessage(data)
+      if (type === 'event') handleEventMessage(data)
+    })
   })
 
   onUnmounted(() => {
     window.removeEventListener('refresh-contacts', loadConversations)
-    if (unsubscribeMessage) {
-      unsubscribeMessage()
-      unsubscribeMessage = null
-    }
-    if (unsubscribeEvent) {
-      unsubscribeEvent()
-      unsubscribeEvent = null
+    if (unsubscribeWs) {
+      unsubscribeWs()
+      unsubscribeWs = null
     }
   })
 

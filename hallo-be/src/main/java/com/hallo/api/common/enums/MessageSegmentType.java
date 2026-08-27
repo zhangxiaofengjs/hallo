@@ -17,7 +17,8 @@ public enum MessageSegmentType {
   MENTION_ALL("mention-all"),
   CODE("code"),
   LINK("link"),
-  ANNOUNCEMENT("announcement");
+  ANNOUNCEMENT("announcement"),
+  NOTICE("notice");
 
   private final String value;
 

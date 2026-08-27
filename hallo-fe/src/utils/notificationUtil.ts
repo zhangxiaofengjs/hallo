@@ -295,6 +295,8 @@ class NotificationUtil {
         parts.push('[代码]')
       } else if (seg.type === MessageSegmentType.LINK) {
         parts.push(seg.content || seg.href || '')
+      } else if (seg.type === MessageSegmentType.NOTICE) {
+        parts.push(seg.content || '')
       }
     }
 

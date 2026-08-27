@@ -73,3 +73,9 @@ CREATE TRIGGER trg_t_webhook_token_set_updated_time
 BEFORE UPDATE ON t_webhook_token
 FOR EACH ROW
 EXECUTE FUNCTION set_updated_time();
+
+-- t_voice_call
+CREATE TRIGGER trg_t_voice_call_set_updated_time
+BEFORE UPDATE ON t_voice_call
+FOR EACH ROW
+EXECUTE FUNCTION set_updated_time();

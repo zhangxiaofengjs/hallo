@@ -7,13 +7,8 @@
     @drop="handleDrop"
   >
     <!-- 拖拽区域提示 -->
-    <div
-      v-if="isDragover"
-      class="drag-overlay d-flex flex-column justify-center align-center">
-      <v-icon
-        icon="mdi-cloud-upload"
-        size="64"
-        class="mb-3" />
+    <div v-if="isDragover" class="drag-overlay d-flex flex-column justify-center align-center">
+      <v-icon icon="mdi-cloud-upload" size="64" class="mb-3" />
       <div class="text-h5 font-weight-bold mb-1">释放以发送文件</div>
       <div class="text-body-1">支持图片、文档、压缩包等任意文件</div>
     </div>
@@ -74,12 +69,8 @@
         @scroll="handleScroll"
       >
         <!-- 顶部状态提示：始终占位，避免出现/消失时页面抖动 -->
-        <div
-          class="d-flex justify-center align-center"
-          style="min-height: 36px">
-          <span
-            v-show="isLoadingOlder"
-            class="loading-indicator-text">消息加载中...</span>
+        <div class="d-flex justify-center align-center" style="min-height: 36px">
+          <span v-show="isLoadingOlder" class="loading-indicator-text">消息加载中...</span>
           <span
             v-show="!hasMoreOlder && hasTriedLoadOlder && !isLoadingOlder"
             class="loading-indicator-text"
@@ -88,9 +79,7 @@
           </span>
         </div>
         <v-list class="pa-0">
-          <template
-            v-for="item in displayItems"
-            :key="item.key">
+          <template v-for="item in displayItems" :key="item.key">
             <!-- 时间分割线 -->
             <div
               v-if="item.type === 'time-separator'"
@@ -99,12 +88,17 @@
               <span class="date-separator-text">{{ item.time }}</span>
             </div>
             <!-- 消息项 -->
-            <v-list-item
-              v-else
-              class="pl-2 pr-2 pt-1 pb-1">
+            <v-list-item v-else class="pl-2 pr-2 pt-1 pb-1">
+              <!-- 系统通知 -->
+              <div
+                v-if="getNoticeContent(item.message)"
+                class="d-flex justify-center py-2"
+              >
+                <span class="notice-text">{{ getNoticeContent(item.message) }}</span>
+              </div>
               <!-- 已撤回的消息 -->
               <div
-                v-if="item.message.status === MessageStatus.RECALLED"
+                v-else-if="item.message.status === MessageStatus.RECALLED"
                 class="d-flex flex-column align-center"
               >
                 <v-card
@@ -189,9 +183,7 @@
                         "
                         @image-loaded="handleImageLoaded"
                       >
-                        <template
-                          v-if="item.message.sendStatus !== undefined"
-                          #trailing>
+                        <template v-if="item.message.sendStatus !== undefined" #trailing>
                           <v-icon
                             :icon="
                               item.message.sendStatus === SendStatus.SENDING
@@ -239,9 +231,7 @@
                 </div>
               </div>
               <!-- 对方发送的消息（左对齐） -->
-              <div
-                v-else
-                class="d-flex align-start message-row">
+              <div v-else class="d-flex align-start message-row">
                 <div class="pr-2">
                   <v-avatar
                     :color="toolService.getAvatarColor(item.message.from.uid)"
@@ -253,9 +243,7 @@
                 </div>
                 <div class="d-flex flex-column align-start flex-grow-1 message-col">
                   <!-- 群聊：对方名字左对齐（分组第一条消息） -->
-                  <div
-                    v-if="isGroup"
-                    class="text-caption text-grey mb-1 mt-n1">
+                  <div v-if="isGroup" class="text-caption text-grey mb-1 mt-n1">
                     {{ item.message.from.nickname }}
                   </div>
                   <!-- 公告消息（可点击） -->
@@ -318,9 +306,7 @@
           </template>
         </v-list>
         <!-- 加载更新消息的指示器 -->
-        <div
-          v-if="isLoadingNewer"
-          class="d-flex justify-center py-4">
+        <div v-if="isLoadingNewer" class="d-flex justify-center py-4">
           <span class="loading-indicator-text">消息加载中...</span>
         </div>
       </v-card-text>
@@ -332,10 +318,11 @@
         :uploading="uploading"
         :upload-progress="uploadProgress"
         :mention-users="isGroup ? groupUsers : []"
-        :enable-mention-all="isGroup"
+        :chat-type="props.user?.type!"
         @send="sendMessage"
         @file-add="addPendingFiles"
         @file-remove="removePendingFile"
+        @start-voice-call="handleStartVoiceCall"
       />
     </v-card>
   </v-container>
@@ -384,10 +371,7 @@
           class="recall-menu-item"
           @click="handleContextReply"
         >
-          <v-icon
-            icon="mdi-message-reply-text-outline"
-            size="15"
-            class="recall-menu-icon" />
+          <v-icon icon="mdi-message-reply-text-outline" size="15" class="recall-menu-icon" />
           <span class="recall-menu-label">回复</span>
         </div>
         <div
@@ -395,10 +379,7 @@
           class="recall-menu-item"
           @click="handleContextForward"
         >
-          <v-icon
-            icon="mdi-share"
-            size="15"
-            class="recall-menu-icon" />
+          <v-icon icon="mdi-share" size="15" class="recall-menu-icon" />
           <span class="recall-menu-label">转发</span>
         </div>
         <div
@@ -406,10 +387,7 @@
           class="recall-menu-item"
           @click="recallContextMessage"
         >
-          <v-icon
-            icon="mdi-arrow-u-left-top-bold"
-            size="15"
-            class="recall-menu-icon" />
+          <v-icon icon="mdi-arrow-u-left-top-bold" size="15" class="recall-menu-icon" />
           <span class="recall-menu-label">撤回</span>
           <span class="recall-menu-shortcut">Ctrl+Z</span>
         </div>
@@ -439,9 +417,7 @@
     @close="handleCloseAnnouncementListDialog"
   />
   <!-- 新建公告弹窗 -->
-  <GroupAnnouncementCreateDialog
-    v-model="showCreateDialog"
-    @confirm="handleCreateAnnouncement" />
+  <GroupAnnouncementCreateDialog v-model="showCreateDialog" @confirm="handleCreateAnnouncement" />
   <!-- 已读状态明细弹窗 -->
   <GroupAnnouncementReadStatusDialog
     v-model="showReadStatusDialog"
@@ -460,6 +436,7 @@
   import messageService from '@/services/messageService'
   import { useLoginUserStore } from '@/stores/loginUserStore'
   import { useSecondaryPanelStore } from '@/stores/secondaryPanelStore'
+  import { useVoiceCallStore } from '@/stores/voiceCallStore'
   import { useWebSocketStore } from '@/stores/websocketStore'
   import type { AnnouncementSegment, ImageSegment, MessageSegment } from '@/types/message'
   import { type Message } from '@/types/message'
@@ -496,8 +473,12 @@
   const secondaryPanelStore = useSecondaryPanelStore()
   const toast = useToast()
 
-  const showToastError = (error: unknown, fallback: string) => {
-    toast.error((error as Error)?.message || fallback)
+  // 语音通话（单聊）
+  const voiceCallStore = useVoiceCallStore()
+  const handleStartVoiceCall = () => {
+    if (props.user) {
+      voiceCallStore.makeCall(props.user)
+    }
   }
   // 文件上传（composable）
   const {
@@ -537,7 +518,7 @@
   } = useGroupUsers({
     groupUid: () => props.user?.uid,
     loginUserUid: () => loginUser.value?.uid,
-    showError: (error: unknown) => showToastError(error, '群成员操作失败'),
+    showError: toast.errorFn('群成员操作失败'),
     onSelfRemoved: () => {
       window.dispatchEvent(new CustomEvent('refresh-contacts'))
       router.push('/')
@@ -558,8 +539,8 @@
       // 刷新群成员列表
       groupUsers.value = await groupService.getGroupUsers(props.user!.uid)
       updateUserStatus(groupUsers.value)
-    } catch (error) {
-      showToastError(error, '添加群成员失败')
+    } catch (error: any) {
+      toast.error(error?.message || '添加群成员失败')
     }
   }
   // ========== 群公告 ==========
@@ -587,7 +568,7 @@
     handleAnnouncementEvent,
   } = useGroupAnnouncements({
     groupUid: () => props.user?.uid,
-    showError: (error: unknown) => showToastError(error, '群公告操作失败'),
+    showError: toast.errorFn('群公告操作失败'),
   })
 
   // 提取消息中的群公告卡片消息片段（无则 null）
@@ -661,6 +642,14 @@
   const lightboxImages = ref<LightboxImage[]>([])
   const lightboxIndex = ref(0)
 
+  // 是否为系统通知消息（是则返回居中展示文案，否则返回空串）
+  const getNoticeContent = (message: Message): string => {
+    const seg = (message.content ?? []).find(
+      (s) => s.type === MessageSegmentType.NOTICE
+    ) as { content?: string } | undefined
+    return seg?.content || ''
+  }
+
   /** 收集所有消息中的所有图片（每条消息可有多张图，每张图一个条目） */
   const collectAllImageEntries = (): LightboxImage[] => {
     const entries: LightboxImage[] = []
@@ -702,8 +691,7 @@
   }
 
   // 取消订阅函数
-  let unsubscribeMessage: (() => void) | null = null
-  let unsubscribeEvent: (() => void) | null = null
+  let unsubscribeWs: (() => void) | null = null
   // 防抖的已读回执，300ms 内的多次调用合并为一次
   let readReceiptTimer: ReturnType<typeof setTimeout> | null = null
   const sendReadReceiptDebounced = (lastReadMessageId?: number) => {
@@ -976,7 +964,7 @@
           const result = await uploadSingleFile(pendingFiles.value[i])
           segments.push(result.segment)
           processed.push(i)
-        } catch (e) {
+        } catch (e: any) {
           // 提取后端返回的具体错误信息
           const err = e as { response?: { data?: { message?: string } }; message?: string }
           uploadError = (err?.response?.data?.message || err?.message) ?? null
@@ -1089,9 +1077,9 @@
           if (loginUser.value && hasUnread) {
             sendReadReceiptDebounced(getLastPersistedMessageId())
           }
-        } catch (error) {
+        } catch (error: any) {
           if (sessionSeq !== loadSessionSeq) return
-          showToastError(error, '加载消息失败')
+          toast.error(error?.message || '加载消息失败')
           isLoadingMessage.value = false
         }
       }
@@ -1180,7 +1168,7 @@
   // 处理 WebSocket 事件（撤回失败、好友上下线、群公告变化等；公告事件字段较多故用 any）
   const handleEventMessage = (event: any) => {
     if (event.eventType === EventTypeEnum.RECALL_FAILED) {
-      showToastError(new Error('撤回失败'), '撤回失败')
+      toast.error('撤回失败')
     }
     // 好友上下线
     if (
@@ -1232,10 +1220,11 @@
 
   // 组件挂载后恢复滚动位置或滚动到底部，并订阅消息
   onMounted(() => {
-    // 订阅 WebSocket 消息
-    unsubscribeMessage = websocketStore.subscribeMessage(handleReceivedMessage)
-    // 订阅 WebSocket 事件（撤回失败等错误通知）
-    unsubscribeEvent = websocketStore.subscribeEvent(handleEventMessage)
+    // 订阅 WebSocket 消息和事件
+    unsubscribeWs = websocketStore.subscribe((type, data) => {
+      if (type === 'message') handleReceivedMessage(data)
+      if (type === 'event') handleEventMessage(data)
+    })
     document.addEventListener('keydown', handleContextMenuKeydown)
     document.addEventListener('wheel', handleGlobalWheel, { passive: true })
 
@@ -1259,13 +1248,9 @@
     // 离开聊天 → 清除当前浏览对象，避免残留导致桌面通知/未读徽标被误判为"正在看"
     websocketStore.setCurrentViewingUid(null)
     // 组件卸载时取消订阅
-    if (unsubscribeMessage) {
-      unsubscribeMessage()
-      unsubscribeMessage = null
-    }
-    if (unsubscribeEvent) {
-      unsubscribeEvent()
-      unsubscribeEvent = null
+    if (unsubscribeWs) {
+      unsubscribeWs()
+      unsubscribeWs = null
     }
     // 清理防抖定时器
     if (readReceiptTimer) {
@@ -1322,8 +1307,8 @@
           container.scrollTop = container.scrollHeight - prevScrollHeight
         }
       }
-    } catch (error) {
-      showToastError(error, '加载更早消息失败')
+    } catch (error: any) {
+      toast.error(error?.message || '加载更早消息失败')
     } finally {
       isLoadingOlder.value = false
     }
@@ -1351,8 +1336,8 @@
         appendMessages(newerMessages)
         await nextTick()
       }
-    } catch (error) {
-      showToastError(error, '加载更新消息失败')
+    } catch (error: any) {
+      toast.error(error?.message || '加载更新消息失败')
     } finally {
       isLoadingNewer.value = false
     }
@@ -1518,6 +1503,12 @@
     padding: 4px 12px;
     border-radius: 4px;
   }
+  .notice-text {
+    font-size: 12px;
+    color: #999;
+    padding: 2px 0;
+    user-select: none;
+  }
   .loading-indicator-text {
     font-style: italic;
     color: #bbb;
@@ -1651,6 +1642,9 @@
   .v-theme--dark .date-separator-text {
     color: rgba(255, 255, 255, 0.55);
     background-color: rgba(255, 255, 255, 0.08);
+  }
+  .v-theme--dark .notice-text {
+    color: rgba(255, 255, 255, 0.5);
   }
   .v-theme--dark .loading-indicator-text {
     color: rgba(255, 255, 255, 0.45);

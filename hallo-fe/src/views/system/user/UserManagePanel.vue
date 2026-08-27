@@ -196,7 +196,7 @@ import UserAddDialog from './components/UserAddDialog.vue'
   }
 
   // 实时上下线
-  let unsubscribeEvent: (() => void) | null = null
+  let unsubscribeWs: (() => void) | null = null
 
   const handleStatusEvent = (event: any) => {
     if (event.eventType === EventTypeEnum.USER_ONLINE || event.eventType === EventTypeEnum.USER_OFFLINE) {
@@ -210,13 +210,15 @@ import UserAddDialog from './components/UserAddDialog.vue'
   // 初始加载
   onMounted(() => {
     void loadUsers()
-    unsubscribeEvent = websocketStore.subscribeEvent(handleStatusEvent)
+    unsubscribeWs = websocketStore.subscribe((type, data) => {
+      if (type === 'event') handleStatusEvent(data)
+    })
   })
 
   onUnmounted(() => {
-    if (unsubscribeEvent) {
-      unsubscribeEvent()
-      unsubscribeEvent = null
+    if (unsubscribeWs) {
+      unsubscribeWs()
+      unsubscribeWs = null
     }
   })
 </script>

@@ -9,6 +9,7 @@ export interface UserAvatarResponse extends HttpResponse<UserAvatar> {}
 
 // 用户类型
 export interface User {
+  id: number
   uid: string
   token: string
   account?: string

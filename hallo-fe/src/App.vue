@@ -63,7 +63,7 @@
         // 用户登录，初始化 WebSocket 连接
         // 按 uid 判断而非对象引用：在线状态翻转（同一用户新对象）不触发重连，避免 WebSocket 双连接
         logService.log('用户登录，初始化 WebSocket 连接')
-        websocketStore.initConnection(newUser)
+        websocketStore.connect(newUser)
         // 消息列 Tab 由登录流程显式加载：手动登录（LoginView）仅加载不展开；
         // 自动登录成功（onMounted）按本标签页会话状态恢复
       } else if (!newUser && oldUser) {
@@ -117,7 +117,7 @@
   // 应用卸载时清理连接
   onUnmounted(() => {
     logService.log('应用卸载，清理 WebSocket 连接')
-    websocketStore.cleanup()
+    websocketStore.disconnect()
   })
 </script>
 

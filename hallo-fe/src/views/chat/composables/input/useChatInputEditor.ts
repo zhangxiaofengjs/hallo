@@ -1,5 +1,6 @@
 import { globalToast } from '@/composables/useToast'
 import { MessageSegmentType } from '@/enums/messageEnum'
+import { UserEnum } from '@/enums/userEnum'
 import { useLoginUserStore } from '@/stores/loginUserStore'
 import type {
   CodeSegment,
@@ -37,7 +38,10 @@ const TEXT_MARKS = new Set(['bold', 'italic', 'strike', 'underline'])
  * 正常粘贴（clipboardTextParser）与超限截断（handlePaste）共用，保证两条路径的空行行为一致。
  */
 const normalizePasteText = (raw: string) =>
-  raw.replace(/\r\n/g, '\n').replace(/\r/g, '\n').replace(/^\n+|\n+$/g, '')
+  raw
+    .replace(/\r\n/g, '\n')
+    .replace(/\r/g, '\n')
+    .replace(/^\n+|\n+$/g, '')
 
 interface MentionListItem {
   id: string
@@ -55,8 +59,7 @@ export interface UseChatInputEditorOptions {
   /** 可 @ 的成员列表（仅群聊传入） */
   mentionUsers: Ref<User[]>
   /** 是否允许 @所有人（仅群聊） */
-  enableMentionAll: Ref<boolean>
-  placeholder: Ref<string>
+  chatType: Ref<UserEnum>
   /** 发送消息（Enter / 代码块内 Enter） */
   onSend: () => void
   /** 编辑器内容变化 → 父级草稿（存 JSON 字符串） */
@@ -71,15 +74,7 @@ export interface UseChatInputEditorOptions {
  * 上/下方工具栏的 UI 状态见 useChatFormatToolbar / useChatToolbar。
  */
 export function useChatInputEditor(options: UseChatInputEditorOptions) {
-  const {
-    modelValue,
-    mentionUsers,
-    enableMentionAll,
-    placeholder,
-    onSend,
-    onUpdateModelValue,
-    onFileAdd,
-  } = options
+  const { modelValue, mentionUsers, chatType, onSend, onUpdateModelValue, onFileAdd } = options
 
   // 当前登录用户（用于判断 @ 是否指向自己，渲染时与 @所有人 保持相同样式）
   const { user: loginUser } = storeToRefs(useLoginUserStore())
@@ -97,7 +92,10 @@ export function useChatInputEditor(options: UseChatInputEditorOptions) {
   const getFilteredItems = (q: string): MentionListItem[] => {
     const query = q.trim().toLowerCase()
     const items: MentionListItem[] = []
-    if (enableMentionAll.value && (!query || MENTION_ALL_TEXT.toLowerCase().includes(query))) {
+    if (
+      chatType.value === UserEnum.GROUP &&
+      (!query || MENTION_ALL_TEXT.toLowerCase().includes(query))
+    ) {
       items.push({
         id: MENTION_ALL_ID,
         nickname: MENTION_ALL_TEXT,
@@ -432,7 +430,7 @@ export function useChatInputEditor(options: UseChatInputEditorOptions) {
         },
       }),
       Placeholder.configure({
-        placeholder: () => placeholder.value,
+        placeholder: () => '请输入消息',
       }),
       CharacterCount.configure({
         limit: MAX_TEXT_LENGTH,

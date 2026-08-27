@@ -48,11 +48,13 @@ export const useSecondaryPanelStore = defineStore('secondary-panel', () => {
   // 从 sessionStorage 恢复上次拖拽宽度（只保下限；上限不 clamp 到默认 560——
   // 拖拽允许超过 560（如窗口较大拖到视口 3/4 附近），读回被 560 截断则「向左拖宽」刷新后无法保持；
   // 防御上限取视口宽，避免异常值）；无记录用默认值
-  const width = ref((() => {
-    const saved = Number(sessionStorage.getItem(KEY_PANEL_WIDTH))
-    if (!(Number.isFinite(saved) && saved > 0)) return DEFAULT_PANEL_WIDTH
-    return Math.max(MIN_PANEL_WIDTH, Math.min(saved, window.innerWidth))
-  })())
+  const width = ref(
+    (() => {
+      const saved = Number(sessionStorage.getItem(KEY_PANEL_WIDTH))
+      if (!(Number.isFinite(saved) && saved > 0)) return DEFAULT_PANEL_WIDTH
+      return Math.max(MIN_PANEL_WIDTH, Math.min(saved, window.innerWidth))
+    })()
+  )
   /** 副面板是否持有焦点（click 语义：面板内点击=有焦点；面板外点击/窗口失焦/面板隐藏=无焦点）。
    *  「正在看某消息列」= 面板有焦点 ∧ 该 Tab 为当前激活，供红点/通知/已读推进三处共用 */
   const panelFocused = ref(false)
@@ -167,7 +169,9 @@ export const useSecondaryPanelStore = defineStore('secondary-panel', () => {
    * 与 ThreadPanelView 组件内订阅并存：组件订阅负责追加消息与已读推进，本订阅覆盖
    * 面板收起 / 组件未挂载期间的红点维护。跳过：本人发送（回显）、撤回、广播回复。
    */
-  const handleThreadReplyUnread = (message: Message) => {
+  const handleThreadReplyUnread = (type: string, message: Message) => {
+    if (type != 'message') return
+
     if (message.threadId == null || message.broadcast) return
     if (message.status === MessageStatus.RECALLED) return
     const loginUserStore = useLoginUserStore()
@@ -182,7 +186,7 @@ export const useSecondaryPanelStore = defineStore('secondary-panel', () => {
   const initUnreadSubscription = () => {
     if (unsubscribeUnread) return
     const websocketStore = useWebSocketStore()
-    unsubscribeUnread = websocketStore.subscribeMessage(handleThreadReplyUnread)
+    unsubscribeUnread = websocketStore.subscribe(handleThreadReplyUnread)
   }
 
   const syncFromServer = async () => {
