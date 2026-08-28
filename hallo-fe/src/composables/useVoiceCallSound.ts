@@ -8,11 +8,14 @@ import { ref } from 'vue'
 
 // 主叫（回铃音）与被叫（来电铃声）统一使用同一个铃声
 const RING_SOUND_URL = '/audio/ringtone.mp3'
+// 通话结束提示音（挂断 / 通话结束）只播一遍
+const RING_END_URL = '/audio/ringend.mp3'
 
 // 播完一遍后的停顿时长
 const REPEAT_DELAY_MS = 1000
 
 let audioEl: HTMLAudioElement | null = null
+let endAudioEl: HTMLAudioElement | null = null
 let repeatTimer: number | null = null
 let shouldRepeat = false
 const isPlaying = ref(false)
@@ -78,6 +81,20 @@ const stop = () => {
   isPlaying.value = false
 }
 
+// 通话结束提示音：只播一遍，不循环
+const playEnd = () => {
+  if (!endAudioEl) {
+    endAudioEl = new Audio(RING_END_URL)
+    endAudioEl.preload = 'auto'
+    endAudioEl.onerror = () => {
+      // 加载失败（文件缺失等）：静默忽略
+    }
+  }
+  endAudioEl.currentTime = 0
+  const p = endAudioEl.play()
+  if (p !== undefined) p.catch(() => {})
+}
+
 export function useVoiceCallSound() {
-  return { play, stop, isPlaying }
+  return { play, stop, playEnd, isPlaying }
 }

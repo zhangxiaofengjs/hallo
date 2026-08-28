@@ -3,6 +3,7 @@ export enum VoiceCallState {
   IDLE = 'idle',
   OUTGOING = 'outgoing',
   INCOMING = 'incoming',
+  CONNECTING = 'connecting',
   CONNECTED = 'connected',
 }
 

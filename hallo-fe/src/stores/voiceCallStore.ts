@@ -26,6 +26,8 @@ export const useVoiceCallStore = defineStore('voiceCall', () => {
   const callToken = ref<string | null>(null)
   const peer = ref<VoiceCallPeer | null>(null)
   const muted = ref(false)
+  // 是否切换到小窗（接通后默认大窗口，由用户在通话中自行切换）
+  const minimized = ref(false)
   const elapsedTimer = useElapsedTimer()
 
   // 来电 offer 的 SDP（被叫端接听时创建 answer 用）
@@ -44,6 +46,10 @@ export const useVoiceCallStore = defineStore('voiceCall', () => {
 
   // ===== 本地清理（关麦克风、关连接、复位状态） =====
   const cleanup = () => {
+    // 通话结束提示音：仅在确有进行中的通话（非空闲）时播出
+    if (state.value !== VoiceCallState.IDLE) {
+      ringSound.playEnd()
+    }
     elapsedTimer.stop()
     webRTC.hangup()
     state.value = VoiceCallState.IDLE
@@ -51,6 +57,7 @@ export const useVoiceCallStore = defineStore('voiceCall', () => {
     callToken.value = null
     peer.value = null
     muted.value = false
+    minimized.value = false
     incomingSdp = null
   }
 
@@ -70,12 +77,15 @@ export const useVoiceCallStore = defineStore('voiceCall', () => {
 
   // ===== 连接状态回调 =====
   const onConnected = () => {
-    if (state.value === VoiceCallState.OUTGOING || state.value === VoiceCallState.INCOMING) {
+    if (
+      state.value === VoiceCallState.OUTGOING ||
+      state.value === VoiceCallState.INCOMING ||
+      state.value === VoiceCallState.CONNECTING
+    ) {
       state.value = VoiceCallState.CONNECTED
       elapsedTimer.start()
     }
   }
-
   const onConnectionFailed = () => {
     if (state.value === VoiceCallState.IDLE) return
     globalToast.error('无法连接')
@@ -160,7 +170,9 @@ export const useVoiceCallStore = defineStore('voiceCall', () => {
       const sdp = await webRTC.handleIncomingOffer(incomingSdp)
       watchConnection()
       sendSignal('answer', { sdp })
-      // 状态保持 INCOMING（UI 显示"接通中"），ICE 连接后转 CONNECTED
+      // 切换为"接通中"状态：UI 提示接通中并禁用接听按钮，
+      // 待 ICE 连接建立后（onConnected）再转 CONNECTED。
+      state.value = VoiceCallState.CONNECTING
     } catch (error) {
       logService.error(error, false, '获取麦克风/创建 answer 失败')
       sendSignal('reject')
@@ -224,7 +236,11 @@ export const useVoiceCallStore = defineStore('voiceCall', () => {
         }
         break
       case 'cancel':
-        if (state.value === VoiceCallState.INCOMING || state.value === VoiceCallState.CONNECTED) {
+        if (
+          state.value === VoiceCallState.INCOMING ||
+          state.value === VoiceCallState.CONNECTING ||
+          state.value === VoiceCallState.CONNECTED
+        ) {
           cleanup()
         }
         break
@@ -278,6 +294,7 @@ export const useVoiceCallStore = defineStore('voiceCall', () => {
     state,
     peer,
     muted,
+    minimized,
     callSeconds: elapsedTimer.seconds,
     makeCall,
     acceptCall,

@@ -1,7 +1,12 @@
 <template>
-  <!-- 来电 / 呼叫中：居中大面板 -->
+  <!-- 来电 / 呼叫中 / 接通中 / 接通后大窗口（未最小化）：居中大面板 -->
   <v-dialog
-    :model-value="state === VoiceCallState.INCOMING || state === VoiceCallState.OUTGOING"
+    :model-value="
+      state === VoiceCallState.INCOMING ||
+      state === VoiceCallState.OUTGOING ||
+      state === VoiceCallState.CONNECTING ||
+      (state === VoiceCallState.CONNECTED && !minimized)
+    "
     persistent
     max-width="320"
     :close-on-content-click="false"
@@ -13,13 +18,21 @@
         :text="peer?.nickname?.substring(0, 1)"
         :image="peer ? resolveAvatarUrl(peer.avatar) : undefined"
         class="mb-3"
-        :class="{ 'voice-call-avatar--ringing': true }"
+        :class="{ 'voice-call-avatar--ringing': state === VoiceCallState.INCOMING }"
       />
       <div class="text-h6 font-weight-medium">{{ peer?.nickname || '...' }}</div>
 
       <!-- 状态区 -->
       <div class="text-body-1 text-medium-emphasis mt-1 d-flex align-center justify-center">
         <template v-if="state === VoiceCallState.INCOMING">来电中...</template>
+        <template v-else-if="state === VoiceCallState.CONNECTING">
+          <v-icon icon="mdi-loading" size="16" class="mr-1" spin />
+          正在接通中...
+        </template>
+        <template v-else-if="state === VoiceCallState.CONNECTED">
+          <v-icon icon="mdi-phone-in-talk" size="16" class="mr-1" />
+          通话中 {{ formattedDuration }}
+        </template>
         <template v-else>
           <v-icon icon="mdi-loading" size="16" class="mr-1" spin />
           呼叫中...
@@ -45,6 +58,34 @@
             @click="voiceCallStore.acceptCall()"
           />
         </template>
+        <!-- 接通中：仅显示挂断，接听按钮已禁用防重复点击 -->
+        <template v-else-if="state === VoiceCallState.CONNECTING">
+          <v-btn
+            color="error"
+            icon="mdi-phone-hangup"
+            size="x-large"
+            round
+            @click="voiceCallStore.hangupCall()"
+          />
+        </template>
+        <!-- 接通后大窗口：挂断 / 切到小窗 -->
+        <template v-else-if="state === VoiceCallState.CONNECTED">
+          <v-btn
+            color="error"
+            icon="mdi-phone-hangup"
+            size="x-large"
+            round
+            @click="voiceCallStore.hangupCall()"
+          />
+          <v-btn
+            color="surface-variant"
+            icon="mdi-arrow-collapse"
+            size="x-large"
+            round
+            title="切到小窗"
+            @click="voiceCallStore.minimized = true"
+          />
+        </template>
         <!-- 呼叫中：挂断 -->
         <template v-else>
           <v-btn
@@ -59,9 +100,9 @@
     </v-card>
   </v-dialog>
 
-  <!-- 通话中：左上角小窗（可拖动） -->
+  <!-- 通话中：左上角小窗（可拖动），仅在用户主动切换后显示 -->
   <v-card
-    v-if="state === VoiceCallState.CONNECTED"
+    v-if="state === VoiceCallState.CONNECTED && minimized"
     ref="pillRef"
     class="voice-call-pill d-flex align-center pl-2 pr-1 py-1"
     :style="{ left: `${pillPos.x}px`, top: `${pillPos.y}px` }"
@@ -82,6 +123,15 @@
         通话中 {{ formattedDuration }}
       </div>
     </div>
+    <v-btn
+      color="surface-variant"
+      icon="mdi-arrow-expand"
+      size="small"
+      variant="flat"
+      class="mr-1 flex-none"
+      title="切回大窗口"
+      @click="voiceCallStore.minimized = false"
+    />
     <v-btn
       :color="muted ? 'warning' : 'surface-variant'"
       :icon="muted ? 'mdi-microphone-off' : 'mdi-microphone'"
@@ -109,7 +159,7 @@
   import { computed, ref, watch } from 'vue'
 
   const voiceCallStore = useVoiceCallStore()
-  const { state, peer, muted, callSeconds } = storeToRefs(voiceCallStore)
+  const { state, peer, muted, minimized, callSeconds } = storeToRefs(voiceCallStore)
 
   const formattedDuration = computed(() => {
     const total = callSeconds.value
