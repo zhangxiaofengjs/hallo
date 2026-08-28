@@ -2,6 +2,7 @@ import { ConnectionStatus } from '@/enums/websocketEnum'
 import webSocketClient from '@/services/webSocketClient'
 import { useLoginUserStore } from '@/stores/loginUserStore'
 import type { Message, MessageRecallRequest } from '@/types/message'
+import type { ShareSignalEvent, ShareSignalRequest } from '@/types/screenShare'
 import type { User } from '@/types/user'
 import type { VoiceCallEvent, VoiceSignalRequest } from '@/types/voiceCall'
 import logService from '@/utils/logUtil'
@@ -11,7 +12,7 @@ import { ref } from 'vue'
 import { useSecondaryPanelStore } from './secondaryPanelStore'
 
 // 事件类型
-type WsEventType = 'message' | 'event' | 'voiceCall' | 'connect'
+type WsEventType = 'message' | 'event' | 'voiceCall' | 'share' | 'connect'
 type WsSubscriber = (type: WsEventType, data?: any) => void
 
 export const useWebSocketStore = defineStore('websocket', () => {
@@ -82,6 +83,11 @@ export const useWebSocketStore = defineStore('websocket', () => {
     notifySubscribers('voiceCall', event)
   }
 
+  const shareHandler = (event: ShareSignalEvent) => {
+    logService.log('收到屏幕分享信令:', event.type, event.shareUid)
+    notifySubscribers('share', event)
+  }
+
   const connectedHandler = () => {
     logService.log('WebSocket 连接建立，通知对账订阅者')
     notifySubscribers('connect')
@@ -114,6 +120,7 @@ export const useWebSocketStore = defineStore('websocket', () => {
         messageHandler: messageHandler,
         eventHandler: eventHandler,
         voiceCallHandler: voiceCallHandler,
+        shareHandler: shareHandler,
       })
 
       connectionStatus.value = ConnectionStatus.CONNECTED
@@ -195,6 +202,15 @@ export const useWebSocketStore = defineStore('websocket', () => {
     }
   }
 
+  const sendShare = (
+    type: 'offer' | 'answer' | 'reject' | 'hangup',
+    payload: ShareSignalRequest
+  ) => {
+    if (connectionStatus.value === ConnectionStatus.CONNECTED) {
+      webSocketClient.send(`/server/share.${type}`, payload)
+    }
+  }
+
   // 设置当前正在浏览的联系人
   const setCurrentViewingUid = (uid: string | null) => {
     currentViewingUid.value = uid
@@ -229,5 +245,6 @@ export const useWebSocketStore = defineStore('websocket', () => {
     sendReadReceipt,
     sendRecallRequest,
     sendVoiceCall,
+    sendShare,
   }
 })

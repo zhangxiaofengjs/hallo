@@ -9,6 +9,10 @@ const AUDIO_CONSTRAINTS = {
   autoGainControl: true, // 自动增益控制：自动调节音量，离麦克风远时放大，近时压小
 }
 
+// 共享 display 采集约束：不带音频（分享不需声音，避免 autoplay 拦截与带宽浪费）。
+// 注意：不要施加 frameRate/宽高约束——VBS/核显环境下强约束可导致桌面捕获停帧黑屏（原始无约束抓屏正常）。
+const DISPLAY_CONSTRAINTS: DisplayMediaStreamOptions = { audio: false }
+
 // ICE gathering 超时兜底（ms）：超时未 complete 则带当前已收集候选发出 SDP，避免 UI 悬挂
 const GATHERING_TIMEOUT_MS = 4000
 
@@ -43,6 +47,26 @@ const summarizeCandidate = (candidate: string): string => {
 
 // SDP 内嵌候选数（a=candidate: 行数）
 const countSdpCandidates = (sdp: string): number => (sdp.match(/a=candidate:/g) || []).length
+
+// 媒体流诊断：打印发送/接收侧的 rtp 统计，判断"黑屏"是没出帧(framesSent/Received=0)还是渲染问题
+const logMediaStats = async (pc: RTCPeerConnection, label: string): Promise<void> => {
+  if (!ICE_DIAG) return
+  try {
+    const stats: any = await pc.getStats()
+    const sender = [...stats.values()].find(
+      (s: any) => s.type === 'outbound-rtp' && s.mediaType === 'video'
+    )
+    const receiver = [...stats.values()].find(
+      (s: any) => s.type === 'inbound-rtp' && s.mediaType === 'video'
+    )
+    logService.log(
+      `[MEDIA ${label}] sender=${sender ? `bytes=${sender.bytesSent} frames=${sender.framesSent}` : '无视频发送'}` +
+        ` receiver=${receiver ? `bytes=${receiver.bytesReceived} frames=${receiver.framesReceived} 尺寸=${receiver.frameWidth}x${receiver.frameHeight}` : '无视频接收'}`
+    )
+  } catch {
+    /* 统计获取失败忽略 */
+  }
+}
 
 // 从后端 SystemConfig 获取 ICE 服务器（结果缓存，只拉一次）：成功则替换 iceServers，
 // 失败/为空则保持内置默认 STUN。仅在发起/接听通话时调用，此时已登录、有 Bearer token。
@@ -96,7 +120,9 @@ const attachDiagnostics = (pc: RTCPeerConnection) => {
 const logSelectedCandidatePair = (pc: RTCPeerConnection) => {
   pc.getStats()
     .then((stats: any) => {
-      const pair: any = [...stats.values()].find((s: any) => s.type === 'candidate-pair' && s.nominated)
+      const pair: any = [...stats.values()].find(
+        (s: any) => s.type === 'candidate-pair' && s.nominated
+      )
       if (!pair) return
       const byId = new Map<string, any>()
       stats.forEach((s: any) => byId.set(s.id, s))
@@ -128,15 +154,16 @@ export function useWebRTC() {
   const localStream = ref<MediaStream | null>(null)
   const remoteStream = ref<MediaStream | null>(null)
 
-  // 远端音频播放元素（ontrack 后挂到 <audio autoplay>）
-  let remoteAudioEl: HTMLAudioElement | null = null
+  // 远端媒体渲染元素（语音=<audio>，分享=<video>）；external 为 true 表示元素由调用方持有，hangup 只清 srcObject 不 remove
+  let remoteMediaEl: HTMLAudioElement | HTMLVideoElement | null = null
+  let remoteMediaExternal = false
 
   // 创建 RTCPeerConnection（关闭旧连接，不动 MediaStream）
   const createPeerConnection = (): RTCPeerConnection => {
     logService.log(
-      `[ICE ${diagNow()}] 创建 RTCPeerConnection（iceServers: ${iceServers.map((s) =>
-        Array.isArray(s.urls) ? s.urls.join(', ') : s.urls
-      ).join(' | ')}）`
+      `[ICE ${diagNow()}] 创建 RTCPeerConnection（iceServers: ${iceServers
+        .map((s) => (Array.isArray(s.urls) ? s.urls.join(', ') : s.urls))
+        .join(' | ')}）`
     )
     if (peerConnection.value) {
       peerConnection.value.ontrack = null
@@ -153,6 +180,23 @@ export function useWebRTC() {
   const acquireMicrophone = async (): Promise<MediaStream> => {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: AUDIO_CONSTRAINTS })
     localStream.value = stream
+    return stream
+  }
+
+  // 获取本机屏幕/窗口/标签页，监听视频轨 ended（用户关闭来源窗口）回调
+  const acquireDisplayMedia = async (onTrackEnded?: () => void): Promise<MediaStream> => {
+    const stream = await navigator.mediaDevices.getDisplayMedia(DISPLAY_CONSTRAINTS)
+    localStream.value = stream
+    const track = stream.getVideoTracks()[0]
+    if (track && onTrackEnded) {
+      track.onended = onTrackEnded
+    }
+    if (ICE_DIAG && track) {
+      logService.log(
+        `[MEDIA 采集] display track 状态=${track.readyState} enabled=${track.enabled} muted=${track.muted} ` +
+          `settings=${JSON.stringify(track.getSettings?.() ?? {})} videoWidth=${'videoWidth' in (track as any) ? (track as any).videoWidth : 'n/a'}`
+      )
+    }
     return stream
   }
 
@@ -193,6 +237,7 @@ export function useWebRTC() {
     await waitForIceGathering(pc)
     const sdp = pc.localDescription!.sdp
     logService.log(`[ICE ${diagNow()}] offer SDP 候选数: ${countSdpCandidates(sdp)}`)
+    logService.log(`[MEDIA offer] m 行: ${(sdp.match(/^m=/gm) || []).join(' | ')}`)
     return sdp
   }
 
@@ -211,6 +256,7 @@ export function useWebRTC() {
     await waitForIceGathering(pc)
     const answerSdp = pc.localDescription!.sdp
     logService.log(`[ICE ${diagNow()}] answer SDP 候选数: ${countSdpCandidates(answerSdp)}`)
+    logService.log(`[MEDIA answer] m 行: ${(answerSdp.match(/^m=/gm) || []).join(' | ')}`)
     return answerSdp
   }
 
@@ -222,24 +268,69 @@ export function useWebRTC() {
     }
   }
 
-  // 远端音频播放：ontrack → <audio autoplay>
-  const attachRemoteAudio = () => {
+  // 切换屏幕分享来源：用新采集的显示流替换当前 PC 上的视频轨（免重协商）
+  const replaceWithTrack = async (newStream: MediaStream): Promise<void> => {
+    const pc = peerConnection.value
+    const track = newStream.getVideoTracks()[0]
+    if (!pc || !track) return
+    const sender = pc.getSenders().find((s) => s.track && s.track.kind === 'video')
+    if (sender) {
+      await sender.replaceTrack(track)
+    } else {
+      pc.addTrack(track, newStream)
+    }
+  }
+
+  // 远端媒体绑定：ontrack → el.srcObject = stream
+  const attachRemoteMedia = (el: HTMLAudioElement | HTMLVideoElement, external: boolean) => {
     const pc = peerConnection.value
     if (!pc) return
+    if (remoteMediaEl && !remoteMediaExternal) {
+      remoteMediaEl.srcObject = null
+      remoteMediaEl.remove()
+    }
+    remoteMediaEl = el
+    remoteMediaExternal = external
+    pc.ontrack = (event) => {
+      const stream = event.streams[0]
+      if (stream) {
+        logService.log(
+          `[MEDIA ontrack] kind=${event.track?.kind} readyState=${event.track?.readyState} ` +
+            `streamTracks=${stream
+              .getTracks()
+              .map((t) => `${t.kind}:${t.readyState}`)
+              .join(',')}`
+        )
+        remoteStream.value = stream
+        el.srcObject = stream
+        const p = (el as HTMLVideoElement).play?.()
+        if (p !== undefined) p.catch(() => {})
+      }
+    }
+  }
+
+  // 语音通话：内部创建隐藏 <audio autoplay>
+  const attachRemoteAudio = () => {
     const audio = document.createElement('audio')
     audio.autoplay = true
     audio.style.display = 'none'
     document.body.appendChild(audio)
-    remoteAudioEl = audio
-    pc.ontrack = (event) => {
-      const stream = event.streams[0]
-      if (stream) {
-        remoteStream.value = stream
-        audio.srcObject = stream
-        audio.play().catch(() => {
-          // 自动播放被拦截（极少见：接听/发起点击已是用户手势）
-        })
-      }
+    attachRemoteMedia(audio, false)
+  }
+
+  // 屏幕分享：使用调用方提供的 <video>（用于全屏/控制）。
+  // ontrack 可能在元素注册前已触发（setRemoteDescription 时），此时 remoteStream 已缓存，
+  // 直接回放给元素，避免错过 track 导致黑屏。
+  const attachRemoteVideo = (el: HTMLVideoElement) => {
+    if (!peerConnection.value) return
+    attachRemoteMedia(el, true)
+    logService.log(
+      `[MEDIA attachRemoteVideo] 缓存流=${!!remoteStream.value} el=${!!el} peerConnection=${!!peerConnection.value}`
+    )
+    if (remoteStream.value) {
+      el.srcObject = remoteStream.value
+      const p = el.play()
+      if (p !== undefined) p.catch(() => {})
     }
   }
 
@@ -253,6 +344,9 @@ export function useWebRTC() {
       if (state === 'connected' || state === 'completed') {
         // 打印媒体实际走的候选对（relay=走 coturn 中继）
         logSelectedCandidatePair(pc)
+        // 接通后采集 rtp 统计（发送/接收帧数），定位黑屏
+        logMediaStats(pc, '接通')
+        setTimeout(() => logMediaStats(pc, '接通后1.5s'), 1500)
         callbacks.onConnected?.()
       } else if (state === 'failed') {
         callbacks.onFailed?.()
@@ -265,10 +359,13 @@ export function useWebRTC() {
     localStream.value?.getTracks().forEach((track) => track.stop())
     localStream.value = null
     remoteStream.value = null
-    if (remoteAudioEl) {
-      remoteAudioEl.srcObject = null
-      remoteAudioEl.remove()
-      remoteAudioEl = null
+    if (remoteMediaEl) {
+      remoteMediaEl.srcObject = null
+      if (!remoteMediaExternal) {
+        remoteMediaEl.remove()
+      }
+      remoteMediaEl = null
+      remoteMediaExternal = false
     }
     if (peerConnection.value) {
       peerConnection.value.ontrack = null
@@ -281,9 +378,12 @@ export function useWebRTC() {
   return {
     localStream,
     acquireMicrophone,
+    acquireDisplayMedia,
+    attachRemoteVideo,
     createOffer,
     handleIncomingOffer,
     setRemoteDescription,
+    replaceWithTrack,
     watchConnectionState,
     hangup,
   }

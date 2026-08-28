@@ -1,4 +1,5 @@
 import type { Message } from '@/types/message'
+import type { ShareSignalEvent } from '@/types/screenShare'
 import type { VoiceCallEvent } from '@/types/voiceCall'
 import { Client, type StompSubscription } from '@stomp/stompjs'
 import SockJS from 'sockjs-client'
@@ -15,6 +16,7 @@ type WsHandler = {
   messageHandler: (data: Message) => void
   eventHandler: (data: WsEvent) => void
   voiceCallHandler: (data: VoiceCallEvent) => void
+  shareHandler: (data: ShareSignalEvent) => void
   connectedHandler: () => void
 }
 
@@ -66,6 +68,12 @@ class WebSocketClient {
             this.stompClient.subscribe(`/user/${this.userUid}/voice`, (m) => {
               const event = JSON.parse(m.body) as VoiceCallEvent
               this.handler?.voiceCallHandler(event)
+            })
+          )
+          this.subscriptions.add(
+            this.stompClient.subscribe(`/user/${this.userUid}/share`, (m) => {
+              const event = JSON.parse(m.body) as ShareSignalEvent
+              this.handler?.shareHandler(event)
             })
           )
         }

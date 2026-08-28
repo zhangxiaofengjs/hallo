@@ -205,6 +205,18 @@
           @click="$emit('start-voice-call')"
         />
 
+        <!-- 屏幕分享按钮（仅单聊） -->
+        <v-btn
+          v-if="chatType !== UserEnum.GROUP"
+          icon="mdi-monitor-share"
+          density="comfortable"
+          variant="text"
+          color="grey-darken-1"
+          class="toolbar-btn ml-1 icon-hover-primary"
+          title="分享屏幕"
+          @click="$emit('start-screen-share')"
+        />
+
         <!-- 同时发送到主会话（仅消息列回复输入区显示） -->
         <v-checkbox
           v-if="showBroadcastToggle"
@@ -301,6 +313,7 @@
     'file-add': [files: FileList | File[]]
     'file-remove': [index: number]
     'start-voice-call': []
+    'start-screen-share': []
     'update:broadcast': [value: boolean]
   }>()
 

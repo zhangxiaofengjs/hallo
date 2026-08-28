@@ -1,8 +1,9 @@
 import { useElapsedTimer } from '@/composables/useElapsedTimer'
 import { globalToast } from '@/composables/useToast'
-import { useVoiceCallSound } from '@/composables/useVoiceCallSound'
+import { useSoundPlayer } from '@/composables/useSoundPlayer'
 import { useWebRTC } from '@/composables/useWebRTC'
 import { UserEnum } from '@/enums/userEnum'
+import { Sound } from '@/enums/soundEnum'
 import { VoiceCallState } from '@/enums/voiceCallEnum'
 import userService from '@/services/userService'
 import voiceCallService from '@/services/voiceCallService'
@@ -18,7 +19,7 @@ export const useVoiceCallStore = defineStore('voiceCall', () => {
   const loginUserStore = useLoginUserStore()
   const websocketStore = useWebSocketStore()
   const webRTC = useWebRTC()
-  const ringSound = useVoiceCallSound()
+  const ringSound = useSoundPlayer()
 
   // ===== 状态 =====
   const state = ref<VoiceCallState>(VoiceCallState.IDLE)
@@ -38,9 +39,9 @@ export const useVoiceCallStore = defineStore('voiceCall', () => {
   // ===== 铃声：拨打中 / 来电循环播放，接通或结束即停（挂断/拒绝/取消都会走到 IDLE） =====
   watch(state, (s) => {
     if (s === VoiceCallState.OUTGOING || s === VoiceCallState.INCOMING) {
-      ringSound.play()
+      ringSound.play(Sound.Ring)
     } else {
-      ringSound.stop()
+      ringSound.stop(Sound.Ring)
     }
   })
 
@@ -48,7 +49,7 @@ export const useVoiceCallStore = defineStore('voiceCall', () => {
   const cleanup = () => {
     // 通话结束提示音：仅在确有进行中的通话（非空闲）时播出
     if (state.value !== VoiceCallState.IDLE) {
-      ringSound.playEnd()
+      ringSound.play(Sound.End)
     }
     elapsedTimer.stop()
     webRTC.hangup()

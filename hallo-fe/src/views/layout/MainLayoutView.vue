@@ -183,6 +183,9 @@
 
     <!-- 语音通话（来电 / 呼叫中 / 通话中小窗） -->
     <VoiceCallDialog />
+
+    <!-- 屏幕分享（邀请 / 分享中 / 观看中） -->
+    <ScreenShareDialog />
   </div>
 </template>
 
@@ -198,6 +201,7 @@
   import NotificationBanner from '@/views/layout/components/NotificationBanner.vue'
   import ThemeDialog from '@/views/layout/components/ThemeDialog.vue'
   import VoiceCallDialog from '@/views/chat/components/VoiceCallDialog.vue'
+  import ScreenShareDialog from '@/views/chat/components/ScreenShareDialog.vue'
   import AvatarPickerDialog from '@/views/user/components/AvatarPickerDialog.vue'
   import SignatureDialog from '@/views/user/components/SignatureDialog.vue'
   import { storeToRefs } from 'pinia'

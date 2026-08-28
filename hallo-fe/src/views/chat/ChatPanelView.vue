@@ -323,6 +323,7 @@
         @file-add="addPendingFiles"
         @file-remove="removePendingFile"
         @start-voice-call="handleStartVoiceCall"
+        @start-screen-share="handleStartScreenShare"
       />
     </v-card>
   </v-container>
@@ -436,6 +437,7 @@
   import messageService from '@/services/messageService'
   import { useLoginUserStore } from '@/stores/loginUserStore'
   import { useSecondaryPanelStore } from '@/stores/secondaryPanelStore'
+  import { useScreenShareStore } from '@/stores/screenShareStore'
   import { useVoiceCallStore } from '@/stores/voiceCallStore'
   import { useWebSocketStore } from '@/stores/websocketStore'
   import type { AnnouncementSegment, ImageSegment, MessageSegment } from '@/types/message'
@@ -478,6 +480,13 @@
   const handleStartVoiceCall = () => {
     if (props.user) {
       voiceCallStore.makeCall(props.user)
+    }
+  }
+  // 屏幕分享（单聊）
+  const screenShareStore = useScreenShareStore()
+  const handleStartScreenShare = () => {
+    if (props.user) {
+      screenShareStore.startShare(props.user)
     }
   }
   // 文件上传（composable）
