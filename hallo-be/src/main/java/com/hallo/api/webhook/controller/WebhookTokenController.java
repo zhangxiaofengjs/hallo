@@ -42,12 +42,15 @@ public class WebhookTokenController {
   /**
    * 签发令牌（明文仅此一次返回）
    *
+   * <p>
+   * caller 为群组 uid，令牌仅能向该群发送消息
+   *
    * POST {{baseUrl}}/api/webhook/token
    * Authorization: Bearer {{authToken}}
    * Content-Type: application/json
    * 
    * {
-   * "caller": "test-caller-001"
+   * "caller": "e0b302dc-bd34-4fb7-afdd-78eac8606db7"
    * }
    */
   @PostMapping

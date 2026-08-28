@@ -55,6 +55,9 @@ public class UserRepository {
    * @return
    */
   public UserRepositoryModel getUserById(Long id) {
+    if (id == null) {
+      return null;
+    }
     UserRepositoryParam parameter = new UserRepositoryParam();
     parameter.setId(id);
     List<UserRepositoryModel> users = getUserList(parameter);
@@ -71,8 +74,30 @@ public class UserRepository {
    * @return
    */
   public UserRepositoryModel getUserByAccount(String account) {
+    if (account == null || account.isBlank()) {
+      return null;
+    }
     UserRepositoryParam parameter = new UserRepositoryParam();
     parameter.setAccount(account);
+    List<UserRepositoryModel> users = getUserList(parameter);
+    if (users.size() == 1) {
+      return users.get(0);
+    }
+    return null;
+  }
+
+  /**
+   * 根据邮箱查询用户信息
+   *
+   * @param mail
+   * @return
+   */
+  public UserRepositoryModel getUserByMail(String mail) {
+    if (mail == null || mail.isBlank()) {
+      return null;
+    }
+    UserRepositoryParam parameter = new UserRepositoryParam();
+    parameter.setMail(mail);
     List<UserRepositoryModel> users = getUserList(parameter);
     if (users.size() == 1) {
       return users.get(0);

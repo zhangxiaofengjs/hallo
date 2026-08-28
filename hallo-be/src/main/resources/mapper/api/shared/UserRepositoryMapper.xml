@@ -38,6 +38,7 @@
       <if test="id != null"> c_id = #{id} </if>
       <if test="uid != null"> c_uid = #{uid} </if>
       <if test="account != null and account != ''"> c_account = #{account} </if>
+      <if test="mail != null and mail != ''"> c_mail = #{mail} </if>
       <if test="nickname != null and nickname != ''">
         c_nickname LIKE CONCAT('%', #{nickname}, '%') escape '/'
       </if>

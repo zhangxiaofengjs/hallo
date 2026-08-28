@@ -15,7 +15,7 @@ public class WebhookEvent {
   /** webhook_events.id（入库后回填，异步更新状态用） */
   private Long id;
 
-  /** 对接方标识（来自令牌） */
+  /** 对接方标识（来自令牌；MSG_SEND 场景即目标群组 uid） */
   private String caller;
 
   private String eventId;

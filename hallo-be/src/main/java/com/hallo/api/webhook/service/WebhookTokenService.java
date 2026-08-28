@@ -6,6 +6,8 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.hallo.api.shared.mapper.parameter.GroupRepositoryParam;
+import com.hallo.api.shared.repository.GroupRepository;
 import com.hallo.api.webhook.controller.response.WebhookTokenIssueResponse;
 import com.hallo.api.webhook.controller.response.WebhookTokenResponse;
 import com.hallo.api.webhook.mapper.WebhookTokenMapper;
@@ -14,6 +16,7 @@ import com.hallo.api.webhook.mapper.parameter.WebhookTokenParameter;
 import com.hallo.api.webhook.util.WebhookTokenUtil;
 import com.hallo.fw.context.SecurityContext;
 import com.hallo.fw.exception.BizException;
+import com.hallo.fw.util.FWList;
 import com.hallo.fw.util.FWLogUtil;
 
 /**
@@ -25,21 +28,31 @@ import com.hallo.fw.util.FWLogUtil;
 public class WebhookTokenService {
 
   private final WebhookTokenMapper webhookTokenMapper;
+  private final GroupRepository groupRepository;
 
-  public WebhookTokenService(WebhookTokenMapper webhookTokenMapper) {
+  public WebhookTokenService(WebhookTokenMapper webhookTokenMapper, GroupRepository groupRepository) {
     this.webhookTokenMapper = webhookTokenMapper;
+    this.groupRepository = groupRepository;
   }
 
   /**
-   * 签发令牌：同一 caller 只允许一个令牌，已存在时提示重新命名（不再旋转覆盖）
+   * 签发令牌：caller 为群组 uid（令牌绑定群组，消息只能发到该群），
+   * 同一群组只允许一个令牌，已存在时提示更换群组（不再旋转覆盖）
    */
   @Transactional(rollbackFor = Exception.class)
   public WebhookTokenIssueResponse issue(String caller) {
-    // 预检：同一 caller 已存在直接拒绝，提示更换名称
+    // caller 必须是已存在的群组 uid
+    GroupRepositoryParam groupParam = new GroupRepositoryParam();
+    groupParam.setUid(caller);
+    if (FWList.isEmpty(groupRepository.getGroupList(groupParam))) {
+      throw new BizException("caller 必须是已存在的群组 uid");
+    }
+
+    // 预检：同一群组已签发直接拒绝，提示更换群组
     WebhookTokenParameter parameter = new WebhookTokenParameter();
     parameter.setCaller(caller);
     if (!webhookTokenMapper.getList(parameter).isEmpty()) {
-      throw new BizException("该名称不可使用，请更换 caller 名称");
+      throw new BizException("该群组已签发令牌，请更换群组");
     }
 
     Long currentUserId = SecurityContext.getUserId();

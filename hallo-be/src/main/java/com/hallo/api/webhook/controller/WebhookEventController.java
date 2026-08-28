@@ -39,10 +39,10 @@ public class WebhookEventController {
     this.webhookConfig = webhookConfig;
   }
 
-  /**
+   /**
    * 接收事件：同步校验+入库后立即回 200，异步分发
    * POST {{baseUrl}}/api/webhook/event
-   * X-Hallo-Webhook-Token: {{webhookToken}}
+   * X-Hallo-Webhook-Token: {{webhookToken}}（header 缺失时回退查询参数 ?token=xxx）
    * Content-Type: application/json
    * 
    * {
@@ -61,6 +61,9 @@ public class WebhookEventController {
   public ResponseEntity<Map<String, Object>> doEvent(HttpServletRequest request,
       @RequestBody String body) {
     String token = request.getHeader(webhookConfig.getTokenHeader());
+    if (token == null || token.isBlank()) {
+      token = request.getParameter("token");
+    }
     WebhookReceiveResult result = webhookEventService.doEvent(token, body);
     if (!result.isDuplicate()) {
       webhookDispatchService.dispatchAsync(result.getEvent());
