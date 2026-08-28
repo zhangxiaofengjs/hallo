@@ -182,7 +182,7 @@
 
         <!-- @ 成员选择按钮（仅群聊）；聚焦在代码块内时禁用：代码块只能含纯文本，不能插入 @ 成员 -->
         <v-btn
-          v-if="enableMentionAll"
+          v-if="chatType === UserEnum.GROUP"
           icon="mdi-at"
           density="comfortable"
           variant="text"
@@ -192,6 +192,17 @@
           title="提及某成员"
           :disabled="isCodeBlockActive"
           @click="insertMentionChar"
+        />
+
+        <!-- 语音通话按钮（仅单聊） -->
+        <v-btn
+          v-if="chatType !== UserEnum.GROUP"
+          icon="mdi-phone"
+          density="comfortable"
+          variant="text"
+          color="grey-darken-1"
+          class="toolbar-btn ml-1 icon-hover-primary"
+          @click="$emit('start-voice-call')"
         />
 
         <!-- 同时发送到主会话（仅消息列回复输入区显示） -->
@@ -251,6 +262,7 @@
   import EmojiPicker from '@/components/EmojiPickerComponent.vue'
   import ImageEditorDialog from '@/components/ImageEditorDialog.vue'
   import { type EditResult } from '@/composables/useImageEditor'
+  import { UserEnum } from '@/enums/userEnum'
   import type { PendingFile } from '@/types/file'
   import type { MessageSegment } from '@/types/message'
   import type { User } from '@/types/user'
@@ -269,8 +281,7 @@
       uploading: boolean
       uploadProgress: number
       mentionUsers: User[]
-      enableMentionAll?: boolean
-      placeholder?: string
+      chatType?: UserEnum
       /** 是否显示「同时发送到主会话」勾选框（消息列回复输入区专用） */
       showBroadcastToggle?: boolean
       /** 广播勾选状态（v-model:broadcast） */
@@ -278,11 +289,10 @@
     }>(),
     {
       mentionUsers: () => [],
-      enableMentionAll: false,
-      placeholder: '输入消息',
+      chatType: UserEnum.USER,
       showBroadcastToggle: false,
       broadcast: false,
-    },
+    }
   )
 
   const emit = defineEmits<{
@@ -290,6 +300,7 @@
     send: []
     'file-add': [files: FileList | File[]]
     'file-remove': [index: number]
+    'start-voice-call': []
     'update:broadcast': [value: boolean]
   }>()
 
@@ -304,7 +315,6 @@
     editor,
     mentionPanel,
     mentionIndex,
-    mentionPanelRef,
     mentionPanelStyle,
     listItems,
     selectItem,
@@ -322,8 +332,7 @@
   } = useChatInputEditor({
     modelValue: toRef(props, 'modelValue'),
     mentionUsers: toRef(props, 'mentionUsers'),
-    enableMentionAll: toRef(props, 'enableMentionAll'),
-    placeholder: toRef(props, 'placeholder'),
+    chatType: toRef(props, 'chatType'),
     onSend: () => emit('send'),
     onUpdateModelValue: (json) => emit('update:modelValue', json),
     onFileAdd: (files) => emit('file-add', files),
@@ -334,7 +343,6 @@
 
   // ========== 下方工具栏（文件/表情/@ 按钮） ==========
   const {
-    fileInputRef,
     toggleFilePicker,
     onFileSelected,
     showEmojiPicker,

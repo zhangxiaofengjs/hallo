@@ -180,6 +180,9 @@
 
     <!-- 主题（白天/黑天 + 主题色） -->
     <ThemeDialog v-model="themeDialogVisible" />
+
+    <!-- 语音通话（来电 / 呼叫中 / 通话中小窗） -->
+    <VoiceCallDialog />
   </div>
 </template>
 
@@ -194,6 +197,7 @@
   import ConversationListView from '@/views/chat/ConversationListView.vue'
   import NotificationBanner from '@/views/layout/components/NotificationBanner.vue'
   import ThemeDialog from '@/views/layout/components/ThemeDialog.vue'
+  import VoiceCallDialog from '@/views/chat/components/VoiceCallDialog.vue'
   import AvatarPickerDialog from '@/views/user/components/AvatarPickerDialog.vue'
   import SignatureDialog from '@/views/user/components/SignatureDialog.vue'
   import { storeToRefs } from 'pinia'

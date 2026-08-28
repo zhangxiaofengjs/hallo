@@ -9,7 +9,13 @@ public enum SystemConfigCategory {
   STORAGE("存储设置",
       SystemConfigKey.FILE_UPLOAD_DIR,
       SystemConfigKey.FILE_MAX_SIZE,
-      SystemConfigKey.FILE_RETAIN_DAYS);
+      SystemConfigKey.FILE_RETAIN_DAYS),
+
+  VOICE("通话设置",
+      SystemConfigKey.WEBRTC_TURN_URL,
+      SystemConfigKey.WEBRTC_TURN_USERNAME,
+      SystemConfigKey.WEBRTC_TURN_CREDENTIAL,
+      SystemConfigKey.WEBRTC_STUN_URLS);
 
   private final String value;
   private final List<SystemConfigKey> keys;

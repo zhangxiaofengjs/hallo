@@ -74,6 +74,13 @@ export interface AnnouncementSegment {
   deleted?: number
 }
 
+/** 系统通知消息片段（由发布方生成展示文案，居中渲染为系统提示） */
+export interface NoticeSegment {
+  type: MessageSegmentType.NOTICE
+  /** 展示文案，如"未接来电" */
+  content: string
+}
+
 export type MessageSegment =
   | TextSegment
   | ImageSegment
@@ -83,6 +90,7 @@ export type MessageSegment =
   | CodeSegment
   | LinkSegment
   | AnnouncementSegment
+  | NoticeSegment
 
 // ── 后端交互返回值定义 ──────────────────────────────────
 

@@ -1,5 +1,5 @@
-import { createVNode, getCurrentInstance, render, type AppContext } from 'vue'
 import Toast from '@/components/ToastComponent.vue'
+import { createVNode, getCurrentInstance, render, type AppContext } from 'vue'
 
 // 轻量级消息提示（非阻断，顶部 snackbar）
 let seed = 0
@@ -66,17 +66,20 @@ function createToast(
 }
 
 function toastApi(appContext: AppContext) {
+  const extractMessage = (error: any): string => {
+    if (error instanceof Error) return error.message
+    if (typeof error === 'string') return error
+    return String(error)
+  }
+
   return {
-    success: (msg: string, duration?: number) =>
-      createToast(appContext, msg, 'success', duration),
-    error: (msg: string, duration?: number) =>
-      createToast(appContext, msg, 'error', duration),
-    info: (msg: string, duration?: number) =>
-      createToast(appContext, msg, 'info', duration),
-    warning: (msg: string, duration?: number) =>
-      createToast(appContext, msg, 'warning', duration),
-    loading: (msg: string = '加载中...') =>
-      createToast(appContext, msg, 'loading') as ToastHandle,
+    success: (msg: string, duration?: number) => createToast(appContext, msg, 'success', duration),
+    error: (msg: string, duration?: number) => createToast(appContext, msg, 'error', duration),
+    info: (msg: string, duration?: number) => createToast(appContext, msg, 'info', duration),
+    warning: (msg: string, duration?: number) => createToast(appContext, msg, 'warning', duration),
+    loading: (msg: string = '加载中...') => createToast(appContext, msg, 'loading') as ToastHandle,
+    errorFn: (defaultMsg: string) => (error: any) =>
+      createToast(appContext, `${defaultMsg}: ${extractMessage(error)}`, 'error'),
   }
 }
 

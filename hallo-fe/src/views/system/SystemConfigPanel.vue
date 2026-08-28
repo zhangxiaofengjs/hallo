@@ -142,6 +142,7 @@
   const TAB_ICON_MAP: Record<string, string> = {
     general: 'mdi-cog-outline',
     storage: 'mdi-database-outline',
+    voice: 'mdi-phone-outline',
   }
 
   const tabData = ref<{ tabKey: string; tabTitle: string; cards: CardWithItems[] }[]>([])

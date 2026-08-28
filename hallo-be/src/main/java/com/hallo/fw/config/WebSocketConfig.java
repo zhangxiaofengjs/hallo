@@ -1,14 +1,24 @@
 package com.hallo.fw.config;
 
 import org.springframework.context.annotation.Configuration;
+import org.springframework.messaging.simp.config.ChannelRegistration;
 import org.springframework.messaging.simp.config.MessageBrokerRegistry;
 import org.springframework.web.socket.config.annotation.EnableWebSocketMessageBroker;
 import org.springframework.web.socket.config.annotation.StompEndpointRegistry;
 import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerConfigurer;
 
+import com.hallo.fw.config.interceptor.JwtHandshakeInterceptor;
+import com.hallo.fw.config.interceptor.StompAuthChannelInterceptor;
+
+import lombok.RequiredArgsConstructor;
+
 @Configuration
 @EnableWebSocketMessageBroker
+@RequiredArgsConstructor
 public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
+
+  private final JwtHandshakeInterceptor jwtHandshakeInterceptor;
+  private final StompAuthChannelInterceptor stompAuthChannelInterceptor;
 
     @Override
     public void registerStompEndpoints(StompEndpointRegistry registry) {
@@ -16,6 +26,7 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
         registry.addEndpoint("/ws")
                 // .setAllowedOrigins("*") // 允许所有来源的跨域请求
                 .setAllowedOriginPatterns("*")
+        .addInterceptors(jwtHandshakeInterceptor)
                 .withSockJS(); // 启用 SockJS 回退选项
     }
 
@@ -34,4 +45,9 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
         // {userId} 是动态替换的用户标识。
         registry.setUserDestinationPrefix("/user");
     }
+
+  @Override
+  public void configureClientInboundChannel(ChannelRegistration registration) {
+    registration.interceptors(stompAuthChannelInterceptor);
+  }
 }

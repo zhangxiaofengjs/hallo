@@ -3,7 +3,7 @@ import BizError from '@/utils/bizErrorUtil'
 import httpService from '@/utils/httpUtil'
 
 /** 配置值类型 */
-export type ConfigEditType = 'boolean' | 'integer' | 'number' | 'path'
+export type ConfigEditType = 'boolean' | 'integer' | 'number' | 'path' | 'text'
 
 /** 系统配置项 */
 export interface SystemConfigItem {
@@ -40,6 +40,16 @@ class SystemConfigService {
       value,
     })
     if (!response.success) return BizError.error(response.message)
+  }
+
+  /**
+   * 获取 WebRTC ICE 服务器配置（后端根据 SystemConfig 的 webrtc.* 键组装，
+   * 管理后台"通话设置"改完即时生效，无需重建前端）
+   */
+  getIceConfig = async (): Promise<RTCIceServer[]> => {
+    const response = await httpService.get<HttpResponse<RTCIceServer[]>>('/system/config/ice-config')
+    if (!response.success) return BizError.error(response.message)
+    return response.data
   }
 }
 
