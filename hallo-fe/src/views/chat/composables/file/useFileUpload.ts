@@ -14,13 +14,11 @@ export interface FileUploadResult {
 
 export function useFileUpload(
   getUser: () => User | undefined,
-  _getLoginUser: () => User | undefined,
   options?: {
     focusInput?: () => void
   },
 ) {
   const toast = useToast()
-  const fileInputRef = ref<HTMLInputElement>()
   const MAX_FILES_PER_SEND = 5
 
   // 每个联系人维护独立的待发送文件列表
@@ -44,11 +42,6 @@ export function useFileUpload(
 
   const uploading = ref(false)
   const uploadProgress = ref(0)
-
-  // 触发文件选择
-  const triggerFileInput = () => {
-    fileInputRef.value?.click()
-  }
 
   // 添加待发送文件
   const addPendingFiles = (files: FileList | File[]) => {
@@ -79,32 +72,6 @@ export function useFileUpload(
       URL.revokeObjectURL(pf.previewUrl)
     }
     pendingFiles.value.splice(index, 1)
-  }
-
-  // 文件选择后加入待发送列表
-  const handleFileSelected = (event: Event) => {
-    const input = event.target as HTMLInputElement
-    const files = input.files
-    if (!files || files.length === 0) return
-    addPendingFiles(files)
-    input.value = ''
-  }
-
-  // 粘贴事件处理（文件加入待发送列表）
-  const handlePaste = (event: ClipboardEvent) => {
-    const items = event.clipboardData?.items
-    if (!items) return
-    for (let i = 0; i < items.length; i++) {
-      const item = items[i]
-      if (item.kind === 'file') {
-        event.preventDefault()
-        const file = item.getAsFile()
-        if (file) {
-          addPendingFiles([file])
-        }
-        return
-      }
-    }
   }
 
   // 拖拽状态
@@ -191,6 +158,42 @@ export function useFileUpload(
     }
   }
 
+  /**
+   * 上传全部待发送文件 → 返回成功段的 image/file segments + 首个错误信息。
+   * 部分失败时：成功段照常返回（失败文件已被移除，与调用方现状一致）；
+   * 全部失败时返回空 segments + 错误信息，调用方据此中止发送。
+   * uploading/progress 状态在这里统一管理，避免两个面板各自维护一套。
+   */
+  const uploadAllPending = async (): Promise<{
+    segments: (ImageSegment | FileSegment)[]
+    uploadError: string | null
+  }> => {
+    uploading.value = true
+    uploadProgress.value = 0
+    const processed: number[] = []
+    const segments: (ImageSegment | FileSegment)[] = []
+    let uploadError: string | null = null
+
+    for (let i = 0; i < pendingFiles.value.length; i++) {
+      try {
+        uploadProgress.value = 0
+        const result = await uploadSingleFile(pendingFiles.value[i])
+        segments.push(result.segment)
+        processed.push(i)
+      } catch (e: any) {
+        // 提取后端返回的具体错误信息
+        const err = e as { response?: { data?: { message?: string } }; message?: string }
+        uploadError = (err?.response?.data?.message || err?.message) ?? null
+        break
+      }
+    }
+
+    removeProcessedFiles(processed)
+    uploading.value = false
+    uploadProgress.value = 0
+    return { segments, uploadError }
+  }
+
   // 组件卸载时清理所有 objectURL
   onUnmounted(() => {
     for (const uid of Object.keys(pendingFilesMap.value)) {
@@ -203,20 +206,15 @@ export function useFileUpload(
   })
 
   return {
-    fileInputRef,
     pendingFiles,
     uploading,
     uploadProgress,
     isDragover,
-    triggerFileInput,
     addPendingFiles,
     removePendingFile,
-    handleFileSelected,
-    handlePaste,
     handleDragOver,
     handleDragLeave,
     handleDrop,
-    uploadSingleFile,
-    removeProcessedFiles,
+    uploadAllPending,
   }
 }

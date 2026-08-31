@@ -1,19 +1,12 @@
 import { globalToast } from '@/composables/useToast'
-import { MessageSegmentType } from '@/enums/messageEnum'
 import { UserEnum } from '@/enums/userEnum'
 import { useLoginUserStore } from '@/stores/loginUserStore'
-import type {
-  CodeSegment,
-  LinkSegment,
-  MentionAllSegment,
-  MentionSegment,
-  MessageSegment,
-  TextSegment,
-} from '@/types/message'
 import type { User } from '@/types/user'
 import { resolveAvatarUrl } from '@/utils/avatarUtil'
-import { MENTION_ALL_TEXT } from '@/utils/mentionUtil'
+import { MENTION_ALL_ID, MENTION_ALL_TEXT, TEXT_MARKS } from '@/utils/mentionUtil'
+import { PasteRule } from '@tiptap/core'
 import CharacterCount from '@tiptap/extension-character-count'
+import { Link } from '@tiptap/extension-link'
 import Mention from '@tiptap/extension-mention'
 import Placeholder from '@tiptap/extension-placeholder'
 import Strike from '@tiptap/extension-strike'
@@ -23,14 +16,11 @@ import type { EditorState, Transaction } from '@tiptap/pm/state'
 import { TextSelection } from '@tiptap/pm/state'
 import StarterKit from '@tiptap/starter-kit'
 import { useEditor } from '@tiptap/vue-3'
+import { find } from 'linkifyjs'
 import { storeToRefs } from 'pinia'
 import { computed, nextTick, onMounted, ref, watch, type Ref } from 'vue'
-import { LinkWithPasteRespect } from './linkExtension'
 
 const MAX_TEXT_LENGTH = 5000
-const MENTION_ALL_ID = 'all'
-/** 支持的 inline 文字样式（对应 ProseMirror mark type），序列化时仅保留这些 */
-const TEXT_MARKS = new Set(['bold', 'italic', 'strike', 'underline'])
 
 /**
  * 归一化剪贴板纯文本：统一换行符为 \n，并去掉首尾的空行。
@@ -42,6 +32,63 @@ const normalizePasteText = (raw: string) =>
     .replace(/\r\n/g, '\n')
     .replace(/\r/g, '\n')
     .replace(/^\n+|\n+$/g, '')
+
+/**
+ * 链接扩展（在 @tiptap/extension-link 的 Link 基础上，只替换默认的"粘贴纯文本 URL → 自动加链接"规则）。
+ *
+ * 修法：匹配范围里只要已存在 link mark（来自 HTML `<a>` 的解析），说明源内容已带正确的链接样式，
+ * 直接跳过、不再重新自动加链接；真正没有 link mark 的纯文本 URL（如从纯文本来源粘贴）才加。
+ * 依据的是源内容的标记结构而非字符类型，所以正文是中文还是 ASCII 都同样正确。
+ */
+const LinkWithPasteRespect = Link.extend({
+  addPasteRules() {
+    const { protocols, defaultProtocol } = this.options
+
+    // 与默认 findPlainUrls 一致：linkify 找 URL + isAllowedUri/shouldAutoLink 过滤
+    const findPlainUrls = (text: string) => {
+      const foundLinks: Array<{ text: string; data: { href: string }; index: number }> = []
+      if (!text) return foundLinks
+      const links = find(text).filter(
+        (item) =>
+          item.isLink &&
+          this.options.isAllowedUri(item.value, {
+            defaultValidate: () => true,
+            protocols,
+            defaultProtocol,
+          }),
+      )
+      for (const link of links) {
+        if (!this.options.shouldAutoLink(link.value)) continue
+        foundLinks.push({ text: link.value, data: { href: link.href }, index: link.start })
+      }
+      return foundLinks
+    }
+
+    return [
+      new PasteRule({
+        find: findPlainUrls,
+        handler: ({ state, range, match }) => {
+          const href = match.data?.href
+          if (!href) return
+          // 范围内已存在 link mark（HTML <a> 解析所得）→ 源样式已正确，跳过自动加链接。
+          // 注意不能返回 null：run2 会把任一 handler 返回 null 视作整批粘贴规则失败并丢弃；
+          // 直接 return（void）即可，非 null 即视为成功。
+          let alreadyLinked = false
+          state.doc.nodesBetween(range.from, range.to, (node) => {
+            if (alreadyLinked) return false
+            if (node.isText && node.marks.some((m) => m.type === this.type)) {
+              alreadyLinked = true
+              return false
+            }
+            return undefined
+          })
+          if (alreadyLinked) return
+          state.tr.addMark(range.from, range.to, this.type.create({ href }))
+        },
+      }),
+    ]
+  },
+})
 
 interface MentionListItem {
   id: string
@@ -69,9 +116,9 @@ export interface UseChatInputEditorOptions {
 }
 
 /**
- * ChatInputArea 的 TipTap 编辑器核心：编辑器实例、@ 成员选择器、文字样式命令、
- * 行级代码块、段序列化（JSON → MessageSegment[]）、草稿同步等。
- * 上/下方工具栏的 UI 状态见 useChatFormatToolbar / useChatToolbar。
+ * ChatInputArea 的 TipTap 编辑器核心：编辑器实例、@ 成员选择器、文字样式命令、行级代码块、草稿同步等。
+ * 段序列化（getSegments）与 getText/clearContent/focus 已在 ChatInputArea 内联（唯一调用方即其组件）。
+ * 上下工具栏 UI 见 components/input/toolbar/TopFormatToolbar.vue 与 BottomToolbar.vue。
  */
 export function useChatInputEditor(options: UseChatInputEditorOptions) {
   const { modelValue, mentionUsers, chatType, onSend, onUpdateModelValue, onFileAdd } = options
@@ -502,11 +549,6 @@ export function useChatInputEditor(options: UseChatInputEditorOptions) {
     ],
   })
 
-  // ========== 文字样式切换（工具栏按钮） ==========
-  const toggleBold = () => editor.value?.chain().focus().toggleBold().run()
-  const toggleItalic = () => editor.value?.chain().focus().toggleItalic().run()
-  const toggleStrike = () => editor.value?.chain().focus().toggleStrike().run()
-  const toggleUnderline = () => editor.value?.chain().focus().toggleUnderline().run()
   // ========== 行级代码块切换（仅转换选区覆盖的行或光标所在行） ==========
   // 与 StarterKit 内置 toggleCodeBlock（整段转换）不同：本实现把段落按 hardBreak 切成行，
   // 只把选区覆盖（或光标所在）的行在 段落<->代码块 之间转换，其余行保持原样。
@@ -805,104 +847,6 @@ export function useChatInputEditor(options: UseChatInputEditorOptions) {
     return hit
   })
 
-  // ========== 从编辑器 JSON 提取 MessageSegment[] ==========
-  const getSegments = (): MessageSegment[] => {
-    if (!editor.value) return []
-    const json = editor.value.getJSON()
-    const segments: MessageSegment[] = []
-
-    const processContent = (content: any[]) => {
-      // 段落内累积的文本样式片段（跨段落共享，供 flushText 输出）
-      let textParts: string[] = []
-      let currentMarks: string[] | undefined
-
-      /** 把累积的文本片段输出为一个 TEXT 段（携带当前样式），并重置累积器 */
-      const flushText = () => {
-        if (textParts.length > 0) {
-          const textSeg: TextSegment = {
-            type: MessageSegmentType.TEXT,
-            content: textParts.join(''),
-          }
-          if (currentMarks && currentMarks.length > 0) {
-            textSeg.marks = currentMarks
-          }
-          segments.push(textSeg)
-          textParts = []
-          currentMarks = undefined
-        }
-      }
-
-      for (const node of content) {
-        // 代码块：块级节点，独立成段（保留多行文本与可选语言）
-        if (node.type === 'codeBlock') {
-          flushText()
-          const codeSeg: CodeSegment = {
-            type: MessageSegmentType.CODE,
-            content: (node.content ?? [])
-              .map((t: any) => (typeof t.text === 'string' ? t.text : ''))
-              .join(''),
-          }
-          if (node.attrs?.language) {
-            codeSeg.language = node.attrs.language
-          }
-          segments.push(codeSeg)
-          continue
-        }
-
-        if (node.type === 'paragraph' && node.content) {
-          for (const item of node.content) {
-            if (item.type === 'text') {
-              // 链接段：linkOnPaste 打上的 link mark 优先于文字样式，独立成 LINK segment
-              const linkMark = (item.marks ?? []).find((m: { type?: string }) => m.type === 'link')
-              const linkHref = linkMark?.attrs?.href as string | undefined
-              if (linkHref && item.text) {
-                flushText()
-                segments.push({
-                  type: MessageSegmentType.LINK,
-                  content: item.text,
-                  href: linkHref,
-                } as LinkSegment)
-                continue
-              }
-              const marks = (item.marks ?? [])
-                .map((m: { type?: string }) => m.type ?? '')
-                .filter((t: string) => TEXT_MARKS.has(t))
-              // 相邻文本样式不一致时拆成独立 TEXT 段，避免不同样式被合并丢失
-              if (currentMarks === undefined) {
-                currentMarks = marks
-              } else if (marks.join(',') !== currentMarks.join(',')) {
-                flushText()
-                currentMarks = marks
-              }
-              textParts.push(item.text || '')
-            } else if (item.type === 'hardBreak') {
-              textParts.push('\n')
-            } else if (item.type === 'mention') {
-              flushText()
-              const uid = item.attrs?.id || ''
-              if (uid === MENTION_ALL_ID) {
-                segments.push({ type: MessageSegmentType.MENTION_ALL } as MentionAllSegment)
-              } else {
-                const member = mentionUsers.value.find((u) => u.uid === uid)
-                segments.push({
-                  type: MessageSegmentType.MENTION,
-                  userUid: uid,
-                  nickname: member?.nickname,
-                } as MentionSegment)
-              }
-            }
-          }
-          flushText()
-        }
-      }
-    }
-
-    if (json.content) {
-      processContent(json.content)
-    }
-    return segments
-  }
-
   // ========== modelValue sync（编辑器 → 父级草稿，存 TipTap JSON 以保留 @ 成员节点） ==========
   watch(
     () => JSON.stringify(editor.value?.getJSON()),
@@ -951,11 +895,6 @@ export function useChatInputEditor(options: UseChatInputEditorOptions) {
     })
   })
 
-  // ========== 对外工具 ==========
-  const getText = () => editor.value?.getText() ?? ''
-  const clearContent = () => editor.value?.commands.clearContent()
-  const focus = () => editor.value?.commands.focus()
-
   return {
     editor,
     // @ 选择器
@@ -965,18 +904,8 @@ export function useChatInputEditor(options: UseChatInputEditorOptions) {
     mentionPanelStyle,
     listItems,
     selectItem,
-    // 文字样式命令
-    toggleBold,
-    toggleItalic,
-    toggleStrike,
-    toggleUnderline,
     toggleCodeBlock,
     isCodeBlockActive,
     selectionHasProtectedNode,
-    // 序列化 / 工具
-    getSegments,
-    getText,
-    clearContent,
-    focus,
   }
 }

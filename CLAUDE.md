@@ -91,8 +91,10 @@ src/
     dateUtil.ts, fileUtil.ts, chatTimeUtil.ts, downloadUtil.ts, ...
   views/
     login/             — LoginView 登录页
-    layout/            — MainLayoutView 主布局（联系人列表 + 聊天面板）
-    chat/              — ChatView、ContactListView、ChatPanelView
+    layout/            — MainLayoutView 主布局（顶部栏 + 左侧抽屉 + 聊天区）
+    sidebar/           — 左侧抽屉的两个列表面板：ConversationListView（会话列表）、
+                          ContactListView（通讯录）
+    chat/              — ChatView、ChatPanelView（主消息面板）、ThreadPanelView（消息列面板）
       components/      — ChatInputArea、消息气泡、群组对话框、文件预览
       composables/     — useMessageDisplay、useFileUpload、useAnnouncements、useUsers
     homepage/          — HomePageView 空白首页
