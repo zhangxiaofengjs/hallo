@@ -90,10 +90,7 @@
             <!-- 消息项 -->
             <v-list-item v-else class="pl-2 pr-2 pt-1 pb-1">
               <!-- 系统通知 -->
-              <div
-                v-if="getNoticeContent(item.message)"
-                class="d-flex justify-center py-2"
-              >
+              <div v-if="getNoticeContent(item.message)" class="d-flex justify-center py-2">
                 <span class="notice-text">{{ getNoticeContent(item.message) }}</span>
               </div>
               <!-- 已撤回的消息 -->
@@ -323,6 +320,7 @@
         @file-add="addPendingFiles"
         @file-remove="removePendingFile"
         @start-voice-call="handleStartVoiceCall"
+        @start-screen-share="handleStartScreenShare"
       />
     </v-card>
   </v-container>
@@ -435,6 +433,7 @@
   import groupService from '@/services/groupService'
   import messageService from '@/services/messageService'
   import { useLoginUserStore } from '@/stores/loginUserStore'
+  import { useScreenShareStore } from '@/stores/screenShareStore'
   import { useSecondaryPanelStore } from '@/stores/secondaryPanelStore'
   import { useVoiceCallStore } from '@/stores/voiceCallStore'
   import { useWebSocketStore } from '@/stores/websocketStore'
@@ -478,6 +477,13 @@
   const handleStartVoiceCall = () => {
     if (props.user) {
       voiceCallStore.makeCall(props.user)
+    }
+  }
+  // 屏幕分享（单聊）
+  const screenShareStore = useScreenShareStore()
+  const handleStartScreenShare = () => {
+    if (props.user) {
+      screenShareStore.startShare(props.user)
     }
   }
   // 文件上传（composable）
@@ -644,9 +650,9 @@
 
   // 是否为系统通知消息（是则返回居中展示文案，否则返回空串）
   const getNoticeContent = (message: Message): string => {
-    const seg = (message.content ?? []).find(
-      (s) => s.type === MessageSegmentType.NOTICE
-    ) as { content?: string } | undefined
+    const seg = (message.content ?? []).find((s) => s.type === MessageSegmentType.NOTICE) as
+      | { content?: string }
+      | undefined
     return seg?.content || ''
   }
 

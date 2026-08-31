@@ -81,17 +81,18 @@ export function useDialogController(options: UseDialogControllerOptions) {
     position.value = { x: rx, y: ry }
   }
 
-  /** 约束位置，保证卡片至少 boundaryPadding px 留在视口内 */
+  /** 约束位置，保证卡片至少 boundaryPadding px 留在视口内（基于元素中性位置，兼容居中对话框与角落定位元素） */
   function clampPosition(x: number, y: number): { x: number; y: number } {
     if (!neutralRect) return { x, y }
     const pad = boundaryPadding
-    // 卡片从视口中心能偏移的最大距离
-    const maxX = Math.max(0, (window.innerWidth - neutralRect.width) / 2 - pad)
-    const maxY = Math.max(0, (window.innerHeight - neutralRect.height) / 2 - pad)
-    return {
-      x: Math.max(-maxX, Math.min(maxX, x)),
-      y: Math.max(-maxY, Math.min(maxY, y)),
-    }
+    const minX = pad - neutralRect.left
+    const maxX = window.innerWidth - pad - neutralRect.width - neutralRect.left
+    const minY = pad - neutralRect.top
+    const maxY = window.innerHeight - pad - neutralRect.height - neutralRect.top
+    // 元素比视口大时 min > max，退化为不移动（保持中性位置）
+    const cx = minX > maxX ? 0 : Math.max(minX, Math.min(maxX, x))
+    const cy = minY > maxY ? 0 : Math.max(minY, Math.min(maxY, y))
+    return { x: cx, y: cy }
   }
 
   // ---------- 指针事件 ----------

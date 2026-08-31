@@ -79,3 +79,9 @@ CREATE TRIGGER trg_t_voice_call_set_updated_time
 BEFORE UPDATE ON t_voice_call
 FOR EACH ROW
 EXECUTE FUNCTION set_updated_time();
+
+-- t_screen_share
+CREATE TRIGGER trg_t_screen_share_set_updated_time
+BEFORE UPDATE ON t_screen_share
+FOR EACH ROW
+EXECUTE FUNCTION set_updated_time();
