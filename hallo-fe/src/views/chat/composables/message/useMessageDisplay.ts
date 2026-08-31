@@ -1,4 +1,4 @@
-import { shallowRef, triggerRef } from 'vue'
+import { ref, triggerRef } from 'vue'
 import type { Message } from '@/types/message'
 import { formatMessageTime } from '@/utils/chatTimeUtil'
 
@@ -61,7 +61,11 @@ function needsTimeSeparator(prev: Message, curr: Message): boolean {
 // ── Composable ────────────────────────────────────────────
 
 export function useMessageDisplay() {
-  const displayItems = shallowRef<DisplayItem[]>([])
+  // 注意：必须是深响应式 ref（不能是 shallowRef）。
+  // 消息渲染已拆到 MessageItem 子组件，回显等对 message 对象的原地修改必须能穿透
+  // 组件边界触发重渲染；shallowRef 下 prop 引用不变，Vue 会跳过子组件更新，导致
+  // 发送状态图标等 UI 卡在旧值（如一直转圈）。
+  const displayItems = ref<DisplayItem[]>([])
 
   /** 全量重建（仅切换联系人时使用） */
   function replaceAll(messages: Message[]) {

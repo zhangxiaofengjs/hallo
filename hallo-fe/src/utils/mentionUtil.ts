@@ -4,6 +4,12 @@ import type { MessageSegment, TextSegment } from '@/types/message'
 /** 群聊 @所有人 在输入框中的占位文本（选择器插入 "@所有人 "） */
 export const MENTION_ALL_TEXT = '所有人'
 
+/** 群聊 @所有人 在编辑器 JSON / 消息段中的节点 id */
+export const MENTION_ALL_ID = 'all'
+
+/** 支持的 inline 文字样式（对应 ProseMirror mark type），序列化时仅保留这些 */
+export const TEXT_MARKS = new Set(['bold', 'italic', 'strike', 'underline'])
+
 /** 判断消息内容里是否 @了某用户（含 @所有人） */
 export function isMentioningMe(segments: MessageSegment[] | undefined, myUid?: string): boolean {
   if (!segments || !myUid) return false

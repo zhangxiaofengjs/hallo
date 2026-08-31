@@ -1,5 +1,5 @@
 <template>
-  <v-dialog v-model="visible" max-width="500" persistent>
+  <v-dialog v-model="showUsersDialog" max-width="500" persistent>
     <v-card :ref="setDialogCardRef">
       <v-card-title :ref="setTitleRef" class="d-flex align-center font-weight-bold" style="cursor: move; user-select: none;">
         管理群成员
@@ -26,7 +26,7 @@
             variant="tonal"
             prepend-icon="mdi-account-plus"
             class="add-member-btn"
-            @click="$emit('add')"
+            @click="showAddUserToGroupDialog"
           >
             添加成员
           </v-btn>
@@ -65,7 +65,7 @@
               <ConfirmPopover
                 title="移除成员"
                 :message="`确定要移除成员“${user.nickname}”吗？`"
-                @confirm="$emit('remove', user)"
+                @confirm="handleRemoveGroupUser(user)"
               >
                 <template v-slot:activator>
                   <v-btn color="primary" variant="flat" size="small">
@@ -82,30 +82,36 @@
       </v-card-text>
     </v-card>
   </v-dialog>
+  <!-- 联系人一览对话框（添加成员）：exclude-uids 排除当前群已有成员 -->
+  <contact-overview-dialog
+    v-model="showUserListDialog"
+    mode="addToGroup"
+    :exclude-uids="existingGroupMemberUids"
+    @confirm="handleAddUsersToGroup"
+  ></contact-overview-dialog>
 </template>
 
 <script lang="ts" setup>
 import ConfirmPopover from '@/components/ConfirmPopover.vue'
-import type { User } from '@/types/user'
+import ContactOverviewDialog from '@/components/ContactOverviewDialog.vue'
+import { useDialogController } from '@/composables/useDialogController'
 import { resolveAvatarUrl } from '@/utils/avatarUtil'
 import toolService from '@/utils/toolUtil'
-import { computed, ref, watch } from 'vue'
-import { useDialogController } from '@/composables/useDialogController'
+import { GROUP_USERS_KEY } from '@/views/chat/composables/group/useUsers'
+import { computed, inject, ref } from 'vue'
 
-const props = defineProps<{
-  modelValue: boolean
-  users: User[]
-}>()
+// 自取 ChatPanelView provide 的共享 useUsers 实例，避免父级逐一转发 props/events
+const {
+  showUsersDialog,
+  groupUsers,
+  showUserListDialog,
+  showAddUserToGroupDialog,
+  handleAddUsersToGroup,
+  handleRemoveGroupUser,
+} = inject(GROUP_USERS_KEY)!
 
-const emit = defineEmits<{
-  'update:modelValue': [value: boolean]
-  add: []
-  remove: [user: User]
-}>()
-
-const visible = ref(false)
-watch(() => props.modelValue, (val) => { visible.value = val })
-watch(visible, (val) => { emit('update:modelValue', val) })
+// 当前群组已有成员的 UID 列表（添加成员弹窗排除）
+const existingGroupMemberUids = computed(() => groupUsers.value.map((m) => m.uid))
 
 // 可拖拽对话框
 const dialogCardRef = ref<HTMLElement | null>(null)
@@ -115,9 +121,9 @@ function setTitleRef(el: any) { titleRef.value = el instanceof HTMLElement ? el 
 const searchKeyword = ref('')
 
 const filteredUsers = computed(() => {
-  if (!searchKeyword.value) return props.users
+  if (!searchKeyword.value) return groupUsers.value
   const keyword = searchKeyword.value.toLowerCase()
-  return props.users.filter(
+  return groupUsers.value.filter(
     (u) =>
       u.nickname?.toLowerCase().includes(keyword) ||
       u.account?.toLowerCase().includes(keyword) ||
@@ -126,7 +132,7 @@ const filteredUsers = computed(() => {
 })
 
 const handleClose = () => {
-  visible.value = false
+  showUsersDialog.value = false
 }
 
 useDialogController({

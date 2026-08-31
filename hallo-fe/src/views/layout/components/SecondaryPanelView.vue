@@ -113,7 +113,7 @@
 
 <script lang="ts" setup>
   import { useSecondaryPanelStore, type PanelTab } from '@/stores/secondaryPanelStore'
-import ThreadPanelView from '@/views/chat/thread/ThreadPanelView.vue'
+  import ThreadPanelView from '@/views/chat/ThreadPanelView.vue'
 import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 
   const panelStore = useSecondaryPanelStore()

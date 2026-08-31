@@ -1,15 +1,62 @@
-import { EventTypeEnum } from '@/enums/eventTypeEnum'
-import groupService from '@/services/groupService'
-import type { Announcement } from '@/types/announcement'
-import { computed, ref, watch } from 'vue'
+<template>
+  <!-- 群公告横幅 -->
+  <GroupAnnouncementBanner
+    :items="displayUnreadAnnouncements"
+    @view="handleViewAnnouncement"
+    @read="handleReadAnnouncement"
+  />
+  <!-- 单条公告查看对话框 -->
+  <GroupAnnouncementDetailDialog
+    v-model="showAnnouncementDetailDialog"
+    :item="selectedAnnouncement"
+    @update="handleUpdateAnnouncement"
+    @delete="handleDeleteAnnouncement"
+    @pin="handleTogglePin"
+  />
+  <!-- 公告列表对话框 -->
+  <GroupAnnouncementListDialog
+    v-model="showAnnouncementListDialog"
+    :items="announcements"
+    @create-click="handleCreateClick"
+    @update="handleUpdateAnnouncement"
+    @delete="handleDeleteAnnouncement"
+    @pin="handleTogglePin"
+    @read="handleReadAnnouncement"
+    @read-all="handleReadAll"
+    @read-status="handleShowReadStatus"
+    @view="handleViewAnnouncement"
+    @close="handleCloseAnnouncementListDialog"
+  />
+  <!-- 新建公告弹窗 -->
+  <GroupAnnouncementCreateDialog v-model="showCreateDialog" @confirm="handleCreateAnnouncement" />
+  <!-- 已读状态明细弹窗 -->
+  <GroupAnnouncementReadStatusDialog
+    v-model="showReadStatusDialog"
+    :group-uid="groupUid || ''"
+    :announcement-id="readStatusAnnouncementId"
+  />
+</template>
 
-interface UseGroupAnnouncementsOptions {
-  groupUid: () => string | undefined
-  showError: (error: any) => void
-}
+<script lang="ts" setup>
+  import { EventTypeEnum } from '@/enums/eventTypeEnum'
+  import groupService from '@/services/groupService'
+  import type { Announcement } from '@/types/announcement'
+  import { useToast } from '@/composables/useToast'
+  import GroupAnnouncementBanner from '@/views/chat/components/group/AnnouncementBanner.vue'
+  import GroupAnnouncementCreateDialog from '@/views/chat/components/group/AnnouncementCreateDialog.vue'
+  import GroupAnnouncementDetailDialog from '@/views/chat/components/group/AnnouncementDetailDialog.vue'
+  import GroupAnnouncementListDialog from '@/views/chat/components/group/AnnouncementListDialog.vue'
+  import GroupAnnouncementReadStatusDialog from '@/views/chat/components/group/AnnouncementReadStatusDialog.vue'
+  import { computed, ref, watch } from 'vue'
 
-export function useAnnouncements(options: UseGroupAnnouncementsOptions) {
-  const { groupUid, showError } = options
+  const props = defineProps<{
+    groupUid: string | undefined
+  }>()
+
+  const toast = useToast()
+  const showError = toast.errorFn('群公告操作失败')
+
+  // ===== 公告功能逻辑（原 useAnnouncements，唯一消费者即本组件，已并入）=====
 
   const showAnnouncementListDialog = ref(false)
   const showAnnouncementDetailDialog = ref(false)
@@ -36,7 +83,7 @@ export function useAnnouncements(options: UseGroupAnnouncementsOptions) {
    * @returns
    */
   async function loadUnreadAnnouncements() {
-    const uid = groupUid()
+    const uid = props.groupUid
     if (!uid) return
     try {
       unreadAnnouncements.value = await groupService.getUnreadAnnouncements(uid)
@@ -50,7 +97,7 @@ export function useAnnouncements(options: UseGroupAnnouncementsOptions) {
    * @returns
    */
   async function loadAllAnnouncements() {
-    const uid = groupUid()
+    const uid = props.groupUid
     if (!uid) return
     try {
       announcements.value = await groupService.getAnnouncements(uid)
@@ -65,7 +112,7 @@ export function useAnnouncements(options: UseGroupAnnouncementsOptions) {
    * @returns
    */
   async function handleViewAnnouncement(id: number) {
-    const uid = groupUid()
+    const uid = props.groupUid
     if (!uid) return
     const found =
       unreadAnnouncements.value.find((a) => a.id === id) ||
@@ -90,7 +137,7 @@ export function useAnnouncements(options: UseGroupAnnouncementsOptions) {
    * @returns
    */
   async function handleReadAnnouncement(id: number) {
-    const uid = groupUid()
+    const uid = props.groupUid
     if (!uid) return
     try {
       await groupService.markAnnouncementAsRead(uid, id)
@@ -126,7 +173,7 @@ export function useAnnouncements(options: UseGroupAnnouncementsOptions) {
    * @returns
    */
   async function handleReadAll() {
-    const uid = groupUid()
+    const uid = props.groupUid
     if (!uid) return
     try {
       await groupService.markAllAnnouncementsAsRead(uid)
@@ -149,7 +196,7 @@ export function useAnnouncements(options: UseGroupAnnouncementsOptions) {
    * @returns
    */
   async function handleCreateAnnouncement(content: string) {
-    const uid = groupUid()
+    const uid = props.groupUid
     if (!uid) return
     try {
       await groupService.createAnnouncement(uid, content)
@@ -166,7 +213,7 @@ export function useAnnouncements(options: UseGroupAnnouncementsOptions) {
    * @returns
    */
   async function handleUpdateAnnouncement(id: number, content: string) {
-    const uid = groupUid()
+    const uid = props.groupUid
     if (!uid) return
     try {
       await groupService.updateAnnouncement(uid, id, content)
@@ -184,7 +231,7 @@ export function useAnnouncements(options: UseGroupAnnouncementsOptions) {
    * @returns
    */
   async function handleDeleteAnnouncement(id: number) {
-    const uid = groupUid()
+    const uid = props.groupUid
     if (!uid) return
     try {
       await groupService.deleteAnnouncement(uid, id)
@@ -200,7 +247,7 @@ export function useAnnouncements(options: UseGroupAnnouncementsOptions) {
    * @returns
    */
   async function handleTogglePin(id: number) {
-    const uid = groupUid()
+    const uid = props.groupUid
     if (!uid) return
     try {
       await groupService.togglePinAnnouncement(uid, id)
@@ -266,39 +313,19 @@ export function useAnnouncements(options: UseGroupAnnouncementsOptions) {
     }
   }
 
-  /**
-   * 详情弹窗关闭时 → 自动标记已读
-   */
+  // 详情弹窗关闭时 → 自动标记已读
   watch(showAnnouncementDetailDialog, (newVal) => {
     if (!newVal && selectedAnnouncement.value) {
       handleReadAnnouncement(selectedAnnouncement.value.id)
     }
   })
 
-  return {
-    showAnnouncementListDialog,
-    showAnnouncementDetailDialog,
-    selectedAnnouncement,
-    unreadAnnouncements,
-    announcements,
-    showCreateDialog,
-    showReadStatusDialog,
-    readStatusAnnouncementId,
-    displayUnreadAnnouncements,
-    handleShowReadStatus,
-    loadUnreadAnnouncements,
-    loadAllAnnouncements,
-    handleViewAnnouncement,
-    handleReadAnnouncement,
-    openAnnouncementListDialog,
-    handleCloseAnnouncementListDialog,
-    handleReadAll,
-    handleCreateClick,
-    handleCreateAnnouncement,
-    handleUpdateAnnouncement,
-    handleDeleteAnnouncement,
-    handleTogglePin,
-    handleAnnouncementEvent,
-    refreshAnnouncements,
-  }
-}
+  // 供父级（ChatPanelView）在脚本侧驱动：切换会话加载未读横幅 / 处理公告 WebSocket 事件 /
+  // 点击公告消息卡片查看详情 / 头部"群公告"按钮打开列表
+  defineExpose({
+    loadUnread: loadUnreadAnnouncements,
+    handleEvent: handleAnnouncementEvent,
+    view: handleViewAnnouncement,
+    openList: openAnnouncementListDialog,
+  })
+</script>

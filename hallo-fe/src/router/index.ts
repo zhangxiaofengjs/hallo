@@ -1,6 +1,6 @@
-import { createRouter, createWebHistory } from 'vue-router'
-import MainLayout from '@/views/layout/MainLayoutView.vue'
 import { useLoginUserStore } from '@/stores/loginUserStore'
+import MainLayout from '@/views/layout/MainLayoutView.vue'
+import { createRouter, createWebHistory } from 'vue-router'
 
 const routes = [
   {
@@ -25,7 +25,7 @@ const routes = [
         path: '',
         name: 'hp',
         components: {
-          contactList: () => import('@/views/chat/ContactListView.vue'),
+          contactList: () => import('@/views/sidebar/ContactListView.vue'),
           chat: () => import('@/views/homepage/HomePageView.vue'),
         },
       },
@@ -34,7 +34,7 @@ const routes = [
         path: 'chat/:type/:uid',
         name: 'chat',
         components: {
-          contactList: () => import('@/views/chat/ContactListView.vue'),
+          contactList: () => import('@/views/sidebar/ContactListView.vue'),
           chat: () => import('@/views/chat/ChatView.vue'),
         },
         props: {

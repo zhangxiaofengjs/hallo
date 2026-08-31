@@ -149,7 +149,6 @@ export function useMessageRecall(options: UseMessageRecallOptions) {
   }
 
   return {
-    isOwnMessageWithinWindow,
     canRecall,
     canReEdit,
     recallMessage,

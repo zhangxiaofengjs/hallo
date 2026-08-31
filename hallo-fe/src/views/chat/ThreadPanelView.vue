@@ -61,82 +61,18 @@
           <!-- 根消息：惰性加载（初次只加载最新回复，翻到最顶部后再补加载），失败由 toast + 自动关闭 Tab（懒校验）处理，无需加载中/失败占位 -->
           <v-list-item class="pl-2 pr-2 pt-2 pb-1">
             <template v-if="showRoot && root">
-              <div v-if="root.status === MessageStatus.RECALLED" class="d-flex justify-center">
-                <v-card
-                  flat
-                  class="recalled-card"
-                  style="max-width: fit-content"
-                  @contextmenu.prevent="openMessageContextMenu($event, root)"
-                >
-                  <v-card-text class="py-1 px-3 text-caption text-grey text-center">
-                    <template v-if="root.from.uid === loginUser?.uid">你撤回了一条消息</template>
-                    <template v-else-if="root.to.type === UserEnum.GROUP">
-                      {{ root.from.nickname }} 撤回了一条消息
-                    </template>
-                    <template v-else>对方撤回了一条消息</template>
-                  </v-card-text>
-                </v-card>
-              </div>
-              <div
-                v-else-if="root.from.uid === loginUser?.uid"
-                class="d-flex align-start justify-end message-row"
-              >
-                <div class="d-flex flex-column align-end flex-grow-1 message-col">
-                  <v-card
-                    flat
-                    class="message-card message-sent"
-                    @contextmenu.prevent="openMessageContextMenu($event, root)"
-                  >
-                    <v-card-text class="pt-2 pl-3 pr-3 pb-2">
-                      <MessageSegmentRenderer
-                        :segments="root.content ?? []"
-                        :member-name-map="memberNameMap"
-                        @lightbox="openRootLightbox"
-                        @image-loaded="handleImageLoaded"
-                      />
-                    </v-card-text>
-                  </v-card>
-                </div>
-                <div class="pl-2">
-                  <v-avatar
-                    :color="toolService.getAvatarColor(root.from.uid)"
-                    :text="root.from.nickname?.substring(0, 1) || ''"
-                    :image="resolveAvatarUrl(loginUser?.avatar)"
-                    size="33"
-                    class="text-h6"
-                  ></v-avatar>
-                </div>
-              </div>
-              <div v-else class="d-flex align-start message-row">
-                <div class="pr-2">
-                  <v-avatar
-                    :color="toolService.getAvatarColor(root.from.uid)"
-                    :text="root.from.nickname?.substring(0, 1) || ''"
-                    :image="resolveAvatarUrl(root.from.avatar)"
-                    size="33"
-                    class="text-h6"
-                  ></v-avatar>
-                </div>
-                <div class="d-flex flex-column align-start flex-grow-1 message-col">
-                  <div v-if="isGroupThread" class="text-caption text-grey mb-1 mt-n1">
-                    {{ root.from.nickname }}
-                  </div>
-                  <v-card
-                    flat
-                    class="message-card message-received"
-                    @contextmenu.prevent="openMessageContextMenu($event, root)"
-                  >
-                    <v-card-text class="pt-2 pl-3 pr-3 pb-2">
-                      <MessageSegmentRenderer
-                        :segments="root.content ?? []"
-                        :member-name-map="memberNameMap"
-                        @lightbox="openRootLightbox"
-                        @image-loaded="handleImageLoaded"
-                      />
-                    </v-card-text>
-                  </v-card>
-                </div>
-              </div>
+              <MessageItem
+                :message="root"
+                :is-group="isGroupThread"
+                :member-name-map="memberNameMap"
+                :recall-capable="canRecall(root)"
+                hide-thread-count
+                @recall="recallThreadMessage"
+                @reply="focusThreadInput"
+                @forward="handleForward"
+                @lightbox="openLightboxBySegment"
+                @image-loaded="handleImageLoaded"
+              />
               <v-divider class="my-2"></v-divider>
             </template>
           </v-list-item>
@@ -149,106 +85,18 @@
               <span class="date-separator-text">{{ item.time }}</span>
             </div>
             <v-list-item v-else class="pl-2 pr-2 pt-1 pb-1">
-              <div
-                v-if="item.message.status === MessageStatus.RECALLED"
-                class="d-flex justify-center"
-              >
-                <v-card
-                  flat
-                  class="recalled-card"
-                  style="max-width: fit-content"
-                  @contextmenu.prevent="openMessageContextMenu($event, item.message)"
-                >
-                  <v-card-text class="py-1 px-3 text-caption text-grey text-center">
-                    <template v-if="item.message.from.uid === loginUser?.uid">
-                      你撤回了一条消息
-                    </template>
-                    <template v-else-if="item.message.to.type === UserEnum.GROUP">
-                      {{ item.message.from.nickname }} 撤回了一条消息
-                    </template>
-                    <template v-else>对方撤回了一条消息</template>
-                  </v-card-text>
-                </v-card>
-              </div>
-              <div
-                v-else-if="item.message.from.uid === loginUser?.uid"
-                class="d-flex align-start justify-end message-row"
-              >
-                <div class="d-flex flex-column align-end flex-grow-1 message-col">
-                  <v-card
-                    flat
-                    class="message-card message-sent"
-                    @contextmenu.prevent="openMessageContextMenu($event, item.message)"
-                  >
-                    <v-card-text class="pt-2 pl-3 pr-3 pb-2">
-                      <MessageSegmentRenderer
-                        :segments="item.message.content ?? []"
-                        :member-name-map="memberNameMap"
-                        @lightbox="
-                          (fileUid: string) => openLightboxBySegment(item.message, fileUid)
-                        "
-                        @image-loaded="handleImageLoaded"
-                      >
-                        <template v-if="item.message.sendStatus !== undefined" #trailing>
-                          <v-icon
-                            :icon="
-                              item.message.sendStatus === SendStatus.SENDING
-                                ? 'mdi-sync'
-                                : item.message.sendStatus === SendStatus.SEND_SUCCESS
-                                  ? 'mdi-check-circle'
-                                  : 'mdi-close-circle'
-                            "
-                            :class="{ rotating: item.message.sendStatus === SendStatus.SENDING }"
-                            color="grey-lighten-1"
-                            size="x-small"
-                          />
-                        </template>
-                      </MessageSegmentRenderer>
-                    </v-card-text>
-                  </v-card>
-                </div>
-                <div class="pl-2">
-                  <v-avatar
-                    :color="toolService.getAvatarColor(item.message.from.uid)"
-                    :text="item.message.from.nickname?.substring(0, 1) || ''"
-                    :image="resolveAvatarUrl(loginUser?.avatar)"
-                    size="33"
-                    class="text-h6"
-                  ></v-avatar>
-                </div>
-              </div>
-              <div v-else class="d-flex align-start message-row">
-                <div class="pr-2">
-                  <v-avatar
-                    :color="toolService.getAvatarColor(item.message.from.uid)"
-                    :text="item.message.from.nickname?.substring(0, 1) || ''"
-                    :image="resolveAvatarUrl(item.message.from.avatar)"
-                    size="33"
-                    class="text-h6"
-                  ></v-avatar>
-                </div>
-                <div class="d-flex flex-column align-start flex-grow-1 message-col">
-                  <div v-if="isGroupThread" class="text-caption text-grey mb-1 mt-n1">
-                    {{ item.message.from.nickname }}
-                  </div>
-                  <v-card
-                    flat
-                    class="message-card message-received"
-                    @contextmenu.prevent="openMessageContextMenu($event, item.message)"
-                  >
-                    <v-card-text class="pt-2 pl-3 pr-3 pb-2">
-                      <MessageSegmentRenderer
-                        :segments="item.message.content ?? []"
-                        :member-name-map="memberNameMap"
-                        @lightbox="
-                          (fileUid: string) => openLightboxBySegment(item.message, fileUid)
-                        "
-                        @image-loaded="handleImageLoaded"
-                      />
-                    </v-card-text>
-                  </v-card>
-                </div>
-              </div>
+              <MessageItem
+                :message="item.message"
+                :is-group="isGroupThread"
+                :member-name-map="memberNameMap"
+                :recall-capable="canRecall(item.message)"
+                hide-thread-count
+                @recall="recallThreadMessage"
+                @reply="focusThreadInput"
+                @forward="handleForward"
+                @lightbox="openLightboxBySegment"
+                @image-loaded="handleImageLoaded"
+              />
             </v-list-item>
           </template>
         </v-list>
@@ -283,46 +131,6 @@
       :exclude-uids="loginUser?.uid ? [loginUser.uid] : []"
       @confirm="handleForwardConfirm"
     ></contact-overview-dialog>
-    <!-- 消息右键菜单 -->
-    <div
-      class="message-context-menu-anchor"
-      :style="{ left: `${contextMenu.x}px`, top: `${contextMenu.y}px` }"
-    >
-      <v-menu
-        v-model="contextMenu.show"
-        activator="parent"
-        location="bottom start"
-        :close-on-content-click="true"
-        min-width="120"
-      >
-        <div class="recall-context-menu">
-          <div
-            v-if="contextMenu.message && canReplyMessage(contextMenu.message)"
-            class="recall-menu-item"
-            @click="handleContextReply"
-          >
-            <v-icon icon="mdi-message-reply-text-outline" size="15" class="recall-menu-icon" />
-            <span class="recall-menu-label">回复</span>
-          </div>
-          <div
-            v-if="contextMenu.message && canForwardMessage(contextMenu.message)"
-            class="recall-menu-item"
-            @click="handleContextForward"
-          >
-            <v-icon icon="mdi-share" size="15" class="recall-menu-icon" />
-            <span class="recall-menu-label">转发</span>
-          </div>
-          <div
-            v-if="contextMenu.message && canRecall(contextMenu.message)"
-            class="recall-menu-item"
-            @click="recallContextMessage"
-          >
-            <v-icon icon="mdi-arrow-u-left-top-bold" size="15" class="recall-menu-icon" />
-            <span class="recall-menu-label">撤回</span>
-          </div>
-        </div>
-      </v-menu>
-    </div>
   </div>
 </template>
 
@@ -332,7 +140,6 @@
   import ImageLightbox, { type LightboxImage } from '@/components/ImageLightbox.vue'
   import { useToast } from '@/composables/useToast'
   import { MessageSegmentType, MessageStatus, SendStatus } from '@/enums/messageEnum'
-  import { UserEnum } from '@/enums/userEnum'
   import messageService from '@/services/messageService'
   import threadService from '@/services/threadService'
   import { useLoginUserStore } from '@/stores/loginUserStore'
@@ -340,16 +147,15 @@
   import { useWebSocketStore } from '@/stores/websocketStore'
   import type { ImageSegment, Message, MessageSegment } from '@/types/message'
   import type { User } from '@/types/user'
-  import { resolveAvatarUrl } from '@/utils/avatarUtil'
   import { trimBoundaryWhitespace } from '@/utils/mentionUtil'
   import { buildThreadTitleSuffix, truncateThreadTitleName } from '@/utils/threadUtil'
   import toolService from '@/utils/toolUtil'
-  import ChatInputArea from '@/views/chat/components/ChatInputArea.vue'
-  import MessageSegmentRenderer from '@/views/chat/components/MessageSegmentRenderer.vue'
+  import ChatInputArea from '@/views/chat/components/input/ChatInputArea.vue'
+  import MessageItem from '@/views/chat/components/message/MessageItem.vue'
   import { useFileUpload } from '@/views/chat/composables/file/useFileUpload'
   import { useUsers as useGroupUsers } from '@/views/chat/composables/group/useUsers'
-  import { useMessageDisplay } from '@/views/chat/composables/useMessageDisplay'
-  import { useMessageRecall } from '@/views/chat/composables/useMessageRecall'
+  import { useMessageDisplay } from '@/views/chat/composables/message/useMessageDisplay'
+  import { useMessageRecall } from '@/views/chat/composables/message/useMessageRecall'
 
   import { storeToRefs } from 'pinia'
   import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
@@ -430,12 +236,8 @@
     uploadProgress,
     addPendingFiles,
     removePendingFile,
-    uploadSingleFile,
-    removeProcessedFiles,
-  } = useFileUpload(
-    () => root.value?.to,
-    () => loginUser.value
-  )
+    uploadAllPending,
+  } = useFileUpload(() => root.value?.to)
 
   // ========== 关注状态 ==========
   const followed = ref(false)
@@ -638,28 +440,12 @@
 
     const segments: MessageSegment[] = []
     if (hasFiles) {
-      uploading.value = true
-      uploadProgress.value = 0
-      const processed: number[] = []
-      let uploadError: string | null = null
-      for (let i = 0; i < pendingFiles.value.length; i++) {
-        try {
-          uploadProgress.value = 0
-          const result = await uploadSingleFile(pendingFiles.value[i])
-          segments.push(result.segment)
-          processed.push(i)
-        } catch (e) {
-          uploadError = (e as Error)?.message
-          break
-        }
-      }
-      removeProcessedFiles(processed)
-      uploading.value = false
-      uploadProgress.value = 0
-      if (processed.length === 0 && hasFiles) {
+      const { segments: fileSegments, uploadError } = await uploadAllPending()
+      if (fileSegments.length === 0) {
         toast.error(uploadError || '文件上传失败，请重试')
         return
       }
+      segments.push(...fileSegments)
     }
     if (hasText) {
       const textSegments = trimBoundaryWhitespace(inputSegments)
@@ -695,15 +481,7 @@
     }
   }
 
-  // ========== 右键菜单（回复=聚焦输入框；转发/撤回复用主面板逻辑） ==========
-  const contextMenu = ref<{ show: boolean; x: number; y: number; message: Message | null }>({
-    show: false,
-    x: 0,
-    y: 0,
-    message: null,
-  })
-
-  // ========== 撤回（复用 composable） ==========
+  // ========== 撤回（复用 composable；右键菜单/气泡动作由 MessageItem 内部处理） ==========
   const { canRecall, recallMessage: doRecall } = useMessageRecall({
     loginUser: () => loginUser.value,
     peerUser: () => root.value?.to,
@@ -713,62 +491,28 @@
     sendRecallRequest: (payload) => websocketStore.sendRecallRequest(payload),
   })
 
-  const canReplyMessage = (message: Message | null) => !!message && message.id > 0
-  const canForwardMessage = (message: Message | null) =>
-    !!message && message.id > 0 && message.status !== 1
-
-  const openMessageContextMenu = (event: MouseEvent, message: Message) => {
-    const hasAnyAction =
-      canReplyMessage(message) || canForwardMessage(message) || canRecall(message)
-    if (!hasAnyAction) {
-      if (message.sendStatus === SendStatus.SENDING) {
-        toast.info('消息发送中，请稍后再试')
-      } else if (message.sendStatus === SendStatus.SEND_FAIL) {
-        toast.info('消息发送失败，无法操作')
-      }
-      return
+  /** 撤回消息（MessageItem 发射）：根消息未加载时补加载（撤回请求需要会话对方信息 root.to） */
+  const recallThreadMessage = async (message: Message) => {
+    if (!canRecall(message)) return
+    if (!root.value) {
+      await loadRootMessage()
     }
-    contextMenu.value = { show: false, x: event.clientX, y: event.clientY, message }
-    nextTick(() => {
-      contextMenu.value.show = true
-    })
+    if (root.value) {
+      doRecall(message)
+    }
   }
 
-  const handleContextReply = () => {
-    contextMenu.value.show = false
+  /** 回复（MessageItem 发射）：聚焦本面板输入框 */
+  const focusThreadInput = () => {
     nextTick(() => chatInputAreaRef.value?.focusInput())
-  }
-
-  const handleGlobalWheel = () => {
-    if (contextMenu.value.show) {
-      contextMenu.value.show = false
-    }
-  }
-
-  const recallContextMessage = async () => {
-    if (contextMenu.value.message && canRecall(contextMenu.value.message)) {
-      // 撤回请求需要会话对方信息（root.to）：根消息未加载时补加载
-      if (!root.value) {
-        await loadRootMessage()
-      }
-      if (root.value) {
-        doRecall(contextMenu.value.message)
-      }
-    }
-    contextMenu.value.show = false
   }
 
   // ========== 转发 ==========
   const showForwardDialog = ref(false)
   const forwardingMessage = ref<Message | null>(null)
 
-  const handleContextForward = () => {
-    const message = contextMenu.value.message
-    contextMenu.value.show = false
-    if (!canForwardMessage(message)) {
-      toast.info('该消息暂不可转发')
-      return
-    }
+  /** 转发（MessageItem 已守卫可转发性） */
+  const handleForward = (message: Message) => {
     forwardingMessage.value = message
     showForwardDialog.value = true
   }
@@ -837,11 +581,6 @@
     lightboxImages.value = allEntries
     lightboxIndex.value = idx >= 0 ? idx : 0
     showLightbox.value = true
-  }
-
-  const openRootLightbox = (fileUid: string) => {
-    if (!root.value) return
-    openLightboxBySegment(root.value, fileUid)
   }
 
   const openEditorFromLightbox = (_message: Message, seg: ImageSegment) => {
@@ -966,7 +705,6 @@
     loadReplies()
     loadRootMessage()
     unsubscribeMessage = websocketStore.subscribe(handleThreadMessage)
-    document.addEventListener('wheel', handleGlobalWheel, { passive: true })
     // 新挂载的 Tab：openThread({focus:true}) 的聚焦请求可能发生在挂载之前（watch 不触发），
     // 这里补一次消费（仅当请求指向本 Tab 且本 Tab 激活）
     consumeFocusIfTargeted()
@@ -981,50 +719,10 @@
       clearTimeout(scrollTimer)
       scrollTimer = null
     }
-    document.removeEventListener('wheel', handleGlobalWheel)
   })
 </script>
 
 <style scoped>
-  .message-context-menu-anchor {
-    position: fixed;
-    width: 0;
-    height: 0;
-    z-index: 3000;
-    pointer-events: none;
-  }
-  .message-context-menu-anchor :deep(.v-overlay__content) {
-    pointer-events: auto;
-  }
-  .message-card {
-    font-size: 15px;
-    border-radius: 12px;
-  }
-  .message-sent {
-    background-color: #e3fded;
-    max-width: 45%;
-    width: fit-content;
-    margin-left: auto;
-  }
-  .message-received {
-    background-color: #f5f5f5;
-    max-width: 45%;
-    width: fit-content;
-  }
-  .message-col {
-    min-width: 0;
-  }
-  .rotating {
-    animation: rotate 1.5s linear infinite;
-  }
-  @keyframes rotate {
-    from {
-      transform: rotate(0deg);
-    }
-    to {
-      transform: rotate(360deg);
-    }
-  }
   .date-separator-text {
     font-size: 12px;
     color: #999;
@@ -1038,57 +736,13 @@
     font-size: 12px;
     user-select: none;
   }
-  .recalled-card {
-    opacity: 0.65;
-    border-radius: 8px;
-    border: 1px dashed #ccc !important;
-    background-color: #f5f5f5 !important;
-  }
-  .recall-context-menu {
-    background: rgb(var(--v-theme-surface));
-    border: 1px solid rgba(var(--v-theme-on-surface), 0.12);
-    border-radius: 6px;
-    padding: 4px 0;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
-    min-width: 160px;
-  }
-  .recall-menu-item {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 4px 12px;
-    cursor: pointer;
-    user-select: none;
-  }
-  .recall-menu-item:hover {
-    background: rgba(var(--v-theme-on-surface), 0.06);
-  }
-  .recall-menu-icon {
-    color: rgba(var(--v-theme-on-surface), 0.6);
-    flex-shrink: 0;
-  }
-  .recall-menu-label {
-    font-size: 13px;
-    color: rgba(var(--v-theme-on-surface), 0.85);
-    flex: 1;
-  }
 
   /* ===== 黑天模式：硬编码浅色覆盖为暗色，保证黑底上可读 ===== */
-  .v-theme--dark .message-sent {
-    background-color: rgba(76, 175, 80, 0.18);
-  }
-  .v-theme--dark .message-received {
-    background-color: rgba(255, 255, 255, 0.08);
-  }
   .v-theme--dark .date-separator-text {
     color: rgba(255, 255, 255, 0.55);
     background-color: rgba(255, 255, 255, 0.08);
   }
   .v-theme--dark .loading-indicator-text {
     color: rgba(255, 255, 255, 0.45);
-  }
-  .v-theme--dark .recalled-card {
-    border: 1px dashed rgba(255, 255, 255, 0.3) !important;
-    background-color: rgba(255, 255, 255, 0.06) !important;
   }
 </style>

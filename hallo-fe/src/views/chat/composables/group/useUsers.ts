@@ -1,8 +1,11 @@
-import { ref } from 'vue'
+import { ref, type InjectionKey } from 'vue'
 import type { User } from '@/types/user'
-import { UserGroupEnum, UserStatusEnum } from '@/enums/userEnum'
-import userService from '@/services/userService'
+import { UserStatusEnum } from '@/enums/userEnum'
 import groupService from '@/services/groupService'
+
+/** provide/inject 键：面板内的 GroupUsersDialog 通过它自取共享 useUsers 实例 */
+export const GROUP_USERS_KEY: InjectionKey<ReturnType<typeof useUsers>> =
+  Symbol('group-users')
 
 interface UseGroupUsersOptions {
   groupUid: () => string | undefined
@@ -17,7 +20,6 @@ export function useUsers(options: UseGroupUsersOptions) {
   const showUsersDialog = ref(false)
   const groupUsers = ref<User[]>([])
   const showUserListDialog = ref(false)
-  const allUsers = ref<User[]>([])
   const userOnlineCount = ref(0)
   const userTotalCount = ref(0)
   // 群成员 UID 集合，用于判断事件是否属于当前群
@@ -90,32 +92,25 @@ export function useUsers(options: UseGroupUsersOptions) {
   }
 
   /**
-   * 打开添加成员对话框（加载联系人并过滤掉已有成员）
+   * 打开添加成员对话框（联系人列表由 ContactOverviewDialog 自取并排除已有成员）
    */
-  async function showAddUserToGroupDialog() {
-    try {
-      const groups = await userService.getLoginUserGroups()
-      const existingUids = new Set(groupUsers.value.map((m) => m.uid))
-      allUsers.value = groups
-        .filter((g) => g.type == UserGroupEnum.FRIEND)
-        .flatMap((g) => g.users)
-        .filter((u) => u.uid !== loginUserUid() && !existingUids.has(u.uid))
-      showUserListDialog.value = true
-    } catch (error: any) {
-      showError(error)
-    }
+  function showAddUserToGroupDialog() {
+    showUserListDialog.value = true
   }
 
   /**
    * 将选中的联系人添加到当前群组
-   * @param selectedUids
+   * @param users
    * @returns
    */
-  async function handleAddUsersToGroup(selectedUids: string[]) {
+  async function handleAddUsersToGroup(users: User[]) {
     const uid = groupUid()
     if (!uid) return
     try {
-      await groupService.addUsersToGroup(uid, selectedUids)
+      await groupService.addUsersToGroup(
+        uid,
+        users.map((u) => u.uid)
+      )
       showUserListDialog.value = false
       groupUsers.value = await groupService.getGroupUsers(uid)
       updateUserStatus(groupUsers.value)
@@ -151,10 +146,8 @@ export function useUsers(options: UseGroupUsersOptions) {
     showUsersDialog,
     groupUsers,
     showUserListDialog,
-    allUsers,
     userOnlineCount,
     userTotalCount,
-    updateUserStatus,
     loadUserStatus,
     handleStatusEvent,
     openUsersDialog,
