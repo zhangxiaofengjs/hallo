@@ -100,14 +100,12 @@
     </v-card>
   </v-dialog>
 
-  <!-- 通话中：左上角小窗（可拖动），仅在用户主动切换后显示 -->
+  <!-- 通话中：左上角小窗（可拖动，复用对话框拖拽控制器），仅在用户主动切换后显示 -->
   <v-card
     v-if="state === VoiceCallState.CONNECTED && minimized"
-    ref="pillRef"
+    :ref="setPillRef"
     class="voice-call-pill d-flex align-center pl-2 pr-1 py-1"
-    :style="{ left: `${pillPos.x}px`, top: `${pillPos.y}px` }"
     elevation="8"
-    @pointerdown="onPillPointerDown"
   >
     <v-avatar
       size="32"
@@ -151,6 +149,7 @@
 </template>
 
 <script setup lang="ts">
+  import { useDialogController } from '@/composables/useDialogController'
   import { VoiceCallState } from '@/enums/voiceCallEnum'
   import { useVoiceCallStore } from '@/stores/voiceCallStore'
   import { resolveAvatarUrl } from '@/utils/avatarUtil'
@@ -170,66 +169,23 @@
     return `${mm}:${ss}`
   })
 
-  // ===== 小窗拖动（位置不持久化，每次通话重置回左上角） =====
-  const pillRef = ref<{ $el: HTMLElement } | null>(null)
-  const pillPos = ref({ x: 16, y: 16 })
-  const PILL_MARGIN = 8
+  // ===== 小窗拖动（复用对话框拖拽控制器；位置不持久化，每次通话重置回左上角） =====
+  const pillRef = ref<HTMLElement | null>(null)
+  function setPillRef(el: any) {
+    pillRef.value = el instanceof HTMLElement ? el : el?.$el || null
+  }
 
-  let dragStart: { px: number; py: number; ox: number; oy: number; w: number; h: number } | null =
-    null
-
-  const clampPillPos = (x: number, y: number, w: number, h: number) => ({
-    x: Math.min(Math.max(x, PILL_MARGIN), window.innerWidth - w - PILL_MARGIN),
-    y: Math.min(Math.max(y, PILL_MARGIN), window.innerHeight - h - PILL_MARGIN),
+  const pillController = useDialogController({
+    dialogRef: pillRef,
+    dragHandleRef: pillRef,
+    boundaryPadding: 8,
+    closeOnEsc: false,
   })
 
-  const onPillPointerDown = (e: PointerEvent) => {
-    // 按钮区域不触发拖动，保证静音/挂断点击正常
-    if ((e.target as HTMLElement).closest('button')) return
-    const el = pillRef.value?.$el
-    if (!el) return
-    e.preventDefault()
-    const rect = el.getBoundingClientRect()
-    dragStart = {
-      px: e.clientX,
-      py: e.clientY,
-      ox: pillPos.value.x,
-      oy: pillPos.value.y,
-      w: rect.width,
-      h: rect.height,
-    }
-    // 捕获指针：拖出窗口/元素范围仍持续收到 move/up 事件
-    try {
-      el.setPointerCapture(e.pointerId)
-    } catch {
-      // 部分环境对无效 pointerId 抛错，忽略即可（window 监听兜底）
-    }
-    window.addEventListener('pointermove', onPillPointerMove)
-    window.addEventListener('pointerup', onPillPointerUp)
-    window.addEventListener('pointercancel', onPillPointerUp)
-  }
-
-  // TODO 使用共通的类还进行拖拽
-  const onPillPointerMove = (e: PointerEvent) => {
-    if (!dragStart) return
-    pillPos.value = clampPillPos(
-      dragStart.ox + (e.clientX - dragStart.px),
-      dragStart.oy + (e.clientY - dragStart.py),
-      dragStart.w,
-      dragStart.h
-    )
-  }
-
-  const onPillPointerUp = () => {
-    dragStart = null
-    window.removeEventListener('pointermove', onPillPointerMove)
-    window.removeEventListener('pointerup', onPillPointerUp)
-    window.removeEventListener('pointercancel', onPillPointerUp)
-  }
-
+  // 接通后重置回左上角
   watch(state, (s) => {
     if (s === VoiceCallState.CONNECTED) {
-      pillPos.value = { x: 16, y: 16 }
+      pillController.resetPosition()
     }
   })
 </script>
@@ -241,9 +197,11 @@
 
   .voice-call-pill {
     position: fixed;
+    top: 16px;
+    left: 16px;
     z-index: 1500;
     border-radius: 24px;
-    cursor: grab;
+    cursor: move;
     user-select: none;
     touch-action: none;
   }

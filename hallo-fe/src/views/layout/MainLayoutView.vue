@@ -181,11 +181,9 @@
 
     <!-- 语音通话（来电 / 呼叫中 / 通话中小窗） -->
     <VoiceCallDialog />
-    <<<<<<< HEAD
 
     <!-- 屏幕分享（邀请 / 分享中 / 观看中） -->
     <ScreenShareDialog />
-    ======= >>>>>>> main
   </div>
 </template>
 

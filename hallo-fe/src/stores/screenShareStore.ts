@@ -304,7 +304,7 @@ export const useScreenShareStore = defineStore('screenShare', () => {
 
   // ===== 订阅 (store 创建即生效) =====
   websocketStore.subscribe((type, data) => {
-    if (type === 'share') handleSignal(data)
+    if (type === 'screenshare') handleSignal(data)
     if (type === 'connect') reconcile()
   })
 

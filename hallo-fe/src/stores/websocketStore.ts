@@ -12,7 +12,7 @@ import { ref } from 'vue'
 import { useSecondaryPanelStore } from './secondaryPanelStore'
 
 // 事件类型
-type WsEventType = 'message' | 'event' | 'voiceCall' | 'share' | 'connect'
+type WsEventType = 'message' | 'event' | 'voiceCall' | 'screenshare' | 'connect'
 type WsSubscriber = (type: WsEventType, data?: any) => void
 
 export const useWebSocketStore = defineStore('websocket', () => {
@@ -85,7 +85,7 @@ export const useWebSocketStore = defineStore('websocket', () => {
 
   const shareHandler = (event: ShareSignalEvent) => {
     logService.log('收到屏幕分享信令:', event.type, event.shareUid)
-    notifySubscribers('share', event)
+    notifySubscribers('screenshare', event)
   }
 
   const connectedHandler = () => {
