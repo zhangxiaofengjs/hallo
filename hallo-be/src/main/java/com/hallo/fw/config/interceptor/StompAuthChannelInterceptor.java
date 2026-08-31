@@ -12,8 +12,6 @@ import org.springframework.stereotype.Component;
 
 import com.hallo.api.common.dto.User;
 
-import lombok.extern.slf4j.Slf4j;
-
 /**
  * STOMP Channel 拦截器：从 WebSocket session attributes 中取出已认证用户，
  * 设置为 STOMP Message 的 User，供 @MessageMapping 处理方法通过 Principal 获取。
@@ -21,7 +19,6 @@ import lombok.extern.slf4j.Slf4j;
  * @author zhangxiaofeng
  * @create 2026年08月26日
  */
-@Slf4j
 @Component
 public class StompAuthChannelInterceptor implements ChannelInterceptor {
 
