@@ -488,8 +488,6 @@ CREATE INDEX IF NOT EXISTS idx_voice_call_caller_time ON t_voice_call(c_caller_i
 CREATE INDEX IF NOT EXISTS idx_voice_call_callee_time ON t_voice_call(c_callee_id, c_created_time DESC);
 CREATE INDEX IF NOT EXISTS idx_voice_call_active ON t_voice_call(c_status) WHERE c_status IN (0, 1);
 
-
-
 -- 13. 屏幕分享记录表 (t_screen_share)
 -- ============================================================
 CREATE TABLE IF NOT EXISTS t_screen_share (

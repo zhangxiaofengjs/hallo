@@ -90,10 +90,7 @@
             <!-- 消息项 -->
             <v-list-item v-else class="pl-2 pr-2 pt-1 pb-1">
               <!-- 系统通知 -->
-              <div
-                v-if="getNoticeContent(item.message)"
-                class="d-flex justify-center py-2"
-              >
+              <div v-if="getNoticeContent(item.message)" class="d-flex justify-center py-2">
                 <span class="notice-text">{{ getNoticeContent(item.message) }}</span>
               </div>
               <!-- 已撤回的消息 -->
@@ -436,8 +433,8 @@
   import groupService from '@/services/groupService'
   import messageService from '@/services/messageService'
   import { useLoginUserStore } from '@/stores/loginUserStore'
-  import { useSecondaryPanelStore } from '@/stores/secondaryPanelStore'
   import { useScreenShareStore } from '@/stores/screenShareStore'
+  import { useSecondaryPanelStore } from '@/stores/secondaryPanelStore'
   import { useVoiceCallStore } from '@/stores/voiceCallStore'
   import { useWebSocketStore } from '@/stores/websocketStore'
   import type { AnnouncementSegment, ImageSegment, MessageSegment } from '@/types/message'
@@ -653,9 +650,9 @@
 
   // 是否为系统通知消息（是则返回居中展示文案，否则返回空串）
   const getNoticeContent = (message: Message): string => {
-    const seg = (message.content ?? []).find(
-      (s) => s.type === MessageSegmentType.NOTICE
-    ) as { content?: string } | undefined
+    const seg = (message.content ?? []).find((s) => s.type === MessageSegmentType.NOTICE) as
+      | { content?: string }
+      | undefined
     return seg?.content || ''
   }
 
@@ -842,6 +839,17 @@
   }
 
   const openMessageContextMenu = (event: MouseEvent, message: Message) => {
+    // 发送中/失败未落库等：三项操作都不可用时不弹出空菜单（否则只剩一条白框）
+    const hasAnyAction =
+      canReplyMessage(message) || canForwardMessage(message) || canRecall(message)
+    if (!hasAnyAction) {
+      if (message.sendStatus === SendStatus.SENDING) {
+        toast.info('消息发送中，请稍后再试')
+      } else if (message.sendStatus === SendStatus.SEND_FAIL) {
+        toast.info('消息发送失败，无法操作')
+      }
+      return
+    }
     contextMenu.value = {
       show: false,
       x: event.clientX,

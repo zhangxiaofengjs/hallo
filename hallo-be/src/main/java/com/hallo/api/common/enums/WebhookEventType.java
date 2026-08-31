@@ -11,10 +11,9 @@ package com.hallo.api.common.enums;
 public enum WebhookEventType {
 
   /**
-   * 发送消息事件
+   * 发送消息事件（目标群组由令牌 caller 决定，payload 不含 to）
    * "payload":
    * {
-   * "groupId": "e0b302dc-bd34-4fb7-afdd-78eac8606db7",
    * "type": "text",
    * "content": "来自 webhook 的消息内容",
    * "sender": "zhangxiaofeng",

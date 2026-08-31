@@ -1,5 +1,6 @@
 package com.hallo.api.chat.handler;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import org.springframework.stereotype.Component;
@@ -26,15 +27,17 @@ import com.hallo.fw.util.FWList;
  * 
  * <pre>
  * {
- *   "groupId": "e0b302dc-bd34-4fb7-afdd-78eac8606db7",
  *   "type": "text",
  *   "content": "来自 XXXXX 的消息内容",
- *   "sender": "zhangxiaofeng"
+ *   "sender": "zhangxiaofeng",
+ *   "mentionList": ["e0b302dc-bd34-4fb7-afdd-78eac8606db7", "zhangxiaofeng", "zhangxiaofeng@xxx.com"]
  * }
  * </pre>
  *
  * <p>
- * sender 可选，为账号或 Uid；
+ * 目标群组由令牌 caller 决定（caller 即群组 uid），payload 不含 to；
+ * sender 可选，为账号、Uid 或邮箱；
+ * mentionList 可选，为被 @ 用户的账号、Uid 或邮箱数组；
  *
  * @author zhangxiaofeng
  */
@@ -60,9 +63,10 @@ public class MsgSendPayloadParser {
       throw new BizException("消息 payload 解析失败: " + e.getMessage());
     }
 
-    String groupUid = payload.path("groupId").asText(null);
+    // 目标群组由令牌决定（caller 即群组 uid），payload 不再携带 to
+    String groupUid = event.getCaller();
     if (groupUid == null || groupUid.isBlank()) {
-      throw new BizException("消息缺少群组 groupId");
+      throw new BizException("令牌缺少群组 caller");
     }
 
     String type = payload.path("type").asText(null);
@@ -80,29 +84,45 @@ public class MsgSendPayloadParser {
       throw new BizException("消息内容为空");
     }
 
+    List<String> mentionList = null;
+    JsonNode mentionNode = payload.path("mentionList");
+    if (mentionNode.isArray()) {
+      mentionList = new ArrayList<>();
+      for (JsonNode item : mentionNode) {
+        String mention = item.asText(null);
+        if (mention != null && !mention.isBlank()) {
+          mentionList.add(mention);
+        }
+      }
+    }
+
     GroupRepositoryParam param = new GroupRepositoryParam();
     param.setUid(groupUid);
     List<GroupRepositoryModel> groupList = groupRepository.getGroupList(param);
     if (FWList.isEmpty(groupList)) {
       throw new BizException("消息群组不存在: " + groupUid);
     }
-
-    String senderAccount = payload.path("sender").asText(null);
     GroupRepositoryModel group = groupList.get(0);
 
+    String senderAccount = payload.path("sender").asText(null);
     UserRepositoryModel sender = userRepository.getUserByAccount(senderAccount);
     if (sender == null) {
       sender = userRepository.getUserByUid(senderAccount);
     }
+    if (sender == null) {
+      sender = userRepository.getUserByMail(senderAccount);
+    }
     if (sender != null) {
       // 加上发送者名字
       content = "[" + sender.getNickname() + "@" + sender.getAccount() + "]" + content;
+    } else if (senderAccount != null && !senderAccount.isEmpty()) {
+      content = "[" + senderAccount + "]" + content;
     }
 
     MsgSendPayload context = new MsgSendPayload();
-    context.setGroupUid(groupUid);
     context.setType(messageType);
     context.setContent(content);
+    context.setMentionList(mentionList);
     context.setSenderAccount(HalloConstants.SYSTEM_BOT_ACCOUNT);
     context.setGroup(group);
     context.setSender(sender);

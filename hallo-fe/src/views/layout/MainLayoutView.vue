@@ -143,9 +143,7 @@
       <v-main>
         <!-- 主聊天区 + 右侧副会话面板（可拖动分割线） -->
         <div class="h-100 d-flex">
-          <div
-            class="main-chat-area flex-1-1-0 overflow-hidden"
-            style="min-width: 320px">
+          <div class="main-chat-area flex-1-1-0 overflow-hidden" style="min-width: 320px">
             <router-view name="chat" />
           </div>
           <div
@@ -183,9 +181,11 @@
 
     <!-- 语音通话（来电 / 呼叫中 / 通话中小窗） -->
     <VoiceCallDialog />
+    <<<<<<< HEAD
 
     <!-- 屏幕分享（邀请 / 分享中 / 观看中） -->
     <ScreenShareDialog />
+    ======= >>>>>>> main
   </div>
 </template>
 
@@ -197,17 +197,17 @@
   import type { User } from '@/types/user'
   import { resolveAvatarUrl } from '@/utils/avatarUtil'
   import colorService from '@/utils/toolUtil'
+  import ScreenShareDialog from '@/views/chat/components/ScreenShareDialog.vue'
+  import VoiceCallDialog from '@/views/chat/components/VoiceCallDialog.vue'
   import ConversationListView from '@/views/chat/ConversationListView.vue'
   import NotificationBanner from '@/views/layout/components/NotificationBanner.vue'
+  import SecondaryPanelView from '@/views/layout/components/SecondaryPanelView.vue'
   import ThemeDialog from '@/views/layout/components/ThemeDialog.vue'
-  import VoiceCallDialog from '@/views/chat/components/VoiceCallDialog.vue'
-  import ScreenShareDialog from '@/views/chat/components/ScreenShareDialog.vue'
   import AvatarPickerDialog from '@/views/user/components/AvatarPickerDialog.vue'
   import SignatureDialog from '@/views/user/components/SignatureDialog.vue'
   import { storeToRefs } from 'pinia'
   import { computed, onMounted, onUnmounted, ref } from 'vue'
   import { useRouter } from 'vue-router'
-  import SecondaryPanelView from '@/views/layout/components/SecondaryPanelView.vue'
 
   const secondaryPanelStore = useSecondaryPanelStore()
 

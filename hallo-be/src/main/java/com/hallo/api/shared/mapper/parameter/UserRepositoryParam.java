@@ -12,5 +12,6 @@ public class UserRepositoryParam {
   private Long id;
   private String uid;
   private String account;
+  private String mail;
   private String nickname;
 }

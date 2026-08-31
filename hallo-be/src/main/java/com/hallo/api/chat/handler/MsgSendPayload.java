@@ -1,5 +1,7 @@
 package com.hallo.api.chat.handler;
 
+import java.util.List;
+
 import com.hallo.api.common.enums.WebhookMessageType;
 import com.hallo.api.shared.mapper.model.GroupRepositoryModel;
 import com.hallo.api.shared.mapper.model.UserRepositoryModel;
@@ -14,14 +16,14 @@ import lombok.Data;
 @Data
 public class MsgSendPayload {
 
-  /** 群组 UID（payload groupId） */
-  private String groupUid;
-
   /** 消息类型（payload type，目前仅支持 TEXT） */
   private WebhookMessageType type;
 
   /** 消息内容（payload content） */
   private String content;
+
+  /** 被 @ 的用户列表（payload mentionList，元素为账号、uid 或邮箱，可空） */
+  private List<String> mentionList;
 
   /** 发送者账号（payload sender，可空） */
   private String senderAccount;

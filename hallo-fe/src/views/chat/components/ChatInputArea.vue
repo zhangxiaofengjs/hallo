@@ -205,6 +205,7 @@
           @click="$emit('start-voice-call')"
         />
 
+        <<<<<<< HEAD
         <!-- 屏幕分享按钮（仅单聊） -->
         <v-btn
           v-if="chatType !== UserEnum.GROUP"
@@ -217,6 +218,7 @@
           @click="$emit('start-screen-share')"
         />
 
+        ======= >>>>>>> main
         <!-- 同时发送到主会话（仅消息列回复输入区显示） -->
         <v-checkbox
           v-if="showBroadcastToggle"

@@ -703,11 +703,31 @@
     message: null,
   })
 
+  // ========== 撤回（复用 composable） ==========
+  const { canRecall, recallMessage: doRecall } = useMessageRecall({
+    loginUser: () => loginUser.value,
+    peerUser: () => root.value?.to,
+    editor: () => chatInputAreaRef.value?.editor,
+    memberNameMap: () => memberNameMap.value,
+    addPendingFiles,
+    sendRecallRequest: (payload) => websocketStore.sendRecallRequest(payload),
+  })
+
   const canReplyMessage = (message: Message | null) => !!message && message.id > 0
   const canForwardMessage = (message: Message | null) =>
     !!message && message.id > 0 && message.status !== 1
 
   const openMessageContextMenu = (event: MouseEvent, message: Message) => {
+    const hasAnyAction =
+      canReplyMessage(message) || canForwardMessage(message) || canRecall(message)
+    if (!hasAnyAction) {
+      if (message.sendStatus === SendStatus.SENDING) {
+        toast.info('消息发送中，请稍后再试')
+      } else if (message.sendStatus === SendStatus.SEND_FAIL) {
+        toast.info('消息发送失败，无法操作')
+      }
+      return
+    }
     contextMenu.value = { show: false, x: event.clientX, y: event.clientY, message }
     nextTick(() => {
       contextMenu.value.show = true
@@ -724,16 +744,6 @@
       contextMenu.value.show = false
     }
   }
-
-  // ========== 撤回（复用 composable） ==========
-  const { canRecall, recallMessage: doRecall } = useMessageRecall({
-    loginUser: () => loginUser.value,
-    peerUser: () => root.value?.to,
-    editor: () => chatInputAreaRef.value?.editor,
-    memberNameMap: () => memberNameMap.value,
-    addPendingFiles,
-    sendRecallRequest: (payload) => websocketStore.sendRecallRequest(payload),
-  })
 
   const recallContextMessage = async () => {
     if (contextMenu.value.message && canRecall(contextMenu.value.message)) {
