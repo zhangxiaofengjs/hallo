@@ -15,7 +15,7 @@ export interface SharePeer {
 /** 屏幕分享信令类型（服务器 → 客户端） */
 export type ShareSignalType = 'offer' | 'answer' | 'reject' | 'cancel' | 'hangup' | 'missed'
 
-/** 屏幕分享信令事件（服务器 → 客户端，/user/{uid}/share） */
+/** 屏幕分享信令事件（服务器 → 客户端，/user/{uid}/screenshare） */
 export interface ShareSignalEvent {
   type: ShareSignalType
   shareUid: string

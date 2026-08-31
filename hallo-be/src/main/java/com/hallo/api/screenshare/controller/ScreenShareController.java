@@ -1,4 +1,4 @@
-package com.hallo.api.screen.controller;
+package com.hallo.api.screenshare.controller;
 
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -7,8 +7,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.hallo.api.common.dto.response.HttpResponse;
-import com.hallo.api.screen.dto.request.InitiateScreenShareRequest;
-import com.hallo.api.screen.service.ScreenShareService;
+import com.hallo.api.screenshare.dto.request.InitiateScreenShareRequest;
+import com.hallo.api.screenshare.service.ScreenShareService;
 import com.hallo.fw.annotation.SafeResponse;
 
 import lombok.RequiredArgsConstructor;

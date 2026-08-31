@@ -1,4 +1,4 @@
-package com.hallo.api.screen.dto.response;
+package com.hallo.api.screenshare.dto.response;
 
 import com.hallo.api.common.dto.User;
 

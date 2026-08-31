@@ -1,12 +1,12 @@
-package com.hallo.api.screen.controller;
+package com.hallo.api.screenshare.controller;
 
 import java.security.Principal;
 
 import org.springframework.messaging.handler.annotation.MessageMapping;
 import org.springframework.stereotype.Controller;
 
-import com.hallo.api.screen.dto.request.ShareSignalRequest;
-import com.hallo.api.screen.service.ScreenShareService;
+import com.hallo.api.screenshare.dto.request.ShareSignalRequest;
+import com.hallo.api.screenshare.service.ScreenShareService;
 
 import lombok.RequiredArgsConstructor;
 

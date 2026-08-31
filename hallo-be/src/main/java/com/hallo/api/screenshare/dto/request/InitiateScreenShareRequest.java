@@ -1,4 +1,4 @@
-package com.hallo.api.screen.dto.request;
+package com.hallo.api.screenshare.dto.request;
 
 import lombok.Data;
 import lombok.experimental.Accessors;

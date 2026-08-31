@@ -1,4 +1,4 @@
-package com.hallo.api.screen.mapper.parameter;
+package com.hallo.api.screenshare.mapper.parameter;
 
 import java.time.LocalDateTime;
 import java.util.List;

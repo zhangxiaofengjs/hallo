@@ -1,4 +1,4 @@
-package com.hallo.api.screen.service;
+package com.hallo.api.screenshare.service;
 
 import java.security.SecureRandom;
 import java.time.Duration;
@@ -27,14 +27,14 @@ import com.hallo.api.common.vo.NoticeSegment;
 import com.hallo.api.common.vo.MessageSegment;
 import com.hallo.api.components.cache.OnlineStatusCache;
 import com.hallo.api.components.ws.WsMessageSender;
-import com.hallo.api.screen.dto.ShareSignalEvent;
-import com.hallo.api.screen.dto.request.InitiateScreenShareRequest;
-import com.hallo.api.screen.dto.request.ShareSignalRequest;
-import com.hallo.api.screen.dto.response.ActiveScreenShareResponse;
-import com.hallo.api.screen.dto.response.InitiateScreenShareResponse;
-import com.hallo.api.screen.mapper.ScreenShareMapper;
-import com.hallo.api.screen.mapper.model.ScreenShareModel;
-import com.hallo.api.screen.mapper.parameter.ScreenShareParameter;
+import com.hallo.api.screenshare.dto.ShareSignalEvent;
+import com.hallo.api.screenshare.dto.request.InitiateScreenShareRequest;
+import com.hallo.api.screenshare.dto.request.ShareSignalRequest;
+import com.hallo.api.screenshare.dto.response.ActiveScreenShareResponse;
+import com.hallo.api.screenshare.dto.response.InitiateScreenShareResponse;
+import com.hallo.api.screenshare.mapper.ScreenShareMapper;
+import com.hallo.api.screenshare.mapper.model.ScreenShareModel;
+import com.hallo.api.screenshare.mapper.parameter.ScreenShareParameter;
 import com.hallo.api.shared.mapper.model.MessageRepositoryModel;
 import com.hallo.api.shared.mapper.model.UserRepositoryModel;
 import com.hallo.api.shared.repository.UserMessageRepository;

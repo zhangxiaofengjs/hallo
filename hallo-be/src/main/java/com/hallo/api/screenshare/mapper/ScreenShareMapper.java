@@ -1,11 +1,11 @@
-package com.hallo.api.screen.mapper;
+package com.hallo.api.screenshare.mapper;
 
 import java.util.List;
 
 import org.apache.ibatis.annotations.Mapper;
 
-import com.hallo.api.screen.mapper.model.ScreenShareModel;
-import com.hallo.api.screen.mapper.parameter.ScreenShareParameter;
+import com.hallo.api.screenshare.mapper.model.ScreenShareModel;
+import com.hallo.api.screenshare.mapper.parameter.ScreenShareParameter;
 
 /**
  * 屏幕分享记录 Mapper

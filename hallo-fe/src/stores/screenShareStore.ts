@@ -209,11 +209,18 @@ export const useScreenShareStore = defineStore('screenShare', () => {
   // ===== 切换来源（分享方，免重协商） =====
   const switchSource = async () => {
     if (!isSharer.value) return
+    // 先记录旧来源流：切换成功后须停止其轨道，否则 Chrome 会残留旧的"正在共享"指示条（出现两条）
+    const previous = localStream.value
     try {
       const newStream = await webRTC.acquireDisplayMedia(() => {
         hangupShare()
       })
       await webRTC.replaceWithTrack(newStream)
+      // 切换成功后再停止旧来源轨道（置于 replaceWithTrack 之后，避免中途停掉旧画面）
+      previous?.getTracks().forEach((track) => {
+        track.onended = null
+        track.stop()
+      })
     } catch {
       // 用户取消选择器：保持原来源，不处理
     }

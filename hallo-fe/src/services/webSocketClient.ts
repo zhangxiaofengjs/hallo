@@ -71,7 +71,7 @@ class WebSocketClient {
             })
           )
           this.subscriptions.add(
-            this.stompClient.subscribe(`/user/${this.userUid}/share`, (m) => {
+            this.stompClient.subscribe(`/user/${this.userUid}/screenshare`, (m) => {
               const event = JSON.parse(m.body) as ShareSignalEvent
               this.handler?.shareHandler(event)
             })

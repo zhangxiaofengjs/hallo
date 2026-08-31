@@ -25,7 +25,7 @@ public class WsMessageSender {
   /** 语音通话信令频道 */
   private static final String USER_VOICE_DEST = "/user/%s/voice";
   /** 屏幕分享信令频道 */
-  private static final String USER_SHARE_DEST = "/user/%s/share";
+  private static final String USER_SCREEN_SHARE_DEST = "/user/%s/screenshare";
   /** 公共广播频道 */
   private static final String TOPIC_PUBLIC_DEST = "/topic/public";
 
@@ -43,7 +43,7 @@ public class WsMessageSender {
 
   /** 推送屏幕分享信令给单个用户 */
   public void sendShareToUser(String userUid, Object payload) {
-    messagingTemplate.convertAndSend(USER_SHARE_DEST.formatted(userUid), payload);
+    messagingTemplate.convertAndSend(USER_SCREEN_SHARE_DEST.formatted(userUid), payload);
   }
 
   /** 推送个人消息给多个用户 */

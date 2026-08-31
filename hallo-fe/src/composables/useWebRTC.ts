@@ -303,7 +303,7 @@ export function useWebRTC() {
         )
         remoteStream.value = stream
         el.srcObject = stream
-        const p = (el as HTMLVideoElement).play?.()
+        const p = el.play?.()
         if (p !== undefined) p.catch(() => {})
       }
     }

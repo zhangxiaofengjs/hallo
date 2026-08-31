@@ -1,4 +1,4 @@
-package com.hallo.api.screen.dto;
+package com.hallo.api.screenshare.dto;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 
@@ -6,7 +6,7 @@ import lombok.Data;
 import lombok.experimental.Accessors;
 
 /**
- * 屏幕分享信令事件（服务器 → 客户端，推送到 /user/{uid}/share）
+ * 屏幕分享信令事件（服务器 → 客户端，推送到 /user/{uid}/screenshare）
  *
  * @author zhangxiaofeng
  * @create 2026年08月28日
