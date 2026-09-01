@@ -162,7 +162,7 @@
       </div>
       <div class="d-flex flex-column align-start flex-grow-1 message-col">
         <!-- 群聊：对方名字左对齐（分组第一条消息） -->
-        <div v-if="isGroup" class="text-caption text-grey mb-1 mt-n1">
+        <div v-if="isGroup" class="text-caption text-grey mb-1 mt-n1 d-flex align-center ga-1">
           <span>{{ message.from.nickname }}</span>
           <v-chip
             v-if="memberRoleMap[message.from.uid] === GroupRoleEnum.OWNER"

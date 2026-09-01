@@ -211,6 +211,9 @@
     font-size: 12px;
     user-select: none;
   }
+  :deep(.v-list-item__content) {
+    overflow: visible;
+  }
 
   /* ===== 黑天模式：硬编码浅色覆盖为暗色，保证黑底上可读 ===== */
   .v-theme--dark .date-separator-text {
