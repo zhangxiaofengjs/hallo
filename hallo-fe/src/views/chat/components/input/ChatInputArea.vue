@@ -118,8 +118,8 @@
   import type { User } from '@/types/user'
   import { MENTION_ALL_ID, TEXT_MARKS } from '@/utils/mentionUtil'
   import toolService from '@/utils/toolUtil'
-  import PendingFilePreview from '@/views/chat/components/input/ChatInputArea/PendingFilePreview.vue'
   import BottomToolbar from '@/views/chat/components/input/ChatInputArea/BottomToolbar.vue'
+  import PendingFilePreview from '@/views/chat/components/input/ChatInputArea/PendingFilePreview.vue'
   import TopFormatToolbar from '@/views/chat/components/input/ChatInputArea/TopFormatToolbar.vue'
   import { useChatInputEditor } from '@/views/chat/composables/input/useChatInputEditor'
   import { Editor, EditorContent } from '@tiptap/vue-3'
@@ -157,6 +157,8 @@
   }>()
 
   // ========== TipTap 编辑器核心（编辑器实例/@ 选择器/样式命令/段序列化/草稿同步） ==========
+  const mentionPanelRef = ref<HTMLDivElement>()
+
   const {
     editor,
     mentionPanel,
@@ -174,6 +176,7 @@
     onSend: () => emit('send'),
     onUpdateModelValue: (json) => emit('update:modelValue', json),
     onFileAdd: (files) => emit('file-add', files),
+    mentionPanelRef,
   })
 
   // ========== 段序列化 / 对外工具（原 useChatInputEditor 导出，唯一调用方即本组件，已内联） ==========

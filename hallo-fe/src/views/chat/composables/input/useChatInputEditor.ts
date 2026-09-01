@@ -53,6 +53,8 @@ export interface UseChatInputEditorOptions {
   onUpdateModelValue: (json: string) => void
   /** 粘贴文件时回调 */
   onFileAdd: (files: File[] | FileList) => void
+  /** @ 选择器面板元素（由 ChatInputArea 模板 ref 提供，定位测量用）。 */
+  mentionPanelRef: Ref<HTMLDivElement | undefined>
 }
 
 /**
@@ -61,7 +63,8 @@ export interface UseChatInputEditorOptions {
  * 上下工具栏 UI 见 components/input/ChatInputArea/TopFormatToolbar.vue 与 BottomToolbar.vue。
  */
 export function useChatInputEditor(options: UseChatInputEditorOptions) {
-  const { modelValue, mentionUsers, chatType, onSend, onUpdateModelValue, onFileAdd } = options
+  const { modelValue, mentionUsers, chatType, onSend, onUpdateModelValue, onFileAdd, mentionPanelRef } =
+    options
 
   // 当前登录用户（用于判断 @ 是否指向自己，渲染时与 @所有人 保持相同样式）
   const { user: loginUser } = storeToRefs(useLoginUserStore())
@@ -69,7 +72,6 @@ export function useChatInputEditor(options: UseChatInputEditorOptions) {
   // ========== @ 成员选择器 ==========
   const mentionPanel = ref(false)
   const mentionIndex = ref(0)
-  const mentionPanelRef = ref<HTMLDivElement>()
   const mentionPanelStyle = ref<{ left: string; top: string }>({ left: '0px', top: '0px' })
   const mentionFilter = ref('')
   const mentionCommand = ref<((item: MentionListItem) => void) | null>(null)
@@ -578,7 +580,6 @@ export function useChatInputEditor(options: UseChatInputEditorOptions) {
     // @ 选择器
     mentionPanel,
     mentionIndex,
-    mentionPanelRef,
     mentionPanelStyle,
     listItems,
     selectItem,
