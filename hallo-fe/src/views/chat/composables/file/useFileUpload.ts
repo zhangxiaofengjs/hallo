@@ -74,60 +74,6 @@ export function useFileUpload(
     pendingFiles.value.splice(index, 1)
   }
 
-  // 拖拽状态
-  const isDragover = ref(false)
-
-  const handleDragOver = (event: DragEvent) => {
-    event.preventDefault()
-    event.stopPropagation()
-    if (event.dataTransfer) {
-      event.dataTransfer.dropEffect = 'copy'
-    }
-    isDragover.value = true
-  }
-
-  const handleDragLeave = (event: DragEvent) => {
-    event.preventDefault()
-    event.stopPropagation()
-    const target = event.currentTarget as HTMLElement | null
-    const related = event.relatedTarget as Node | null
-    // 仅在真正离开容器时才关闭，避免子元素触发 dragleave 误关
-    if (!target || !related || !target.contains(related)) {
-      isDragover.value = false
-    }
-  }
-
-  const handleDrop = (event: DragEvent) => {
-    event.preventDefault()
-    event.stopPropagation()
-    isDragover.value = false
-
-    const items = event.dataTransfer?.items
-    if (!items || items.length === 0) return
-
-    // 检查是否包含文件夹，文件夹不允许拖入发送
-    for (let i = 0; i < items.length; i++) {
-      const item = items[i]
-      if (item.kind === 'file') {
-        // webkitGetAsEntry 可区分文件和文件夹（Chrome/Edge/Safari）
-        const entry = item.webkitGetAsEntry?.()
-        if (entry && entry.isDirectory) {
-          toast.info('不支持发送文件夹，请选择文件')
-          return
-        }
-        // 降级处理（Firefox 等不支持 webkitGetAsEntry）：文件夹的 getAsFile 返回 null
-        if (!entry && !item.getAsFile()) {
-          toast.info('不支持发送文件夹，请选择文件')
-          return
-        }
-      }
-    }
-
-    const files = event.dataTransfer?.files
-    if (!files || files.length === 0) return
-    addPendingFiles(files)
-  }
-
   // 上传单个待发送文件（返回 segment，url 由服务端发消息时补充）
   const uploadSingleFile = async (pendingFile: PendingFile): Promise<FileUploadResult> => {
     const result = await fileService.upload(
@@ -209,12 +155,8 @@ export function useFileUpload(
     pendingFiles,
     uploading,
     uploadProgress,
-    isDragover,
     addPendingFiles,
     removePendingFile,
-    handleDragOver,
-    handleDragLeave,
-    handleDrop,
     uploadAllPending,
   }
 }

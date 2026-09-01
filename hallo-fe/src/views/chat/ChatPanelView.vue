@@ -1,70 +1,60 @@
 <template>
-  <v-container
-    fluid
-    class="h-100 pa-0 d-flex flex-column position-relative"
-    @dragover="handleDragOver"
-    @dragleave="handleDragLeave"
-    @drop="handleDrop"
-  >
-    <!-- 拖拽区域提示 -->
-    <div v-if="isDragover" class="drag-overlay d-flex flex-column justify-center align-center">
-      <v-icon icon="mdi-cloud-upload" size="64" class="mb-3" />
-      <div class="text-h5 font-weight-bold mb-1">释放以发送文件</div>
-      <div class="text-body-1">支持图片、文档、压缩包等任意文件</div>
-    </div>
-    <!-- 聊天头部 -->
-    <v-card flat :loading="isLoadingMessage" class="d-flex flex-column h-100">
-      <ChatHeader
-        :user="props.user"
-        :is-group="isGroup"
-        :online-count="userOnlineCount"
-        :total-count="userTotalCount"
-        @open-users="openUsersDialog"
-        @open-announcements="announcementCenterRef?.openList()"
-      />
-      <!-- 群公告（横幅 + 弹窗）：父级仅传身份，内部自取 useAnnouncements -->
-      <AnnouncementCenter
-        ref="announcementCenterRef"
-        :group-uid="isGroup ? props.user?.uid : undefined"
-      />
-      <!-- 消息列表（渲染 + 分页滚动 + 图片加载补滚；数据与取数仍在父级） -->
-      <MessageList
-        ref="messageListRef"
-        :items="displayItems"
-        :is-group="isGroup"
-        :member-name-map="memberNameMap"
-        :is-loading-older="isLoadingOlder"
-        :has-more-older="hasMoreOlder"
-        :has-tried-load-older="hasTriedLoadOlder"
-        :is-loading-newer="isLoadingNewer"
-        :can-recall="canRecall"
-        :can-re-edit="canReEdit"
-        @load-older="loadOlderMessages"
-        @load-newer="loadNewerMessages"
-        @forward="handleForward"
-        @recall="recallMessage"
-        @re-edit="reEditMessage"
-        @reply="handleReply"
-        @lightbox="openLightboxBySegment"
-        @announcement-click="announcementCenterRef?.view($event)"
-      />
-      <!-- 消息输入区 -->
-      <ChatInputArea
-        ref="chatInputAreaRef"
-        v-model="messageInput"
-        :pending-files="pendingFiles"
-        :uploading="uploading"
-        :upload-progress="uploadProgress"
-        :mention-users="isGroup ? groupUsers : []"
-        :chat-type="props.user?.type!"
-        @send="sendMessage"
-        @file-add="addPendingFiles"
-        @file-remove="removePendingFile"
-        @start-voice-call="handleStartVoiceCall"
-        @start-screen-share="handleStartScreenShare"
-      />
-    </v-card>
-  </v-container>
+  <FileDragDropZone @drop-files="addPendingFiles">
+    <v-container fluid class="h-100 pa-0 d-flex flex-column">
+      <!-- 聊天头部 -->
+      <v-card flat :loading="isLoadingMessage" class="d-flex flex-column h-100">
+        <ChatHeader
+          :user="props.user"
+          :is-group="isGroup"
+          :online-count="userOnlineCount"
+          :total-count="userTotalCount"
+          @open-users="openUsersDialog"
+          @open-announcements="announcementCenterRef?.openList()"
+        />
+        <!-- 群公告（横幅 + 弹窗）：父级仅传身份，内部自取 useAnnouncements -->
+        <AnnouncementCenter
+          ref="announcementCenterRef"
+          :group-uid="isGroup ? props.user?.uid : undefined"
+        />
+        <!-- 消息列表（渲染 + 分页滚动 + 图片加载补滚；数据与取数仍在父级） -->
+        <MessageList
+          ref="messageListRef"
+          :items="displayItems"
+          :is-group="isGroup"
+          :member-name-map="memberNameMap"
+          :is-loading-older="isLoadingOlder"
+          :has-more-older="hasMoreOlder"
+          :has-tried-load-older="hasTriedLoadOlder"
+          :is-loading-newer="isLoadingNewer"
+          :can-recall="canRecall"
+          :can-re-edit="canReEdit"
+          @load-older="loadOlderMessages"
+          @load-newer="loadNewerMessages"
+          @forward="handleForward"
+          @recall="recallMessage"
+          @re-edit="reEditMessage"
+          @reply="handleReply"
+          @lightbox="openLightboxBySegment"
+          @announcement-click="announcementCenterRef?.view($event)"
+        />
+        <!-- 消息输入区 -->
+        <ChatInputArea
+          ref="chatInputAreaRef"
+          v-model="messageInput"
+          :pending-files="pendingFiles"
+          :uploading="uploading"
+          :upload-progress="uploadProgress"
+          :mention-users="isGroup ? groupUsers : []"
+          :chat-type="props.user?.type!"
+          @send="sendMessage"
+          @file-add="addPendingFiles"
+          @file-remove="removePendingFile"
+          @start-voice-call="handleStartVoiceCall"
+          @start-screen-share="handleStartScreenShare"
+        />
+      </v-card>
+    </v-container>
+  </FileDragDropZone>
   <image-lightbox
     v-model="showLightbox"
     :images="lightboxImages"
@@ -83,10 +73,10 @@
 </template>
 <script lang="ts" setup>
   import ContactOverviewDialog from '@/components/ContactOverviewDialog.vue'
-  import ImageLightbox, { type LightboxImage } from '@/components/ImageLightbox.vue'
+  import ImageLightbox from '@/components/ImageLightbox.vue'
   import { useToast } from '@/composables/useToast'
   import { EventTypeEnum } from '@/enums/eventTypeEnum'
-  import { MessageSegmentType, MessageStatus, SendStatus } from '@/enums/messageEnum'
+  import { MessageStatus, SendStatus } from '@/enums/messageEnum'
   import { UserEnum } from '@/enums/userEnum'
   import messageService from '@/services/messageService'
   import { useLoginUserStore } from '@/stores/loginUserStore'
@@ -94,16 +84,17 @@
   import { useSecondaryPanelStore } from '@/stores/secondaryPanelStore'
   import { useVoiceCallStore } from '@/stores/voiceCallStore'
   import { useWebSocketStore } from '@/stores/websocketStore'
-  import type { ImageSegment, MessageSegment } from '@/types/message'
+  import type { MessageSegment } from '@/types/message'
   import { type Message } from '@/types/message'
   import { type User } from '@/types/user'
   import { getAnnouncementSystemSegment } from '@/utils/announcementUtil'
-  import { convertMentionsToText, trimBoundaryWhitespace } from '@/utils/mentionUtil'
+  import { trimBoundaryWhitespace } from '@/utils/mentionUtil'
   import toolService from '@/utils/toolUtil'
   import AnnouncementCenter from '@/views/chat/components/group/AnnouncementCenter.vue'
   import GroupUsersDialog from '@/views/chat/components/group/UsersDialog.vue'
   import ChatHeader from '@/views/chat/components/header/ChatHeader.vue'
   import ChatInputArea from '@/views/chat/components/input/ChatInputArea.vue'
+  import FileDragDropZone from '@/views/chat/components/file/FileDragDropZone.vue'
   import MessageList from '@/views/chat/components/message/MessageList.vue'
   import { useFileUpload } from '@/views/chat/composables/file/useFileUpload'
   import {
@@ -111,6 +102,8 @@
     useUsers as useGroupUsers,
   } from '@/views/chat/composables/group/useUsers'
   import { useMessageDisplay } from '@/views/chat/composables/message/useMessageDisplay'
+  import { useMessageForward } from '@/views/chat/composables/message/useMessageForward'
+  import { useLightbox } from '@/composables/useLightbox'
   import { useMessageRecall } from '@/views/chat/composables/message/useMessageRecall'
   import '@styles/common.less'
   import { storeToRefs } from 'pinia'
@@ -145,11 +138,7 @@
     pendingFiles,
     uploading,
     uploadProgress,
-    isDragover,
     addPendingFiles,
-    handleDragOver,
-    handleDragLeave,
-    handleDrop,
     removePendingFile,
     uploadAllPending,
   } = useFileUpload(() => props.user)
@@ -225,49 +214,14 @@
     notifyChange,
   } = useMessageDisplay()
 
-  const showLightbox = ref(false)
-  const lightboxImages = ref<LightboxImage[]>([])
-  const lightboxIndex = ref(0)
-
-  /** 收集所有消息中的所有图片（每条消息可有多张图，每张图一个条目） */
-  const collectAllImageEntries = (): LightboxImage[] => {
-    const entries: LightboxImage[] = []
-    for (const m of messages.value) {
-      const imageSegs = (m.content ?? []).filter(
-        (s) => s.type === MessageSegmentType.IMAGE && s.url
-      ) as ImageSegment[]
-      for (const seg of imageSegs) {
-        entries.push({ message: m, segment: seg })
-      }
-    }
-    return entries
-  }
-
-  // 打开灯箱（由 MessageSegmentRenderer 触发，fileUid 定位到具体图片）
-  const openLightboxBySegment = (message: Message, fileUid: string) => {
-    const allEntries = collectAllImageEntries()
-    if (allEntries.length === 0) return
-    // 优先按 fileUid 定位到具体图片，其次按消息定位
-    let idx = allEntries.findIndex((e) => e.segment.fileUid === fileUid)
-    if (idx < 0) {
-      idx = allEntries.findIndex(
-        (e) =>
-          (message.uid && e.message.uid === message.uid) ||
-          (message.id > 0 && e.message.id === message.id)
-      )
-    }
-    lightboxImages.value = allEntries
-    lightboxIndex.value = idx >= 0 ? idx : 0
-    showLightbox.value = true
-  }
-
-  // 打开图片编辑器（从图片灯箱）—— 委托给 ChatInputArea
   const chatInputAreaRef = ref<InstanceType<typeof ChatInputArea>>()
-  const openEditorFromLightbox = (_message: Message, seg: ImageSegment) => {
-    if (!seg?.url) return
-    showLightbox.value = false
-    chatInputAreaRef.value?.openEditor(seg.url, seg.fileName ?? 'unknown')
-  }
+
+  // ========== 图片灯箱（composable 封装） ==========
+  const { showLightbox, lightboxImages, lightboxIndex, openLightboxBySegment, openEditorFromLightbox } =
+    useLightbox({
+      getMessages: () => messages.value,
+      onEdit: (url, fileName) => chatInputAreaRef.value?.openEditor(url, fileName),
+    })
 
   // 取消订阅函数
   let unsubscribeWs: (() => void) | null = null
@@ -317,15 +271,16 @@
   // 为每个联系人维护独立的输入框草稿（TipTap JSON，保留 @ 成员节点）
   const messageInputs = ref<Record<string, string>>({})
 
-  // ========== 右键转发 ==========
-  const showForwardDialog = ref(false)
-  const forwardingMessage = ref<Message | null>(null)
-
-  /** 转发（MessageItem 已守卫可转发性） */
-  const handleForward = (message: Message) => {
-    forwardingMessage.value = message
-    showForwardDialog.value = true
-  }
+  // ========== 右键转发（composable 封装） ==========
+  const { showForwardDialog, handleForward, handleForwardConfirm } = useMessageForward({
+    currentUser: () => props.user,
+    memberNameMap: () => memberNameMap.value,
+    onForwardedToSelf: (forwarded) => {
+      messages.value.push(forwarded)
+      appendMessage(forwarded)
+      messageListRef.value?.scrollToBottom()
+    },
+  })
 
   /** 回复（MessageItem 发射）：打开消息列并请求聚焦副面板输入框（ThreadPanelView 消费后聚焦） */
   const handleReply = (message: Message) => {
@@ -367,50 +322,6 @@
     if (!root) return
     root.replyCount = Math.max(0, (root.replyCount ?? 1) - 1)
     notifyChange(root)
-  }
-
-  /** 转发时把 @成员/@所有人 段转成普通文本（目标会话不一定有原成员，且转发不应携带 @ 提醒语义） */
-  const resolveForwardContent = (original: Message) => {
-    return convertMentionsToText(original.content ?? [], memberNameMap.value)
-  }
-
-  const handleForwardConfirm = async (targets: User[]) => {
-    const original = forwardingMessage.value
-    forwardingMessage.value = null
-    if (!original || !loginUser.value || targets.length === 0) {
-      return
-    }
-
-    let successCount = 0
-    for (const target of targets) {
-      try {
-        const forwarded: Message = {
-          id: 0,
-          uid: toolService.getUuid(),
-          from: loginUser.value,
-          to: target,
-          content: resolveForwardContent(original),
-          timestamp: Date.now(),
-          sendStatus: SendStatus.SENDING,
-        }
-        await websocketStore.sendMessage(forwarded)
-        // 转发给当前会话时，本地立即展示
-        if (target.uid === props.user?.uid) {
-          messages.value.push(forwarded)
-          appendMessage(forwarded)
-          messageListRef.value?.scrollToBottom()
-        }
-        successCount++
-      } catch (error) {
-        console.error('转发失败', error)
-      }
-    }
-
-    if (successCount > 0) {
-      toast.success(`已转发给 ${successCount} 个会话`)
-    } else {
-      toast.error('转发失败，请重试')
-    }
   }
 
   // ========== 消息撤回（composable 封装） ==========
@@ -781,24 +692,3 @@
     }
   }
 </script>
-<style scoped>
-  .drag-overlay {
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background: rgba(0, 0, 0, 0.35);
-    z-index: 20;
-    border: 3px dashed rgba(255, 255, 255, 0.5);
-    border-radius: 0;
-    pointer-events: none;
-    backdrop-filter: blur(1px);
-    color: #fff;
-    letter-spacing: 0.5px;
-  }
-
-  .position-relative {
-    position: relative;
-  }
-</style>

@@ -1,7 +1,7 @@
 <template>
-  <!-- 单根节点包裹：父组件 v-show 作用于多根组件（Fragment）时不生效（el 为文本锚点），
-       会导致所有 Tab 的消息列面板同时渲染堆叠；单根后 v-show 才能正确隐藏非激活 Tab -->
-  <div class="h-100 thread-panel-root">
+  <FileDragDropZone class="thread-panel-root" @drop-files="addPendingFiles">
+    <!-- 单根节点包裹：父组件 v-show 作用于多根组件（Fragment）时不生效（el 为文本锚点），
+         会导致所有 Tab 的消息列面板同时渲染堆叠；单根后 v-show 才能正确隐藏非激活 Tab -->
     <v-card flat class="d-flex flex-column h-100 thread-panel">
       <!-- 头部：会话名 + 关注按钮（min-w-0 允许收缩，标题文本自动省略，按钮保持完整） -->
       <v-card-title class="pa-2 d-flex align-center flex-wrap flex-grow-0 min-w-0">
@@ -66,8 +66,10 @@
                 :is-group="isGroupThread"
                 :member-name-map="memberNameMap"
                 :recall-capable="canRecall(root)"
+                :re-edit-capable="canReEdit(root)"
                 hide-thread-count
                 @recall="recallThreadMessage"
+                @re-edit="reEditMessage"
                 @reply="focusThreadInput"
                 @forward="handleForward"
                 @lightbox="openLightboxBySegment"
@@ -90,8 +92,10 @@
                 :is-group="isGroupThread"
                 :member-name-map="memberNameMap"
                 :recall-capable="canRecall(item.message)"
+                :re-edit-capable="canReEdit(item.message)"
                 hide-thread-count
                 @recall="recallThreadMessage"
+                @re-edit="reEditMessage"
                 @reply="focusThreadInput"
                 @forward="handleForward"
                 @lightbox="openLightboxBySegment"
@@ -110,7 +114,7 @@
         :uploading="uploading"
         :upload-progress="uploadProgress"
         :mention-users="isGroupThread ? groupUsers : []"
-        :enable-mention-all="isGroupThread"
+        :chat-type="isGroupThread ? UserEnum.GROUP : UserEnum.USER"
         placeholder="输入回复"
         @send="sendReply"
         @file-add="addPendingFiles"
@@ -131,30 +135,33 @@
       :exclude-uids="loginUser?.uid ? [loginUser.uid] : []"
       @confirm="handleForwardConfirm"
     ></contact-overview-dialog>
-  </div>
+  </FileDragDropZone>
 </template>
 
 <script lang="ts" setup>
   import ConfirmPopover from '@/components/ConfirmPopover.vue'
   import ContactOverviewDialog from '@/components/ContactOverviewDialog.vue'
-  import ImageLightbox, { type LightboxImage } from '@/components/ImageLightbox.vue'
+  import ImageLightbox from '@/components/ImageLightbox.vue'
   import { useToast } from '@/composables/useToast'
-  import { MessageSegmentType, MessageStatus, SendStatus } from '@/enums/messageEnum'
+  import { MessageStatus, SendStatus } from '@/enums/messageEnum'
+  import { UserEnum } from '@/enums/userEnum'
   import messageService from '@/services/messageService'
   import threadService from '@/services/threadService'
   import { useLoginUserStore } from '@/stores/loginUserStore'
   import { useSecondaryPanelStore, type PanelTab } from '@/stores/secondaryPanelStore'
   import { useWebSocketStore } from '@/stores/websocketStore'
-  import type { ImageSegment, Message, MessageSegment } from '@/types/message'
-  import type { User } from '@/types/user'
+  import type { Message, MessageSegment } from '@/types/message'
   import { trimBoundaryWhitespace } from '@/utils/mentionUtil'
   import { buildThreadTitleSuffix, truncateThreadTitleName } from '@/utils/threadUtil'
   import toolService from '@/utils/toolUtil'
   import ChatInputArea from '@/views/chat/components/input/ChatInputArea.vue'
+  import FileDragDropZone from '@/views/chat/components/file/FileDragDropZone.vue'
   import MessageItem from '@/views/chat/components/message/MessageItem.vue'
   import { useFileUpload } from '@/views/chat/composables/file/useFileUpload'
   import { useUsers as useGroupUsers } from '@/views/chat/composables/group/useUsers'
   import { useMessageDisplay } from '@/views/chat/composables/message/useMessageDisplay'
+  import { useMessageForward } from '@/views/chat/composables/message/useMessageForward'
+  import { useLightbox } from '@/composables/useLightbox'
   import { useMessageRecall } from '@/views/chat/composables/message/useMessageRecall'
 
   import { storeToRefs } from 'pinia'
@@ -482,7 +489,8 @@
   }
 
   // ========== 撤回（复用 composable；右键菜单/气泡动作由 MessageItem 内部处理） ==========
-  const { canRecall, recallMessage: doRecall } = useMessageRecall({
+  const { canRecall, recallMessage: doRecall, canReEdit, reEditMessage: doReEdit } =
+    useMessageRecall({
     loginUser: () => loginUser.value,
     peerUser: () => root.value?.to,
     editor: () => chatInputAreaRef.value?.editor,
@@ -502,92 +510,29 @@
     }
   }
 
+  /** 重新编辑（MessageItem 发射）：恢复内容后将焦点移到输入框 */
+  const reEditMessage = async (message: Message) => {
+    await doReEdit(message)
+    nextTick(() => chatInputAreaRef.value?.focusInput())
+  }
+
   /** 回复（MessageItem 发射）：聚焦本面板输入框 */
   const focusThreadInput = () => {
     nextTick(() => chatInputAreaRef.value?.focusInput())
   }
 
-  // ========== 转发 ==========
-  const showForwardDialog = ref(false)
-  const forwardingMessage = ref<Message | null>(null)
+  // ========== 转发（composable 封装） ==========
+  const { showForwardDialog, handleForward, handleForwardConfirm } = useMessageForward({
+    currentUser: () => root.value?.to,
+    memberNameMap: () => memberNameMap.value,
+  })
 
-  /** 转发（MessageItem 已守卫可转发性） */
-  const handleForward = (message: Message) => {
-    forwardingMessage.value = message
-    showForwardDialog.value = true
-  }
-
-  const handleForwardConfirm = async (targets: User[]) => {
-    const original = forwardingMessage.value
-    forwardingMessage.value = null
-    if (!original || !loginUser.value || targets.length === 0) {
-      return
-    }
-    let successCount = 0
-    for (const target of targets) {
-      try {
-        const forwarded: Message = {
-          id: 0,
-          uid: toolService.getUuid(),
-          from: loginUser.value,
-          to: target,
-          content: original.content,
-          timestamp: Date.now(),
-          sendStatus: SendStatus.SENDING,
-        }
-        await websocketStore.sendMessage(forwarded)
-        successCount++
-      } catch (error) {
-        console.error('转发失败', error)
-      }
-    }
-    if (successCount > 0) {
-      toast.success(`已转发给 ${successCount} 个会话`)
-    } else {
-      toast.error('转发失败，请重试')
-    }
-  }
-
-  // ========== 图片灯箱 ==========
-  const showLightbox = ref(false)
-  const lightboxImages = ref<LightboxImage[]>([])
-  const lightboxIndex = ref(0)
-
-  const collectAllImageEntries = (): LightboxImage[] => {
-    const entries: LightboxImage[] = []
-    const all = [...(root.value ? [root.value] : []), ...replies.value]
-    for (const m of all) {
-      const imageSegs = (m.content ?? []).filter(
-        (s) => s.type === MessageSegmentType.IMAGE && s.url
-      ) as ImageSegment[]
-      for (const seg of imageSegs) {
-        entries.push({ message: m, segment: seg })
-      }
-    }
-    return entries
-  }
-
-  const openLightboxBySegment = (message: Message, fileUid: string) => {
-    const allEntries = collectAllImageEntries()
-    if (allEntries.length === 0) return
-    let idx = allEntries.findIndex((e) => e.segment.fileUid === fileUid)
-    if (idx < 0) {
-      idx = allEntries.findIndex(
-        (e) =>
-          (message.uid && e.message.uid === message.uid) ||
-          (message.id > 0 && e.message.id === message.id)
-      )
-    }
-    lightboxImages.value = allEntries
-    lightboxIndex.value = idx >= 0 ? idx : 0
-    showLightbox.value = true
-  }
-
-  const openEditorFromLightbox = (_message: Message, seg: ImageSegment) => {
-    if (!seg?.url) return
-    showLightbox.value = false
-    chatInputAreaRef.value?.openEditor(seg.url, seg.fileName ?? 'unknown')
-  }
+  // ========== 图片灯箱（composable 封装） ==========
+  const { showLightbox, lightboxImages, lightboxIndex, openLightboxBySegment, openEditorFromLightbox } =
+    useLightbox({
+      getMessages: () => [...(root.value ? [root.value] : []), ...replies.value],
+      onEdit: (url, fileName) => chatInputAreaRef.value?.openEditor(url, fileName),
+    })
 
   // ========== 滚动与分页 ==========
   const messageListContainerRef = ref<VCardText>()

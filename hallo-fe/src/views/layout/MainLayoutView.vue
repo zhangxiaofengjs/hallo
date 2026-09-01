@@ -77,6 +77,7 @@
   import { useSecondaryPanelStore } from '@/stores/secondaryPanelStore'
   import type { User } from '@/types/user'
   import VoiceCallDialog from '@/views/chat/components/input/toolbar/VoiceCallDialog.vue'
+  import ScreenShareDialog from '@/views/chat/components/input/toolbar/ScreenShareDialog.vue'
   import GlobalTopBar from '@/views/layout/components/GlobalTopBar.vue'
   import NotificationBanner from '@/views/layout/components/NotificationBanner.vue'
   import SecondaryPanelView from '@/views/layout/components/SecondaryPanelView.vue'
