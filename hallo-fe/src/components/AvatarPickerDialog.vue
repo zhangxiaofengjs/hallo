@@ -49,22 +49,15 @@
 
       <v-card-actions>
         <v-spacer />
-        <v-btn
-          color="grey"
-          variant="flat"
-          size="small"
-          :disabled="submitting"
-          @click="visible = false"
-        >
+        <v-btn color="grey" variant="flat" size="small" @click="visible = false">
           取消
         </v-btn>
         <v-btn
           color="primary"
           variant="flat"
           size="small"
-          :loading="submitting"
-          :disabled="submitting || !canSubmit"
-          @click="handleSubmit"
+          :disabled="!canSubmit"
+          @click="handleConfirm"
         >
           确定
         </v-btn>
@@ -74,14 +67,9 @@
 </template>
 
 <script setup lang="ts">
-
-import { useDialogController } from '@/composables/useDialogController'
-import { useToast } from '@/composables/useToast'
-import userService from '@/services/userService'
-import type { User } from '@/types/user'
-import { defaultAvatarFiles, resolveAvatarUrl } from '@/utils/avatarUtil'
-import type BizError from '@/utils/bizErrorUtil'
-import { computed, ref, watch } from 'vue'
+  import { useDialogController } from '@/composables/useDialogController'
+  import { defaultAvatarFiles, resolveAvatarUrl } from '@/utils/avatarUtil'
+  import { computed, ref, watch } from 'vue'
 
   interface Props {
     modelValue: boolean
@@ -91,11 +79,10 @@ import { computed, ref, watch } from 'vue'
   const props = defineProps<Props>()
   const emit = defineEmits<{
     'update:modelValue': [value: boolean]
-    success: [user: User]
+    /** 确认选择：string = 默认头像文件名，File = 自定义上传文件 */
+    select: [selection: string | File]
   }>()
 
-  const toast = useToast()
-  const submitting = ref(false)
   const defaultAvatars = defaultAvatarFiles
   const selectedAvatar = ref<string>()
   const previewUrl = ref<string>()
@@ -107,7 +94,7 @@ import { computed, ref, watch } from 'vue'
     set: (val: boolean) => emit('update:modelValue', val),
   })
 
-  const canSubmit = computed(() => !!selectedAvatar.value || !!uploadFile.value || !!previewUrl.value)
+  const canSubmit = computed(() => !!selectedAvatar.value || !!uploadFile.value)
 
   // 可拖拽对话框
   const dialogCardRef = ref<HTMLElement | null>(null)
@@ -196,36 +183,20 @@ import { computed, ref, watch } from 'vue'
     previewUrl.value = URL.createObjectURL(file)
   }
 
-  const handleSubmit = async () => {
-    submitting.value = true
-    try {
-      let user: User
-      if (uploadFile.value) {
-        user = await userService.uploadAvatar(uploadFile.value, props.currentAvatar)
-      } else if (selectedAvatar.value) {
-        user = await userService.updateAvatar(selectedAvatar.value)
-      } else {
-        // 当前是已有自定义头像，未做变更，直接关闭
-        visible.value = false
-        return
-      }
-
-      //toast.success('头像更新成功')
-      visible.value = false
-      emit('success', user)
-    } catch (err) {
-      const error = err as BizError
-      toast.error(error.message)
-    } finally {
-      submitting.value = false
+  const handleConfirm = () => {
+    if (uploadFile.value) {
+      emit('select', uploadFile.value)
+    } else if (selectedAvatar.value) {
+      emit('select', selectedAvatar.value)
     }
+    visible.value = false
   }
 
   useDialogController({
     dialogRef: dialogCardRef,
     dragHandleRef: titleRef,
     onClose: () => { visible.value = false },
-    onConfirm: handleSubmit,
+    onConfirm: handleConfirm,
     confirmDisabled: computed(() => !canSubmit.value),
   })
 </script>

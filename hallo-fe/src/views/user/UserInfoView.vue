@@ -44,7 +44,7 @@
     <AvatarPickerDialog
       v-model="avatarDialogVisible"
       :current-avatar="user?.avatar"
-      @success="handleAvatarUpdated"
+      @select="handleAvatarSelect"
     />
 
     <!-- 编辑个性签名对话框 -->
@@ -58,7 +58,9 @@
 </template>
 
 <script lang="ts" name="UserInfoComponent" setup>
+  import { useToast } from '@/composables/useToast'
   import { UserRoleEnum } from '@/enums/userEnum'
+  import userService from '@/services/userService'
   import { useLoginUserStore } from '@/stores/loginUserStore'
   import { type User } from '@/types/user'
   import { ref } from 'vue'
@@ -66,7 +68,7 @@
 
   import { resolveAvatarUrl } from '@/utils/avatarUtil'
   import colorService from '@/utils/toolUtil'
-  import AvatarPickerDialog from '@/views/user/components/AvatarPickerDialog.vue'
+  import AvatarPickerDialog from '@/components/AvatarPickerDialog.vue'
   import SignatureDialog from '@/views/user/components/SignatureDialog.vue'
   import { storeToRefs } from 'pinia'
 
@@ -74,6 +76,7 @@
   const loginUserStore = useLoginUserStore()
   const { user } = storeToRefs(loginUserStore)
   const router = useRouter()
+  const toast = useToast()
   const avatarDialogVisible = ref(false)
 
   // 个性签名编辑
@@ -105,9 +108,17 @@
     router.push('/login')
   }
 
-  const handleAvatarUpdated = (updatedUser: User) => {
-    if (loginUserStore.user) {
-      loginUserStore.setUser({ ...loginUserStore.user, avatar: updatedUser.avatar })
+  const handleAvatarSelect = async (selection: string | File) => {
+    try {
+      const updatedUser =
+        selection instanceof File
+          ? await userService.uploadAvatar(selection, loginUserStore.user?.avatar)
+          : await userService.updateAvatar(selection)
+      if (loginUserStore.user) {
+        loginUserStore.setUser({ ...loginUserStore.user, avatar: updatedUser.avatar })
+      }
+    } catch (error: any) {
+      toast.error(error?.message || '头像更新失败')
     }
   }
 </script>

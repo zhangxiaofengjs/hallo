@@ -15,7 +15,10 @@ import com.hallo.api.common.dto.response.HttpResponse;
 import com.hallo.api.group.dto.request.AddUsersToGroupRequest;
 import com.hallo.api.group.dto.request.CreateGroupAnnouncementRequest;
 import com.hallo.api.group.dto.request.CreateGroupRequest;
+import com.hallo.api.group.dto.request.SetGroupAdminsRequest;
+import com.hallo.api.group.dto.request.TransferOwnerRequest;
 import com.hallo.api.group.dto.request.UpdateGroupAnnouncementRequest;
+import com.hallo.api.group.dto.request.UpdateGroupRequest;
 import com.hallo.api.group.dto.response.GroupAnnouncementReadStatusResponse;
 import com.hallo.api.group.dto.response.GroupAnnouncementResponse;
 import com.hallo.api.group.dto.response.GroupUserResponse;
@@ -65,6 +68,33 @@ public class GroupController {
   public HttpResponse removeUserFromGroup(@PathVariable String groupUid, @PathVariable String userUid) {
     boolean groupDeleted = groupService.removeUserFromGroup(groupUid, userUid);
     return HttpResponse.success(groupDeleted);
+  }
+
+  /**
+   * 更新群组信息
+   */
+  @PutMapping("/{groupUid}")
+  public HttpResponse updateGroup(@PathVariable String groupUid, @RequestBody UpdateGroupRequest request) {
+    groupService.updateGroup(groupUid, request);
+    return HttpResponse.success(null);
+  }
+
+  /**
+   * 设置群管理员
+   */
+  @PutMapping("/{groupUid}/admins")
+  public HttpResponse setGroupAdmins(@PathVariable String groupUid, @RequestBody SetGroupAdminsRequest request) {
+    groupService.setGroupAdmins(groupUid, request);
+    return HttpResponse.success(null);
+  }
+
+  /**
+   * 转让群主
+   */
+  @PostMapping("/{groupUid}/transfer-owner")
+  public HttpResponse transferOwner(@PathVariable String groupUid, @RequestBody TransferOwnerRequest request) {
+    groupService.transferOwner(groupUid, request);
+    return HttpResponse.success(null);
   }
 
   /**

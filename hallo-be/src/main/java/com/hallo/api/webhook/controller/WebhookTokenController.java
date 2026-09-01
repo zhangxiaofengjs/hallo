@@ -1,30 +1,29 @@
 package com.hallo.api.webhook.controller;
 
-import java.util.List;
-
-import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.hallo.api.common.dto.response.HttpResponse;
 import com.hallo.api.webhook.controller.request.WebhookTokenCreateRequest;
-import com.hallo.api.webhook.controller.response.WebhookTokenIssueResponse;
-import com.hallo.api.webhook.controller.response.WebhookTokenResponse;
 import com.hallo.api.webhook.service.WebhookTokenService;
+import com.hallo.fw.annotation.SafeResponse;
 
 import jakarta.validation.Valid;
 
 /**
- * webhook 令牌管理（全局视图，登录用户可用）
+ * webhook 令牌管理（群组维度，仅群主可操作）
  *
  * @author zhangxiaofeng
  */
 @RestController
 @RequestMapping("/api/webhook/token")
+@SafeResponse
 public class WebhookTokenController {
 
   private final WebhookTokenService webhookTokenService;
@@ -33,14 +32,14 @@ public class WebhookTokenController {
     this.webhookTokenService = webhookTokenService;
   }
 
-  /** 令牌列表（不含明文令牌与哈希） */
+  /** 查询指定群组的令牌（不含明文令牌与哈希），仅群主可见 */
   @GetMapping
-  public ResponseEntity<List<WebhookTokenResponse>> list() {
-    return ResponseEntity.ok(webhookTokenService.list());
+  public HttpResponse list(@RequestParam String caller) {
+    return HttpResponse.success(webhookTokenService.list(caller));
   }
 
   /**
-   * 签发令牌（明文仅此一次返回）
+   * 签发/刷新令牌（明文仅此一次返回），仅群主可操作
    *
    * <p>
    * caller 为群组 uid，令牌仅能向该群发送消息
@@ -54,19 +53,18 @@ public class WebhookTokenController {
    * }
    */
   @PostMapping
-  public ResponseEntity<WebhookTokenIssueResponse> create(
-      @Valid @RequestBody WebhookTokenCreateRequest request) {
-    return ResponseEntity.ok(webhookTokenService.issue(request.getCaller()));
+  public HttpResponse create(@Valid @RequestBody WebhookTokenCreateRequest request) {
+    return HttpResponse.success(webhookTokenService.issue(request.getCaller()));
   }
 
   /**
-   * 吊销令牌
+   * 吊销令牌，仅该令牌所属群的群主可操作
    * DELETE {{baseUrl}}/api/webhook/token/1
    * Authorization: Bearer {{authToken}}
    */
   @DeleteMapping("/{id}")
-  public ResponseEntity<Void> revoke(@PathVariable Long id) {
+  public HttpResponse revoke(@PathVariable Long id) {
     webhookTokenService.revoke(id);
-    return ResponseEntity.noContent().build();
+    return HttpResponse.success(null);
   }
 }

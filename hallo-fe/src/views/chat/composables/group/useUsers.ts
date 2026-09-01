@@ -1,25 +1,21 @@
-import { ref, type InjectionKey } from 'vue'
-import type { User } from '@/types/user'
 import { UserStatusEnum } from '@/enums/userEnum'
 import groupService from '@/services/groupService'
-
-/** provide/inject 键：面板内的 GroupUsersDialog 通过它自取共享 useUsers 实例 */
-export const GROUP_USERS_KEY: InjectionKey<ReturnType<typeof useUsers>> =
-  Symbol('group-users')
+import type { User } from '@/types/user'
+import { ref } from 'vue'
 
 interface UseGroupUsersOptions {
   groupUid: () => string | undefined
-  loginUserUid: () => string | undefined
   showError: (error: any) => void
-  onSelfRemoved?: () => void
 }
 
+/**
+ * 群成员数据层：成员列表、在线统计、上下线事件。
+ * 群管理弹窗（信息/成员/添加成员）的 UI 状态与动作在 GroupManageCenter 组件内自持。
+ */
 export function useUsers(options: UseGroupUsersOptions) {
-  const { groupUid, loginUserUid, showError, onSelfRemoved } = options
+  const { groupUid, showError } = options
 
-  const showUsersDialog = ref(false)
   const groupUsers = ref<User[]>([])
-  const showUserListDialog = ref(false)
   const userOnlineCount = ref(0)
   const userTotalCount = ref(0)
   // 群成员 UID 集合，用于判断事件是否属于当前群
@@ -75,84 +71,11 @@ export function useUsers(options: UseGroupUsersOptions) {
     }
   }
 
-  /**
-   * 打开群成员一览对话框
-   * @returns
-   */
-  async function openUsersDialog() {
-    const uid = groupUid()
-    if (!uid) return
-    try {
-      groupUsers.value = await groupService.getGroupUsers(uid)
-      updateUserStatus(groupUsers.value)
-      showUsersDialog.value = true
-    } catch (error: any) {
-      showError(error)
-    }
-  }
-
-  /**
-   * 打开添加成员对话框（联系人列表由 ContactOverviewDialog 自取并排除已有成员）
-   */
-  function showAddUserToGroupDialog() {
-    showUserListDialog.value = true
-  }
-
-  /**
-   * 将选中的联系人添加到当前群组
-   * @param users
-   * @returns
-   */
-  async function handleAddUsersToGroup(users: User[]) {
-    const uid = groupUid()
-    if (!uid) return
-    try {
-      await groupService.addUsersToGroup(
-        uid,
-        users.map((u) => u.uid)
-      )
-      showUserListDialog.value = false
-      groupUsers.value = await groupService.getGroupUsers(uid)
-      updateUserStatus(groupUsers.value)
-    } catch (error: any) {
-      showError(error)
-    }
-  }
-
-  /**
-   * 移除群成员
-   * @param user
-   * @returns
-   */
-  async function handleRemoveGroupUser(user: User) {
-    const uid = groupUid()
-    if (!uid) return
-    try {
-      const groupDeleted = await groupService.removeGroupUser(uid, user.uid)
-      // 如果移除的是自己，或者群组被删除
-      if (user.uid === loginUserUid() || groupDeleted) {
-        showUsersDialog.value = false
-        onSelfRemoved?.()
-        return
-      }
-      groupUsers.value = groupUsers.value.filter((m) => m.uid !== user.uid)
-      updateUserStatus(groupUsers.value)
-    } catch (error: any) {
-      showError(error)
-    }
-  }
-
   return {
-    showUsersDialog,
     groupUsers,
-    showUserListDialog,
     userOnlineCount,
     userTotalCount,
     loadUserStatus,
     handleStatusEvent,
-    openUsersDialog,
-    showAddUserToGroupDialog,
-    handleAddUsersToGroup,
-    handleRemoveGroupUser,
   }
 }

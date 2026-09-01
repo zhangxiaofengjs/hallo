@@ -65,6 +65,7 @@
                 :message="root"
                 :is-group="isGroupThread"
                 :member-name-map="memberNameMap"
+                :member-role-map="memberRoleMap"
                 :recall-capable="canRecall(root)"
                 :re-edit-capable="canReEdit(root)"
                 hide-thread-count
@@ -91,6 +92,7 @@
                 :message="item.message"
                 :is-group="isGroupThread"
                 :member-name-map="memberNameMap"
+                :member-role-map="memberRoleMap"
                 :recall-capable="canRecall(item.message)"
                 :re-edit-capable="canReEdit(item.message)"
                 hide-thread-count
@@ -142,9 +144,10 @@
   import ConfirmPopover from '@/components/ConfirmPopover.vue'
   import ContactOverviewDialog from '@/components/ContactOverviewDialog.vue'
   import ImageLightbox from '@/components/ImageLightbox.vue'
+  import { useLightbox } from '@/composables/useLightbox'
   import { useToast } from '@/composables/useToast'
   import { MessageStatus, SendStatus } from '@/enums/messageEnum'
-  import { UserEnum } from '@/enums/userEnum'
+  import { GroupRoleEnum, UserEnum } from '@/enums/userEnum'
   import messageService from '@/services/messageService'
   import threadService from '@/services/threadService'
   import { useLoginUserStore } from '@/stores/loginUserStore'
@@ -154,14 +157,13 @@
   import { trimBoundaryWhitespace } from '@/utils/mentionUtil'
   import { buildThreadTitleSuffix, truncateThreadTitleName } from '@/utils/threadUtil'
   import toolService from '@/utils/toolUtil'
-  import ChatInputArea from '@/views/chat/components/input/ChatInputArea.vue'
   import FileDragDropZone from '@/views/chat/components/file/FileDragDropZone.vue'
+  import ChatInputArea from '@/views/chat/components/input/ChatInputArea.vue'
   import MessageItem from '@/views/chat/components/message/MessageItem.vue'
   import { useFileUpload } from '@/views/chat/composables/file/useFileUpload'
   import { useUsers as useGroupUsers } from '@/views/chat/composables/group/useUsers'
   import { useMessageDisplay } from '@/views/chat/composables/message/useMessageDisplay'
   import { useMessageForward } from '@/views/chat/composables/message/useMessageForward'
-  import { useLightbox } from '@/composables/useLightbox'
   import { useMessageRecall } from '@/views/chat/composables/message/useMessageRecall'
 
   import { storeToRefs } from 'pinia'
@@ -229,11 +231,15 @@
   // ========== 群成员（群聊消息列 @ 提及） ==========
   const { groupUsers, loadUserStatus } = useGroupUsers({
     groupUid: () => (isGroupThread.value ? root.value?.to.uid : undefined),
-    loginUserUid: () => loginUser.value?.uid,
     showError: (error) => toast.error((error as Error)?.message || '群成员加载失败'),
   })
   const memberNameMap = computed<Record<string, string>>(() =>
     Object.fromEntries(groupUsers.value.map((u) => [u.uid, u.nickname || u.uid]))
+  )
+  const memberRoleMap = computed<Record<string, GroupRoleEnum>>(() =>
+    Object.fromEntries(
+      groupUsers.value.filter((u) => u.groupRole !== undefined).map((u) => [u.uid, u.groupRole!])
+    )
   )
 
   // ========== 文件上传 ==========
@@ -489,8 +495,12 @@
   }
 
   // ========== 撤回（复用 composable；右键菜单/气泡动作由 MessageItem 内部处理） ==========
-  const { canRecall, recallMessage: doRecall, canReEdit, reEditMessage: doReEdit } =
-    useMessageRecall({
+  const {
+    canRecall,
+    recallMessage: doRecall,
+    canReEdit,
+    reEditMessage: doReEdit,
+  } = useMessageRecall({
     loginUser: () => loginUser.value,
     peerUser: () => root.value?.to,
     editor: () => chatInputAreaRef.value?.editor,
@@ -528,11 +538,16 @@
   })
 
   // ========== 图片灯箱（composable 封装） ==========
-  const { showLightbox, lightboxImages, lightboxIndex, openLightboxBySegment, openEditorFromLightbox } =
-    useLightbox({
-      getMessages: () => [...(root.value ? [root.value] : []), ...replies.value],
-      onEdit: (url, fileName) => chatInputAreaRef.value?.openEditor(url, fileName),
-    })
+  const {
+    showLightbox,
+    lightboxImages,
+    lightboxIndex,
+    openLightboxBySegment,
+    openEditorFromLightbox,
+  } = useLightbox({
+    getMessages: () => [...(root.value ? [root.value] : []), ...replies.value],
+    onEdit: (url, fileName) => chatInputAreaRef.value?.openEditor(url, fileName),
+  })
 
   // ========== 滚动与分页 ==========
   const messageListContainerRef = ref<VCardText>()

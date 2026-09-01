@@ -3,13 +3,13 @@
 </template>
 
 <script lang="ts" setup>
-  import { ref, watch } from 'vue'
-  import { useRouter } from 'vue-router'
-  import HChatPanel from '@/views/chat/ChatPanelView.vue'
-  import type { User } from '@/types/user'
   import userService from '@/services/userService'
-  import errorService from '@/utils/logUtil'
   import { useLoginUserStore } from '@/stores/loginUserStore'
+  import type { User } from '@/types/user'
+  import errorService from '@/utils/logUtil'
+  import HChatPanel from '@/views/chat/ChatPanelView.vue'
+  import { onMounted, onUnmounted, ref, watch } from 'vue'
+  import { useRouter } from 'vue-router'
 
   const props = defineProps<{
     type: string
@@ -40,7 +40,7 @@
         const cached = loginUserStore.currentChatUser
         if (cached && cached.uid === props.uid && cached.type === props.type) {
           user.value = cached
-          loginUserStore.setCurrentChatUser(null)  // 清除缓存，避免下次误用
+          loginUserStore.setCurrentChatUser(null) // 清除缓存，避免下次误用
           return
         }
 
@@ -53,4 +53,20 @@
     },
     { immediate: true }
   )
+
+  // 群信息变更 → 同步更新当前会话对象，聊天头部与群管理对话框实时刷新
+  const handleGroupInfoUpdated = (e: Event) => {
+    const detail = (e as CustomEvent).detail as
+      | { uid: string; name: string; avatar?: string | null }
+      | undefined
+    if (detail && user.value && user.value.uid === detail.uid) {
+      user.value = { ...user.value, nickname: detail.name, avatar: detail.avatar ?? undefined }
+    }
+  }
+  onMounted(() => {
+    window.addEventListener('group-info-updated', handleGroupInfoUpdated)
+  })
+  onUnmounted(() => {
+    window.removeEventListener('group-info-updated', handleGroupInfoUpdated)
+  })
 </script>

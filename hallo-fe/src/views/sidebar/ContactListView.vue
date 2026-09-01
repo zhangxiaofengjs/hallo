@@ -304,6 +304,19 @@
         }
       }
     }
+    // 群信息变更（名称/头像）
+    if (message.eventType === EventTypeEnum.GROUP_UPDATED) {
+      for (const group of userGroups.value) {
+        if (group.type === UserGroupEnum.GROUP) {
+          const g = group.users.find((u) => u.uid === message.groupUid)
+          if (g) {
+            g.nickname = message.name
+            g.avatar = message.avatar ?? undefined
+            break
+          }
+        }
+      }
+    }
     // 群公告创建/编辑/删除
     if (
       message.eventType === EventTypeEnum.ANNOUNCEMENT_CREATED ||

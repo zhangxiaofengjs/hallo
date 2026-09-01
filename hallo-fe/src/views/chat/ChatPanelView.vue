@@ -8,7 +8,7 @@
           :is-group="isGroup"
           :online-count="userOnlineCount"
           :total-count="userTotalCount"
-          @open-users="openUsersDialog"
+          @open-manage="manageCenterRef?.open()"
           @open-announcements="announcementCenterRef?.openList()"
         />
         <!-- 群公告（横幅 + 弹窗）：父级仅传身份，内部自取 useAnnouncements -->
@@ -22,6 +22,7 @@
           :items="displayItems"
           :is-group="isGroup"
           :member-name-map="memberNameMap"
+          :member-role-map="memberRoleMap"
           :is-loading-older="isLoadingOlder"
           :has-more-older="hasMoreOlder"
           :has-tried-load-older="hasTriedLoadOlder"
@@ -61,8 +62,18 @@
     :initial-index="lightboxIndex"
     @edit="openEditorFromLightbox"
   />
-  <!-- 群成员一览对话框（自取共享 useUsers 实例，添加成员弹窗内部自含） -->
-  <GroupUsersDialog />
+  <!-- 群管理（信息/成员/添加成员）：父级仅传身份与成员数据，脚本侧通过 ref 驱动 -->
+  <GroupManageCenter
+    ref="manageCenterRef"
+    :group-uid="props.user?.uid || ''"
+    :group-name="props.user?.nickname || ''"
+    :group-avatar="props.user?.avatar"
+    :users="groupUsers"
+    :login-user-uid="loginUser?.uid || ''"
+    @self-removed="handleSelfRemoved"
+    @group-updated="handleGroupInfoUpdated"
+    @refresh="loadUserStatus"
+  />
   <!-- 转发消息 -->
   <contact-overview-dialog
     v-model="showForwardDialog"
@@ -74,10 +85,11 @@
 <script lang="ts" setup>
   import ContactOverviewDialog from '@/components/ContactOverviewDialog.vue'
   import ImageLightbox from '@/components/ImageLightbox.vue'
+  import { useLightbox } from '@/composables/useLightbox'
   import { useToast } from '@/composables/useToast'
   import { EventTypeEnum } from '@/enums/eventTypeEnum'
   import { MessageStatus, SendStatus } from '@/enums/messageEnum'
-  import { UserEnum } from '@/enums/userEnum'
+  import { GroupRoleEnum, UserEnum } from '@/enums/userEnum'
   import messageService from '@/services/messageService'
   import { useLoginUserStore } from '@/stores/loginUserStore'
   import { useScreenShareStore } from '@/stores/screenShareStore'
@@ -90,24 +102,20 @@
   import { getAnnouncementSystemSegment } from '@/utils/announcementUtil'
   import { trimBoundaryWhitespace } from '@/utils/mentionUtil'
   import toolService from '@/utils/toolUtil'
+  import FileDragDropZone from '@/views/chat/components/file/FileDragDropZone.vue'
   import AnnouncementCenter from '@/views/chat/components/group/AnnouncementCenter.vue'
-  import GroupUsersDialog from '@/views/chat/components/group/UsersDialog.vue'
+  import GroupManageCenter from '@/views/chat/components/group/GroupManageCenter.vue'
   import ChatHeader from '@/views/chat/components/header/ChatHeader.vue'
   import ChatInputArea from '@/views/chat/components/input/ChatInputArea.vue'
-  import FileDragDropZone from '@/views/chat/components/file/FileDragDropZone.vue'
   import MessageList from '@/views/chat/components/message/MessageList.vue'
   import { useFileUpload } from '@/views/chat/composables/file/useFileUpload'
-  import {
-    GROUP_USERS_KEY,
-    useUsers as useGroupUsers,
-  } from '@/views/chat/composables/group/useUsers'
+  import { useUsers as useGroupUsers } from '@/views/chat/composables/group/useUsers'
   import { useMessageDisplay } from '@/views/chat/composables/message/useMessageDisplay'
   import { useMessageForward } from '@/views/chat/composables/message/useMessageForward'
-  import { useLightbox } from '@/composables/useLightbox'
   import { useMessageRecall } from '@/views/chat/composables/message/useMessageRecall'
   import '@styles/common.less'
   import { storeToRefs } from 'pinia'
-  import { computed, nextTick, onMounted, onUnmounted, provide, ref, triggerRef, watch } from 'vue'
+  import { computed, nextTick, onMounted, onUnmounted, ref, triggerRef, watch } from 'vue'
   import { useRouter } from 'vue-router'
 
   const props = defineProps<{
@@ -145,33 +153,44 @@
   const isGroup = computed(() => props.user?.type === UserEnum.GROUP)
   // 群公告功能封装（横幅 + 弹窗）：父级仅传身份，脚本侧通过 ref 驱动
   const announcementCenterRef = ref<InstanceType<typeof AnnouncementCenter>>()
+  // 群管理功能封装（信息/成员/添加成员）：父级仅传身份与成员数据，脚本侧通过 ref 驱动
+  const manageCenterRef = ref<InstanceType<typeof GroupManageCenter>>()
   // 消息列表（滚动/分页/补滚等容器行为由 MessageList 自持，父级通过 ref 调用其暴露的 API）
   const messageListRef = ref<InstanceType<typeof MessageList>>()
   const router = useRouter()
   // ========== 群成员 ==========
-  // 共享 useUsers 实例：面板自用（在线统计/状态事件/成员昵称映射），并 provide 给 GroupUsersDialog 自取
+  // useUsers 实例：面板自用（在线统计/状态事件/成员昵称映射/@ 提及）
   const usersApi = useGroupUsers({
     groupUid: () => props.user?.uid,
-    loginUserUid: () => loginUser.value?.uid,
     showError: toast.errorFn('群成员操作失败'),
-    onSelfRemoved: () => {
-      window.dispatchEvent(new CustomEvent('refresh-contacts'))
-      router.push('/')
-    },
   })
-  const {
-    groupUsers,
-    userOnlineCount,
-    userTotalCount,
-    loadUserStatus,
-    handleStatusEvent,
-    openUsersDialog,
-  } = usersApi
-  provide(GROUP_USERS_KEY, usersApi)
+  const { groupUsers, userOnlineCount, userTotalCount, loadUserStatus, handleStatusEvent } =
+    usersApi
   // 群成员 uid → 昵称 映射（渲染 @ 时把 uid 解析回昵称）
   const memberNameMap = computed<Record<string, string>>(() =>
     Object.fromEntries(groupUsers.value.map((u) => [u.uid, u.nickname || u.uid]))
   )
+  // 群成员 uid → 角色 映射（渲染群主/管理员徽标）
+  const memberRoleMap = computed<Record<string, GroupRoleEnum>>(() =>
+    Object.fromEntries(
+      groupUsers.value.filter((u) => u.groupRole !== undefined).map((u) => [u.uid, u.groupRole!])
+    )
+  )
+  // 被移出群组/群组被删除 → 刷新联系人并回到首页
+  const handleSelfRemoved = () => {
+    window.dispatchEvent(new CustomEvent('refresh-contacts'))
+    router.push('/')
+  }
+
+  // 群信息（名称/头像）变更 → 走既有事件同步聊天头部、会话列表与群管理对话框
+  const handleGroupInfoUpdated = (info: { name: string; avatar?: string }) => {
+    window.dispatchEvent(new CustomEvent('refresh-contacts'))
+    window.dispatchEvent(
+      new CustomEvent('group-info-updated', {
+        detail: { uid: props.user?.uid, name: info.name, avatar: info.avatar ?? null },
+      })
+    )
+  }
   // 公告删除事件 → 本地会话流中对应公告卡片置灰显示「公告已删除」
   const markAnnouncementMessagesDeleted = (announcementId: number) => {
     for (const m of messages.value) {
@@ -217,11 +236,16 @@
   const chatInputAreaRef = ref<InstanceType<typeof ChatInputArea>>()
 
   // ========== 图片灯箱（composable 封装） ==========
-  const { showLightbox, lightboxImages, lightboxIndex, openLightboxBySegment, openEditorFromLightbox } =
-    useLightbox({
-      getMessages: () => messages.value,
-      onEdit: (url, fileName) => chatInputAreaRef.value?.openEditor(url, fileName),
-    })
+  const {
+    showLightbox,
+    lightboxImages,
+    lightboxIndex,
+    openLightboxBySegment,
+    openEditorFromLightbox,
+  } = useLightbox({
+    getMessages: () => messages.value,
+    onEdit: (url, fileName) => chatInputAreaRef.value?.openEditor(url, fileName),
+  })
 
   // 取消订阅函数
   let unsubscribeWs: (() => void) | null = null
@@ -564,7 +588,7 @@
         handleStatusEvent(event.userUid!, isOnline)
       }
     }
-    // 群公告事件（仅当前群）
+    // 群事件（仅当前群）：公告/信息/成员/角色变更
     if (isGroup.value && event.groupUid === props.user?.uid) {
       announcementCenterRef.value?.handleEvent(event)
       // 公告编辑 → 仅将旧卡片按消息ID置灰（新卡片由消息通道追加，二者同公告ID需按ID区分）
@@ -577,6 +601,17 @@
       // 公告删除 → 本地会话流中对应公告卡片置灰显示「公告已删除」
       if (event.eventType === EventTypeEnum.ANNOUNCEMENT_DELETED) {
         markAnnouncementMessagesDeleted(event.announcementId)
+      }
+      // 群信息变更（名称/头像）→ 同步聊天头部、会话列表与群管理对话框
+      if (event.eventType === EventTypeEnum.GROUP_UPDATED) {
+        handleGroupInfoUpdated({ name: event.name, avatar: event.avatar })
+      }
+      // 群成员/角色变更 → 刷新成员列表、在线统计与角色徽标
+      if (
+        event.eventType === EventTypeEnum.GROUP_USER_CHANGED ||
+        event.eventType === EventTypeEnum.GROUP_ROLE_CHANGED
+      ) {
+        loadUserStatus()
       }
     }
   }

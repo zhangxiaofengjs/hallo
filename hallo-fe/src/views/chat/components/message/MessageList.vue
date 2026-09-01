@@ -31,6 +31,7 @@
             :message="item.message"
             :is-group="isGroup"
             :member-name-map="memberNameMap"
+            :member-role-map="memberRoleMap"
             :recall-capable="canRecall(item.message)"
             :re-edit-capable="canReEdit(item.message)"
             @forward="emit('forward', $event)"
@@ -52,6 +53,7 @@
 </template>
 <script lang="ts" setup>
   import { MessageSegmentType } from '@/enums/messageEnum'
+  import { GroupRoleEnum } from '@/enums/userEnum'
   import type { Message } from '@/types/message'
   import MessageItem from '@/views/chat/components/message/MessageItem.vue'
   import type { DisplayItem } from '@/views/chat/composables/message/useMessageDisplay'
@@ -63,6 +65,7 @@
     items: DisplayItem[]
     isGroup: boolean
     memberNameMap: Record<string, string>
+    memberRoleMap?: Record<string, GroupRoleEnum>
     isLoadingOlder: boolean
     hasMoreOlder: boolean
     hasTriedLoadOlder: boolean

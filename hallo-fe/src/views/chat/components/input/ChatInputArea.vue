@@ -161,7 +161,6 @@
     editor,
     mentionPanel,
     mentionIndex,
-    mentionPanelRef,
     mentionPanelStyle,
     listItems,
     selectItem,

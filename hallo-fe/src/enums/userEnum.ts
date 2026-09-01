@@ -23,3 +23,10 @@ export enum UserRoleEnum {
   USER = 0, // 普通用户
   ADMIN = 1, // 管理员
 }
+
+// 群内角色
+export enum GroupRoleEnum {
+  MEMBER = 0, // 普通成员
+  ADMIN = 1, // 管理员
+  OWNER = 2, // 群主
+}

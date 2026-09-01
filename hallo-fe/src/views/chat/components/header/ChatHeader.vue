@@ -24,11 +24,11 @@
     </div>
     <div v-if="isGroup" class="d-flex chat-header-actions">
       <v-btn
-        icon="mdi-account-group"
+        icon="mdi-cog"
         color="primary"
         variant="text"
-        title="群成员管理"
-        @click="$emit('open-users')"
+        title="群管理"
+        @click="$emit('open-manage')"
       />
       <v-btn
         icon="mdi-bullhorn"
@@ -53,7 +53,7 @@
   }>()
 
   defineEmits<{
-    'open-users': []
+    'open-manage': []
     'open-announcements': []
   }>()
 </script>

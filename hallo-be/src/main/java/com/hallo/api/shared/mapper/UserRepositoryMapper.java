@@ -12,8 +12,6 @@ import com.hallo.api.shared.mapper.parameter.UserRepositoryParam;
 public interface UserRepositoryMapper {
   List<UserRepositoryModel> getUserList(UserRepositoryParam parameter);
 
-  List<UserRepositoryModel> getUserListByIds(@Param("ids") List<Long> ids);
-
   List<String> getFriendUids(@Param("userId") Long userId);
 
   int add(UserRepositoryModel user);

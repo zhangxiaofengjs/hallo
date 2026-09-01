@@ -35,36 +35,20 @@
     FROM
       t_user
     <where>
-      <if test="id != null"> c_id = #{id} </if>
-      <if test="uid != null"> c_uid = #{uid} </if>
-      <if test="account != null and account != ''"> c_account = #{account} </if>
-      <if test="mail != null and mail != ''"> c_mail = #{mail} </if>
+      <if test="id != null">and c_id = #{id} </if>
+      <if test="uid != null">and c_uid = #{uid} </if>
+      <if test="account != null and account != ''">and c_account = #{account} </if>
+      <if test="mail != null and mail != ''">and c_mail = #{mail} </if>
       <if test="nickname != null and nickname != ''">
-        c_nickname LIKE CONCAT('%', #{nickname}, '%') escape '/'
+        and c_nickname LIKE CONCAT('%', #{nickname}, '%') escape '/'
+      </if>
+      <if test="ids != null and ids.size() > 0">
+        and c_id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+          #{id}
+        </foreach>
       </if>
     </where>
-  </select>
-
-  <select id="getUserListByIds" resultMap="userResultMap">
-    SELECT
-      c_id,
-      c_uid,
-      c_account,
-      c_password,
-      c_nickname,
-      c_avatar,
-      c_mail,
-      c_status,
-      c_role,
-      c_personal_signature,
-      c_personal_status,
-      c_nickname_initial,
-      c_nickname_key
-    FROM t_user
-    WHERE c_id IN
-    <foreach collection="ids" item="id" open="(" separator="," close=")">
-      #{id}
-    </foreach>
   </select>
 
   <insert id="add" parameterType="com.hallo.api.shared.mapper.model.UserRepositoryModel" useGeneratedKeys="true" keyProperty="id">

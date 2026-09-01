@@ -12,10 +12,10 @@ import org.springframework.web.socket.server.HandshakeInterceptor;
 import com.hallo.api.common.dto.User;
 import com.hallo.fw.config.JwtUtil;
 import com.hallo.fw.context.OnlineUserContext;
+import com.hallo.fw.util.FWLogUtil;
 
 import io.jsonwebtoken.Claims;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 
 /**
  * WebSocket 握手拦截器：从 SockJS 查询参数提取 JWT 并验证，将用户信息存入 session attributes。
@@ -24,7 +24,6 @@ import lombok.extern.slf4j.Slf4j;
  * @author zhangxiaofeng
  * @create 2026年08月26日
  */
-@Slf4j
 @Component
 @RequiredArgsConstructor
 public class JwtHandshakeInterceptor implements HandshakeInterceptor {
@@ -48,7 +47,7 @@ public class JwtHandshakeInterceptor implements HandshakeInterceptor {
             return true;
           }
         } catch (Exception e) {
-          log.warn("WebSocket 握手 JWT 验证失败: {}", e.getMessage());
+          FWLogUtil.warn("WebSocket 握手 JWT 验证失败: {}", e.getMessage());
         }
       }
     }
