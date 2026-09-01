@@ -288,7 +288,7 @@
   const toast = useToast()
 
   const visible = ref(false)
-  const tab = ref('members')
+  const tab = ref('info')
   const searchKeyword = ref('')
   const nameDraft = ref('')
   const saving = ref(false)
@@ -299,7 +299,7 @@
     (val) => {
       visible.value = val
       if (val) {
-        tab.value = 'members'
+        tab.value = 'info'
         searchKeyword.value = ''
         nameDraft.value = props.groupName
         editingName.value = false
