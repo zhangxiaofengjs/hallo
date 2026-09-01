@@ -65,6 +65,7 @@
                 :message="root"
                 :is-group="isGroupThread"
                 :member-name-map="memberNameMap"
+                :member-role-map="memberRoleMap"
                 :recall-capable="canRecall(root)"
                 hide-thread-count
                 @recall="recallThreadMessage"
@@ -89,6 +90,7 @@
                 :message="item.message"
                 :is-group="isGroupThread"
                 :member-name-map="memberNameMap"
+                :member-role-map="memberRoleMap"
                 :recall-capable="canRecall(item.message)"
                 hide-thread-count
                 @recall="recallThreadMessage"
@@ -140,6 +142,7 @@
   import ImageLightbox, { type LightboxImage } from '@/components/ImageLightbox.vue'
   import { useToast } from '@/composables/useToast'
   import { MessageSegmentType, MessageStatus, SendStatus } from '@/enums/messageEnum'
+  import { GroupRoleEnum } from '@/enums/userEnum'
   import messageService from '@/services/messageService'
   import threadService from '@/services/threadService'
   import { useLoginUserStore } from '@/stores/loginUserStore'
@@ -222,11 +225,15 @@
   // ========== 群成员（群聊消息列 @ 提及） ==========
   const { groupUsers, loadUserStatus } = useGroupUsers({
     groupUid: () => (isGroupThread.value ? root.value?.to.uid : undefined),
-    loginUserUid: () => loginUser.value?.uid,
     showError: (error) => toast.error((error as Error)?.message || '群成员加载失败'),
   })
   const memberNameMap = computed<Record<string, string>>(() =>
     Object.fromEntries(groupUsers.value.map((u) => [u.uid, u.nickname || u.uid]))
+  )
+  const memberRoleMap = computed<Record<string, GroupRoleEnum>>(() =>
+    Object.fromEntries(
+      groupUsers.value.filter((u) => u.groupRole !== undefined).map((u) => [u.uid, u.groupRole!])
+    )
   )
 
   // ========== 文件上传 ==========

@@ -25,6 +25,9 @@ public class MsgSendPayload {
   /** 被 @ 的用户列表（payload mentionList，元素为账号、uid 或邮箱，可空） */
   private List<String> mentionList;
 
+  /** 被 @ 的用户（mentionList 解析后查到的用户列表，已按 uid 去重，可空） */
+  private List<UserRepositoryModel> mentionedUsers;
+
   /** 发送者账号（payload sender，可空） */
   private String senderAccount;
 

@@ -2,9 +2,7 @@ package com.hallo.api.chat.handler;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
@@ -62,20 +60,9 @@ public class MsgSendWebhookHandler implements WebhookEventHandler {
     // 构造消息并落库（from=发送者, to=群组）
     List<MessageSegment> segments = new ArrayList<>();
     segments.add(new TextSegment(payload.getContent(), null));
-    if (payload.getMentionList() != null) {
-      // 逐个解析被 @ 用户（账号、uid、邮箱），查不到跳过，按 uid 去重
-      Set<String> seenUids = new LinkedHashSet<>();
-      for (String mention : payload.getMentionList()) {
-        UserRepositoryModel mentioned = userRepository.getUserByAccount(mention);
-        if (mentioned == null) {
-          mentioned = userRepository.getUserByUid(mention);
-        }
-        if (mentioned == null) {
-          mentioned = userRepository.getUserByMail(mention);
-        }
-        if (mentioned != null && seenUids.add(mentioned.getUid())) {
-          segments.add(new MentionSegment(mentioned.getUid(), mentioned.getNickname()));
-        }
+    if (payload.getMentionedUsers() != null) {
+      for (UserRepositoryModel mentioned : payload.getMentionedUsers()) {
+        segments.add(new MentionSegment(mentioned.getUid(), mentioned.getNickname()));
       }
     }
     MessageRepositoryModel messageModel = new MessageRepositoryModel()

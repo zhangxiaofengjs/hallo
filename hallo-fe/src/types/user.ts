@@ -1,4 +1,4 @@
-import type { UserEnum, UserGroupEnum, UserRoleEnum, UserStatusEnum } from '@/enums/userEnum'
+import type { GroupRoleEnum, UserEnum, UserGroupEnum, UserRoleEnum, UserStatusEnum } from '@/enums/userEnum'
 import type { HttpResponse } from '.'
 
 // 后端交互返回值定义
@@ -24,6 +24,8 @@ export interface User {
   /** 未读消息中 群公告的条数，群聊列表红字提醒用 */
   announcementUnread?: number
   role?: UserRoleEnum
+  /** 群内角色（群聊成员列表返回） */
+  groupRole?: GroupRoleEnum
   personalSignature?: string
   personalStatus?: string
   nicknameInitial?: string

@@ -1,7 +1,9 @@
 package com.hallo.api.chat.handler;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 import org.springframework.stereotype.Component;
 
@@ -114,18 +116,48 @@ public class MsgSendPayloadParser {
     }
     if (sender != null) {
       // 加上发送者名字
-      content = "[" + sender.getNickname() + "@" + sender.getAccount() + "]" + content;
+      content = "[" + sender.getNickname() + "@" + sender.getAccount() + "]\n" + content;
     } else if (senderAccount != null && !senderAccount.isEmpty()) {
-      content = "[" + senderAccount + "]" + content;
+      content = "[" + senderAccount + "]\n" + content;
+    }
+
+    List<UserRepositoryModel> mentionedUsers = null;
+    if (mentionList != null) {
+      mentionedUsers = resolveMentionedUsers(mentionList);
     }
 
     MsgSendPayload context = new MsgSendPayload();
     context.setType(messageType);
     context.setContent(content);
     context.setMentionList(mentionList);
+    context.setMentionedUsers(mentionedUsers);
     context.setSenderAccount(HalloConstants.SYSTEM_BOT_ACCOUNT);
     context.setGroup(group);
     context.setSender(sender);
     return context;
+  }
+
+  /**
+   * 逐个解析被 @ 用户（账号、uid、邮箱），查不到跳过，按 uid 去重
+   *
+   * @param mentionList 被 @ 用户的账号、uid 或邮箱列表
+   * @return 解析后查到的用户列表
+   */
+  private List<UserRepositoryModel> resolveMentionedUsers(List<String> mentionList) {
+    List<UserRepositoryModel> users = new ArrayList<>();
+    Set<String> seenUids = new LinkedHashSet<>();
+    for (String mention : mentionList) {
+      UserRepositoryModel mentioned = userRepository.getUserByAccount(mention);
+      if (mentioned == null) {
+        mentioned = userRepository.getUserByUid(mention);
+      }
+      if (mentioned == null) {
+        mentioned = userRepository.getUserByMail(mention);
+      }
+      if (mentioned != null && seenUids.add(mentioned.getUid())) {
+        users.add(mentioned);
+      }
+    }
+    return users;
   }
 }

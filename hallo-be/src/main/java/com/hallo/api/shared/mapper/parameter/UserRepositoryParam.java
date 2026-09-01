@@ -1,5 +1,7 @@
 package com.hallo.api.shared.mapper.parameter;
 
+import java.util.List;
+
 import lombok.Data;
 
 /**
@@ -14,4 +16,5 @@ public class UserRepositoryParam {
   private String account;
   private String mail;
   private String nickname;
+  private List<Long> ids;
 }

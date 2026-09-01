@@ -6,12 +6,15 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
 import com.hallo.api.shared.mapper.model.UserGroupRepositoryModel;
+import com.hallo.api.shared.mapper.parameter.UserGroupRepositoryParam;
 
 @Mapper
 public interface UserGroupRepositoryMapper {
-  List<UserGroupRepositoryModel> getUserGroupList(@Param("groupId") Long groupId);
+  List<UserGroupRepositoryModel> getUserGroupList(UserGroupRepositoryParam param);
 
   int add(UserGroupRepositoryModel userGroup);
+
+  int update(UserGroupRepositoryModel userGroup);
 
   int delete(@Param("groupId") Long groupId, @Param("userId") Long userId);
 

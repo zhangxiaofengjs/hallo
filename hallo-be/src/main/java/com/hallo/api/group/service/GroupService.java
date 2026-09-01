@@ -18,6 +18,7 @@ import com.hallo.api.common.dto.Message;
 import com.hallo.api.common.dto.MessageUserRef;
 import com.hallo.api.common.dto.User;
 import com.hallo.api.common.enums.EventType;
+import com.hallo.api.common.enums.GroupRoleType;
 import com.hallo.api.common.enums.UserStatus;
 import com.hallo.api.common.enums.UserType;
 import com.hallo.api.common.vo.AnnouncementSegment;
@@ -27,7 +28,10 @@ import com.hallo.api.components.ws.WsMessageSender;
 import com.hallo.api.group.dto.request.AddUsersToGroupRequest;
 import com.hallo.api.group.dto.request.CreateGroupAnnouncementRequest;
 import com.hallo.api.group.dto.request.CreateGroupRequest;
+import com.hallo.api.group.dto.request.SetGroupAdminsRequest;
+import com.hallo.api.group.dto.request.TransferOwnerRequest;
 import com.hallo.api.group.dto.request.UpdateGroupAnnouncementRequest;
+import com.hallo.api.group.dto.request.UpdateGroupRequest;
 import com.hallo.api.group.dto.response.GroupAnnouncementReadStatusResponse;
 import com.hallo.api.group.dto.response.GroupAnnouncementReadUserResponse;
 import com.hallo.api.group.dto.response.GroupAnnouncementResponse;
@@ -36,6 +40,7 @@ import com.hallo.api.group.mapper.GroupAnnouncementMapper;
 import com.hallo.api.group.mapper.GroupUserMapper;
 import com.hallo.api.group.mapper.model.GroupAnnouncementModel;
 import com.hallo.api.group.mapper.model.GroupAnnouncementReadModel;
+import com.hallo.api.group.mapper.model.GroupUserModel;
 import com.hallo.api.shared.mapper.model.GroupRepositoryModel;
 import com.hallo.api.shared.mapper.model.MessageRepositoryModel;
 import com.hallo.api.shared.mapper.model.UserGroupRepositoryModel;
@@ -106,6 +111,7 @@ public class GroupService {
     UserGroupRepositoryModel userGroup = new UserGroupRepositoryModel();
     userGroup.setUserId(SecurityContext.getUserId());
     userGroup.setGroupId(group.getId());
+    userGroup.setRole(GroupRoleType.OWNER);
     userGroup.setCreatedUserId(SecurityContext.getUserId());
     userGroup.setUpdatedUserId(SecurityContext.getUserId());
     userGroupRepository.add(userGroup);
@@ -125,12 +131,18 @@ public class GroupService {
     // 查询当前群组
     GroupRepositoryModel group = getGroup(groupUid);
 
+    GroupRoleType groupRoleType = getRole(group.getId(), SecurityContext.getUserId());
+    if (groupRoleType != GroupRoleType.OWNER && groupRoleType != GroupRoleType.ADMIN) {
+      BizException.throwException("无权添加群成员");
+    }
+
     // 逐个添加用户
     for (String userUid : request.getUserUids()) {
       UserRepositoryModel user = userRepository.getUserByUid(userUid);
       if (user == null) {
         BizException.throwException("指定用户不存在:{}", userUid);
       }
+
       if (user.getStatus() == UserStatus.CANCELED) {
         BizException.throwException("用户已注销:{}", user.getNickname());
       }
@@ -138,6 +150,7 @@ public class GroupService {
       UserGroupRepositoryModel userGroup = new UserGroupRepositoryModel();
       userGroup.setUserId(user.getId());
       userGroup.setGroupId(group.getId());
+      userGroup.setRole(GroupRoleType.MEMBER);
       userGroup.setCreatedUserId(SecurityContext.getUserId());
       userGroup.setUpdatedUserId(SecurityContext.getUserId());
       userGroupRepository.add(userGroup);
@@ -145,6 +158,9 @@ public class GroupService {
       // 将自己创建的公告自动标记已读
       announcementMapper.addReadBatchForOwnAnnouncements(group.getId(), user.getId());
     }
+
+    // 广播群成员变更事件
+    broadcastGroupUserChanged(group);
   }
 
   /**
@@ -158,7 +174,7 @@ public class GroupService {
     GroupRepositoryModel group = getGroup(groupUid);
 
     // 查询群组成员
-    List<UserRepositoryModel> models = groupUserMapper.getUsersByGroupId(group.getId());
+    List<GroupUserModel> models = groupUserMapper.getUsersByGroupId(group.getId());
     return models.stream().map(this::toGroupUserResponse).toList();
   }
 
@@ -180,19 +196,243 @@ public class GroupService {
       BizException.throwException("指定用户不存在:{}", userUid);
     }
 
+    GroupRoleType targetRole = userGroupRepository.getRole(group.getId(), user.getId());
+    if (targetRole == null) {
+      BizException.throwException("用户不是群成员:{}", user.getNickname());
+    }
+
+    boolean isSelf = user.getId().equals(SecurityContext.getUserId());
+    if (!isSelf) {
+      GroupRoleType groupRoleType = getRole(group.getId(), SecurityContext.getUserId());
+      if (groupRoleType != GroupRoleType.OWNER && groupRoleType != GroupRoleType.ADMIN) {
+        BizException.throwException("无权移除群成员");
+      }
+      if (targetRole == GroupRoleType.OWNER) {
+        BizException.throwException("群主不能被移除");
+      }
+      if (groupRoleType == GroupRoleType.ADMIN && targetRole != GroupRoleType.MEMBER) {
+        BizException.throwException("管理员只能移除普通成员");
+      }
+    }
+
     // 删除该用户在群内所有公告的已读记录
     announcementMapper.deleteReadByUserInGroup(group.getId(), user.getId());
 
     // 从群组移除成员
     userGroupRepository.delete(group.getId(), user.getId());
 
+    // 被移除者为群主（仅自己退群场景）时触发自动转让
+    Long newOwnerUserId = null;
+    if (targetRole == GroupRoleType.OWNER) {
+      // 查询群内最早加入的管理员
+      newOwnerUserId = userGroupRepository.getEarliestAdminUserId(group.getId());
+      if (newOwnerUserId == null) {
+        newOwnerUserId = userGroupRepository.getEarliestMemberUserId(group.getId());
+      }
+      if (newOwnerUserId != null) {
+        // 更新群主
+        UserGroupRepositoryModel update = new UserGroupRepositoryModel();
+        update.setGroupId(group.getId());
+        update.setUserId(newOwnerUserId);
+        update.setRole(GroupRoleType.OWNER);
+        update.setUpdatedUserId(SecurityContext.getUserId());
+        userGroupRepository.update(update);
+      }
+    }
+
     // 无成员时删除群组
-    List<UserRepositoryModel> users = groupUserMapper.getUsersByGroupId(group.getId());
-    if (FWList.isEmpty(users)) {
+    List<GroupUserModel> remaining = groupUserMapper.getUsersByGroupId(group.getId());
+    if (FWList.isEmpty(remaining)) {
       groupRepository.deleteGroup(group.getId());
       return true;
     }
+
+    // 广播群成员变更事件
+    broadcastGroupUserChanged(group);
+    if (newOwnerUserId != null) {
+      // 广播群成员角色变更事件
+      broadcastGroupRoleChanged(group);
+    }
     return false;
+  }
+
+  /**
+   * 更新群组信息
+   *
+   * @param groupUid
+   * @param request
+   */
+  @Transactional(rollbackFor = Exception.class)
+  public void updateGroup(String groupUid, UpdateGroupRequest request) {
+    String name = null;
+    if (request.getName() != null) {
+      name = request.getName().trim();
+      if (name.isEmpty()) {
+        BizException.throwException("群组名称不能为空");
+      }
+    }
+
+    GroupRepositoryModel group = getGroup(groupUid);
+    GroupRoleType groupRoleType = getRole(group.getId(), SecurityContext.getUserId());
+    if (groupRoleType != GroupRoleType.OWNER && groupRoleType != GroupRoleType.ADMIN) {
+      BizException.throwException("无权修改群组信息");
+    }
+
+    // 更新群组
+    GroupRepositoryModel update = new GroupRepositoryModel();
+    update.setId(group.getId());
+    update.setName(name);
+    update.setAvatar(request.getAvatar());
+    update.setUpdatedUserId(SecurityContext.getUserId());
+    groupRepository.updateGroup(update);
+
+    // 广播群组更新事件
+    Map<String, Object> payload = new HashMap<>();
+    payload.put("eventType", EventType.GROUP_UPDATED.name());
+    payload.put("groupUid", groupUid);
+    payload.put("name", name != null ? name : group.getName());
+    payload.put("avatar", request.getAvatar() != null ? request.getAvatar() : group.getAvatar());
+    broadcastGroupEvent(payload, group.getId());
+  }
+
+  /**
+   * 设置群管理员
+   *
+   * @param groupUid
+   * @param request
+   */
+  @Transactional(rollbackFor = Exception.class)
+  public void setGroupAdmins(String groupUid, SetGroupAdminsRequest request) {
+    GroupRepositoryModel group = getGroup(groupUid);
+    GroupRoleType groupRoleType = getRole(group.getId(), SecurityContext.getUserId());
+    if (groupRoleType != GroupRoleType.OWNER) {
+      BizException.throwException("只有群主可以设置管理员");
+    }
+
+    // 名单可为空（表示清空全部管理员，群主不受影响）
+    List<String> userUids = request.getUserUids() == null ? List.of() : request.getUserUids();
+
+    // 名单内的设为管理员，不在名单内的管理员降为成员
+    List<GroupUserModel> groupUsers = groupUserMapper.getUsersByGroupId(group.getId());
+    for (GroupUserModel groupUser : groupUsers) {
+      if (groupUser.getGroupRole() == GroupRoleType.OWNER) {
+        continue;
+      }
+      GroupRoleType roleType = userUids.contains(groupUser.getUid()) ? GroupRoleType.ADMIN
+          : GroupRoleType.MEMBER;
+      if (groupUser.getGroupRole() != roleType) {
+        UserGroupRepositoryModel update = new UserGroupRepositoryModel();
+        update.setGroupId(group.getId());
+        update.setUserId(groupUser.getId());
+        update.setRole(roleType);
+        update.setUpdatedUserId(SecurityContext.getUserId());
+        userGroupRepository.update(update);
+      }
+    }
+
+    // 广播群成员角色变更事件
+    broadcastGroupRoleChanged(group);
+  }
+
+  /**
+   * 转让群主
+   *
+   * @param groupUid
+   * @param request
+   */
+  @Transactional(rollbackFor = Exception.class)
+  public void transferOwner(String groupUid, TransferOwnerRequest request) {
+    GroupRepositoryModel group = getGroup(groupUid);
+    GroupRoleType groupRoleType = getRole(group.getId(), SecurityContext.getUserId());
+    if (groupRoleType != GroupRoleType.OWNER) {
+      BizException.throwException("只有群主可以转让群主");
+    }
+
+    UserRepositoryModel user = userRepository.getUserByUid(request.getUserUid());
+    if (user == null) {
+      BizException.throwException("指定用户不存在:{}", request.getUserUid());
+    }
+
+    GroupRoleType targetGroupRoleType = getRole(group.getId(), user.getId());
+    if (targetGroupRoleType == null) {
+      BizException.throwException("用户不是群成员:{}", user.getNickname());
+    }
+
+    if (targetGroupRoleType == GroupRoleType.OWNER) {
+      BizException.throwException("目标用户已是群主:{}", user.getNickname());
+    }
+
+    // 原群主降为普通成员
+    UserGroupRepositoryModel oldOwnerUpdate = new UserGroupRepositoryModel();
+    oldOwnerUpdate.setGroupId(group.getId());
+    oldOwnerUpdate.setUserId(SecurityContext.getUserId());
+    oldOwnerUpdate.setRole(GroupRoleType.MEMBER);
+    oldOwnerUpdate.setUpdatedUserId(SecurityContext.getUserId());
+    userGroupRepository.update(oldOwnerUpdate);
+
+    // 目标升为群主
+    UserGroupRepositoryModel newOwnerUpdate = new UserGroupRepositoryModel();
+    newOwnerUpdate.setGroupId(group.getId());
+    newOwnerUpdate.setUserId(user.getId());
+    newOwnerUpdate.setRole(GroupRoleType.OWNER);
+    newOwnerUpdate.setUpdatedUserId(SecurityContext.getUserId());
+    userGroupRepository.update(newOwnerUpdate);
+
+    // 广播群成员角色变更事件
+    broadcastGroupRoleChanged(group);
+  }
+
+  /**
+   * 查询当前登录用户在群内的角色
+   *
+   * @param groupId
+   * @return
+   */
+  private GroupRoleType getRole(Long groupId, Long userId) {
+    GroupRoleType role = userGroupRepository.getRole(groupId, userId);
+    if (role == null) {
+      BizException.throwException("您不是该群成员");
+    }
+    return role;
+  }
+
+  /**
+   * 广播群成员变更事件
+   *
+   * @param group
+   */
+  private void broadcastGroupUserChanged(GroupRepositoryModel group) {
+    Map<String, Object> payload = new HashMap<>();
+    payload.put("eventType", EventType.GROUP_USER_CHANGED.name());
+    payload.put("groupUid", group.getUid());
+    broadcastGroupEvent(payload, group.getId());
+  }
+
+  /**
+   * 广播群成员角色变更事件
+   *
+   * @param group
+   */
+  private void broadcastGroupRoleChanged(GroupRepositoryModel group) {
+    Map<String, Object> payload = new HashMap<>();
+    payload.put("eventType", EventType.GROUP_ROLE_CHANGED.name());
+    payload.put("groupUid", group.getUid());
+    broadcastGroupEvent(payload, group.getId());
+  }
+
+  /**
+   * 推送群事件给所有群成员
+   *
+   * @param payload
+   * @param groupId
+   */
+  private void broadcastGroupEvent(Map<String, Object> payload, Long groupId) {
+    List<GroupUserModel> users = groupUserMapper.getUsersByGroupId(groupId);
+    runAfterCommit(() -> {
+      for (GroupUserModel user : users) {
+        wsMessageSender.sendEventToUser(user.getUid(), payload);
+      }
+    });
   }
 
   /**
@@ -565,16 +805,17 @@ public class GroupService {
     return response;
   }
 
-  private GroupUserResponse toGroupUserResponse(UserRepositoryModel model) {
+  private GroupUserResponse toGroupUserResponse(GroupUserModel user) {
     GroupUserResponse response = new GroupUserResponse();
-    response.setUid(model.getUid());
-    response.setNickname(model.getNickname());
-    response.setAccount(model.getAccount());
-    response.setMail(model.getMail());
-    response.setAvatar(model.getAvatar());
-    response.setStatus(onlineStatusCache.getStatus(model.getUid()));
-    response.setPersonalSignature(model.getPersonalSignature());
-    response.setPersonalStatus(model.getPersonalStatus());
+    response.setUid(user.getUid());
+    response.setNickname(user.getNickname());
+    response.setAccount(user.getAccount());
+    response.setMail(user.getMail());
+    response.setAvatar(user.getAvatar());
+    response.setStatus(onlineStatusCache.getStatus(user.getUid()));
+    response.setPersonalSignature(user.getPersonalSignature());
+    response.setPersonalStatus(user.getPersonalStatus());
+    response.setGroupRole(user.getGroupRole());
     return response;
   }
 
@@ -648,9 +889,9 @@ public class GroupService {
     message.setTimestamp(FWDate.toEpochMs(messageModel.getTimestamp()));
 
     // 推送给所有群成员
-    List<UserRepositoryModel> users = groupUserMapper.getUsersByGroupId(group.getId());
+    List<GroupUserModel> users = groupUserMapper.getUsersByGroupId(group.getId());
     runAfterCommit(() -> {
-      for (UserRepositoryModel user : users) {
+      for (GroupUserModel user : users) {
         wsMessageSender.sendMessageToUser(user.getUid(), message);
       }
     });
@@ -664,9 +905,9 @@ public class GroupService {
    * @param excludeUid
    */
   private void broadcastAnnouncementEvent(Map<String, Object> payload, Long groupId, Long excludeUid) {
-    List<UserRepositoryModel> users = groupUserMapper.getUsersByGroupId(groupId);
+    List<GroupUserModel> users = groupUserMapper.getUsersByGroupId(groupId);
     runAfterCommit(() -> {
-      for (UserRepositoryModel user : users) {
+      for (GroupUserModel user : users) {
         if (excludeUid != null && user.getId().equals(excludeUid)) {
           continue;
         }

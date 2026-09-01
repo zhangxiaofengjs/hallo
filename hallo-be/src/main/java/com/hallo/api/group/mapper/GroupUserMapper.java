@@ -4,9 +4,9 @@ import java.util.List;
 
 import org.apache.ibatis.annotations.Mapper;
 
-import com.hallo.api.shared.mapper.model.UserRepositoryModel;
+import com.hallo.api.group.mapper.model.GroupUserModel;
 
 @Mapper
 public interface GroupUserMapper {
-  List<UserRepositoryModel> getUsersByGroupId(Long groupId);
+  List<GroupUserModel> getUsersByGroupId(Long groupId);
 }

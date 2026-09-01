@@ -5,6 +5,7 @@
     <id column="c_id" property="id" />
     <result column="c_user_id" property="userId" />
     <result column="c_group_id" property="groupId" />
+    <result column="c_role" property="role" />
     <result column="c_created_user_id" property="createdUserId" />
     <result column="c_updated_user_id" property="updatedUserId" />
   </resultMap>
@@ -14,10 +15,19 @@
       c_id,
       c_user_id,
       c_group_id,
+      c_role,
       c_created_user_id,
       c_updated_user_id
     FROM t_user_group
-    WHERE c_group_id = #{groupId}
+    <where>
+      <if test="groupId != null">
+        c_group_id = #{groupId}
+      </if>
+      <if test="userId != null">
+        AND c_user_id = #{userId}
+      </if>
+    </where>
+    ORDER BY c_id ASC
   </select>
 
   <insert id="add" parameterType="com.hallo.api.shared.mapper.model.UserGroupRepositoryModel" useGeneratedKeys="true" keyProperty="id">
@@ -25,14 +35,36 @@
       c_user_id,
       c_group_id,
       c_created_user_id,
-      c_updated_user_id
+      c_updated_user_id,
+      c_role
     ) VALUES (
       #{userId},
       #{groupId},
       #{createdUserId},
-      #{updatedUserId}
+      #{updatedUserId},
+      #{role}
     )
   </insert>
+
+  <update id="update" parameterType="com.hallo.api.shared.mapper.model.UserGroupRepositoryModel">
+    UPDATE t_user_group
+    <set>
+      <if test="role != null">
+        c_role = #{role},
+      </if>
+      <if test="updatedUserId != null">
+        c_updated_user_id = #{updatedUserId}
+      </if>
+    </set>
+    <where>
+      <if test="groupId != null">
+        c_group_id = #{groupId}
+      </if>
+      <if test="userId != null">
+        AND c_user_id = #{userId}
+      </if>
+    </where>
+  </update>
 
   <delete id="delete">
     DELETE FROM t_user_group

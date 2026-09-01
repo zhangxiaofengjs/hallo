@@ -4,8 +4,10 @@ import java.util.List;
 
 import org.springframework.stereotype.Repository;
 
+import com.hallo.api.common.enums.GroupRoleType;
 import com.hallo.api.shared.mapper.UserGroupRepositoryMapper;
 import com.hallo.api.shared.mapper.model.UserGroupRepositoryModel;
+import com.hallo.api.shared.mapper.parameter.UserGroupRepositoryParam;
 
 import lombok.RequiredArgsConstructor;
 
@@ -21,7 +23,9 @@ public class UserGroupRepository {
    * @return
    */
   public List<UserGroupRepositoryModel> getUserGroupList(Long groupId) {
-    return userGroupRepositoryMapper.getUserGroupList(groupId);
+    UserGroupRepositoryParam param = new UserGroupRepositoryParam();
+    param.setGroupId(groupId);
+    return userGroupRepositoryMapper.getUserGroupList(param);
   }
 
   /**
@@ -32,6 +36,16 @@ public class UserGroupRepository {
    */
   public void add(UserGroupRepositoryModel userGroup) {
     userGroupRepositoryMapper.add(userGroup);
+  }
+
+  /**
+   * 更新群成员信息
+   *
+   * @param userGroup
+   * @return
+   */
+  public int update(UserGroupRepositoryModel userGroup) {
+    return userGroupRepositoryMapper.update(userGroup);
   }
 
   /**
@@ -49,6 +63,56 @@ public class UserGroupRepository {
    */
   public List<String> getGroupMemberUids(Long userId) {
     return userGroupRepositoryMapper.getGroupMemberUids(userId);
+  }
+
+  /**
+   * 查询用户在群内的角色
+   *
+   * @param groupId
+   * @param userId
+   * @return
+   */
+  public GroupRoleType getRole(Long groupId, Long userId) {
+    UserGroupRepositoryParam param = new UserGroupRepositoryParam();
+    param.setGroupId(groupId);
+    param.setUserId(userId);
+    List<UserGroupRepositoryModel> userGroups = userGroupRepositoryMapper.getUserGroupList(param);
+    if (userGroups.size() == 1) {
+      return userGroups.get(0).getRole();
+    }
+    return null;
+  }
+
+  /**
+   * 查询群内最早加入的管理员
+   *
+   * @param groupId
+   * @return
+   */
+  public Long getEarliestAdminUserId(Long groupId) {
+    UserGroupRepositoryParam param = new UserGroupRepositoryParam();
+    param.setGroupId(groupId);
+    return userGroupRepositoryMapper.getUserGroupList(param).stream()
+        .filter(m -> GroupRoleType.ADMIN.equals(m.getRole()))
+        .map(UserGroupRepositoryModel::getUserId)
+        .findFirst()
+        .orElse(null);
+  }
+
+  /**
+   * 查询群内最早加入的普通成员
+   *
+   * @param groupId
+   * @return
+   */
+  public Long getEarliestMemberUserId(Long groupId) {
+    UserGroupRepositoryParam param = new UserGroupRepositoryParam();
+    param.setGroupId(groupId);
+    return userGroupRepositoryMapper.getUserGroupList(param).stream()
+        .filter(m -> GroupRoleType.MEMBER.equals(m.getRole()))
+        .map(UserGroupRepositoryModel::getUserId)
+        .findFirst()
+        .orElse(null);
   }
 
 }

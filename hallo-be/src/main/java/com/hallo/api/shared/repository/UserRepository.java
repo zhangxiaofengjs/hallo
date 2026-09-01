@@ -115,7 +115,9 @@ public class UserRepository {
     if (FWList.isEmpty(ids)) {
       return FWList.create();
     }
-    return userRepositoryMapper.getUserListByIds(ids);
+    UserRepositoryParam param = new UserRepositoryParam();
+    param.setIds(ids);
+    return getUserList(param);
   }
 
   /**

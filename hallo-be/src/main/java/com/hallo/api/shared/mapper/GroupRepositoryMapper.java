@@ -10,9 +10,11 @@ import com.hallo.api.shared.mapper.parameter.GroupRepositoryParam;
 
 @Mapper
 public interface GroupRepositoryMapper {
-    List<GroupRepositoryModel> getGroupList(GroupRepositoryParam parameter);
+  List<GroupRepositoryModel> getGroupList(GroupRepositoryParam parameter);
 
-    int add(GroupRepositoryModel group);
+  int add(GroupRepositoryModel group);
 
-    int delete(@Param("groupId") Long groupId);
+  int update(GroupRepositoryModel group);
+
+  int delete(@Param("groupId") Long groupId);
 }

@@ -13,36 +13,47 @@ import lombok.RequiredArgsConstructor;
 @Repository
 @RequiredArgsConstructor
 public class GroupRepository {
-    private final GroupRepositoryMapper groupRepositoryMapper;
+  private final GroupRepositoryMapper groupRepositoryMapper;
 
-    /**
+  /**
    * 查询群组
    *
    * @param parameter
    * @return
    */
-    public List<GroupRepositoryModel> getGroupList(GroupRepositoryParam parameter){
-        List<GroupRepositoryModel> groups = groupRepositoryMapper.getGroupList(parameter);
-        return groups;
-    }
+  public List<GroupRepositoryModel> getGroupList(GroupRepositoryParam parameter) {
+    List<GroupRepositoryModel> groups = groupRepositoryMapper.getGroupList(parameter);
+    return groups;
+  }
 
-    /**
-     * 添加群组
-     *
-     * @param group
-     * @return
-     */
-    public GroupRepositoryModel addGroup(GroupRepositoryModel group) {
-        groupRepositoryMapper.add(group);
-        return group;
-    }
+  /**
+   * 添加群组
+   *
+   * @param group
+   * @return
+   */
+  public GroupRepositoryModel addGroup(GroupRepositoryModel group) {
+    groupRepositoryMapper.add(group);
+    return group;
+  }
 
-    /**
-     * 删除群组
-     * @param groupId
-     */
-    public void deleteGroup(Long groupId) {
-        groupRepositoryMapper.delete(groupId);
-    }
+  /**
+   * 更新群组信息
+   *
+   * @param group
+   * @return
+   */
+  public int updateGroup(GroupRepositoryModel group) {
+    return groupRepositoryMapper.update(group);
+  }
+
+  /**
+   * 删除群组
+   *
+   * @param groupId
+   */
+  public void deleteGroup(Long groupId) {
+    groupRepositoryMapper.delete(groupId);
+  }
 
 }

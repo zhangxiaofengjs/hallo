@@ -50,7 +50,7 @@
     <AvatarPickerDialog
       v-model="avatarDialogVisible"
       :current-avatar="loginUser?.avatar"
-      @success="handleAvatarUpdated"
+      @select="handleAvatarSelect"
     />
 
     <!-- 编辑心情 / 个性签名 -->
@@ -73,6 +73,8 @@
 </template>
 
 <script lang="ts" setup>
+  import { useToast } from '@/composables/useToast'
+  import userService from '@/services/userService'
   import { useLoginUserStore } from '@/stores/loginUserStore'
   import { useSecondaryPanelStore } from '@/stores/secondaryPanelStore'
   import type { User } from '@/types/user'
@@ -82,7 +84,7 @@
   import SecondaryPanelView from '@/views/layout/components/SecondaryPanelView.vue'
   import ThemeDialog from '@/views/layout/components/ThemeDialog.vue'
   import ConversationListView from '@/views/sidebar/ConversationListView.vue'
-  import AvatarPickerDialog from '@/views/user/components/AvatarPickerDialog.vue'
+  import AvatarPickerDialog from '@/components/AvatarPickerDialog.vue'
   import SignatureDialog from '@/views/user/components/SignatureDialog.vue'
   import { storeToRefs } from 'pinia'
   import { onMounted, onUnmounted, ref } from 'vue'
@@ -166,6 +168,7 @@
 
   const loginUserStore = useLoginUserStore()
   const { user: loginUser } = storeToRefs(loginUserStore)
+  const toast = useToast()
 
   // 侧边栏展示模式：会话 / 通讯录（默认通讯录）
   const sidebarMode = ref<'conversations' | 'contacts'>('contacts')
@@ -206,9 +209,17 @@
   }
 
   // ===== 用户操作 =====
-  const handleAvatarUpdated = (updatedUser: User) => {
-    if (loginUserStore.user) {
-      loginUserStore.setUser({ ...loginUserStore.user, avatar: updatedUser.avatar })
+  const handleAvatarSelect = async (selection: string | File) => {
+    try {
+      const updatedUser =
+        selection instanceof File
+          ? await userService.uploadAvatar(selection, loginUserStore.user?.avatar)
+          : await userService.updateAvatar(selection)
+      if (loginUserStore.user) {
+        loginUserStore.setUser({ ...loginUserStore.user, avatar: updatedUser.avatar })
+      }
+    } catch (error: any) {
+      toast.error(error?.message || '头像更新失败')
     }
   }
 

@@ -200,6 +200,14 @@
         target.status = status
       }
     }
+    // 群信息变更（名称/头像）→ 实时更新对应会话
+    if (message.eventType === EventTypeEnum.GROUP_UPDATED) {
+      const g = conversations.value.find((u) => u.uid === message.groupUid)
+      if (g) {
+        g.nickname = message.name
+        g.avatar = message.avatar ?? undefined
+      }
+    }
   }
 
   // 接收到消息：更新未读数与最后消息时间并重新排序

@@ -2,10 +2,7 @@
   <!-- 单根 div：父级 v-list-item 包裹（根消息/回复/通知分支差异留在面板侧） -->
   <div>
     <!-- 已撤回的消息 -->
-    <div
-      v-if="message.status === MessageStatus.RECALLED"
-      class="d-flex flex-column align-center"
-    >
+    <div v-if="message.status === MessageStatus.RECALLED" class="d-flex flex-column align-center">
       <v-card
         flat
         class="recalled-card"
@@ -24,7 +21,26 @@
             </span>
           </template>
           <template v-else-if="message.to.type === UserEnum.GROUP">
-            {{ message.from.nickname }} 撤回了一条消息
+            <span class="d-inline-flex align-center ga-1">
+              {{ message.from.nickname }}
+              <v-chip
+                v-if="memberRoleMap[message.from.uid] === GroupRoleEnum.OWNER"
+                size="x-small"
+                color="primary"
+                rounded="lg"
+              >
+                群主
+              </v-chip>
+              <v-chip
+                v-else-if="memberRoleMap[message.from.uid] === GroupRoleEnum.ADMIN"
+                size="x-small"
+                color="secondary"
+                rounded="lg"
+              >
+                管理员
+              </v-chip>
+            </span>
+            撤回了一条消息
           </template>
           <template v-else>对方撤回了一条消息</template>
         </v-card-text>
@@ -147,7 +163,23 @@
       <div class="d-flex flex-column align-start flex-grow-1 message-col">
         <!-- 群聊：对方名字左对齐（分组第一条消息） -->
         <div v-if="isGroup" class="text-caption text-grey mb-1 mt-n1">
-          {{ message.from.nickname }}
+          <span>{{ message.from.nickname }}</span>
+          <v-chip
+            v-if="memberRoleMap[message.from.uid] === GroupRoleEnum.OWNER"
+            size="x-small"
+            color="primary"
+            rounded="lg"
+          >
+            群主
+          </v-chip>
+          <v-chip
+            v-else-if="memberRoleMap[message.from.uid] === GroupRoleEnum.ADMIN"
+            size="x-small"
+            color="secondary"
+            rounded="lg"
+          >
+            管理员
+          </v-chip>
         </div>
         <!-- 公告消息（可点击） -->
         <v-card
@@ -218,21 +250,18 @@
 
 <script lang="ts" setup>
   import { MessageStatus, SendStatus } from '@/enums/messageEnum'
-  import { UserEnum } from '@/enums/userEnum'
+  import { GroupRoleEnum, UserEnum } from '@/enums/userEnum'
   import { useLoginUserStore } from '@/stores/loginUserStore'
   import { useSecondaryPanelStore } from '@/stores/secondaryPanelStore'
   import type { Message } from '@/types/message'
+  import { announcementCardClass, getAnnouncementSystemSegment } from '@/utils/announcementUtil'
   import { resolveAvatarUrl } from '@/utils/avatarUtil'
   import toolService from '@/utils/toolUtil'
-  import { storeToRefs } from 'pinia'
-  import { computed, ref } from 'vue'
   import GroupAnnouncementMessageCard from '@/views/chat/components/group/AnnouncementMessageCard.vue'
-  import {
-    announcementCardClass,
-    getAnnouncementSystemSegment,
-  } from '@/utils/announcementUtil'
   import MessageContextMenu from '@/views/chat/components/message/MessageContextMenu.vue'
   import MessageSegmentRenderer from '@/views/chat/components/message/MessageSegmentRenderer.vue'
+  import { storeToRefs } from 'pinia'
+  import { computed, ref } from 'vue'
 
   const props = withDefaults(
     defineProps<{
@@ -241,6 +270,8 @@
       isGroup: boolean
       /** 群成员 uid → 昵称 映射（渲染 @ 时把历史消息的 uid 解析回昵称） */
       memberNameMap?: Record<string, string>
+      /** 群成员 uid → 角色 映射（渲染群主/管理员徽标） */
+      memberRoleMap?: Record<string, GroupRoleEnum>
       /** 右键菜单「撤回」是否可用（面板用 useMessageRecall.canRecall 计算） */
       recallCapable?: boolean
       /** 已撤回卡片是否显示「重新编辑」链接 */
@@ -250,6 +281,7 @@
     }>(),
     {
       memberNameMap: () => ({}),
+      memberRoleMap: () => ({}),
       recallCapable: false,
       reEditCapable: false,
       hideThreadCount: false,
