@@ -89,8 +89,8 @@
   } from '@/types/message'
   import { storeToRefs } from 'pinia'
   import { useLoginUserStore } from '@/stores/loginUserStore'
-  import MessageFileCard from '@/views/chat/components/file/MessageFileCard.vue'
-  import MessageImageBubble from '@/views/chat/components/file/MessageImageBubble.vue'
+  import MessageFileCard from '@/views/chat/components/message/MessageList/MessageItem/MessageSegmentRenderer/MessageFileCard.vue'
+  import MessageImageBubble from '@/views/chat/components/message/MessageList/MessageItem/MessageSegmentRenderer/MessageImageBubble.vue'
   import { computed, h, ref } from 'vue'
 
   /** mark → 语义标签：与编辑器 TipTap renderHTML 的输出一致，气泡复制粘贴回输入框时 ProseMirror 可还原样式 */

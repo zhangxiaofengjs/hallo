@@ -42,11 +42,11 @@
   import groupService from '@/services/groupService'
   import type { Announcement } from '@/types/announcement'
   import { useToast } from '@/composables/useToast'
-  import GroupAnnouncementBanner from '@/views/chat/components/group/AnnouncementBanner.vue'
-  import GroupAnnouncementCreateDialog from '@/views/chat/components/group/AnnouncementCreateDialog.vue'
-  import GroupAnnouncementDetailDialog from '@/views/chat/components/group/AnnouncementDetailDialog.vue'
-  import GroupAnnouncementListDialog from '@/views/chat/components/group/AnnouncementListDialog.vue'
-  import GroupAnnouncementReadStatusDialog from '@/views/chat/components/group/AnnouncementReadStatusDialog.vue'
+  import GroupAnnouncementBanner from '@/views/chat/components/group/AnnouncementCenter/AnnouncementBanner.vue'
+  import GroupAnnouncementCreateDialog from '@/views/chat/components/group/AnnouncementCenter/AnnouncementCreateDialog.vue'
+  import GroupAnnouncementDetailDialog from '@/views/chat/components/group/AnnouncementCenter/AnnouncementDetailDialog.vue'
+  import GroupAnnouncementListDialog from '@/views/chat/components/group/AnnouncementCenter/AnnouncementListDialog.vue'
+  import GroupAnnouncementReadStatusDialog from '@/views/chat/components/group/AnnouncementCenter/AnnouncementReadStatusDialog.vue'
   import { computed, ref, watch } from 'vue'
 
   const props = defineProps<{

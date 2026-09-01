@@ -58,7 +58,7 @@ export interface UseChatInputEditorOptions {
 /**
  * ChatInputArea 的 TipTap 编辑器核心：编辑器实例、@ 成员选择器、文字样式命令、行级代码块、草稿同步等。
  * 段序列化（getSegments）与 getText/clearContent/focus 已在 ChatInputArea 内联（唯一调用方即其组件）。
- * 上下工具栏 UI 见 components/input/toolbar/TopFormatToolbar.vue 与 BottomToolbar.vue。
+ * 上下工具栏 UI 见 components/input/ChatInputArea/TopFormatToolbar.vue 与 BottomToolbar.vue。
  */
 export function useChatInputEditor(options: UseChatInputEditorOptions) {
   const { modelValue, mentionUsers, chatType, onSend, onUpdateModelValue, onFileAdd } = options

@@ -263,9 +263,9 @@
   import type { User } from '@/types/user'
   import { resolveAvatarUrl } from '@/utils/avatarUtil'
   import toolService from '@/utils/toolUtil'
-  import SetAdminDialog from '@/views/chat/components/group/SetAdminDialog.vue'
-  import TransferOwnerDialog from '@/views/chat/components/group/TransferOwnerDialog.vue'
-  import WebhookTokenField from '@/views/chat/components/group/components/WebhookTokenField.vue'
+  import SetAdminDialog from '@/views/chat/components/group/GroupManageCenter/ManageDialog/SetAdminDialog.vue'
+  import TransferOwnerDialog from '@/views/chat/components/group/GroupManageCenter/ManageDialog/TransferOwnerDialog.vue'
+  import WebhookTokenField from '@/views/chat/components/group/GroupManageCenter/ManageDialog/WebhookTokenField.vue'
   import { computed, ref, watch } from 'vue'
 
   const props = defineProps<{

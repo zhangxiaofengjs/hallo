@@ -113,7 +113,7 @@ import type BizError from '@/utils/bizErrorUtil'
 import type { User } from '@/types/user'
 import { onMounted, onUnmounted, ref, watch } from 'vue'
 import type { DataTableHeader } from 'vuetify'
-import UserAddDialog from './components/UserAddDialog.vue'
+import UserAddDialog from '@/views/system/user/UserManagePanel/UserAddDialog.vue'
 
   const users = ref<User[]>([])
   const loading = ref(false)

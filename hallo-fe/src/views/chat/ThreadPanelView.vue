@@ -159,7 +159,7 @@
   import toolService from '@/utils/toolUtil'
   import FileDragDropZone from '@/views/chat/components/file/FileDragDropZone.vue'
   import ChatInputArea from '@/views/chat/components/input/ChatInputArea.vue'
-  import MessageItem from '@/views/chat/components/message/MessageItem.vue'
+  import MessageItem from '@/views/chat/components/message/MessageList/MessageItem.vue'
   import { useFileUpload } from '@/views/chat/composables/file/useFileUpload'
   import { useUsers as useGroupUsers } from '@/views/chat/composables/group/useUsers'
   import { useMessageDisplay } from '@/views/chat/composables/message/useMessageDisplay'

@@ -26,7 +26,7 @@
   import { useToast } from '@/composables/useToast'
   import groupService from '@/services/groupService'
   import type { User } from '@/types/user'
-  import ManageDialog from '@/views/chat/components/group/ManageDialog.vue'
+  import ManageDialog from '@/views/chat/components/group/GroupManageCenter/ManageDialog.vue'
   import { ref } from 'vue'
 
   const props = defineProps<{

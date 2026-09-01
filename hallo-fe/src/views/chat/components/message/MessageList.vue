@@ -55,7 +55,7 @@
   import { MessageSegmentType } from '@/enums/messageEnum'
   import { GroupRoleEnum } from '@/enums/userEnum'
   import type { Message } from '@/types/message'
-  import MessageItem from '@/views/chat/components/message/MessageItem.vue'
+  import MessageItem from '@/views/chat/components/message/MessageList/MessageItem.vue'
   import type { DisplayItem } from '@/views/chat/composables/message/useMessageDisplay'
   import '@styles/common.less'
   import { nextTick, onMounted, onUnmounted, ref } from 'vue'

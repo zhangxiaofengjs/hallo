@@ -257,9 +257,9 @@
   import { announcementCardClass, getAnnouncementSystemSegment } from '@/utils/announcementUtil'
   import { resolveAvatarUrl } from '@/utils/avatarUtil'
   import toolService from '@/utils/toolUtil'
-  import GroupAnnouncementMessageCard from '@/views/chat/components/group/AnnouncementMessageCard.vue'
-  import MessageContextMenu from '@/views/chat/components/message/MessageContextMenu.vue'
-  import MessageSegmentRenderer from '@/views/chat/components/message/MessageSegmentRenderer.vue'
+  import GroupAnnouncementMessageCard from '@/views/chat/components/message/MessageList/MessageItem/AnnouncementMessageCard.vue'
+  import MessageContextMenu from '@/views/chat/components/message/MessageList/MessageItem/MessageContextMenu.vue'
+  import MessageSegmentRenderer from '@/views/chat/components/message/MessageList/MessageItem/MessageSegmentRenderer.vue'
   import { storeToRefs } from 'pinia'
   import { computed, ref } from 'vue'
 
