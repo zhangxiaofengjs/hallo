@@ -1,5 +1,5 @@
 <template>
-  <v-dialog v-model="visible" max-width="420" persistent>
+  <v-dialog v-model="visible" max-width="390" persistent>
     <v-card :ref="setDialogCardRef">
       <v-card-title :ref="setTitleRef" class="text-subtitle-1 font-weight-bold d-flex align-center justify-space-between" style="cursor: move; user-select: none;">
         选择头像
@@ -8,7 +8,7 @@
       <v-divider />
 
       <v-card-text>
-        <div class="d-flex flex-wrap ga-3">
+        <div class="avatar-grid">
           <v-avatar
             v-for="avatar in defaultAvatars"
             :key="avatar"
@@ -203,6 +203,14 @@
 
 <style scoped lang="less">
   @import '@styles/common.less';
+
+  .avatar-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 56px);
+    gap: 12px;
+    justify-content: center;
+  }
+
   .avatar-option {
     cursor: pointer;
     border: 2px solid #e0e0e0;
