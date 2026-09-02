@@ -4,17 +4,10 @@
       <!-- 聊天头部 -->
       <v-card flat :loading="isLoadingMessage" class="d-flex flex-column h-100">
         <ChatHeader
+          ref="chatHeaderRef"
           :user="props.user"
-          :is-group="isGroup"
-          :online-count="userOnlineCount"
-          :total-count="userTotalCount"
-          @open-manage="manageCenterRef?.open()"
-          @open-announcements="announcementCenterRef?.openList()"
-        />
-        <!-- 群公告（横幅 + 弹窗）：父级仅传身份，内部自取 useAnnouncements -->
-        <AnnouncementCenter
-          ref="announcementCenterRef"
-          :group-uid="isGroup ? props.user?.uid : undefined"
+          @announcement-updated="handleAnnouncementUpdated"
+          @announcement-deleted="markAnnouncementMessagesDeleted"
         />
         <!-- 消息列表（渲染 + 分页滚动 + 图片加载补滚；数据与取数仍在父级） -->
         <MessageList
@@ -36,7 +29,7 @@
           @re-edit="reEditMessage"
           @reply="handleReply"
           @lightbox="openLightboxBySegment"
-          @announcement-click="announcementCenterRef?.view($event)"
+          @announcement-click="chatHeaderRef?.groupFeature?.view($event)"
         />
         <!-- 消息输入区 -->
         <ChatInputArea
@@ -61,18 +54,6 @@
     :images="lightboxImages"
     :initial-index="lightboxIndex"
     @edit="openEditorFromLightbox"
-  />
-  <!-- 群管理（信息/成员/添加成员）：父级仅传身份与成员数据，脚本侧通过 ref 驱动 -->
-  <GroupManageCenter
-    ref="manageCenterRef"
-    :group-uid="props.user?.uid || ''"
-    :group-name="props.user?.nickname || ''"
-    :group-avatar="props.user?.avatar"
-    :users="groupUsers"
-    :login-user-uid="loginUser?.uid || ''"
-    @self-removed="handleSelfRemoved"
-    @group-updated="handleGroupInfoUpdated"
-    @refresh="loadUserStatus"
   />
   <!-- 转发消息 -->
   <contact-overview-dialog
@@ -103,20 +84,16 @@
   import { trimBoundaryWhitespace } from '@/utils/mentionUtil'
   import toolService from '@/utils/toolUtil'
   import FileDragDropZone from '@/views/chat/components/file/FileDragDropZone.vue'
-  import AnnouncementCenter from '@/views/chat/components/group/AnnouncementCenter.vue'
-  import GroupManageCenter from '@/views/chat/components/group/GroupManageCenter.vue'
   import ChatHeader from '@/views/chat/components/header/ChatHeader.vue'
   import ChatInputArea from '@/views/chat/components/input/ChatInputArea.vue'
   import MessageList from '@/views/chat/components/message/MessageList.vue'
   import { useFileUpload } from '@/views/chat/composables/file/useFileUpload'
-  import { useUsers as useGroupUsers } from '@/views/chat/composables/group/useUsers'
   import { useMessageDisplay } from '@/views/chat/composables/message/useMessageDisplay'
   import { useMessageForward } from '@/views/chat/composables/message/useMessageForward'
   import { useMessageRecall } from '@/views/chat/composables/message/useMessageRecall'
   import '@styles/common.less'
   import { storeToRefs } from 'pinia'
   import { computed, nextTick, onMounted, onUnmounted, ref, triggerRef, watch } from 'vue'
-  import { useRouter } from 'vue-router'
 
   const props = defineProps<{
     user: User | undefined
@@ -151,46 +128,21 @@
     uploadAllPending,
   } = useFileUpload(() => props.user)
   const isGroup = computed(() => props.user?.type === UserEnum.GROUP)
-  // 群公告功能封装（横幅 + 弹窗）：父级仅传身份，脚本侧通过 ref 驱动
-  const announcementCenterRef = ref<InstanceType<typeof AnnouncementCenter>>()
-  // 群管理功能封装（信息/成员/添加成员）：父级仅传身份与成员数据，脚本侧通过 ref 驱动
-  const manageCenterRef = ref<InstanceType<typeof GroupManageCenter>>()
+  // 群功能宿主（在 ChatHeader 内）
+  const chatHeaderRef = ref<InstanceType<typeof ChatHeader>>()
   // 消息列表（滚动/分页/补滚等容器行为由 MessageList 自持，父级通过 ref 调用其暴露的 API）
   const messageListRef = ref<InstanceType<typeof MessageList>>()
-  const router = useRouter()
   // ========== 群成员 ==========
-  // useUsers 实例：面板自用（在线统计/状态事件/成员昵称映射/@ 提及）
-  const usersApi = useGroupUsers({
-    groupUid: () => props.user?.uid,
-    showError: toast.errorFn('群成员操作失败'),
-  })
-  const { groupUsers, userOnlineCount, userTotalCount, loadUserStatus, handleStatusEvent } =
-    usersApi
+  // 群成员列表（供 @ 使用）
+  const groupUsers = computed(() => chatHeaderRef.value?.groupFeature?.groupUsers ?? [])
   // 群成员 uid → 昵称 映射（渲染 @ 时把 uid 解析回昵称）
-  const memberNameMap = computed<Record<string, string>>(() =>
-    Object.fromEntries(groupUsers.value.map((u) => [u.uid, u.nickname || u.uid]))
+  const memberNameMap = computed<Record<string, string>>(
+    () => chatHeaderRef.value?.groupFeature?.memberNameMap ?? {}
   )
   // 群成员 uid → 角色 映射（渲染群主/管理员徽标）
-  const memberRoleMap = computed<Record<string, GroupRoleEnum>>(() =>
-    Object.fromEntries(
-      groupUsers.value.filter((u) => u.groupRole !== undefined).map((u) => [u.uid, u.groupRole!])
-    )
+  const memberRoleMap = computed<Record<string, GroupRoleEnum>>(
+    () => chatHeaderRef.value?.groupFeature?.memberRoleMap ?? {}
   )
-  // 被移出群组/群组被删除 → 刷新联系人并回到首页
-  const handleSelfRemoved = () => {
-    window.dispatchEvent(new CustomEvent('refresh-contacts'))
-    router.push('/')
-  }
-
-  // 群信息（名称/头像）变更 → 走既有事件同步聊天头部、会话列表与群管理对话框
-  const handleGroupInfoUpdated = (info: { name: string; avatar?: string }) => {
-    window.dispatchEvent(new CustomEvent('refresh-contacts'))
-    window.dispatchEvent(
-      new CustomEvent('group-info-updated', {
-        detail: { uid: props.user?.uid, name: info.name, avatar: info.avatar ?? null },
-      })
-    )
-  }
   // 公告删除事件 → 本地会话流中对应公告卡片置灰显示「公告已删除」
   const markAnnouncementMessagesDeleted = (announcementId: number) => {
     for (const m of messages.value) {
@@ -216,6 +168,13 @@
           return
         }
       }
+    }
+  }
+  // 公告编辑：置灰旧卡片，贴底时补滚
+  const handleAnnouncementUpdated = (oldMessageId: number) => {
+    markAnnouncementMessageDeletedById(oldMessageId)
+    if (messageListRef.value?.isNearBottom()) {
+      messageListRef.value?.scrollToBottom(false)
     }
   }
 
@@ -452,6 +411,8 @@
         // 群聊时与群成员加载并行：成员先就绪，消息里的 @ 昵称才能通过 memberNameMap 解析，
         // 避免切换群聊时消息先渲染、memberNameMap 还是上一个群的成员，导致 @ 显示成 UID。
         try {
+          // 等一帧确保 ChatHeader ref 可读
+          await nextTick()
           const [result] = await Promise.all([
             messageService.getLoginUserMessages({
               uid: props.user.uid,
@@ -459,7 +420,10 @@
               forward: false,
               limit: PAGE_SIZE,
             }),
-            isGroup.value ? loadUserStatus() : Promise.resolve(),
+            // 群聊：并行加载群成员/未读公告
+            isGroup.value
+              ? chatHeaderRef.value?.groupFeature?.loadGroupSession()
+              : Promise.resolve(),
           ])
           // 已切换到其他会话，丢弃过期的加载结果
           if (sessionSeq !== loadSessionSeq) return
@@ -471,10 +435,6 @@
           }
           isLoadingMessage.value = false
           messageListRef.value?.scrollToBottom(false)
-          // 如果是群组，加载群公告横幅（未读数）
-          if (isGroup.value) {
-            await announcementCenterRef.value?.loadUnread()
-          }
 
           // 进入聊天时发送已读回执（仅当这批消息里存在未读）
           // 未读消息必然是最新的一批：单聊看对方发来的未读（排除自己已发送、read=0 的消息），
@@ -572,47 +532,10 @@
     }
   }
 
-  // 处理 WebSocket 事件（撤回失败、好友上下线、群公告变化等；公告事件字段较多故用 any）
+  // 处理 WebSocket 事件
   const handleEventMessage = (event: any) => {
     if (event.eventType === EventTypeEnum.RECALL_FAILED) {
       toast.error('撤回失败')
-    }
-    // 好友上下线
-    if (
-      event.eventType === EventTypeEnum.USER_ONLINE ||
-      event.eventType === EventTypeEnum.USER_OFFLINE
-    ) {
-      const isOnline = event.eventType === EventTypeEnum.USER_ONLINE
-      // 群聊：更新群在线人数
-      if (isGroup.value) {
-        handleStatusEvent(event.userUid!, isOnline)
-      }
-    }
-    // 群事件（仅当前群）：公告/信息/成员/角色变更
-    if (isGroup.value && event.groupUid === props.user?.uid) {
-      announcementCenterRef.value?.handleEvent(event)
-      // 公告编辑 → 仅将旧卡片按消息ID置灰（新卡片由消息通道追加，二者同公告ID需按ID区分）
-      if (event.eventType === EventTypeEnum.ANNOUNCEMENT_UPDATED && event.oldMessageId) {
-        markAnnouncementMessageDeletedById(event.oldMessageId)
-        if (messageListRef.value?.isNearBottom()) {
-          messageListRef.value?.scrollToBottom(false)
-        }
-      }
-      // 公告删除 → 本地会话流中对应公告卡片置灰显示「公告已删除」
-      if (event.eventType === EventTypeEnum.ANNOUNCEMENT_DELETED) {
-        markAnnouncementMessagesDeleted(event.announcementId)
-      }
-      // 群信息变更（名称/头像）→ 同步聊天头部、会话列表与群管理对话框
-      if (event.eventType === EventTypeEnum.GROUP_UPDATED) {
-        handleGroupInfoUpdated({ name: event.name, avatar: event.avatar })
-      }
-      // 群成员/角色变更 → 刷新成员列表、在线统计与角色徽标
-      if (
-        event.eventType === EventTypeEnum.GROUP_USER_CHANGED ||
-        event.eventType === EventTypeEnum.GROUP_ROLE_CHANGED
-      ) {
-        loadUserStatus()
-      }
     }
   }
 

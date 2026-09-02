@@ -26,7 +26,7 @@
   import { useToast } from '@/composables/useToast'
   import groupService from '@/services/groupService'
   import type { User } from '@/types/user'
-  import ManageDialog from '@/views/chat/components/group/GroupManageCenter/ManageDialog.vue'
+  import ManageDialog from '@/views/chat/components/group/GroupFeature/GroupManageCenter/ManageDialog.vue'
   import { ref } from 'vue'
 
   const props = defineProps<{
@@ -38,7 +38,7 @@
   }>()
 
   const emit = defineEmits<{
-    /** 成员数据变化（添加/移除/设管理员/转让群主，或打开前刷新）→ 父级重新加载成员列表 */
+    /** 成员数据变化 → 父级重新加载成员列表 */
     refresh: []
     /** 当前用户退出群组/被移出群组 */
     'self-removed': []
@@ -52,18 +52,13 @@
   const showManageDialog = ref(false)
   const showAddMemberDialog = ref(false)
 
-  /**
-   * 打开群管理对话框（先发射 refresh 让父级重新加载成员列表，避免打开时成员数据过期）
-   */
+  /** 打开群管理对话框（先刷新成员数据） */
   function open() {
     emit('refresh')
     showManageDialog.value = true
   }
 
-  /**
-   * 将选中的联系人添加到当前群组
-   * @param users
-   */
+  /** 添加选中的联系人到群组 */
   async function handleAddUsersToGroup(users: User[]) {
     const uid = props.groupUid
     if (!uid) return
@@ -79,6 +74,6 @@
     }
   }
 
-  // 供父级（ChatPanelView）在脚本侧驱动：头部"群管理"按钮打开对话框
+  // 暴露给父级（GroupFeature）驱动
   defineExpose({ open })
 </script>
