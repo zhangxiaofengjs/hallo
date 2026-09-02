@@ -109,6 +109,7 @@
   import type { PendingFile } from '@/types/file'
   import type {
     CodeSegment,
+    ImageSegment,
     LinkSegment,
     MentionAllSegment,
     MentionSegment,
@@ -169,6 +170,8 @@
     toggleCodeBlock,
     isCodeBlockActive,
     selectionHasProtectedNode,
+    insertInlineImage,
+    setImageEditHandler,
   } = useChatInputEditor({
     modelValue: toRef(props, 'modelValue'),
     mentionUsers: toRef(props, 'mentionUsers'),
@@ -251,6 +254,19 @@
               textParts.push(item.text || '')
             } else if (item.type === 'hardBreak') {
               textParts.push('\n')
+            } else if (item.type === 'inlineImage') {
+              // 行内图片：位置即文档位置。fileUid 先用 tempId 占位，发送时上传后替换为真实 fileUid/url。
+              // 图片在气泡里行内渲染。
+              flushText()
+              const attrs = item.attrs ?? {}
+              segments.push({
+                type: MessageSegmentType.IMAGE,
+                fileUid: attrs.tempId || '',
+                url: attrs.src || undefined,
+                fileName: attrs.fileName || undefined,
+                fileSize: attrs.fileSize,
+                mimeType: attrs.mimeType || undefined,
+              } as ImageSegment)
             } else if (item.type === 'mention') {
               flushText()
               const uid = item.attrs?.id || ''
@@ -277,7 +293,18 @@
     return segments
   }
   const getText = () => editor.value?.getText() ?? ''
-  const clearContent = () => editor.value?.commands.clearContent()
+  const clearContent = () => {
+    const ed = editor.value
+    if (!ed) return
+    // 清空（发送/丢弃草稿）前回收行内图片的本地 blob 预览 URL，避免内存泄漏
+    ed.state.doc.descendants((node) => {
+      const src = node.attrs?.src
+      if (node.type.name === 'inlineImage' && typeof src === 'string' && src.startsWith('blob:')) {
+        URL.revokeObjectURL(src)
+      }
+    })
+    ed.commands.clearContent()
+  }
   const focus = () => editor.value?.commands.focus()
 
   // ========== 上方文字样式工具栏显隐（底部"文本"开关控制，组件内展示） ==========
@@ -298,10 +325,13 @@
   const editorImageUrl = ref('')
   const editorFileName = ref('edited-image.png')
   const editorPendingIndex = ref(-1)
+  /** 正在编辑的行内图片节点 tempId（非空 = 编辑行内图片，保存后替换回原节点） */
+  const editingInlineTempId = ref<string | null>(null)
 
   function openEditorFromPending(index: number) {
     const pf = props.pendingFiles[index]
     if (!pf) return
+    editingInlineTempId.value = null
     editorPendingIndex.value = index
     editorImageUrl.value = pf.previewUrl
     editorFileName.value = pf.file.name
@@ -309,13 +339,67 @@
   }
 
   function openEditor(url: string, fileName: string) {
+    editingInlineTempId.value = null
     editorPendingIndex.value = -1
     editorImageUrl.value = url
     editorFileName.value = fileName
     showEditor.value = true
   }
 
+  /** 行内图片 NodeView 铅笔按钮 → 打开图片编辑器，保存后替换回原节点 */
+  function handleInlineImageEdit(info: {
+    tempId: string
+    src: string
+    fileName: string
+    mimeType: string
+  }) {
+    editingInlineTempId.value = info.tempId
+    editorImageUrl.value = info.src
+    editorFileName.value = info.fileName || 'image.png'
+    showEditor.value = true
+  }
+
+  // 编辑器就绪后挂接行内图片编辑回调
+  watch(
+    editor,
+    (ed) => {
+      if (ed) setImageEditHandler(handleInlineImageEdit)
+    },
+    { immediate: true }
+  )
+
   function handleEditorSave(result: EditResult) {
+    // 行内图片：把编辑后的文件替换回原节点（更新 blob 预览与文件元数据）
+    if (editingInlineTempId.value) {
+      const tempId = editingInlineTempId.value
+      editingInlineTempId.value = null
+      const ed = editor.value
+      if (ed) {
+        let targetPos: number | null = null
+        ed.state.doc.descendants((node, pos) => {
+          if (node.type.name === 'inlineImage' && node.attrs.tempId === tempId) {
+            targetPos = pos
+            return false
+          }
+          return true
+        })
+        if (targetPos !== null) {
+          const oldAttrs = (ed.state.doc.nodeAt(targetPos)?.attrs ?? {}) as { src?: string }
+          const newSrc = URL.createObjectURL(result.file)
+          ed.view.dispatch(
+            ed.state.tr.setNodeMarkup(targetPos, undefined, {
+              ...oldAttrs,
+              src: newSrc,
+              fileName: result.file.name,
+              fileSize: result.file.size,
+              mimeType: result.file.type,
+            })
+          )
+          if (oldAttrs.src?.startsWith('blob:')) URL.revokeObjectURL(oldAttrs.src)
+        }
+      }
+      return
+    }
     if (editorPendingIndex.value >= 0) {
       const idx = editorPendingIndex.value
       if (idx < props.pendingFiles.length) {
@@ -327,7 +411,8 @@
         }
       }
     } else {
-      emit('file-add', [result.file])
+      // 灯箱编辑的图片 → 重新行内插入（编辑后发送的是新图）
+      insertInlineImage(result.file)
     }
   }
 
@@ -337,6 +422,7 @@
     clearContent: () => void
     focusInput: () => void
     openEditor: (url: string, fileName: string) => void
+    insertInlineImage: (file: File) => void
     editor: Editor | null
   }>({
     getSegments,
@@ -344,6 +430,7 @@
     clearContent,
     focusInput: () => focus(),
     openEditor,
+    insertInlineImage,
     get editor(): Editor | null {
       return editor.value ?? null
     },
@@ -544,6 +631,54 @@
   }
   .chat-input-wrapper .ProseMirror a:hover {
     text-decoration: underline;
+  }
+
+  /* 行内图片：嵌在文字流中，与文字底部对齐，hover 显示编辑/删除按钮 */
+  .chat-input-wrapper .ProseMirror .inline-image-node {
+    position: relative;
+    display: inline-block;
+    /* 图片底边与文字底边对齐 */
+    vertical-align: bottom;
+    line-height: 0;
+    margin: 0 2px;
+    padding-right: 2px;
+    padding-left: 2px;
+  }
+  .chat-input-wrapper .ProseMirror .inline-image-thumb {
+    /* block 消除行内图片的基线间隙，节点高度精确等于图片 */
+    display: block;
+    max-width: 100px;
+    max-height: 100px;
+    min-width: 100px;
+    min-height: 50px;
+  }
+  .chat-input-wrapper .ProseMirror .inline-image-actions {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    display: flex;
+    gap: 4px;
+    opacity: 0;
+    transition: opacity 0.15s ease;
+  }
+  .chat-input-wrapper .ProseMirror .inline-image-node:hover .inline-image-actions {
+    opacity: 1;
+  }
+  .chat-input-wrapper .ProseMirror .inline-image-btn {
+    width: 22px;
+    height: 22px;
+    border: none;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.55);
+    color: #fff;
+    font-size: 12px;
+    line-height: 22px;
+    text-align: center;
+    cursor: pointer;
+    padding: 0;
+  }
+  .chat-input-wrapper .ProseMirror .inline-image-btn:hover {
+    background: rgba(0, 0, 0, 0.8);
   }
 
   .chat-input-wrapper .ProseMirror p {

@@ -4,6 +4,7 @@ import type { CodeSegment, FileSegment, ImageSegment, LinkSegment, MentionSegmen
 import { type Message } from '@/types/message'
 import type { User } from '@/types/user'
 import errorService from '@/utils/logUtil'
+import { buildInlineImageNodeData } from '@/editor/extensions/inlineImageExtension'
 import type { Editor } from '@tiptap/vue-3'
 
 interface UseMessageRecallOptions {
@@ -122,17 +123,34 @@ export function useMessageRecall(options: UseMessageRecallOptions) {
           codeBlock.attrs = { language: code.language }
         }
         docContent.push(codeBlock)
-      } else if (seg.type === MessageSegmentType.IMAGE || seg.type === MessageSegmentType.FILE) {
-        const segData = seg as ImageSegment | FileSegment
-        if (!segData.url) {
+      } else if (seg.type === MessageSegmentType.IMAGE) {
+        const image = seg as ImageSegment
+        if (!image.url) {
           continue
         }
         try {
-          const response = await fetch(segData.url)
+          const response = await fetch(image.url)
+          if (!response.ok) throw new Error('图片下载失败')
+          const blob = await response.blob()
+          const file = new File([blob], image.fileName ?? 'unknown', {
+            type: image.mimeType ?? '',
+          })
+          // 行内图片 → 恢复到编辑器中（保持图文混排的位置）
+          paragraphContent.push(buildInlineImageNodeData(file))
+        } catch (error) {
+          errorService.error(error)
+        }
+      } else if (seg.type === MessageSegmentType.FILE) {
+        const fileSeg = seg as FileSegment
+        if (!fileSeg.url) {
+          continue
+        }
+        try {
+          const response = await fetch(fileSeg.url)
           if (!response.ok) throw new Error('文件下载失败')
           const blob = await response.blob()
-          const file = new File([blob], segData.fileName ?? 'unknown', {
-            type: segData.mimeType ?? '',
+          const file = new File([blob], fileSeg.fileName ?? 'unknown', {
+            type: fileSeg.mimeType ?? '',
           })
           addPendingFiles([file])
         } catch (error) {

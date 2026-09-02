@@ -29,9 +29,9 @@
 
 <script lang="ts" setup>
   import { useToast } from '@/composables/useToast'
-import type { FileSegment } from '@/types/message'
-import { downloadFile } from '@/utils/downloadUtil'
-import { formatFileSize, getFileIcon } from '@/utils/fileUtil'
+  import type { FileSegment } from '@/types/message'
+  import { downloadFile } from '@/utils/downloadUtil'
+  import { formatFileSize, getFileIcon } from '@/utils/fileUtil'
 
   const toast = useToast()
 
@@ -55,24 +55,22 @@ import { formatFileSize, getFileIcon } from '@/utils/fileUtil'
 </script>
 
 <style scoped>
-.file-card {
-  border: 1px solid #e0e0e0;
-  border-radius: 8px;
-  background: #fafafa;
-  /* 宽度由内容决定（fit-content），最宽不超过气泡（气泡最大 45% 面板），窄面板时随气泡收缩 */
-  width: fit-content;
-  max-width: 100%;
-}
+  .file-card {
+    border: 1px solid #e0e0e0;
+    border-radius: 8px;
+    background: #fafafa;
+    max-width: 100%;
+  }
 
-.file-download-btn {
-  /* 放大可点区域，便于点击 */
-  min-width: 36px;
-  min-height: 36px;
-}
+  .file-download-btn {
+    /* 放大可点区域，便于点击 */
+    min-width: 36px;
+    min-height: 36px;
+  }
 
-/* 黑天模式：文件卡片白底改暗色，避免白字落白底不可见 */
-.v-theme--dark .file-card {
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-}
+  /* 黑天模式：文件卡片白底改暗色，避免白字落白底不可见 */
+  .v-theme--dark .file-card {
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+  }
 </style>

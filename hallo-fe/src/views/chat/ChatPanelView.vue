@@ -69,7 +69,7 @@
   import { useLightbox } from '@/composables/useLightbox'
   import { useToast } from '@/composables/useToast'
   import { EventTypeEnum } from '@/enums/eventTypeEnum'
-  import { MessageStatus, SendStatus } from '@/enums/messageEnum'
+  import { MessageSegmentType, MessageStatus, SendStatus } from '@/enums/messageEnum'
   import { GroupRoleEnum, UserEnum } from '@/enums/userEnum'
   import messageService from '@/services/messageService'
   import { useLoginUserStore } from '@/stores/loginUserStore'
@@ -77,7 +77,7 @@
   import { useSecondaryPanelStore } from '@/stores/secondaryPanelStore'
   import { useVoiceCallStore } from '@/stores/voiceCallStore'
   import { useWebSocketStore } from '@/stores/websocketStore'
-  import type { MessageSegment } from '@/types/message'
+  import type { ImageSegment, MessageSegment } from '@/types/message'
   import { type Message } from '@/types/message'
   import { type User } from '@/types/user'
   import { getAnnouncementSystemSegment } from '@/utils/announcementUtil'
@@ -87,7 +87,7 @@
   import ChatHeader from '@/views/chat/components/header/ChatHeader.vue'
   import ChatInputArea from '@/views/chat/components/input/ChatInputArea.vue'
   import MessageList from '@/views/chat/components/message/MessageList.vue'
-  import { useFileUpload } from '@/views/chat/composables/file/useFileUpload'
+  import { MAX_FILES_PER_SEND, useFileUpload } from '@/views/chat/composables/file/useFileUpload'
   import { useMessageDisplay } from '@/views/chat/composables/message/useMessageDisplay'
   import { useMessageForward } from '@/views/chat/composables/message/useMessageForward'
   import { useMessageRecall } from '@/views/chat/composables/message/useMessageRecall'
@@ -125,8 +125,19 @@
     uploadProgress,
     addPendingFiles,
     removePendingFile,
+    uploadSingleFile,
     uploadAllPending,
-  } = useFileUpload(() => props.user)
+  } = useFileUpload(
+    () => props.user,
+    {
+      // 拖入的图片 → 行内插入编辑器（图文混排）；非图片文件仍走附件栏
+      onImageFiles: (files: File[]) => {
+        for (const file of files) {
+          chatInputAreaRef.value?.insertInlineImage(file)
+        }
+      },
+    }
+  )
   const isGroup = computed(() => props.user?.type === UserEnum.GROUP)
   // 群功能宿主（在 ChatHeader 内）
   const chatHeaderRef = ref<InstanceType<typeof ChatHeader>>()
@@ -330,36 +341,84 @@
 
   // 发送消息
   const sendMessage = async () => {
-    // 发送前先从编辑器取出文本/@ 段（避免上传期间编辑内容变化）
+    // 发送前先从编辑器取出段（文档顺序：文本/@/行内图片交错），避免上传期间编辑内容变化
     const inputSegments = chatInputAreaRef.value?.getSegments() ?? []
     // modelValue 现在是 TipTap JSON 草稿，判断是否有内容需直接读编辑器文本
     const rawText = chatInputAreaRef.value?.getText() ?? ''
     const hasText = rawText.trim().length > 0
+    const inlineImages = inputSegments.filter((s) => s.type === MessageSegmentType.IMAGE) as ImageSegment[]
+    const hasInlineImages = inlineImages.length > 0
     const hasFiles = pendingFiles.value.length > 0
 
-    if (!hasText && !hasFiles) {
+    if (!hasText && !hasInlineImages && !hasFiles) {
+      return
+    }
+
+    // 上限校验：行内图片 + 附件文件 合计不能超过单条消息上限
+    if (inlineImages.length + pendingFiles.value.length > MAX_FILES_PER_SEND) {
+      toast.error(`一次最多发送 ${MAX_FILES_PER_SEND} 个文件`)
       return
     }
 
     const segments: MessageSegment[] = []
 
-    // 1. 上传文件 → 构建 image/file segments（全部失败时中止发送）
+    let uploadError: string | null = null
+    const captureUploadError = (e: unknown) => {
+      // 提取后端返回的具体错误信息
+      const err = e as { response?: { data?: { message?: string } }; message?: string }
+      uploadError = err?.response?.data?.message || err?.message || null
+    }
+
+    // 还原行内图片段为 File 上传（编辑器内只持有 blob 预览，真实上传发生在发送时）
+    const uploadInlineImage = async (seg: ImageSegment): Promise<MessageSegment | null> => {
+      try {
+        uploadProgress.value = 0
+        const blob = await fetch(seg.url || '').then((r) => r.blob())
+        const file = new File([blob], seg.fileName || 'image.png', { type: seg.mimeType })
+        return (await uploadSingleFile({ file, previewUrl: '' })).segment
+      } catch (e) {
+        captureUploadError(e)
+        return null
+      }
+    }
+
+    if (hasInlineImages || hasFiles) {
+      uploading.value = true
+      uploadProgress.value = 0
+    }
+
+    // 1. 附件文件先上传（保留原有“附件在文本上方”的展示顺序，Q2 保留现状）
     if (hasFiles) {
-      const { segments: fileSegments, uploadError } = await uploadAllPending()
+      const { segments: fileSegments, uploadError: fileUploadError } = await uploadAllPending()
       if (fileSegments.length === 0) {
-        toast.error(uploadError || '文件上传失败，请重试')
+        toast.error(fileUploadError || '文件上传失败，请重试')
+        uploading.value = false
+        uploadProgress.value = 0
         return
       }
       segments.push(...fileSegments)
     }
 
-    // 2. 文本放最后（编辑器段 → 文本/@/@所有人 段）
-    if (hasText) {
-      const textSegments = trimBoundaryWhitespace(inputSegments)
-      if (textSegments.length > 0) {
-        segments.push(...textSegments)
+    // 2. 按文档顺序处理编辑器段：行内图片就地上传（保持与文字交错位置），其余原样保留
+    const orderedSegments = trimBoundaryWhitespace(inputSegments)
+    for (const seg of orderedSegments) {
+      if (seg.type === MessageSegmentType.IMAGE) {
+        const uploaded = await uploadInlineImage(seg as ImageSegment)
+        if (!uploaded) {
+          // 任一行内图片上传失败则整条不发送，编辑器内容与剩余附件保留可重试
+          toast.error(uploadError || '图片上传失败，请重试')
+          uploading.value = false
+          uploadProgress.value = 0
+          return
+        }
+        segments.push(uploaded)
+      } else {
+        segments.push(seg)
       }
     }
+
+    uploading.value = false
+    uploadProgress.value = 0
 
     // 3. 构建一条混合消息
     if (segments.length > 0) {
