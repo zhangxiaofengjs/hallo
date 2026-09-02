@@ -15,7 +15,6 @@
           :items="displayItems"
           :is-group="isGroup"
           :member-name-map="memberNameMap"
-          :member-role-map="memberRoleMap"
           :is-loading-older="isLoadingOlder"
           :has-more-older="hasMoreOlder"
           :has-tried-load-older="hasTriedLoadOlder"
@@ -70,7 +69,7 @@
   import { useToast } from '@/composables/useToast'
   import { EventTypeEnum } from '@/enums/eventTypeEnum'
   import { MessageSegmentType, MessageStatus, SendStatus } from '@/enums/messageEnum'
-  import { GroupRoleEnum, UserEnum } from '@/enums/userEnum'
+  import { UserEnum } from '@/enums/userEnum'
   import messageService from '@/services/messageService'
   import { useLoginUserStore } from '@/stores/loginUserStore'
   import { useScreenShareStore } from '@/stores/screenShareStore'
@@ -149,10 +148,6 @@
   // 群成员 uid → 昵称 映射（渲染 @ 时把 uid 解析回昵称）
   const memberNameMap = computed<Record<string, string>>(
     () => chatHeaderRef.value?.groupFeature?.memberNameMap ?? {}
-  )
-  // 群成员 uid → 角色 映射（渲染群主/管理员徽标）
-  const memberRoleMap = computed<Record<string, GroupRoleEnum>>(
-    () => chatHeaderRef.value?.groupFeature?.memberRoleMap ?? {}
   )
   // 公告删除事件 → 本地会话流中对应公告卡片置灰显示「公告已删除」
   const markAnnouncementMessagesDeleted = (announcementId: number) => {

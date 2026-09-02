@@ -65,7 +65,6 @@
                 :message="root"
                 :is-group="isGroupThread"
                 :member-name-map="memberNameMap"
-                :member-role-map="memberRoleMap"
                 :recall-capable="canRecall(root)"
                 :re-edit-capable="canReEdit(root)"
                 hide-thread-count
@@ -92,7 +91,6 @@
                 :message="item.message"
                 :is-group="isGroupThread"
                 :member-name-map="memberNameMap"
-                :member-role-map="memberRoleMap"
                 :recall-capable="canRecall(item.message)"
                 :re-edit-capable="canReEdit(item.message)"
                 hide-thread-count
@@ -229,7 +227,7 @@
   })
 
   // ========== 群成员（群聊消息列 @ 提及） ==========
-  const { groupUsers, memberNameMap, memberRoleMap, loadUserStatus } = useGroupUsers({
+  const { groupUsers, memberNameMap, loadUserStatus } = useGroupUsers({
     groupUid: () => (isGroupThread.value ? root.value?.to.uid : undefined),
     showError: (error) => toast.error((error as Error)?.message || '群成员加载失败'),
   })

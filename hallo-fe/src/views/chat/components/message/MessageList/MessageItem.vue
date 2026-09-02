@@ -21,26 +21,7 @@
             </span>
           </template>
           <template v-else-if="message.to.type === UserEnum.GROUP">
-            <span class="d-inline-flex align-center ga-1">
-              {{ message.from.nickname }}
-              <v-chip
-                v-if="memberRoleMap[message.from.uid] === GroupRoleEnum.OWNER"
-                size="x-small"
-                color="primary"
-                rounded="lg"
-              >
-                群主
-              </v-chip>
-              <v-chip
-                v-else-if="memberRoleMap[message.from.uid] === GroupRoleEnum.ADMIN"
-                size="x-small"
-                color="secondary"
-                rounded="lg"
-              >
-                管理员
-              </v-chip>
-            </span>
-            撤回了一条消息
+            {{ message.from.nickname }} 撤回了一条消息
           </template>
           <template v-else>对方撤回了一条消息</template>
         </v-card-text>
@@ -162,24 +143,8 @@
       </div>
       <div class="d-flex flex-column align-start flex-grow-1 message-col">
         <!-- 群聊：对方名字左对齐（分组第一条消息） -->
-        <div v-if="isGroup" class="text-caption text-grey mb-1 mt-n1 d-flex align-center ga-1">
+        <div v-if="isGroup" class="text-caption text-grey mb-1 mt-n1">
           <span>{{ message.from.nickname }}</span>
-          <v-chip
-            v-if="memberRoleMap[message.from.uid] === GroupRoleEnum.OWNER"
-            size="x-small"
-            color="primary"
-            rounded="lg"
-          >
-            群主
-          </v-chip>
-          <v-chip
-            v-else-if="memberRoleMap[message.from.uid] === GroupRoleEnum.ADMIN"
-            size="x-small"
-            color="secondary"
-            rounded="lg"
-          >
-            管理员
-          </v-chip>
         </div>
         <!-- 公告消息（可点击） -->
         <v-card
@@ -250,7 +215,7 @@
 
 <script lang="ts" setup>
   import { MessageStatus, SendStatus } from '@/enums/messageEnum'
-  import { GroupRoleEnum, UserEnum } from '@/enums/userEnum'
+  import { UserEnum } from '@/enums/userEnum'
   import { useLoginUserStore } from '@/stores/loginUserStore'
   import { useSecondaryPanelStore } from '@/stores/secondaryPanelStore'
   import type { Message } from '@/types/message'
@@ -270,8 +235,6 @@
       isGroup: boolean
       /** 群成员 uid → 昵称 映射（渲染 @ 时把历史消息的 uid 解析回昵称） */
       memberNameMap?: Record<string, string>
-      /** 群成员 uid → 角色 映射（渲染群主/管理员徽标） */
-      memberRoleMap?: Record<string, GroupRoleEnum>
       /** 右键菜单「撤回」是否可用（面板用 useMessageRecall.canRecall 计算） */
       recallCapable?: boolean
       /** 已撤回卡片是否显示「重新编辑」链接 */
@@ -281,7 +244,6 @@
     }>(),
     {
       memberNameMap: () => ({}),
-      memberRoleMap: () => ({}),
       recallCapable: false,
       reEditCapable: false,
       hideThreadCount: false,

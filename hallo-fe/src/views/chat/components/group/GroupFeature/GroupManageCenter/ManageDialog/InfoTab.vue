@@ -97,7 +97,7 @@
   const isOwner = computed(() => props.myRole === GroupRoleEnum.OWNER)
 
   // ---------- 群名称编辑 ----------
-  const nameDraft = ref('')
+  const nameDraft = ref(props.groupName)
   const saving = ref(false)
   const editingName = ref(false)
 
