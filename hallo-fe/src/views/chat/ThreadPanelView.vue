@@ -147,7 +147,7 @@
   import { useLightbox } from '@/composables/useLightbox'
   import { useToast } from '@/composables/useToast'
   import { MessageStatus, SendStatus } from '@/enums/messageEnum'
-  import { GroupRoleEnum, UserEnum } from '@/enums/userEnum'
+  import { UserEnum } from '@/enums/userEnum'
   import messageService from '@/services/messageService'
   import threadService from '@/services/threadService'
   import { useLoginUserStore } from '@/stores/loginUserStore'
@@ -229,18 +229,10 @@
   })
 
   // ========== 群成员（群聊消息列 @ 提及） ==========
-  const { groupUsers, loadUserStatus } = useGroupUsers({
+  const { groupUsers, memberNameMap, memberRoleMap, loadUserStatus } = useGroupUsers({
     groupUid: () => (isGroupThread.value ? root.value?.to.uid : undefined),
     showError: (error) => toast.error((error as Error)?.message || '群成员加载失败'),
   })
-  const memberNameMap = computed<Record<string, string>>(() =>
-    Object.fromEntries(groupUsers.value.map((u) => [u.uid, u.nickname || u.uid]))
-  )
-  const memberRoleMap = computed<Record<string, GroupRoleEnum>>(() =>
-    Object.fromEntries(
-      groupUsers.value.filter((u) => u.groupRole !== undefined).map((u) => [u.uid, u.groupRole!])
-    )
-  )
 
   // ========== 文件上传 ==========
   const {

@@ -1,12 +1,12 @@
 <template>
   <!-- 群公告横幅 -->
-  <GroupAnnouncementBanner
+  <AnnouncementBanner
     :items="displayUnreadAnnouncements"
     @view="handleViewAnnouncement"
     @read="handleReadAnnouncement"
   />
   <!-- 单条公告查看对话框 -->
-  <GroupAnnouncementDetailDialog
+  <AnnouncementDetailDialog
     v-model="showAnnouncementDetailDialog"
     :item="selectedAnnouncement"
     @update="handleUpdateAnnouncement"
@@ -14,7 +14,7 @@
     @pin="handleTogglePin"
   />
   <!-- 公告列表对话框 -->
-  <GroupAnnouncementListDialog
+  <AnnouncementListDialog
     v-model="showAnnouncementListDialog"
     :items="announcements"
     @create-click="handleCreateClick"
@@ -28,9 +28,9 @@
     @close="handleCloseAnnouncementListDialog"
   />
   <!-- 新建公告弹窗 -->
-  <GroupAnnouncementCreateDialog v-model="showCreateDialog" @confirm="handleCreateAnnouncement" />
+  <AnnouncementCreateDialog v-model="showCreateDialog" @confirm="handleCreateAnnouncement" />
   <!-- 已读状态明细弹窗 -->
-  <GroupAnnouncementReadStatusDialog
+  <AnnouncementReadStatusDialog
     v-model="showReadStatusDialog"
     :group-uid="groupUid || ''"
     :announcement-id="readStatusAnnouncementId"
@@ -42,11 +42,11 @@
   import groupService from '@/services/groupService'
   import type { Announcement } from '@/types/announcement'
   import { useToast } from '@/composables/useToast'
-  import GroupAnnouncementBanner from '@/views/chat/components/group/AnnouncementCenter/AnnouncementBanner.vue'
-  import GroupAnnouncementCreateDialog from '@/views/chat/components/group/AnnouncementCenter/AnnouncementCreateDialog.vue'
-  import GroupAnnouncementDetailDialog from '@/views/chat/components/group/AnnouncementCenter/AnnouncementDetailDialog.vue'
-  import GroupAnnouncementListDialog from '@/views/chat/components/group/AnnouncementCenter/AnnouncementListDialog.vue'
-  import GroupAnnouncementReadStatusDialog from '@/views/chat/components/group/AnnouncementCenter/AnnouncementReadStatusDialog.vue'
+  import AnnouncementBanner from '@/views/chat/components/group/GroupFeature/AnnouncementCenter/AnnouncementBanner.vue'
+  import AnnouncementCreateDialog from '@/views/chat/components/group/GroupFeature/AnnouncementCenter/AnnouncementCreateDialog.vue'
+  import AnnouncementDetailDialog from '@/views/chat/components/group/GroupFeature/AnnouncementCenter/AnnouncementDetailDialog.vue'
+  import AnnouncementListDialog from '@/views/chat/components/group/GroupFeature/AnnouncementCenter/AnnouncementListDialog.vue'
+  import AnnouncementReadStatusDialog from '@/views/chat/components/group/GroupFeature/AnnouncementCenter/AnnouncementReadStatusDialog.vue'
   import { computed, ref, watch } from 'vue'
 
   const props = defineProps<{

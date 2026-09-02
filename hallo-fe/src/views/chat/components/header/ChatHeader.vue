@@ -8,54 +8,54 @@
     />
     <div class="flex-grow-1 d-flex align-baseline gap-2 chat-header-title-wrap">
       <div class="chat-header-name">{{ user?.nickname }}</div>
+      <!-- 群在线人数胶囊占位 -->
       <div
-        v-if="user?.status !== undefined"
+        ref="groupCountSlot"
         class="text-caption text-medium-emphasis text-left chat-header-status"
-      >
-        <template v-if="isGroup">
-          <span
-            class="chat-header-count"
-            :title="`在线：${onlineCount}人 / 总人数：${totalCount}人`"
-          >
-            {{ onlineCount }} / {{ totalCount }}
-          </span>
-        </template>
-      </div>
+      ></div>
     </div>
-    <div v-if="isGroup" class="d-flex chat-header-actions">
-      <v-btn
-        icon="mdi-cog"
-        color="primary"
-        variant="text"
-        title="群管理"
-        @click="$emit('open-manage')"
-      />
-      <v-btn
-        icon="mdi-bullhorn"
-        color="primary"
-        variant="text"
-        title="群公告"
-        @click="$emit('open-announcements')"
-      />
-    </div>
+    <!-- 群操作按钮占位 -->
+    <div ref="groupActionsSlot" class="d-flex chat-header-actions"></div>
   </v-card-title>
   <v-divider></v-divider>
+  <!-- 群功能宿主 -->
+  <GroupFeature
+    ref="groupFeatureRef"
+    v-if="isGroup"
+    :user="user"
+    :actions-target="groupActionsSlot"
+    :count-target="groupCountSlot"
+    @announcement-updated="$emit('announcement-updated', $event)"
+    @announcement-deleted="$emit('announcement-deleted', $event)"
+  />
 </template>
 
 <script lang="ts" setup>
+  import { UserEnum } from '@/enums/userEnum'
   import type { User } from '@/types/user'
+  import GroupFeature from '@/views/chat/components/group/GroupFeature.vue'
+  import { computed, ref } from 'vue'
 
-  defineProps<{
+  /** 聊天头部：展示名字，群功能（含在线人数胶囊）由 GroupFeature 承载 */
+  const props = defineProps<{
     user: User | undefined
-    isGroup: boolean
-    onlineCount: number
-    totalCount: number
   }>()
 
   defineEmits<{
-    'open-manage': []
-    'open-announcements': []
+    'announcement-updated': [oldMessageId: number]
+    'announcement-deleted': [announcementId: number]
   }>()
+
+  const isGroup = computed(() => props.user?.type === UserEnum.GROUP)
+  // 群功能宿主 ref
+  const groupFeatureRef = ref<InstanceType<typeof GroupFeature>>()
+  // 在线人数胶囊占位
+  const groupCountSlot = ref<HTMLElement | null>(null)
+  // 群操作按钮占位
+  const groupActionsSlot = ref<HTMLElement | null>(null)
+
+  // 暴露宿主 API 给父级
+  defineExpose({ groupFeature: groupFeatureRef })
 </script>
 
 <style scoped>
@@ -85,31 +85,10 @@
     align-self: center;
   }
 
-  .chat-header-count {
-    display: inline-flex;
-    align-items: center;
-    height: 22px;
-    margin-left: 4px;
-    padding: 0 10px;
-    border-radius: 999px;
-    background: rgba(var(--v-theme-primary), 0.12);
-    color: rgb(var(--v-theme-primary));
-    font-size: 12px;
-    font-weight: 500;
-    line-height: 1;
-    white-space: nowrap;
-  }
-
   /* 黑色主题色 + 黑天模式：聊天头部 color="primary" 图标（头像图标、群成员管理、群公告）
      在黑色主色下渲染为纯黑，与深色底几乎同色不可见，统一反白 */
   html.theme-black.theme-dark .chat-header-bar .v-icon,
-  html.theme-black.theme-dark .chat-header-actions .v-btn {
+  html.theme-black.theme-dark .chat-header-actions :deep(.v-btn) {
     color: rgba(255, 255, 255, 0.78) !important;
-  }
-
-  /* 同场景下「在线 X / 总人数 Y」胶囊：文字用主色（黑）也一并反白 */
-  html.theme-black.theme-dark .chat-header-count {
-    color: rgba(255, 255, 255, 0.78) !important;
-    background: rgba(255, 255, 255, 0.12) !important;
   }
 </style>

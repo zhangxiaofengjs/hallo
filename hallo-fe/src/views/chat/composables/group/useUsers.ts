@@ -1,7 +1,7 @@
-import { UserStatusEnum } from '@/enums/userEnum'
+import { GroupRoleEnum, UserStatusEnum } from '@/enums/userEnum'
 import groupService from '@/services/groupService'
 import type { User } from '@/types/user'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 
 interface UseGroupUsersOptions {
   groupUid: () => string | undefined
@@ -71,11 +71,24 @@ export function useUsers(options: UseGroupUsersOptions) {
     }
   }
 
+  // 群成员 uid → 昵称 映射（渲染 @ 时把 uid 解析回昵称）
+  const memberNameMap = computed<Record<string, string>>(() =>
+    Object.fromEntries(groupUsers.value.map((u) => [u.uid, u.nickname || u.uid]))
+  )
+  // 群成员 uid → 角色 映射（渲染群主/管理员徽标）
+  const memberRoleMap = computed<Record<string, GroupRoleEnum>>(() =>
+    Object.fromEntries(
+      groupUsers.value.filter((u) => u.groupRole !== undefined).map((u) => [u.uid, u.groupRole!])
+    )
+  )
+
   return {
     groupUsers,
     userOnlineCount,
     userTotalCount,
     loadUserStatus,
     handleStatusEvent,
+    memberNameMap,
+    memberRoleMap,
   }
 }
