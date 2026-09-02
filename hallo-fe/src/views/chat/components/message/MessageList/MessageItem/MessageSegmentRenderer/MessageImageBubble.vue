@@ -134,6 +134,8 @@
   .image-bubble {
     display: inline-block;
     line-height: 0;
+    vertical-align: bottom;
+    margin: 0 2px;
   }
   .image-bubble-compact {
     display: inline-block;
@@ -173,7 +175,7 @@
   .image-thumb {
     display: block;
     max-width: 100%;
-    max-height: 260px;
+    max-height: 160px;
     cursor: pointer;
   }
   /* 紧凑模式（网格中）：最大 140×180 */

@@ -7,6 +7,9 @@ import type { User } from '@/types/user'
 import { isImage } from '@/utils/fileUtil'
 import { computed, nextTick, onUnmounted, ref } from 'vue'
 
+/** 每次发送的附件上限（行内图片 + 附件文件 总数，发送时校验） */
+export const MAX_FILES_PER_SEND = 5
+
 /** 上传后包装的消息段结果 */
 export interface FileUploadResult {
   segment: ImageSegment | FileSegment
@@ -16,10 +19,11 @@ export function useFileUpload(
   getUser: () => User | undefined,
   options?: {
     focusInput?: () => void
+    /** 拖入的图片 → 行内插入（图文混排）；其余走附件栏 */
+    onImageFiles?: (files: File[]) => void
   },
 ) {
   const toast = useToast()
-  const MAX_FILES_PER_SEND = 5
 
   // 每个联系人维护独立的待发送文件列表
   const pendingFilesMap = ref<Record<string, PendingFile[]>>({})
@@ -45,17 +49,25 @@ export function useFileUpload(
 
   // 添加待发送文件
   const addPendingFiles = (files: FileList | File[]) => {
+    // 图片 → 行内插入编辑器（图文混排）；其他文件 → 附件栏
+    const all = Array.from(files)
+    const images = all.filter((f) => isImage(f.type))
+    const others = all.filter((f) => !isImage(f.type))
+    if (images.length > 0) {
+      options?.onImageFiles?.(images)
+    }
+    if (others.length === 0) return
     const available = MAX_FILES_PER_SEND - pendingFiles.value.length
     if (available <= 0) {
       toast.info(`一次最多发送 ${MAX_FILES_PER_SEND} 个文件`)
       return
     }
-    const toAdd = Math.min(files.length, available)
-    if (toAdd < files.length) {
+    const toAdd = Math.min(others.length, available)
+    if (toAdd < others.length) {
       toast.info(`一次最多发送 ${MAX_FILES_PER_SEND} 个文件，已添加 ${toAdd} 个`)
     }
     for (let i = 0; i < toAdd; i++) {
-      const file = files[i]
+      const file = others[i]
       const previewUrl = isImage(file.type) ? URL.createObjectURL(file) : ''
       pendingFiles.value.push({ file, previewUrl })
     }
@@ -157,6 +169,7 @@ export function useFileUpload(
     uploadProgress,
     addPendingFiles,
     removePendingFile,
+    uploadSingleFile,
     uploadAllPending,
   }
 }

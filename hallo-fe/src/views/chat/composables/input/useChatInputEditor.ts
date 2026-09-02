@@ -5,7 +5,9 @@ import { UserEnum } from '@/enums/userEnum'
 import { useLoginUserStore } from '@/stores/loginUserStore'
 import type { User } from '@/types/user'
 import { resolveAvatarUrl } from '@/utils/avatarUtil'
+import { isImage } from '@/utils/fileUtil'
 import { MENTION_ALL_ID, MENTION_ALL_TEXT, TEXT_MARKS } from '@/utils/mentionUtil'
+import { buildInlineImageNodeData, InlineImage, type InlineImageStorage } from '@/editor/extensions/inlineImageExtension'
 import CharacterCount from '@tiptap/extension-character-count'
 import Mention from '@tiptap/extension-mention'
 import Placeholder from '@tiptap/extension-placeholder'
@@ -186,7 +188,12 @@ export function useChatInputEditor(options: UseChatInputEditorOptions) {
           event.preventDefault()
           const file = items[i].getAsFile()
           if (file) {
-            onFileAdd([file])
+            // 图片 → 光标处行内插入（图文混排）；其他文件 → 附件栏
+            if (isImage(file.type)) {
+              insertInlineImage(file)
+            } else {
+              onFileAdd([file])
+            }
           }
           return true
         }
@@ -424,6 +431,7 @@ export function useChatInputEditor(options: UseChatInputEditorOptions) {
       CharacterCount.configure({
         limit: MAX_TEXT_LENGTH,
       }),
+      InlineImage,
       Mention.configure({
         HTMLAttributes: { class: 'mention-node' },
         renderHTML({ options, node }) {
@@ -490,6 +498,31 @@ export function useChatInputEditor(options: UseChatInputEditorOptions) {
       }),
     ],
   })
+
+  // ========== 行内图片 ==========
+  /** 在光标处插入一张图片（本地 blob 预览；发送时由 sendMessage 上传） */
+  const insertInlineImage = (file: File) => {
+    const ed = editor.value
+    if (!ed) return
+    // 代码块内不能放行内图片（代码块 schema 只允许文本），给出提示而不是静默失败
+    if (ed.isActive('codeBlock')) {
+      globalToast.info('代码块内不能插入图片')
+      return
+    }
+    const from = ed.state.selection.from
+    ed.commands.insertContent(buildInlineImageNodeData(file))
+    ed.commands.setTextSelection(from + 1)
+    ed.commands.focus()
+  }
+
+  /** 挂接行内图片的编辑回调（NodeView 铅笔按钮 → ChatInputArea 图片编辑对话框） */
+  const setImageEditHandler = (
+    handler: (info: { tempId: string; src: string; fileName: string; mimeType: string }) => void,
+  ) => {
+    if (editor.value) {
+      ;(editor.value.storage as InlineImageStorage).onEdit = handler
+    }
+  }
 
   // ========== 行级代码块切换（仅转换选区覆盖的行或光标所在行） ==========
   // 事务构建（纯函数）见 src/editor/lineCodeBlock.ts；此处仅包一层 focus + dispatch
@@ -586,5 +619,8 @@ export function useChatInputEditor(options: UseChatInputEditorOptions) {
     toggleCodeBlock,
     isCodeBlockActive,
     selectionHasProtectedNode,
+    // 行内图片
+    insertInlineImage,
+    setImageEditHandler,
   }
 }

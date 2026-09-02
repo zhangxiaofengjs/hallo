@@ -1,22 +1,21 @@
 ﻿<template>
   <div class="segment-list">
     <template v-for="(seg, si) in segments" :key="si">
-      <!-- 图片（每张单独一行） -->
-      <div v-if="seg.type === MessageSegmentType.IMAGE" class="segment-block">
-        <!-- 加载成功/失败都会改变图片占位高度，统一转发 imageLoaded：
-             父级收到后若用户贴底则重钉底部，避免失败图占位变高导致滚动条脱离底部 -->
-        <MessageImageBubble
-          :attachment="asImage(seg)"
-          @click="$emit('lightbox', asImage(seg).fileUid)"
-          @loaded="$emit('imageLoaded')"
-          @error="$emit('imageLoaded')"
-        />
-      </div>
+      <!-- 图片（行内内容，与文字/@ 提醒流式排布在同一行；超宽时随气泡限宽自动换行，见 MessageImageBubble 的 max-width）。
+           加载成功/失败都会改变图片占位高度，统一转发 imageLoaded：
+           父级收到后若用户贴底则重钉底部，避免失败图占位变高导致滚动条脱离底部 -->
+      <MessageImageBubble
+        v-if="seg.type === MessageSegmentType.IMAGE"
+        :attachment="asImage(seg)"
+        @click="$emit('lightbox', asImage(seg).fileUid)"
+        @loaded="$emit('imageLoaded')"
+        @error="$emit('imageLoaded')"
+      />
       <template v-else-if="seg.type === MessageSegmentType.TEXT">
-        <template v-for="(line, li) in textLines(asText(seg))" :key="li">
-          <br v-if="li > 0" />
-          <component v-if="line.length > 0" :is="renderStyledLine(asText(seg).marks, line)" />
-        </template>
+        <component
+          v-if="textSegContent(si).length > 0"
+          :is="renderStyledLine(asText(seg).marks, textSegContent(si))"
+        />
       </template>
       <!-- 链接（行内内容，流式排布） -->
       <!-- tabindex="-1"：禁止链接获得焦点。窗口重新聚焦时 Chrome 的焦点恢复机制会选中消息列表内的可聚焦元素并 scroll-into-view，
@@ -137,8 +136,24 @@
   const asCode = (s: MessageSegment) => s as CodeSegment
   const asLink = (s: MessageSegment) => s as LinkSegment
 
-  /** 文本段按换行拆行：段内换行由模板渲染成行内 <br>（见模板注释），空行仅保留 <br> */
-  const textLines = (seg: TextSegment) => seg.content.split('\n')
+  /** 独占一行的段类型（文件/代码块；图片已行内化，不再属此类），其后的文本段需清理前导空白 */
+  const BLOCK_SEGMENT_TYPES = new Set([
+    MessageSegmentType.FILE,
+    MessageSegmentType.CODE,
+  ])
+
+  /** 文本段的有效内容：紧跟独占一行的段（文件/代码块）之后时，去掉前导空白。
+      这是发送端 trimBoundaryWhitespace 的镜像：文件/代码块之后如果紧跟换行/空格的文本，
+      渲染时把这段前导空白裁掉，避免块级段后出现无意义的空行/缩进。 */
+  const textSegContent = (index: number) => {
+    const seg = props.segments[index] as TextSegment
+    const prev = props.segments[index - 1]
+    const text = seg.content
+    if (prev && BLOCK_SEGMENT_TYPES.has(prev.type)) {
+      return text.replace(/^\s+/, '')
+    }
+    return text
+  }
 
   /** 代码块复制反馈：记录最近复制的段下标，1.5s 后复位（多代码块各自独立显示勾） */
   const copiedIndex = ref(-1)
@@ -184,7 +199,9 @@
   /** @ 是否指向登录用户自己 */
   const isMentionSelf = (uid?: string) => uid === loginUser.value?.uid
 
-  /** 最后一段是否为行内内容（文本/链接/@提醒）：是则图标紧跟行内内容；否则为图片/文件独占一行，图标在下方右对齐 */
+  /** 最后一段是否为行内内容（文本/链接/@提醒）：是则图标紧跟行内内容；否则图标在下方右对齐。
+      图片虽是行内渲染，但消息以图片结尾时仍按块处理：全宽图片后跟行内图标会因放不下挤到下一行错位，
+      下方右对齐更稳；文件/代码块本就独占一行，图标同样放下方。 */
   const isLastSegmentInline = computed(() => {
     const last = props.segments[props.segments.length - 1]
     return (
@@ -199,10 +216,10 @@
 
 <style scoped>
   .segment-list {
-    /* 块级流式布局：文本/@ 提醒（行内元素）自然排布在同一行；图片/文件由 .segment-block 独占一行 */
+    /* 块级流式布局：文本/@ 提醒/图片（行内元素）自然排布在同一行，超宽自动换行；文件/代码块由 .segment-block 独占一行 */
     display: block;
   }
-  /* 图片/文件段：独占一行，垂直间距由 margin 提供（相邻块 margin 折叠，效果与原来 gap 一致） */
+  /* 文件/代码块段：独占一行，垂直间距由 margin 提供（相邻块 margin 折叠，效果与原来 gap 一致） */
   .segment-block {
     display: block;
     margin: 8px 0;
