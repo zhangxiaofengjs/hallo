@@ -24,16 +24,18 @@ class WebSocketClient {
   private stompClient: Client | null = null
   private subscriptions = new Set<StompSubscription>()
   private userUid: string | null = null
+  private token: string | null = null
   private handler: WsHandler | null = null
 
   public init(userUid: string, token: string, handler: WsHandler): Promise<void> {
     return new Promise((resolve, reject) => {
       this.userUid = userUid
+      this.token = token
       this.handler = handler
 
-      const socket = new SockJS(`/hallo/ws?token=${encodeURIComponent(token)}`)
       this.stompClient = new Client({
-        webSocketFactory: () => socket,
+        webSocketFactory: () =>
+          new SockJS(`/hallo/ws?token=${encodeURIComponent(this.token || '')}`),
         debug: function (str) {
           console.log(str)
         },

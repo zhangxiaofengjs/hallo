@@ -31,6 +31,7 @@ public class JwtHandshakeInterceptor implements HandshakeInterceptor {
   public static final String SESSION_KEY_USER = "AUTHENTICATED_USER";
 
   private final OnlineUserContext loginUserContext;
+  private final JwtUtil jwtUtil;
 
   @Override
   public boolean beforeHandshake(ServerHttpRequest request, ServerHttpResponse response,
@@ -39,7 +40,7 @@ public class JwtHandshakeInterceptor implements HandshakeInterceptor {
       String token = servletRequest.getServletRequest().getParameter("token");
       if (token != null && !token.isEmpty()) {
         try {
-          Claims claims = JwtUtil.parseToken(token);
+          Claims claims = jwtUtil.parseToken(token);
           String uid = claims.getSubject();
           User user = loginUserContext.getUser(uid);
           if (user != null) {

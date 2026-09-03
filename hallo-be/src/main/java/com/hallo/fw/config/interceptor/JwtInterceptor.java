@@ -23,6 +23,7 @@ import lombok.RequiredArgsConstructor;
 public class JwtInterceptor implements HandlerInterceptor {
   // 注入UserContext以使用其缓存功能
   private final OnlineUserContext loginUserContext;
+  private final JwtUtil jwtUtil;
 
   @Override
   public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws Exception {
@@ -35,7 +36,7 @@ public class JwtInterceptor implements HandlerInterceptor {
         return false;
       }
 
-      Claims claims = JwtUtil.parseToken(token.substring(PREFIX.length()));
+      Claims claims = jwtUtil.parseToken(token.substring(PREFIX.length()));
 
       String uid = claims.getSubject();
       User user = loginUserContext.getUser(uid);

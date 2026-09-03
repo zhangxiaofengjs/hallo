@@ -108,8 +108,10 @@
       logService.log('应用启动，用户登录成功')
     } catch (error) {
       logService.error(error)
-      // 获取用户信息失败，跳转到登录页面
-      logService.log('应用启动，用户登录失败，跳转到登录页面')
+      // 自动登录失败：本地 user/token 已失效（服务重启/密钥更换/token 过期）。
+      // 必须先清空陈旧登录态：否则停留在登录页重新登录同账号时 uid 不变
+      logService.log('应用启动，自动登录失败，清除失效登录态')
+      loginUserStore.logout()
       router.push('/login')
     }
   })

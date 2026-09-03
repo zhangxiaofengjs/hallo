@@ -25,6 +25,7 @@ import lombok.RequiredArgsConstructor;
 public class LoginService {
   private final UserRepository userRepository;
   private final PasswordEncoder passwordEncoder;
+  private final JwtUtil jwtUtil;
 
   /**
    * 用户登录
@@ -35,7 +36,7 @@ public class LoginService {
   public UserLogin login(UserLoginRequest request) {
     if (request.getUserToken() != null) {
       try {
-        Claims claims = JwtUtil.parseToken(request.getUserToken());
+        Claims claims = jwtUtil.parseToken(request.getUserToken());
 
         String uid = claims.getSubject();
         if (uid == null) {
@@ -51,7 +52,7 @@ public class LoginService {
         }
         UserModel dto = new UserModel();
         BeanUtils.copyProperties(user, dto);
-        String token = JwtUtil.createToken(uid);
+        String token = jwtUtil.createToken(uid);
         return new UserLogin().setToken(token).setUser(User.from(dto));
       } catch (Exception e) {
         return BizException.throwException("登录信息已过期，请重新登录");
@@ -75,7 +76,7 @@ public class LoginService {
       }
 
       // 发行新的token
-      String token = JwtUtil.createToken(user.getUid());
+      String token = jwtUtil.createToken(user.getUid());
 
       return new UserLogin().setToken(token).setUser(User.from(dto));
     } else {
