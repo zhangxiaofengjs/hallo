@@ -126,5 +126,11 @@ html.theme-black.theme-dark
   border-radius: 6px !important;
 }
 
+// 有图片的头像：去掉 :color 纯色背景，避免圆形透明 PNG 的透明区域
+// 露出底色，在头像四周形成一圈「影子/边框」
+.v-avatar:has(.v-img) {
+  background: transparent !important;
+}
+
 // 左侧边栏通用列表样式（Rocket.chat 风格）
 @import './sidebar.less';
