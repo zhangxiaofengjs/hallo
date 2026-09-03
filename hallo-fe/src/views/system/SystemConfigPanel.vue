@@ -271,9 +271,10 @@
     cardStateMap.value[cardTitle] = { ...cardStateMap.value[cardTitle], saving: true }
     try {
       const changed = items.filter((row) => row.newValue !== row.originalValue)
-      for (const row of changed) {
-        await systemConfigService.update(row.id, toStorageValue(row.key, row.newValue))
-      }
+      // 一次批量请求保存本 tab 所有变更项，避免逐条保存出现部分成功/失败
+      await systemConfigService.updateBatch(
+        changed.map((row) => ({ id: row.id, value: toStorageValue(row.key, row.newValue) }))
+      )
       items.forEach((item) => {
         item.originalValue = item.newValue
       })
@@ -356,19 +357,20 @@
       flex-direction: column;
       align-items: flex-start;
       gap: 5px;
+      min-width: 0;
 
       &-left {
         display: flex;
-        align-items: center;
+        align-items: flex-start;
         gap: 12px;
-        white-space: nowrap;
         color: #6b7280;
         font-size: 0.875rem;
+        overflow-wrap: anywhere;
       }
 
       &-right {
         width: 100%;
-        min-width: 200px;
+        min-width: 0;
         padding-right: 150px;
       }
     }
@@ -418,5 +420,6 @@
   .value-text {
     color: @text-color;
     font-size: 0.875rem;
+    overflow-wrap: anywhere;
   }
 </style>

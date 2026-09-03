@@ -33,12 +33,9 @@ class SystemConfigService {
     return response.data
   }
 
-  /** 按 id 更新配置项的值 */
-  update = async (id: number, value: string): Promise<void> => {
-    const response = await httpService.post<HttpResponse<null>>('/system/config/update', {
-      id,
-      value,
-    })
+  /** 更新配置项的值 */
+  updateBatch = async (items: { id: number; value: string }[]): Promise<void> => {
+    const response = await httpService.post<HttpResponse<null>>('/system/config/updateBatch', items)
     if (!response.success) return BizError.error(response.message)
   }
 

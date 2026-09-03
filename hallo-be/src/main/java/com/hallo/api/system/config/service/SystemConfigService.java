@@ -8,6 +8,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.hallo.api.common.enums.SystemConfigCategory;
 import com.hallo.api.common.enums.SystemConfigKey;
@@ -69,32 +70,35 @@ public class SystemConfigService {
   /**
    * 更新配置项
    *
-   * @param request
+   * @param requests
    */
-  public void update(SystemConfigRequest request) {
-    if (request.getValue() == null || request.getValue().trim().isEmpty()) {
-      BizException.throwException("配置值不能为空");
+  @Transactional(rollbackFor = Exception.class)
+  public void updateBatch(List<SystemConfigRequest> requests) {
+    for (SystemConfigRequest request : requests) {
+      if (request.getValue() == null || request.getValue().trim().isEmpty()) {
+        BizException.throwException("配置值不能为空");
+      }
+
+      // 校验配置项是否存在
+      SystemConfigRepositoryModel existing = systemConfigRepository.getById(request.getId());
+      if (existing == null) {
+        BizException.throwException("配置项不存在");
+      }
+
+      String value = request.getValue().trim();
+
+      // 校验值格式
+      SystemConfigKey configKey = SystemConfigKey.of(existing.getKey());
+      if (configKey != null) {
+        validateValue(configKey.getEditType(), value);
+      }
+
+      SystemConfigRepositoryModel model = new SystemConfigRepositoryModel();
+      model.setId(request.getId());
+      model.setValue(value);
+      model.setUpdatedUserId(SecurityContext.getUserId());
+      systemConfigRepository.update(model);
     }
-
-    // 校验配置项是否存在
-    SystemConfigRepositoryModel existing = systemConfigRepository.getById(request.getId());
-    if (existing == null) {
-      BizException.throwException("配置项不存在");
-    }
-
-    String value = request.getValue().trim();
-
-    // 校验值格式
-    SystemConfigKey configKey = SystemConfigKey.of(existing.getKey());
-    if (configKey != null) {
-      validateValue(configKey.getEditType(), value);
-    }
-
-    SystemConfigRepositoryModel model = new SystemConfigRepositoryModel();
-    model.setId(request.getId());
-    model.setValue(value);
-    model.setUpdatedUserId(SecurityContext.getUserId());
-    systemConfigRepository.update(model);
   }
 
   /**

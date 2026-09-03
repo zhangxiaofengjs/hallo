@@ -1,5 +1,7 @@
 package com.hallo.api.system.config.controller;
 
+import java.util.List;
+
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -32,9 +34,9 @@ public class SystemConfigController {
   /**
    * 更新配置项
    */
-  @PostMapping("/update")
-  public HttpResponse update(@RequestBody SystemConfigRequest request) {
-    systemConfigService.update(request);
+  @PostMapping("/updateBatch")
+  public HttpResponse updateBatch(@RequestBody List<SystemConfigRequest> requests) {
+    systemConfigService.updateBatch(requests);
     return HttpResponse.success(null);
   }
 
