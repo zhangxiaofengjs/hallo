@@ -126,17 +126,14 @@
     removePendingFile,
     uploadSingleFile,
     uploadAllPending,
-  } = useFileUpload(
-    () => props.user,
-    {
-      // 拖入的图片 → 行内插入编辑器（图文混排）；非图片文件仍走附件栏
-      onImageFiles: (files: File[]) => {
-        for (const file of files) {
-          chatInputAreaRef.value?.insertInlineImage(file)
-        }
-      },
-    }
-  )
+  } = useFileUpload(() => props.user, {
+    // 拖入的图片 → 行内插入编辑器（图文混排）；非图片文件仍走附件栏
+    onImageFiles: (files: File[]) => {
+      for (const file of files) {
+        chatInputAreaRef.value?.insertInlineImage(file)
+      }
+    },
+  })
   const isGroup = computed(() => props.user?.type === UserEnum.GROUP)
   // 群功能宿主（在 ChatHeader 内）
   const chatHeaderRef = ref<InstanceType<typeof ChatHeader>>()
@@ -196,7 +193,13 @@
     appendMessages,
     updateMessage,
     notifyChange,
+    beginStreaming,
+    updateStreaming,
+    endStreaming,
   } = useMessageDisplay()
+
+  // 当前会话正在进行的 AI 流式预览（streamId；切换会话时重置）
+  let activeStreamId: string | null = null
 
   const chatInputAreaRef = ref<InstanceType<typeof ChatInputArea>>()
 
@@ -341,7 +344,9 @@
     // modelValue 现在是 TipTap JSON 草稿，判断是否有内容需直接读编辑器文本
     const rawText = chatInputAreaRef.value?.getText() ?? ''
     const hasText = rawText.trim().length > 0
-    const inlineImages = inputSegments.filter((s) => s.type === MessageSegmentType.IMAGE) as ImageSegment[]
+    const inlineImages = inputSegments.filter(
+      (s) => s.type === MessageSegmentType.IMAGE
+    ) as ImageSegment[]
     const hasInlineImages = inlineImages.length > 0
     const hasFiles = pendingFiles.value.length > 0
 
@@ -450,6 +455,8 @@
       const sessionSeq = ++loadSessionSeq
       // 跨会话清空计数集合：同表内 id 跨会话会碰撞，避免误伤新会话的根消息
       countedReplyIds.clear()
+      // 切换会话后旧会话的流式预览不再展示（replaceAll 已清掉临时气泡）
+      activeStreamId = null
       // 同步当前浏览对象（用于桌面通知判断）
       websocketStore.setCurrentViewingUid(props.user?.uid || null)
 
@@ -586,10 +593,60 @@
     }
   }
 
+  // ========== AI 流式预览 ==========
+  // 后端流式生成模型回复，经 events 频道向触发者推送增量片段（START/PART/END）。
+  // 前端在当前会话流中追加一个临时纯文本气泡随增量更新；流结束后移除临时气泡，
+  // 最终完整 Markdown 消息随后由消息通道正常追加渲染。
+  const handleAiStreamEvent = (event: any) => {
+    if (event.eventType === EventTypeEnum.AI_STREAM_START) {
+      // 仅当前会话的流才展示预览气泡
+      if (event.to?.uid !== props.user?.uid) return
+      activeStreamId = event.streamId
+      const msg: Message = {
+        id: 0,
+        uid: `stream-${event.streamId}`,
+        from: {
+          id: event.from?.id ?? 0,
+          uid: event.from?.uid ?? '',
+          token: '',
+          nickname: event.from?.nickname,
+          avatar: event.from?.avatar,
+          type: UserEnum.USER,
+        },
+        to: { uid: props.user!.uid, token: '', type: props.user!.type, id: props.user!.id },
+        // 首 token 到达前显示占位文案，首个增量到达后由 updateStreaming 覆盖
+        content: [{ type: MessageSegmentType.TEXT, content: '让我想一想...' }],
+        timestamp: Date.now(),
+      }
+      beginStreaming(event.streamId, msg)
+      if (messageListRef.value?.isNearBottom()) {
+        messageListRef.value?.scrollToBottom(false)
+      }
+    } else if (event.eventType === EventTypeEnum.AI_STREAM_PART) {
+      if (event.streamId !== activeStreamId) return
+      updateStreaming(event.streamId, event.content)
+      if (messageListRef.value?.isNearBottom()) {
+        messageListRef.value?.scrollToBottom(false)
+      }
+    } else if (event.eventType === EventTypeEnum.AI_STREAM_END) {
+      if (event.streamId !== activeStreamId) return
+      endStreaming(event.streamId)
+      activeStreamId = null
+    }
+  }
+
   // 处理 WebSocket 事件
   const handleEventMessage = (event: any) => {
     if (event.eventType === EventTypeEnum.RECALL_FAILED) {
       toast.error('撤回失败')
+    } else if (
+      event.eventType === EventTypeEnum.AI_STREAM_START ||
+      event.eventType === EventTypeEnum.AI_STREAM_PART ||
+      event.eventType === EventTypeEnum.AI_STREAM_END
+    ) {
+      // AI 流式预览事件
+      handleAiStreamEvent(event)
+      return
     }
   }
 

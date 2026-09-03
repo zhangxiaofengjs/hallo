@@ -21,4 +21,5 @@ export enum MessageSegmentType {
   LINK = 'link',
   ANNOUNCEMENT = 'announcement',
   NOTICE = 'notice',
+  MARKDOWN = 'markdown',
 }

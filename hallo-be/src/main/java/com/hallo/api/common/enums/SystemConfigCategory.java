@@ -15,7 +15,16 @@ public enum SystemConfigCategory {
       SystemConfigKey.WEBRTC_TURN_URL,
       SystemConfigKey.WEBRTC_TURN_USERNAME,
       SystemConfigKey.WEBRTC_TURN_CREDENTIAL,
-      SystemConfigKey.WEBRTC_STUN_URLS);
+      SystemConfigKey.WEBRTC_STUN_URLS),
+
+  AI("AI设置",
+      SystemConfigKey.AI_ENABLED,
+      SystemConfigKey.AI_BASE_URL,
+      SystemConfigKey.AI_API_KEY,
+      SystemConfigKey.AI_MODEL,
+      SystemConfigKey.AI_SYSTEM_PROMPT,
+      SystemConfigKey.AI_MAX_CONTEXT_MESSAGES,
+      SystemConfigKey.AI_TIMEOUT_SECONDS);
 
   private final String value;
   private final List<SystemConfigKey> keys;

@@ -1,5 +1,5 @@
 import { ref, triggerRef } from 'vue'
-import type { Message } from '@/types/message'
+import type { Message, TextSegment } from '@/types/message'
 import { formatMessageTime } from '@/utils/chatTimeUtil'
 
 // ── Constants ────────────────────────────────────────────
@@ -163,6 +163,34 @@ export function useMessageDisplay() {
     }
   }
 
+  /** AI 流式预览：追加临时纯文本气泡（key 以 stream- 前缀区分，不加时间分割线） */
+  function beginStreaming(streamId: string, msg: Message) {
+    const items = [...displayItems.value]
+    items.push({ type: 'message', message: msg, key: `stream-${streamId}` })
+    displayItems.value = items
+  }
+
+  /** AI 流式预览：原地更新临时气泡的文本内容（空增量不覆盖占位文案） */
+  function updateStreaming(streamId: string, text: string) {
+    if (!text) return
+    const item = displayItems.value.find((i) => i.key === `stream-${streamId}`)
+    if (!item || item.type !== 'message') return
+    const seg = (item as MessageItem).message.content[0] as TextSegment | undefined
+    if (seg) {
+      seg.content = text
+      triggerRef(displayItems)
+    }
+  }
+
+  /** AI 流式预览：移除临时气泡（最终完整消息随后由消息通道正常追加） */
+  function endStreaming(streamId: string) {
+    const items = displayItems.value
+    const idx = items.findIndex((i) => i.key === `stream-${streamId}`)
+    if (idx < 0) return
+    items.splice(idx, 1)
+    displayItems.value = [...items]
+  }
+
   /** 原地变更消息字段（如回复数/参与者/撤回状态）后触发视图刷新；
    *  HTTP 加载的消息无 uid，须按 id 兜底匹配 */
   function notifyChange(msg: Message) {
@@ -184,5 +212,8 @@ export function useMessageDisplay() {
     appendMessages,
     updateMessage,
     notifyChange,
+    beginStreaming,
+    updateStreaming,
+    endStreaming,
   }
 }

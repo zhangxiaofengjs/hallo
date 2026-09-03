@@ -6,7 +6,6 @@ import com.hallo.api.auth.dto.request.RegisterRequest;
 import com.hallo.api.common.enums.SystemConfigKey;
 import com.hallo.api.common.enums.UserRoleType;
 import com.hallo.api.common.enums.UserStatus;
-import com.hallo.api.shared.mapper.model.SystemConfigRepositoryModel;
 import com.hallo.api.shared.mapper.model.UserRepositoryModel;
 import com.hallo.api.shared.repository.SystemConfigRepository;
 import com.hallo.api.shared.repository.UserRepository;
@@ -79,7 +78,6 @@ public class RegisterService {
    * @return
    */
   public boolean isRegisterAllowed() {
-    SystemConfigRepositoryModel config = systemConfigRepository.getByKey(SystemConfigKey.REGISTER_ALLOW.getKey());
-    return config != null && "true".equalsIgnoreCase(config.getValue());
+    return systemConfigRepository.getValue(SystemConfigKey.REGISTER_ALLOW.getKey(), false);
   }
 }

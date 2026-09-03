@@ -37,13 +37,23 @@ public class UserMessageRepository {
   }
 
   /**
-   * 按 id 取单条消息（不过滤状态，撤回消息同样可取）
+   * 根据ID获取消息
    *
    * @param id
    * @return
    */
   public MessageRepositoryModel getMessageById(Long id) {
     return userMessageRepositoryMapper.getMessageById(id);
+  }
+
+  /**
+   * 按会话查询消息列表
+   *
+   * @param parameter
+   * @return
+   */
+  public List<MessageRepositoryModel> getMessageList(MessageRepositoryParam parameter) {
+    return userMessageRepositoryMapper.getMessageList(parameter);
   }
 
   /**

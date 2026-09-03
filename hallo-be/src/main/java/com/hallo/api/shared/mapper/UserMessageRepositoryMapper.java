@@ -19,6 +19,9 @@ public interface UserMessageRepositoryMapper {
 
   int update(MessageRepositoryParam parameter);
 
+  /** 按会话分页查询消息列表（forward=false 时从最新端倒序取） */
+  List<MessageRepositoryModel> getMessageList(MessageRepositoryParam parameter);
+
   /** 按 id 取单条消息（不过滤状态，撤回消息同样可取） */
   MessageRepositoryModel getMessageById(@Param("id") Long id);
 

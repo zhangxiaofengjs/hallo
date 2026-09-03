@@ -12,7 +12,14 @@ public enum SystemConfigKey {
   WEBRTC_TURN_URL("webrtc.turn-url", "TURN 服务器地址(host:port，留空则只用公网 STUN)", SystemConfigKey.EDIT_TYPE_TEXT),
   WEBRTC_TURN_USERNAME("webrtc.turn-username", "TURN 用户名", SystemConfigKey.EDIT_TYPE_TEXT),
   WEBRTC_TURN_CREDENTIAL("webrtc.turn-credential", "TURN 密码", SystemConfigKey.EDIT_TYPE_TEXT),
-  WEBRTC_STUN_URLS("webrtc.stun-urls", "备选公网 STUN(逗号分隔，可留空)", SystemConfigKey.EDIT_TYPE_TEXT);
+  WEBRTC_STUN_URLS("webrtc.stun-urls", "备选公网 STUN(逗号分隔，可留空)", SystemConfigKey.EDIT_TYPE_TEXT),
+  AI_ENABLED("ai.enabled", "是否启用 AI 机器人功能", SystemConfigKey.EDIT_TYPE_BOOLEAN),
+  AI_BASE_URL("ai.base-url", "OpenAI 兼容接口地址, 注意不需要带v1(如 http://127.0.0.1:8080)", SystemConfigKey.EDIT_TYPE_TEXT),
+  AI_API_KEY("ai.api-key", "接口密钥(本地 llama.cpp 可留空)", SystemConfigKey.EDIT_TYPE_TEXT),
+  AI_MODEL("ai.model", "模型名称", SystemConfigKey.EDIT_TYPE_TEXT),
+  AI_SYSTEM_PROMPT("ai.system-prompt", "系统提示词", SystemConfigKey.EDIT_TYPE_TEXT),
+  AI_MAX_CONTEXT_MESSAGES("ai.max-context-messages", "携带历史消息条数(默认20)", SystemConfigKey.EDIT_TYPE_INTEGER),
+  AI_TIMEOUT_SECONDS("ai.timeout-seconds", "请求超时秒数(默认60)", SystemConfigKey.EDIT_TYPE_NUMBER);
 
   public static final String EDIT_TYPE_BOOLEAN = "boolean";
   public static final String EDIT_TYPE_INTEGER = "integer";

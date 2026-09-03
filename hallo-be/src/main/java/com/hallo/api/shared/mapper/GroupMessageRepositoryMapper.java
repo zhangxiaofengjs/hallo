@@ -38,6 +38,9 @@ public interface GroupMessageRepositoryMapper {
    */
   MessageRepositoryModel getMessageById(@Param("id") Long id);
 
+  /** 按群分页查询消息列表（forward=false 时从最新端倒序取） */
+  List<MessageRepositoryModel> getMessageList(MessageRepositoryParam parameter);
+
   /**
    * 更新单条群消息的 content
    */

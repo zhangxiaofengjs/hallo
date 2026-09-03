@@ -8,6 +8,7 @@ import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 import com.hallo.fw.config.interceptor.JwtInterceptor;
+import com.hallo.fw.config.system.FileConfig;
 import com.hallo.fw.util.FWPath;
 
 import lombok.RequiredArgsConstructor;

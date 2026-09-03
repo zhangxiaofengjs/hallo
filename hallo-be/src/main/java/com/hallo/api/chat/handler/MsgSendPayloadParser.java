@@ -116,9 +116,10 @@ public class MsgSendPayloadParser {
     }
     if (sender != null) {
       // 加上发送者名字
-      content = "[" + sender.getNickname() + "@" + sender.getAccount() + "]\n" + content;
+      content = "**[" + sender.getNickname() + "@" + sender.getAccount() + "]** \n"
+          + content;
     } else if (senderAccount != null && !senderAccount.isEmpty()) {
-      content = "[" + senderAccount + "]\n" + content;
+      content = "**[" + senderAccount + "]** \n" + content;
     }
 
     List<UserRepositoryModel> mentionedUsers = null;

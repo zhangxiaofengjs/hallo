@@ -63,6 +63,8 @@
       >@{{ mentionNickname(asMention(seg)) || asMention(seg).userUid }}</span>
       <!-- @所有人（@所有人 也对自己高亮） -->
       <span v-else-if="seg.type === MessageSegmentType.MENTION_ALL" class="mention-tag mention-self">@所有人</span>
+      <!-- Markdown（标题/列表/表格/代码高亮等富文本渲染） -->
+      <div v-else-if="seg.type === MessageSegmentType.MARKDOWN" class="segment-block message-markdown" v-html="renderMarkdown(asMarkdown(seg).content)" />
     </template>
     <!-- 发送状态图标：始终渲染在整条消息内容的末尾（行内内容后跟随 / 图片文件下方右对齐） -->
     <span
@@ -82,6 +84,7 @@
     FileSegment,
     ImageSegment,
     LinkSegment,
+    MarkdownSegment,
     MentionSegment,
     MessageSegment,
     TextSegment,
@@ -91,6 +94,7 @@
   import MessageFileCard from '@/views/chat/components/message/MessageList/MessageItem/MessageSegmentRenderer/MessageFileCard.vue'
   import MessageImageBubble from '@/views/chat/components/message/MessageList/MessageItem/MessageSegmentRenderer/MessageImageBubble.vue'
   import { computed, h, ref } from 'vue'
+  import { renderMarkdown } from '@/utils/markdownRenderer'
 
   /** mark → 语义标签：与编辑器 TipTap renderHTML 的输出一致，气泡复制粘贴回输入框时 ProseMirror 可还原样式 */
   const MARK_TAG: Record<string, string> = {
@@ -135,6 +139,7 @@
   const asMention = (s: MessageSegment) => s as MentionSegment
   const asCode = (s: MessageSegment) => s as CodeSegment
   const asLink = (s: MessageSegment) => s as LinkSegment
+  const asMarkdown = (s: MessageSegment) => s as MarkdownSegment
 
   /** 独占一行的段类型（文件/代码块；图片已行内化，不再属此类），其后的文本段需清理前导空白 */
   const BLOCK_SEGMENT_TYPES = new Set([
@@ -316,5 +321,117 @@
   .v-theme--dark .mention-self {
     background: rgba(230, 81, 0, 0.22);
     color: #ffb74d;
+  }
+
+  /* ── Markdown 渲染样式 ─────────────────────────────── */
+  .message-markdown :deep(> :first-child) {
+    margin-top: 0;
+  }
+  .message-markdown :deep(> :last-child) {
+    margin-bottom: 0;
+  }
+  .message-markdown :deep(p) {
+    margin: 6px 0;
+    font-size: 15px !important;
+    line-height: 1.6;
+    word-break: break-word;
+  }
+  .message-markdown :deep(h1),
+  .message-markdown :deep(h2),
+  .message-markdown :deep(h3),
+  .message-markdown :deep(h4),
+  .message-markdown :deep(h5),
+  .message-markdown :deep(h6) {
+    font-weight: 600;
+    line-height: 1.4;
+    word-break: break-word;
+  }
+  .message-markdown :deep(h1) { font-size: 20px; margin: 12px 0 6px; }
+  .message-markdown :deep(h2) { font-size: 18px; margin: 10px 0 5px; }
+  .message-markdown :deep(h3) { font-size: 16px; margin: 8px 0 4px; }
+  .message-markdown :deep(h4),
+  .message-markdown :deep(h5),
+  .message-markdown :deep(h6) { font-size: 15px; margin: 6px 0 3px; }
+  .message-markdown :deep(ul),
+  .message-markdown :deep(ol) {
+    padding-left: 1.5em;
+    margin: 6px 0;
+  }
+  .message-markdown :deep(li) {
+    margin: 2px 0;
+    line-height: 1.5;
+  }
+  .message-markdown :deep(blockquote) {
+    margin: 6px 0;
+    padding: 6px 12px;
+    border-left: 3px solid rgba(var(--v-theme-primary), 0.45);
+    background: rgba(var(--v-theme-primary), 0.04);
+    color: rgba(var(--v-theme-on-surface), 0.72);
+  }
+  .message-markdown :deep(blockquote p) {
+    margin: 2px 0;
+  }
+  .message-markdown :deep(.message-code-block),
+  .message-markdown :deep(pre.markdown-code-block) {
+    margin: 8px 0;
+    background: rgba(var(--v-theme-on-surface), 0.06);
+    border: 1px solid rgba(var(--v-theme-on-surface), 0.1);
+    border-radius: 6px;
+    padding: 8px 12px;
+    font-family: 'Cascadia Code', Consolas, 'Courier New', monospace;
+    font-size: 13px;
+    line-height: 1.5;
+    white-space: pre;
+    overflow-x: auto;
+    max-height: 550px;
+    word-break: normal;
+  }
+  .message-markdown :deep(.message-code-block code),
+  .message-markdown :deep(pre.markdown-code-block code) {
+    background: none;
+    padding: 0;
+  }
+  /* highlight.js 代码高亮背景微调：与整体气泡背景融合 */
+  .message-markdown :deep(.hljs) {
+    background: transparent;
+    padding: 0;
+    overflow: visible;
+  }
+  .message-markdown :deep(code:not(pre code)) {
+    background: rgba(var(--v-theme-on-surface), 0.06);
+    border: 1px solid rgba(var(--v-theme-on-surface), 0.08);
+    border-radius: 3px;
+    padding: 1px 4px;
+    font-family: 'Cascadia Code', Consolas, 'Courier New', monospace;
+    font-size: 0.92em;
+  }
+  .message-markdown :deep(table) {
+    border-collapse: collapse;
+    margin: 8px 0;
+    font-size: 14px;
+    white-space: nowrap;
+    word-break: normal;
+  }
+  .message-markdown :deep(th),
+  .message-markdown :deep(td) {
+    border: 1px solid rgba(var(--v-theme-on-surface), 0.15);
+    padding: 6px 10px;
+    text-align: left;
+  }
+  .message-markdown :deep(th) {
+    background: rgba(var(--v-theme-on-surface), 0.06);
+    font-weight: 600;
+  }
+  .message-markdown :deep(hr) {
+    border: none;
+    border-top: 1px solid rgba(var(--v-theme-on-surface), 0.12);
+    margin: 10px 0;
+  }
+  .message-markdown :deep(a) {
+    color: rgb(var(--v-theme-primary));
+    text-decoration: none;
+  }
+  .message-markdown :deep(a:hover) {
+    text-decoration: underline;
   }
 </style>

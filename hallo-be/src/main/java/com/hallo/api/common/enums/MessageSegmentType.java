@@ -18,7 +18,8 @@ public enum MessageSegmentType {
   CODE("code"),
   LINK("link"),
   ANNOUNCEMENT("announcement"),
-  NOTICE("notice");
+  NOTICE("notice"),
+  MARKDOWN("markdown");
 
   private final String value;
 

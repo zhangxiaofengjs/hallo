@@ -71,13 +71,23 @@ public class GroupMessageRepository {
   }
 
   /**
-   * 按 ID 查询单条群消息
+   * 根据ID获取消息
    *
    * @param id
    * @return
    */
   public MessageRepositoryModel getMessageById(Long id) {
     return groupMessageRepositoryMapper.getMessageById(id);
+  }
+
+  /**
+   * 按群查询消息列表
+   *
+   * @param parameter
+   * @return
+   */
+  public List<MessageRepositoryModel> getMessageList(MessageRepositoryParam parameter) {
+    return groupMessageRepositoryMapper.getMessageList(parameter);
   }
 
   /**

@@ -10,7 +10,7 @@ import com.hallo.api.file.dto.FileInfo;
 import com.hallo.api.file.storage.FileStorageService;
 import com.hallo.api.shared.mapper.model.FileRepositoryModel;
 import com.hallo.api.shared.repository.FileRepository;
-import com.hallo.fw.config.FileConfig;
+import com.hallo.fw.config.system.FileConfig;
 import com.hallo.fw.context.SecurityContext;
 import com.hallo.fw.exception.BizException;
 import com.hallo.fw.util.FWPath;

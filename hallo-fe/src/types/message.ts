@@ -11,6 +11,13 @@ export interface TextSegment {
   marks?: string[]
 }
 
+/** Markdown 消息片段：内容按 Markdown 渲染（标题/列表/表格/代码块高亮等） */
+export interface MarkdownSegment {
+  type: MessageSegmentType.MARKDOWN
+  /** Markdown 源码 */
+  content: string
+}
+
 export interface ImageSegment {
   type: MessageSegmentType.IMAGE
   fileUid: string
@@ -83,6 +90,7 @@ export interface NoticeSegment {
 
 export type MessageSegment =
   | TextSegment
+  | MarkdownSegment
   | ImageSegment
   | FileSegment
   | MentionSegment

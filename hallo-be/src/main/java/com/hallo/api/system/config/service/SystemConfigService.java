@@ -10,12 +10,14 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.hallo.api.ai.client.AiChatClientFactory;
 import com.hallo.api.common.enums.SystemConfigCategory;
 import com.hallo.api.common.enums.SystemConfigKey;
 import com.hallo.api.shared.mapper.model.SystemConfigRepositoryModel;
 import com.hallo.api.shared.repository.SystemConfigRepository;
 import com.hallo.api.system.config.dto.request.SystemConfigRequest;
 import com.hallo.api.system.config.dto.response.IceServerConfig;
+import com.hallo.fw.context.OnlineUserContext;
 import com.hallo.fw.context.SecurityContext;
 import com.hallo.fw.exception.BizException;
 
@@ -24,8 +26,18 @@ import lombok.RequiredArgsConstructor;
 @Service
 @RequiredArgsConstructor
 public class SystemConfigService {
+  private record TabInfo(String tabKey, String tabTitle, List<CardInfo> cards) {
+  }
+
+  private record CardInfo(String title, List<ItemInfo> items) {
+  }
+
+  private record ItemInfo(Long id, String key, String value, String comment, String editType) {
+  }
 
   private final SystemConfigRepository systemConfigRepository;
+  private final AiChatClientFactory aiChatClientFactory;
+  private final OnlineUserContext onlineUserContext;
 
   /**
    * 获取按分类分组的配置项列表
@@ -58,15 +70,6 @@ public class SystemConfigService {
         configKey.getComment(), configKey.getEditType());
   }
 
-  private record TabInfo(String tabKey, String tabTitle, List<CardInfo> cards) {
-  }
-
-  private record CardInfo(String title, List<ItemInfo> items) {
-  }
-
-  private record ItemInfo(Long id, String key, String value, String comment, String editType) {
-  }
-
   /**
    * 更新配置项
    *
@@ -74,6 +77,7 @@ public class SystemConfigService {
    */
   @Transactional(rollbackFor = Exception.class)
   public void updateBatch(List<SystemConfigRequest> requests) {
+    boolean bAiConfigUpdated = false;
     for (SystemConfigRequest request : requests) {
       if (request.getValue() == null || request.getValue().trim().isEmpty()) {
         BizException.throwException("配置值不能为空");
@@ -98,13 +102,30 @@ public class SystemConfigService {
       model.setValue(value);
       model.setUpdatedUserId(SecurityContext.getUserId());
       systemConfigRepository.update(model);
+
+      if (configKey == SystemConfigKey.AI_ENABLED ||
+          configKey == SystemConfigKey.AI_BASE_URL ||
+          configKey == SystemConfigKey.AI_API_KEY ||
+          configKey == SystemConfigKey.AI_MODEL ||
+          configKey == SystemConfigKey.AI_SYSTEM_PROMPT ||
+          configKey == SystemConfigKey.AI_TIMEOUT_SECONDS ||
+          configKey == SystemConfigKey.AI_MAX_CONTEXT_MESSAGES) {
+        bAiConfigUpdated = true;
+      }
+    }
+
+    // AI 配置热更新：清除 ChatClient 缓存与机器人缓存使新配置即时生效
+    if (bAiConfigUpdated) {
+      aiChatClientFactory.invalidate();
+      onlineUserContext.clearHalloBot();
     }
   }
 
   /**
    * 获取 WebRTC ICE 服务器列表（供前端构建 RTCPeerConnection iceServers）
    *
-   * <p>由系统配置 webrtc.* 组装：webrtc.turn-url 存在时先生成本地 STUN 直连 + TURN
+   * <p>
+   * 由系统配置 webrtc.* 组装：webrtc.turn-url 存在时先生成本地 STUN 直连 + TURN
    * 中继（udp/tcp），webrtc.stun-urls 透传公网备选 STUN。管理后台改配置即时生效，
    * 无需重建前端。所有键均未配置时返回空列表，前端会回退到自己的默认值。
    *
@@ -139,14 +160,14 @@ public class SystemConfigService {
   }
 
   /**
-   * 按键读取系统配置值（未配置时返回 null）
+   * 按键读取系统配置值（未配置或空白时返回 null，保证 IceServerConfig 空字段序列化省略）
    *
    * @param key
    * @return
    */
   private String getValue(SystemConfigKey key) {
-    SystemConfigRepositoryModel model = systemConfigRepository.getByKey(key.getKey());
-    return model == null ? null : model.getValue();
+    String value = systemConfigRepository.getValue(key.getKey(), "");
+    return value.isEmpty() ? null : value;
   }
 
   private void validateValue(String editType, String value) {

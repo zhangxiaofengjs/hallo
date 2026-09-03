@@ -15,6 +15,7 @@ import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.web.socket.messaging.SessionDisconnectEvent;
 
+import com.hallo.api.ai.service.AiBotService;
 import com.hallo.api.chat.dto.request.ChatMessage;
 import com.hallo.api.chat.dto.request.ChatMessageRecallRequest;
 import com.hallo.api.common.dto.Message;
@@ -46,7 +47,7 @@ import com.hallo.api.shared.repository.UserGroupRepository;
 import com.hallo.api.shared.repository.UserMessageRepository;
 import com.hallo.api.shared.repository.UserRepository;
 import com.hallo.api.thread.service.ThreadFollowService;
-import com.hallo.fw.config.FileConfig;
+import com.hallo.fw.config.system.FileConfig;
 import com.hallo.fw.context.OnlineUserContext;
 import com.hallo.fw.exception.BizException;
 import com.hallo.fw.util.FWDate;
@@ -82,6 +83,8 @@ public class ChatService {
 
   private final ThreadFollowService threadFollowService;
 
+  private final AiBotService aiBotService;
+
   // STOMP sessionId → userUid 映射（用于断线时识别用户）
   private final ConcurrentHashMap<String, String> sessionUserMap = new ConcurrentHashMap<>();
 
@@ -96,6 +99,12 @@ public class ChatService {
 
     // 保存消息到数据库
     save(message);
+
+    // 异步触发 AI 机器人回复：先同步预判是否涉及机器人（纯内存），非机器人消息不派发异步任务。
+    // 放在推送分支之前，保证线程内回复（threadId != null）同样能触发，不提前 return 绕开
+    if (aiBotService.involvesBot(message)) {
+      aiBotService.triggerReplyAsync(message);
+    }
 
     // 发送给自己（更新消息ID，更新状态）
     wsMessageSender.sendMessageToUser(message.getFrom().getUid(), message);

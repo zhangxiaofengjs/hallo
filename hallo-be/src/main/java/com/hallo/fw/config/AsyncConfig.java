@@ -40,4 +40,17 @@ public class AsyncConfig {
     executor.initialize();
     return executor;
   }
+
+  @Bean("aiExecutor")
+  public Executor aiExecutor() {
+    ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+    executor.setCorePoolSize(1);
+    executor.setMaxPoolSize(2);
+    executor.setQueueCapacity(16);
+    executor.setThreadNamePrefix("ai-");
+    // 队列满时不拒绝：回退到提交线程执行，避免 AI 机器人回复任务丢失
+    executor.setRejectedExecutionHandler(new ThreadPoolExecutor.CallerRunsPolicy());
+    executor.initialize();
+    return executor;
+  }
 }

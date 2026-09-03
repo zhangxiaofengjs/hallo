@@ -47,4 +47,9 @@ public class MessageRepositoryParam {
    */
   private Integer read;
 
+  /**
+   * 消息列过滤：非 null 时只查该消息列的回复；null 时只查根消息（主会话口径）
+   */
+  private Long rootId;
+
 }

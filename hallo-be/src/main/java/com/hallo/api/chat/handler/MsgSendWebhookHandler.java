@@ -11,9 +11,9 @@ import com.hallo.api.common.dto.Message;
 import com.hallo.api.common.dto.MessageUserRef;
 import com.hallo.api.common.dto.User;
 import com.hallo.api.common.enums.WebhookEventType;
+import com.hallo.api.common.vo.MarkdownSegment;
 import com.hallo.api.common.vo.MentionSegment;
 import com.hallo.api.common.vo.MessageSegment;
-import com.hallo.api.common.vo.TextSegment;
 import com.hallo.api.components.ws.WsMessageSender;
 import com.hallo.api.shared.mapper.model.GroupRepositoryModel;
 import com.hallo.api.shared.mapper.model.MessageRepositoryModel;
@@ -59,7 +59,7 @@ public class MsgSendWebhookHandler implements WebhookEventHandler {
 
     // 构造消息并落库（from=发送者, to=群组）
     List<MessageSegment> segments = new ArrayList<>();
-    segments.add(new TextSegment(payload.getContent(), null));
+    segments.add(new MarkdownSegment(payload.getContent()));
     if (payload.getMentionedUsers() != null) {
       for (UserRepositoryModel mentioned : payload.getMentionedUsers()) {
         segments.add(new MentionSegment(mentioned.getUid(), mentioned.getNickname()));

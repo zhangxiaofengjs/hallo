@@ -7,9 +7,11 @@ import org.springframework.stereotype.Component;
 
 import com.hallo.api.common.HalloConstants;
 import com.hallo.api.common.dto.User;
+import com.hallo.api.common.enums.UserStatus;
 import com.hallo.api.shared.mapper.model.UserRepositoryModel;
 import com.hallo.api.shared.repository.UserRepository;
 import com.hallo.api.user.mapper.model.UserModel;
+import com.hallo.fw.config.system.AiConfig;
 import com.hallo.fw.exception.BizException;
 
 import lombok.RequiredArgsConstructor;
@@ -26,7 +28,8 @@ public class OnlineUserContext {
   private static final String CACHE_KEY = "login-user-cache";
 
   private final UserRepository userRepository;
-  private User HALLO_BOT;
+  private final AiConfig aiConfig;
+  private volatile User HALLO_BOT;
 
   /**
    * 从缓存中获取用户信息
@@ -49,23 +52,44 @@ public class OnlineUserContext {
 
   /**
    * 取得系统机器人
-   * 
+   *
    * @return
    */
   public User getHalloBot() {
+    User bot = getHalloBotOrNull();
+    if (bot == null) {
+      throw new BizException("请初始化聊天机器人");
+    }
+    return bot;
+  }
+
+  /**
+   * 取得系统机器人，未初始化时返回 null（不抛异常），供发送路径做轻量预判
+   */
+  public User getHalloBotOrNull() {
     if (HALLO_BOT != null) {
       return HALLO_BOT;
     }
 
     UserRepositoryModel habot = userRepository.getUserByAccount(HalloConstants.SYSTEM_BOT_ACCOUNT);
     if (habot == null) {
-      throw new BizException("请初始化聊天机器人");
+      return null;
     }
     UserModel dto = new UserModel();
     BeanUtils.copyProperties(habot, dto);
+
+    // 设置机器人状态
+    dto.setStatus(aiConfig.isEnabled() ? UserStatus.ONLINE : UserStatus.OFFLINE);
     HALLO_BOT = User.from(dto);
 
     return HALLO_BOT;
+  }
+
+  /**
+   * 清除机器人缓存：ai.* 配置（如开关）更新后调用，下次读取按最新配置重建状态
+   */
+  public void clearHalloBot() {
+    HALLO_BOT = null;
   }
 
   /**

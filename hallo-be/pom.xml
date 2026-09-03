@@ -19,6 +19,18 @@
     <java.version>17</java.version>
   </properties>
 
+  <dependencyManagement>
+    <dependencies>
+      <dependency>
+        <groupId>org.springframework.ai</groupId>
+        <artifactId>spring-ai-bom</artifactId>
+        <version>1.1.8</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
+
   <dependencies>
     <!-- Spring Boot Web -->
     <dependency>
@@ -116,6 +128,20 @@
       <groupId>com.github.houbb</groupId>
       <artifactId>pinyin</artifactId>
       <version>0.4.0</version>
+    </dependency>
+
+    <!-- Spring AI: OpenAI 兼容接口（大模型机器人对话）。
+         直接依赖 spring-ai-openai + spring-ai-client-chat（均不含自动装配），
+         由 AiChatClientFactory 运行时按 t_system_config 编程式构建；
+         避免引入 starter 的 OpenAI 自动配置（其默认激活且强制要求 api-key，
+         会在未配置时中断应用启动）。 -->
+    <dependency>
+      <groupId>org.springframework.ai</groupId>
+      <artifactId>spring-ai-openai</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.ai</groupId>
+      <artifactId>spring-ai-client-chat</artifactId>
     </dependency>
   </dependencies>
 
