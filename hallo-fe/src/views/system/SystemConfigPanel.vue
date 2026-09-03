@@ -371,7 +371,6 @@
       &-right {
         width: 100%;
         min-width: 0;
-        padding-right: 150px;
       }
     }
 
