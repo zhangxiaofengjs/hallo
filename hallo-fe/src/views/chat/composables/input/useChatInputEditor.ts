@@ -55,6 +55,8 @@ export interface UseChatInputEditorOptions {
   onUpdateModelValue: (json: string) => void
   /** 粘贴文件时回调 */
   onFileAdd: (files: File[] | FileList) => void
+  /** 输入区占位文案（默认「请输入消息」） */
+  placeholder?: string
   /** @ 选择器面板元素（由 ChatInputArea 模板 ref 提供，定位测量用）。 */
   mentionPanelRef: Ref<HTMLDivElement | undefined>
 }
@@ -65,8 +67,16 @@ export interface UseChatInputEditorOptions {
  * 上下工具栏 UI 见 components/input/ChatInputArea/TopFormatToolbar.vue 与 BottomToolbar.vue。
  */
 export function useChatInputEditor(options: UseChatInputEditorOptions) {
-  const { modelValue, mentionUsers, chatType, onSend, onUpdateModelValue, onFileAdd, mentionPanelRef } =
-    options
+  const {
+    modelValue,
+    mentionUsers,
+    chatType,
+    onSend,
+    onUpdateModelValue,
+    onFileAdd,
+    mentionPanelRef,
+    placeholder,
+  } = options
 
   // 当前登录用户（用于判断 @ 是否指向自己，渲染时与 @所有人 保持相同样式）
   const { user: loginUser } = storeToRefs(useLoginUserStore())
@@ -426,7 +436,7 @@ export function useChatInputEditor(options: UseChatInputEditorOptions) {
         },
       }),
       Placeholder.configure({
-        placeholder: () => '请输入消息',
+        placeholder: () => placeholder ?? '请输入消息',
       }),
       CharacterCount.configure({
         limit: MAX_TEXT_LENGTH,

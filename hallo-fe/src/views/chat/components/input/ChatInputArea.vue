@@ -138,12 +138,15 @@
       showBroadcastToggle?: boolean
       /** 广播勾选状态（v-model:broadcast） */
       broadcast?: boolean
+      /** 输入区占位文案（默认「请输入消息」，消息列可传「输入回复」） */
+      placeholder?: string
     }>(),
     {
       mentionUsers: () => [],
       chatType: UserEnum.USER,
       showBroadcastToggle: false,
       broadcast: false,
+      placeholder: '请输入消息',
     }
   )
 
@@ -176,6 +179,7 @@
     modelValue: toRef(props, 'modelValue'),
     mentionUsers: toRef(props, 'mentionUsers'),
     chatType: toRef(props, 'chatType'),
+    placeholder: props.placeholder,
     onSend: () => emit('send'),
     onUpdateModelValue: (json) => emit('update:modelValue', json),
     onFileAdd: (files) => emit('file-add', files),

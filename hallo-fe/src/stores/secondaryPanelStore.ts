@@ -1,12 +1,14 @@
 import { globalToast } from '@/composables/useToast'
 import { MessageStatus } from '@/enums/messageEnum'
+import messageService from '@/services/messageService'
+import threadService from '@/services/threadService'
 import userOpeningThreadService from '@/services/userOpeningThreadService'
 import { useLoginUserStore } from '@/stores/loginUserStore'
 import { useWebSocketStore } from '@/stores/websocketStore'
 import type { Message } from '@/types/message'
 import { buildThreadTitleSuffix, truncateThreadTitleName } from '@/utils/threadUtil'
 import { defineStore } from 'pinia'
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 
 // ── 类型 ──────────────────────────────────────────────────
 /** Tab 类型框架：消息列本轮实现；搜索/第二会话为预留（枚举 + 标题映射占位） */
@@ -23,6 +25,26 @@ export interface PanelTab {
   /** 内容前缀（如「- 你好」），空串表示无后缀；渲染时后缀不参与收缩 */
   titleSuffix: string
   unreadDot: boolean // 未激活状态下收到新回复时置 true，激活后清除
+}
+
+/** 「新回复」悬停列表条目（已打开的 Tab 未读 + 未打开但关注且有未读的消息列） */
+export interface UnreadMenuItem {
+  /** Tab 存在时为 tab.key；未打开时为 threadKey(chatType, threadId) */
+  key: string
+  title: string
+  titleSuffix: string
+  /** false = 未打开的关注未读消息列（点击需新建 Tab，而非仅激活） */
+  opened: boolean
+}
+
+/** 未打开但关注且有未读的消息列（key = threadKey(chatType, threadId)） */
+interface FollowedUnreadEntry {
+  chatType: 'user' | 'group'
+  threadId: number
+  /** 会话名（群聊=群名；单聊=会话对方昵称） */
+  title: string
+  /** 内容摘要（最新未读回复的前缀，如「你好」「[图片]」；无则空串） */
+  titleSuffix: string
 }
 
 const MIN_PANEL_WIDTH = 280
@@ -58,6 +80,8 @@ export const useSecondaryPanelStore = defineStore('secondary-panel', () => {
   /** 副面板是否持有焦点（click 语义：面板内点击=有焦点；面板外点击/窗口失焦/面板隐藏=无焦点）。
    *  「正在看某消息列」= 面板有焦点 ∧ 该 Tab 为当前激活，供红点/通知/已读推进三处共用 */
   const panelFocused = ref(false)
+  /** 未打开但关注且有未读的消息列（「新回复」悬停列表补充条目；刷新时从后端恢复，实时由 WS 增量维护） */
+  const followedUnread = ref<Record<string, FollowedUnreadEntry>>({})
 
   // ── 工具 ────────────────────────────────────────────────
   const threadKey = (chatType: string, threadId: number) => `thread:${chatType}:${threadId}`
@@ -71,7 +95,8 @@ export const useSecondaryPanelStore = defineStore('secondary-panel', () => {
   /** 头部标题：随激活 Tab 类型变化；无激活 Tab 时回退「消息列」 */
   const activeTabTitle = computed(() => {
     const tab = activeTab.value
-    if (!tab) return '消息列'
+    // 无激活 Tab（空状态）：显示面板名「侧面板」（副面板定位不限于消息列）
+    if (!tab) return '侧面板'
     switch (tab.kind) {
       case 'thread':
         return '消息列'
@@ -80,14 +105,15 @@ export const useSecondaryPanelStore = defineStore('secondary-panel', () => {
       case 'second-conversation':
         return tab.title
       default:
-        return '消息列'
+        return '侧面板'
     }
   })
 
   /** 头部标题前的图标：随激活 Tab 类型变化；未预留类型时无图标 */
   const activeTabIcon = computed(() => {
     const tab = activeTab.value
-    if (!tab) return ''
+    // 无激活 Tab（空状态标题「侧面板」）：显示侧栏布局图标
+    if (!tab) return 'mdi-dock-right'
     switch (tab.kind) {
       case 'thread':
         return 'mdi-message-reply-text-outline'
@@ -102,6 +128,22 @@ export const useSecondaryPanelStore = defineStore('secondary-panel', () => {
 
   /** 所有未读 Tab（供头部「新回复」入口展示与跳转） */
   const unreadTabs = computed(() => tabs.value.filter((t) => t.unreadDot))
+
+  /** 「新回复」悬停列表：已打开 Tab 未读 + 未打开但关注且有未读的消息列 */
+  const unreadMenuItems = computed<UnreadMenuItem[]>(() => [
+    ...unreadTabs.value.map((t) => ({
+      key: t.key,
+      title: t.title,
+      titleSuffix: t.titleSuffix,
+      opened: true,
+    })),
+    ...Object.values(followedUnread.value).map((item) => ({
+      key: threadKey(item.chatType, item.threadId),
+      title: item.title,
+      titleSuffix: item.titleSuffix,
+      opened: false,
+    })),
+  ])
 
   // ── 动作 ────────────────────────────────────────────────
   /** 持久化当前激活 Tab（同一标签页刷新后恢复上次激活的消息列；同步直写，不依赖 watch 时序） */
@@ -126,6 +168,44 @@ export const useSecondaryPanelStore = defineStore('secondary-panel', () => {
   const clearUnread = (key: string) => {
     const tab = findTab(key)
     if (tab) tab.unreadDot = false
+  }
+
+  // ========== 未打开的关注未读消息列（「新回复」悬停列表补充条目） ==========
+  /** 移除单个条目（打开消息列 / 取关时调用；不可变更新保证响应式） */
+  const removeFollowedUnread = (key: string) => {
+    if (!followedUnread.value[key]) return
+    const next = { ...followedUnread.value }
+    delete next[key]
+    followedUnread.value = next
+  }
+
+  /** 取关后移除对应条目（ThreadPanelView 取关动作调用） */
+  const clearFollowedUnread = (chatType: string, threadId: number) => {
+    removeFollowedUnread(threadKey(chatType, threadId))
+  }
+
+  /** 刷新/登录时从后端恢复：关注且有未读的消息列；已打开 Tab 的未读由 unreadDot 实时维护，跳过不重复展示 */
+  const syncFollowedUnread = async () => {
+    try {
+      const rows = await threadService.getFollowUnread()
+      const next: Record<string, FollowedUnreadEntry> = {}
+      for (const row of rows) {
+        // chatType 兜底转小写（与 Tab key 同域；后端已按小写返回）
+        const chatType = row.chatType.toLowerCase() as 'user' | 'group'
+        const key = threadKey(chatType, row.threadId)
+        if (!findTab(key)) {
+          next[key] = {
+            chatType,
+            threadId: row.threadId,
+            title: row.title,
+            titleSuffix: buildThreadTitleSuffix(row.content ?? []),
+          }
+        }
+      }
+      followedUnread.value = next
+    } catch (error) {
+      globalToast.error((error as Error)?.message || '未读消息列加载失败')
+    }
   }
 
   // ── 焦点跟踪（click 语义） ─────────────────────────────
@@ -169,6 +249,25 @@ export const useSecondaryPanelStore = defineStore('secondary-panel', () => {
    * 与 ThreadPanelView 组件内订阅并存：组件订阅负责追加消息与已读推进，本订阅覆盖
    * 面板收起 / 组件未挂载期间的红点维护。跳过：本人发送（回显）、撤回、广播回复。
    */
+  /** 异步补根消息摘要：悬停摘要约定为根消息内容（与已打开 Tab 的 titleSuffix 同源）。
+   *  仅在消息列首次出现未读记录时拉一次；失败/超时留空不影响条目（下次接口恢复会补上） */
+  const fillFollowedUnreadRootSuffix = async (key: string, chatType: string, threadId: number) => {
+    try {
+      const root = await messageService.getMessageById(threadId, chatType)
+      if (!root || !followedUnread.value[key]) return
+      const entry = followedUnread.value[key]
+      const suffix = buildThreadTitleSuffix(root.content ?? [])
+      if (suffix && suffix !== entry.titleSuffix) {
+        followedUnread.value = {
+          ...followedUnread.value,
+          [key]: { ...entry, titleSuffix: suffix },
+        }
+      }
+    } catch {
+      // 摘要拉取失败 → 留空，条目与标题仍可用
+    }
+  }
+
   const handleThreadReplyUnread = (type: string, message: Message) => {
     if (type != 'message') return
 
@@ -178,8 +277,32 @@ export const useSecondaryPanelStore = defineStore('secondary-panel', () => {
     if (message.from.uid === loginUserStore.user?.uid) return
     const chatType = (message.to.type as 'user' | 'group') ?? 'user'
     const key = threadKey(chatType, message.threadId)
-    if (!findTab(key)) return
-    markUnread(key)
+    if (findTab(key)) {
+      markUnread(key)
+      return
+    }
+    // 未打开但已关注（follow 由后端按人标记）且收到新回复 → 记录到「新回复」悬停列表
+    //（标题：群聊=群名（enrichFromTo 已补齐）；单聊=回复者昵称即会话对方）
+    if (message.follow) {
+      const title =
+        message.to.type === 'group'
+          ? message.to.nickname || `消息列 ${message.threadId}`
+          : message.from.nickname || `消息列 ${message.threadId}`
+      // 摘要统一取根消息内容而非本条回复内容；WS 无根 content → 首现时异步补拉
+      const isFirstSeen = !followedUnread.value[key]
+      followedUnread.value = {
+        ...followedUnread.value,
+        [key]: {
+          chatType,
+          threadId: message.threadId,
+          title,
+          titleSuffix: '',
+        },
+      }
+      if (isFirstSeen) {
+        fillFollowedUnreadRootSuffix(key, chatType, message.threadId)
+      }
+    }
   }
 
   /** 登录/刷新时注册未读订阅（幂等；登出时在 clear 中解除） */
@@ -217,15 +340,15 @@ export const useSecondaryPanelStore = defineStore('secondary-panel', () => {
   const loadTabs = async (opts?: { restoreOpen?: boolean }) => {
     // 未读红点常驻订阅：登录/刷新即注册，独立于面板开合与组件挂载
     initUnreadSubscription()
+    // 恢复「新回复」悬停列表的未打开关注未读条目（独立请求，失败不影响 Tab 恢复）
+    syncFollowedUnread()
     try {
       await syncFromServer()
-      if (
-        opts?.restoreOpen &&
-        tabs.value.length > 0 &&
-        sessionStorage.getItem(KEY_PANEL_OPEN) === '1'
-      ) {
+      // 面板打开状态持久化：只要上次是打开的（含无 Tab 的空状态），刷新后保持打开
+      //（空状态引导页也属于打开态，不能因 tabs 为空而收起）
+      if (opts?.restoreOpen && sessionStorage.getItem(KEY_PANEL_OPEN) === '1') {
         isOpen.value = true
-        if (activeKey.value == null) {
+        if (activeKey.value == null && tabs.value.length > 0) {
           // 优先恢复上次激活的 Tab（DB 恢复按打开先后排序）；键缺失或 Tab 已不存在时
           // 回退到最后打开的 Tab（而非最早），避免刷新后跳回旧消息列
           const saved = sessionStorage.getItem(KEY_ACTIVE_TAB)
@@ -243,27 +366,35 @@ export const useSecondaryPanelStore = defineStore('secondary-panel', () => {
     }
   }
 
-  /** 打开消息列 Tab（去重：同 chatType+threadId 仅激活）。
-   *  opts.focus=true：主面板「回复」触发，激活后由对应 ThreadPanelView 聚焦输入框 */
-  const openThread = async (message: Message, opts?: { focus?: boolean }) => {
-    const chatType = (message.to.type as 'user' | 'group') ?? 'user'
-    // 广播回复自身也是消息列回复：threadId 指向根消息列
-    const threadId = message.threadId ?? message.id
+  /**
+   * 打开消息列 Tab（去重：同 chatType+threadId 仅激活；标题为乐观值，根消息加载后由 ThreadPanelView 校正）。
+   * focus=true：激活后由对应 ThreadPanelView 聚焦输入框（主面板「回复」/「n条回复」行点击可传入）。
+   * 所有入口都是用户主动要看该消息列 → 无条件视同面板有焦点：
+   * Tab 红点、主会话根消息「有新回复」标记、已读推进（watching watch）均据此清除。
+   * 打开即从「新回复」悬停列表的未打开条目中移除。
+   */
+  const openTab = async (
+    chatType: 'user' | 'group',
+    threadId: number,
+    base: string,
+    suffix: string,
+    focus: boolean
+  ) => {
     const key = threadKey(chatType, threadId)
+    removeFollowedUnread(key)
     const existing = findTab(key)
     if (existing) {
       activate(key)
-      if (opts?.focus) {
+      if (focus) {
         requestFocusInput(key)
-        // 主面板「回复」流程：用户已明确在看该消息列，视同面板有焦点
-        panelFocused.value = true
       }
+      // 点击事件冒泡到 document 级焦点跟踪（面板外点击=失焦）在本函数之后执行，
+      // 会覆盖这里的置位 → 延迟到下一轮再置位，保证「用户主动打开消息列=在看」不被同一点击重置
+      nextTick(() => {
+        panelFocused.value = true
+      })
       return
     }
-    // 标题 = 会话名（超 5 字截断加省略号）+ 内容前缀（复用点击消息上已有的 content，零额外请求；
-    // 图片/文件/mention 等特殊消息由 buildThreadTitleSuffix 给出固定标签）
-    const base = truncateThreadTitleName(message.to.nickname) || `消息列 ${threadId}`
-    const suffix = buildThreadTitleSuffix(message.content ?? [])
     const optimistic: PanelTab = {
       key,
       kind: 'thread',
@@ -276,11 +407,13 @@ export const useSecondaryPanelStore = defineStore('secondary-panel', () => {
     }
     tabs.value.push(optimistic)
     activate(key)
-    if (opts?.focus) {
+    if (focus) {
       requestFocusInput(key)
-      // 主面板「回复」流程：用户已明确在看该消息列，视同面板有焦点
-      panelFocused.value = true
     }
+    // 同上：延迟置位，避免被同一点击的 document 冒泡处理（面板外=失焦）覆盖
+    nextTick(() => {
+      panelFocused.value = true
+    })
     try {
       const saved = await userOpeningThreadService.open(threadId, chatType)
       const tab = findTab(key)
@@ -291,8 +424,42 @@ export const useSecondaryPanelStore = defineStore('secondary-panel', () => {
     }
   }
 
+  const openThread = async (message: Message, opts?: { focus?: boolean }) => {
+    const chatType = (message.to.type as 'user' | 'group') ?? 'user'
+    // 广播回复自身也是消息列回复：threadId 指向根消息列
+    const threadId = message.threadId ?? message.id
+    // 标题 = 会话名（超 5 字截断加省略号）+ 内容前缀（复用点击消息上已有的 content，零额外请求；
+    // 图片/文件/mention 等特殊消息由 buildThreadTitleSuffix 给出固定标签）
+    const base = truncateThreadTitleName(message.to.nickname) || `消息列 ${threadId}`
+    const suffix = buildThreadTitleSuffix(message.content ?? [])
+    await openTab(chatType, threadId, base, suffix, opts?.focus ?? false)
+  }
+
+  /** 打开「新回复」悬停列表中的未打开条目（乐观标题 = 接口返回的会话名，根消息加载后校正） */
+  const openFollowedUnread = (key: string) => {
+    const item = followedUnread.value[key]
+    if (!item) return
+    openTab(item.chatType, item.threadId, item.title, '', false)
+  }
+
   /** 关闭单个 Tab；Tabs 清空后自动隐藏面板。
    *  仅 thread 类型写穿 DB（search/second-conversation 本轮只本地移除，未来迭代再分派） */
+  /** 未读 Tab 关闭后保留未读：迁移到「未打开的关注未读」（不推进游标——关闭未读 tab 不应视为已读），
+   *  继续在「新回复」提示（带「未打开」标签），与刷新后服务端按游标重算的结果一致。
+   *  仅成功关闭后调用（失败回滚会恢复 tab，此时迁移会造成重复） */
+  const retainUnreadTab = (tab: PanelTab) => {
+    if (!tab.unreadDot || tab.kind !== 'thread') return
+    followedUnread.value = {
+      ...followedUnread.value,
+      [tab.key]: {
+        chatType: tab.chatType,
+        threadId: tab.threadId,
+        title: tab.title,
+        titleSuffix: tab.titleSuffix,
+      },
+    }
+  }
+
   const closeTab = async (key: string) => {
     const tab = findTab(key)
     if (!tab) return
@@ -311,6 +478,8 @@ export const useSecondaryPanelStore = defineStore('secondary-panel', () => {
       await syncFromServer()
       return
     }
+    // 关闭成功：未读迁移保留
+    retainUnreadTab(tab)
     if (wasActive) {
       const next = tabs.value[Math.min(idx, tabs.value.length - 1)]
       if (next) {
@@ -325,18 +494,20 @@ export const useSecondaryPanelStore = defineStore('secondary-panel', () => {
         activeKey.value = null
       }
     }
-    if (tabs.value.length === 0) {
-      isOpen.value = false
-    }
+    // 不自动收起：关闭最后一个 Tab 后面板保留，显示空缺省页（空状态引导从主会话打开）
   }
 
   const closeAllTabs = async () => {
     const snapshot = tabs.value
+    // 先收集带未读的 Tab：清空成功后再迁移到「新回复」（失败回滚则不清 followedUnread，避免重复）
+    const retain = snapshot.filter((t) => t.unreadDot && t.kind === 'thread')
     tabs.value = []
     activeKey.value = null
-    isOpen.value = false
     try {
       await userOpeningThreadService.closeAll()
+      for (const tab of retain) {
+        retainUnreadTab(tab)
+      }
     } catch (error) {
       globalToast.error((error as Error)?.message || '关闭全部消息列失败')
       tabs.value = snapshot
@@ -345,6 +516,17 @@ export const useSecondaryPanelStore = defineStore('secondary-panel', () => {
 
   const hidePanel = () => {
     isOpen.value = false
+  }
+
+  /** 展开副面板（顶部栏「打开侧面板」入口）。
+   *  无激活 Tab 但有历史 Tab 时激活第一个（restoreActive 语义：不视为「正在看」、不清红点）——
+   *  手动登录后 loadTabs 不设 activeKey，直接展开会导致内容区空白（所有 Tab v-show 均不成立） */
+  const openPanel = () => {
+    isOpen.value = true
+    if (activeKey.value == null && tabs.value.length > 0) {
+      const first = tabs.value[0]
+      restoreActive(first.key)
+    }
   }
 
   /**
@@ -383,6 +565,7 @@ export const useSecondaryPanelStore = defineStore('secondary-panel', () => {
     tabs.value = []
     activeKey.value = null
     isOpen.value = false
+    followedUnread.value = {}
     // 解除未读红点常驻订阅（websocketStore 断开时也会清空订阅者；防重复订阅用标志兜底）
     if (unsubscribeUnread) {
       unsubscribeUnread()
@@ -410,6 +593,10 @@ export const useSecondaryPanelStore = defineStore('secondary-panel', () => {
     clearUnread,
     setTabTitle,
     unreadTabs,
+    unreadMenuItems,
+    followedUnread,
+    clearFollowedUnread,
+    openFollowedUnread,
     jumpToNextUnread,
     setPanelFocused,
     onPanelClick,
@@ -419,6 +606,7 @@ export const useSecondaryPanelStore = defineStore('secondary-panel', () => {
     closeTab,
     closeAllTabs,
     hidePanel,
+    openPanel,
     setPanelWidth,
     pendingFocusInput,
     requestFocusInput,

@@ -44,10 +44,10 @@
 </template>
 
 <script lang="ts" setup>
-  import { MessageStatus, SendStatus } from '@/enums/messageEnum'
-  import type { Message } from '@/types/message'
-  import { useToast } from '@/composables/useToast'
-  import { nextTick, onUnmounted, ref, watch } from 'vue'
+  import { useToast } from '@/composables/useToast';
+import { MessageStatus, SendStatus } from '@/enums/messageEnum';
+import type { Message } from '@/types/message';
+import { nextTick, onUnmounted, ref, watch } from 'vue';
 
   const props = withDefaults(
     defineProps<{
@@ -82,7 +82,7 @@
   /** 是否可回复：已落库（id > 0）即可，根消息已撤回仍可回复（消息列保留） */
   const canReplyMessage = (message: Message | null) => {
     if (!message) return false
-    if (!message.id || message.id <= 0) return false
+    if (!message.id || message.id <= 0 || message.threadId) return false
     return true
   }
 

@@ -6,7 +6,7 @@
       <!-- 头部：会话名 + 关注按钮（min-w-0 允许收缩，标题文本自动省略，按钮保持完整） -->
       <v-card-title class="pa-2 d-flex align-center flex-wrap flex-grow-0 min-w-0">
         <div class="flex-grow-1 min-w-0">
-          <div class="text-h6 text-left text-truncate">{{ headerTitle }}</div>
+          <div class="thread-panel-name text-left text-truncate">{{ headerTitle }}</div>
         </div>
         <v-btn
           v-if="!followed"
@@ -144,21 +144,21 @@
   import ImageLightbox from '@/components/ImageLightbox.vue'
   import { useLightbox } from '@/composables/useLightbox'
   import { useToast } from '@/composables/useToast'
-  import { MessageStatus, SendStatus } from '@/enums/messageEnum'
+  import { MessageSegmentType, MessageStatus, SendStatus } from '@/enums/messageEnum'
   import { UserEnum } from '@/enums/userEnum'
   import messageService from '@/services/messageService'
   import threadService from '@/services/threadService'
   import { useLoginUserStore } from '@/stores/loginUserStore'
   import { useSecondaryPanelStore, type PanelTab } from '@/stores/secondaryPanelStore'
   import { useWebSocketStore } from '@/stores/websocketStore'
-  import type { Message, MessageSegment } from '@/types/message'
+  import type { ImageSegment, Message, MessageSegment } from '@/types/message'
   import { trimBoundaryWhitespace } from '@/utils/mentionUtil'
   import { buildThreadTitleSuffix, truncateThreadTitleName } from '@/utils/threadUtil'
   import toolService from '@/utils/toolUtil'
   import FileDragDropZone from '@/views/chat/components/file/FileDragDropZone.vue'
   import ChatInputArea from '@/views/chat/components/input/ChatInputArea.vue'
   import MessageItem from '@/views/chat/components/message/MessageList/MessageItem.vue'
-  import { useFileUpload } from '@/views/chat/composables/file/useFileUpload'
+  import { MAX_FILES_PER_SEND, useFileUpload } from '@/views/chat/composables/file/useFileUpload'
   import { useUsers as useGroupUsers } from '@/views/chat/composables/group/useUsers'
   import { useMessageDisplay } from '@/views/chat/composables/message/useMessageDisplay'
   import { useMessageForward } from '@/views/chat/composables/message/useMessageForward'
@@ -239,6 +239,7 @@
     uploadProgress,
     addPendingFiles,
     removePendingFile,
+    uploadSingleFile,
     uploadAllPending,
   } = useFileUpload(() => root.value?.to)
 
@@ -272,6 +273,8 @@
     try {
       await threadService.unfollow(props.tab.chatType, props.tab.threadId)
       followed.value = false
+      // 取关后不再关注该消息列：同步从「新回复」悬停列表移除（若存在未打开条目）
+      panelStore.clearFollowedUnread(props.tab.chatType, props.tab.threadId)
     } catch (error) {
       toast.error((error as Error)?.message || '取消关注失败')
     } finally {
@@ -334,8 +337,11 @@
         // 回复不足一页 → 已是最早一批；根消息由 onMounted 并发加载，气泡显示门控由 watch(hasMoreOlder) 放开
       }
       scrollToBottom(false)
-      // 新打开的消息列：挂载时 watching 已为 true 且 watch 不触发，回复加载完成后补一次已读推进
-      if (watching.value) {
+      // 打开消息列即视为已读到最新（与 activate 打开即清未读语义一致）：本次为激活态挂载时，
+      // 回复加载完成后推进游标。不依赖 watching（焦点）状态——避免「打开后未点击面板 / 回复
+      // 未加载完就关闭」时游标不推进，导致关闭/刷新后服务端按旧游标重算未读。
+      // lastPushedReadId 去重 + 服务端 GREATEST 幂等，重复调用无副作用
+      if (mountedActivated) {
         markThreadRead()
       }
     } catch (error) {
@@ -344,6 +350,10 @@
   }
 
   // ========== 已读推进 ==========
+  // 本次挂载是否处于激活态（onMounted 同步读 isActive）：仅「打开该消息列」的挂载推进游标，
+  // 未激活挂载（如面板收起再展开时非激活的历史 Tab 重挂载）不推进，避免误读带未读的 Tab
+  let mountedActivated = false
+
   // 上次成功推送的游标 id：游标未前进（无新回复）时跳过请求，避免聚焦/切 Tab 反复打接口。
   // 每次挂载从 0 开始：重新打开的 Tab 会补一次推进（游标以服务端 GREATEST 为准，重复写无副作用）
   let lastPushedReadId = 0
@@ -403,6 +413,10 @@
     if (message.threadId !== props.tab.threadId || message.to.type !== props.tab.chatType) {
       return
     }
+    // 被回复、被@时关注按钮变化
+    if (message.follow) {
+      followed.value = true
+    }
     const existing = replies.value.find((m) => m.uid === message.uid)
     if (existing) {
       existing.id = message.id
@@ -419,6 +433,11 @@
       if (isUserNearBottom.value) {
         scrollToBottom()
       }
+    }
+    // 自己发送的回显：乐观占位已在本地，仅回填 id/状态即可——不计未读、不推已读。
+    //（否则回显到达时 watching 为 false 会把当前激活的自己的 Tab 点亮成未读）
+    if (message.from.uid === loginUser.value?.uid) {
+      return
     }
     if (watching.value) {
       markThreadRead()
@@ -438,24 +457,79 @@
     const inputSegments = chatInputAreaRef.value?.getSegments() ?? []
     const rawText = chatInputAreaRef.value?.getText() ?? ''
     const hasText = rawText.trim().length > 0
+    // 行内图片（粘贴/插入的图文混排）：与主会话 sendMessage 同款处理，否则纯图片无法发送且不上传导致破图
+    const inlineImages = inputSegments.filter(
+      (s) => s.type === MessageSegmentType.IMAGE
+    ) as ImageSegment[]
+    const hasInlineImages = inlineImages.length > 0
     const hasFiles = pendingFiles.value.length > 0
-    if (!hasText && !hasFiles) return
+    if (!hasText && !hasInlineImages && !hasFiles) return
+
+    // 上限校验：行内图片 + 附件文件 合计不能超过单条消息上限
+    if (inlineImages.length + pendingFiles.value.length > MAX_FILES_PER_SEND) {
+      toast.error(`一次最多发送 ${MAX_FILES_PER_SEND} 个文件`)
+      return
+    }
 
     const segments: MessageSegment[] = []
+
+    let uploadError: string | null = null
+    const captureUploadError = (e: unknown) => {
+      const err = e as { response?: { data?: { message?: string } }; message?: string }
+      uploadError = err?.response?.data?.message || err?.message || null
+    }
+
+    // 还原行内图片段为 File 上传（编辑器内只持有 blob 预览，真实上传发生在发送时）
+    const uploadInlineImage = async (seg: ImageSegment): Promise<MessageSegment | null> => {
+      try {
+        uploadProgress.value = 0
+        const blob = await fetch(seg.url || '').then((r) => r.blob())
+        const file = new File([blob], seg.fileName || 'image.png', { type: seg.mimeType })
+        return (await uploadSingleFile({ file, previewUrl: '' })).segment
+      } catch (e) {
+        captureUploadError(e)
+        return null
+      }
+    }
+
+    if (hasInlineImages || hasFiles) {
+      uploading.value = true
+      uploadProgress.value = 0
+    }
+
+    // 1. 附件文件先上传（保留原有「附件在文本上方」的展示顺序）
     if (hasFiles) {
-      const { segments: fileSegments, uploadError } = await uploadAllPending()
+      const { segments: fileSegments, uploadError: fileUploadError } = await uploadAllPending()
       if (fileSegments.length === 0) {
-        toast.error(uploadError || '文件上传失败，请重试')
+        toast.error(fileUploadError || '文件上传失败，请重试')
+        uploading.value = false
+        uploadProgress.value = 0
         return
       }
       segments.push(...fileSegments)
     }
-    if (hasText) {
-      const textSegments = trimBoundaryWhitespace(inputSegments)
-      if (textSegments.length > 0) {
-        segments.push(...textSegments)
+
+    // 2. 按文档顺序处理编辑器段：行内图片就地上传（保持与文字交错位置），其余原样保留
+    const orderedSegments = trimBoundaryWhitespace(inputSegments)
+    for (const seg of orderedSegments) {
+      if (seg.type === MessageSegmentType.IMAGE) {
+        const uploaded = await uploadInlineImage(seg as ImageSegment)
+        if (!uploaded) {
+          // 任一行内图片上传失败则整条不发送，编辑器内容与剩余附件保留可重试
+          toast.error(uploadError || '图片上传失败，请重试')
+          uploading.value = false
+          uploadProgress.value = 0
+          return
+        }
+        segments.push(uploaded)
+      } else {
+        segments.push(seg)
       }
     }
+
+    uploading.value = false
+    uploadProgress.value = 0
+
     if (segments.length === 0) return
 
     const message: Message = {
@@ -649,6 +723,8 @@
 
   // ========== 生命周期 ==========
   onMounted(() => {
+    // 记录本次挂载是否处于激活态：决定回复加载完成后是否推进已读游标（打开即读）
+    mountedActivated = isActive.value
     loadFollowStatus()
     // 回复与根消息并发拉取：回复立即显示；根消息用于校正标题/发送/撤回等，
     // 气泡推迟到翻到最顶部（hasMoreOlder 翻尽）才渲染
@@ -673,6 +749,12 @@
 </script>
 
 <style scoped>
+  /* 会话名：与主会话 ChatHeader 的 .chat-header-name 视觉一致（18px/600） */
+  .thread-panel-name {
+    font-size: 18px;
+    font-weight: 600;
+    line-height: 1.5;
+  }
   .date-separator-text {
     font-size: 12px;
     color: #999;

@@ -279,13 +279,11 @@
     secondaryPanelStore.openThread(message, { focus: true })
   }
 
-  // 本面板真实计数过回复数的回复 id：撤回时据此回减，避免群聊撤回广播对未计数成员过度回减
-  const countedReplyIds = new Set<number>()
-
   /**
-   * 根消息回复数 +1（广播回复追加进流后、或非广播回复到达时）。
-   * 撤回消息列回复时回减（仅回减本面板计数过的回复），全部撤回归零后回复数行自动隐藏；
-   * 未读数不受影响，刷新后由服务端计数（c_status=0 过滤）校准。
+   * 根消息回复数 +1（非广播回复到达时）。replyCount 基线来自服务端加载（含历史回复），
+   * 此处仅对实时到达的回复做本地增量；撤回按根定位回减（不依赖是否实时 +1 过——历史回复
+   * 撤回同样要减，否则会不减）。全部撤回归零后回复数行自动隐藏；未读数不受影响，
+   * 刷新后由服务端计数（c_status=0 过滤）校准。
    *
    * 回复数行出现使消息块变高：若用户贴底则跟随滚动到底部，
    * 避免消息块扩张导致滚动条脱离底部（与收到新消息时的行为一致）。
@@ -298,7 +296,14 @@
       message.from,
       ...(root.threadParticipants ?? []).filter((p) => p.uid !== message.from.uid),
     ].slice(0, 3)
-    countedReplyIds.add(message.id)
+    // 「有新回复」未读标记：仅关注者（message.follow）且不在看该消息列时点亮（与桌面通知同一门控）。
+    // 广播回复 follow 恒 undefined（后端仅对非广播回复按关注者打标），不会误点亮
+    if (
+      message.follow &&
+      !secondaryPanelStore.isWatchingThread(isGroup.value ? 'group' : 'user', message.threadId!)
+    ) {
+      root.threadUnread = true
+    }
     notifyChange(root)
     // 等回复数行渲染完成后，贴底则滚动到底部
     nextTick(() => {
@@ -315,6 +320,21 @@
     root.replyCount = Math.max(0, (root.replyCount ?? 1) - 1)
     notifyChange(root)
   }
+
+  // 正在看某消息列（副面板激活且有焦点）→ 清除主会话中对应根消息的「有新回复」标记
+  //（已读游标由 ThreadPanelView 推进；此处仅同步本面板内存中的根消息，刷新后由服务端校准）
+  watch(
+    () => [secondaryPanelStore.activeKey, secondaryPanelStore.panelFocused],
+    () => {
+      const chatType = isGroup.value ? 'group' : 'user'
+      for (const m of messages.value) {
+        if (m.threadUnread && secondaryPanelStore.isWatchingThread(chatType, m.id)) {
+          m.threadUnread = false
+          notifyChange(m)
+        }
+      }
+    }
+  )
 
   // ========== 消息撤回（composable 封装） ==========
   const {
@@ -453,8 +473,6 @@
     () => [props.user],
     async () => {
       const sessionSeq = ++loadSessionSeq
-      // 跨会话清空计数集合：同表内 id 跨会话会碰撞，避免误伤新会话的根消息
-      countedReplyIds.clear()
       // 切换会话后旧会话的流式预览不再展示（replaceAll 已清掉临时气泡）
       activeStreamId = null
       // 同步当前浏览对象（用于桌面通知判断）
@@ -530,10 +548,11 @@
         // 撤回 DTO 无 uid → 用 id 兜底匹配刷新（自己消息恒有 uid，也兼容）
         notifyChange(existingMessage)
       }
-      // 撤回消息列回复 → 根消息回复数 -1：仅回减本面板计数过该回复的 id
-      // （非广播回复从未进入主会话流，existingMessage 恒为 null；群聊撤回广播给全体成员，
-      // 未计数过该回复的成员不得回减）。全部撤回归零后回复数行自动隐藏。
-      if (message.threadId != null && countedReplyIds.delete(message.id)) {
+      // 撤回消息列回复 → 根消息回复数 -1。按 threadId 定位根回减：根不在当前消息列表时
+      // decrementReplyCount 内部自然跳过（群聊撤回广播给全体成员，未显示该根的成员不减）。
+      // 不依赖"实时+1 登记"：replyCount 基线来自服务端加载，撤回历史回复同样要减，
+      // 否则该回复已计入基线却因从未实时 +1 而不减。
+      if (message.threadId != null) {
         decrementReplyCount(message.threadId)
       }
       return

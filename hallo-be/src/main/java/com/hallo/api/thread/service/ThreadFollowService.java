@@ -6,6 +6,7 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 
 import com.hallo.api.thread.mapper.ThreadFollowMapper;
+import com.hallo.api.thread.mapper.model.FollowUnreadModel;
 import com.hallo.api.thread.mapper.model.ThreadFollowModel;
 import com.hallo.fw.util.FWList;
 
@@ -56,5 +57,11 @@ public class ThreadFollowService {
       return;
     }
     threadFollowMapper.advanceReadCursor(userId, chatType, threadId, lastReadReplyId);
+  }
+
+  /** 关注且有未读的消息列（含会话名标题；「新回复」悬停列表的未打开条目用） */
+  public List<FollowUnreadModel> getUnreadFollowedThreads(Long userId) {
+    List<FollowUnreadModel> rows = threadFollowMapper.getUnreadFollowedThreads(userId);
+    return FWList.isEmpty(rows) ? Collections.emptyList() : rows;
   }
 }

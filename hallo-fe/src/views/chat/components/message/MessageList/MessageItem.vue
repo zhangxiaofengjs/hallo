@@ -43,7 +43,12 @@
             :style="{ marginLeft: i > 0 ? '-8px' : '0' }"
           />
         </div>
-        <span class="thread-count-text">{{ message.replyCount }} 条回复</span>
+        <!-- 有未读（关注者视角，服务端计算）→ 红点 + 「有新回复」；否则显示回复数 -->
+        <template v-if="message.threadUnread">
+          <span class="thread-unread-dot"></span>
+          <span class="thread-count-text thread-unread-text">有新回复</span>
+        </template>
+        <span v-else class="thread-count-text">{{ message.replyCount }} 条回复</span>
       </div>
     </div>
     <!-- 自己发送的消息（右对齐） -->
@@ -117,7 +122,12 @@
               :style="{ marginLeft: i > 0 ? '-8px' : '0' }"
             />
           </div>
-          <span class="thread-count-text">{{ message.replyCount }} 条回复</span>
+          <!-- 有未读（关注者视角，服务端计算）→ 红点 + 「有新回复」；否则显示回复数 -->
+        <template v-if="message.threadUnread">
+          <span class="thread-unread-dot"></span>
+          <span class="thread-count-text thread-unread-text">有新回复</span>
+        </template>
+        <span v-else class="thread-count-text">{{ message.replyCount }} 条回复</span>
         </div>
       </div>
       <div class="pl-2">
@@ -196,7 +206,12 @@
               :style="{ marginLeft: i > 0 ? '-8px' : '0' }"
             />
           </div>
-          <span class="thread-count-text">{{ message.replyCount }} 条回复</span>
+          <!-- 有未读（关注者视角，服务端计算）→ 红点 + 「有新回复」；否则显示回复数 -->
+        <template v-if="message.threadUnread">
+          <span class="thread-unread-dot"></span>
+          <span class="thread-count-text thread-unread-text">有新回复</span>
+        </template>
+        <span v-else class="thread-count-text">{{ message.replyCount }} 条回复</span>
         </div>
       </div>
     </div>
@@ -284,9 +299,10 @@
     contextMenuRef.value?.open(event)
   }
 
-  // 点击「n 条回复」行打开消息列 Tab（广播回复的 threadId 指向根消息列）
+  // 点击「n 条回复 / 有新回复」行打开消息列 Tab（广播回复的 threadId 指向根消息列），
+  // 激活后聚焦副面板输入框（pendingFocusInput 由对应 ThreadPanelView 消费）
   const openThread = () => {
-    secondaryPanelStore.openThread(props.message)
+    secondaryPanelStore.openThread(props.message, { focus: true })
   }
 </script>
 
@@ -380,6 +396,18 @@
   }
   .thread-count-text {
     white-space: nowrap;
+  }
+  /* 「有新回复」未读提示：红点 + error 色文字（与 Tab 未读色带同色系）*/
+  .thread-unread-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: rgb(var(--v-theme-error));
+    flex-shrink: 0;
+  }
+  .thread-unread-text {
+    color: rgb(var(--v-theme-error));
+    font-weight: 500;
   }
 
   /* ===== 黑天模式：硬编码浅色覆盖为暗色，保证黑底上可读 ===== */

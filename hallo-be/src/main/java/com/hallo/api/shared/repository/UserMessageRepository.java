@@ -62,8 +62,8 @@ public class UserMessageRepository {
    * @param rootIds
    * @return
    */
-  public List<ReplyCountModel> getReplyCounts(List<Long> rootIds) {
-    return userMessageRepositoryMapper.getReplyCounts(rootIds);
+  public List<ReplyCountModel> getReplyCounts(List<Long> rootIds, Long userId) {
+    return userMessageRepositoryMapper.getReplyCounts(rootIds, userId);
   }
 
   /**

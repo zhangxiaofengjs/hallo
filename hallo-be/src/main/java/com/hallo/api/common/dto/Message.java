@@ -48,6 +48,9 @@ public class Message {
   /** 根消息的回复数（仅主会话消息查询附带，恒非 null） */
   private Integer replyCount;
 
+  /** 根消息的消息列是否有未读回复（仅主会话消息查询附带：关注者视角，非关注者/无未读为 false） */
+  private Boolean threadUnread;
+
   /** 根消息最近回复的参与者（最多 3 个，按最近回复倒序；仅主会话消息查询附带） */
   private List<MessageUserRef> threadParticipants;
 }

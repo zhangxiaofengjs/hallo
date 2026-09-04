@@ -328,11 +328,14 @@ public class MessageService {
     if (rootIds.isEmpty()) {
       return;
     }
+    Long loginUserId = SecurityContext.getUserId();
     List<ReplyCountModel> replyCounts = group
-        ? groupMessageRepository.getReplyCounts(rootIds)
-        : userMessageRepository.getReplyCounts(rootIds);
+        ? groupMessageRepository.getReplyCounts(rootIds, loginUserId)
+        : userMessageRepository.getReplyCounts(rootIds, loginUserId);
     Map<Long, Integer> countMap = replyCounts.stream()
         .collect(Collectors.toMap(ReplyCountModel::getRootId, ReplyCountModel::getReplyCount));
+    Map<Long, Boolean> unreadMap = replyCounts.stream()
+        .collect(Collectors.toMap(ReplyCountModel::getRootId, ReplyCountModel::getUnread));
     List<ThreadParticipantModel> participantRows = group
         ? groupMessageRepository.getThreadParticipants(rootIds)
         : userMessageRepository.getThreadParticipants(rootIds);
@@ -340,6 +343,8 @@ public class MessageService {
         .collect(Collectors.groupingBy(ThreadParticipantModel::getRootId));
     for (Message message : messages) {
       message.setReplyCount(countMap.getOrDefault(message.getId(), 0));
+      // 未读：仅关注者且存在比已读游标更新的他人回复（rootId 无查询行时按 false 处理）
+      message.setThreadUnread(Boolean.TRUE.equals(unreadMap.get(message.getId())));
       List<ThreadParticipantModel> participants = participantMap.get(message.getId());
       if (!FWList.isEmpty(participants)) {
         message.setThreadParticipants(participants.stream()

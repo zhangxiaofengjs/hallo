@@ -102,6 +102,10 @@
           ></v-btn>
         </template>
         <div class="topbar-menu">
+          <button type="button" class="topbar-menu-item" @click="secondaryPanelStore.openPanel()">
+            <v-icon icon="mdi-dock-right" size="15" class="topbar-menu-icon" />
+            <span>打开侧面板</span>
+          </button>
           <button type="button" class="topbar-menu-item" @click="emit('open-theme')">
             <v-icon icon="mdi-theme-light-dark" size="15" class="topbar-menu-icon" />
             <span>主题</span>
@@ -131,13 +135,14 @@
 
 <script setup lang="ts">
   import { useContactSearch } from '@/composables/useContactSearch'
-  import { UserRoleEnum } from '@/enums/userEnum'
-  import { useLoginUserStore } from '@/stores/loginUserStore'
-  import { resolveAvatarUrl } from '@/utils/avatarUtil'
-  import colorService from '@/utils/toolUtil'
-  import { storeToRefs } from 'pinia'
-  import { computed } from 'vue'
-  import { useRouter } from 'vue-router'
+import { UserRoleEnum } from '@/enums/userEnum'
+import { useLoginUserStore } from '@/stores/loginUserStore'
+import { useSecondaryPanelStore } from '@/stores/secondaryPanelStore'
+import { resolveAvatarUrl } from '@/utils/avatarUtil'
+import colorService from '@/utils/toolUtil'
+import { storeToRefs } from 'pinia'
+import { computed } from 'vue'
+import { useRouter } from 'vue-router'
 
   withDefaults(
     defineProps<{
@@ -162,6 +167,7 @@
 
   const loginUserStore = useLoginUserStore()
   const { user: loginUser } = storeToRefs(loginUserStore)
+  const secondaryPanelStore = useSecondaryPanelStore()
   const router = useRouter()
 
   // 右上角头像状态点颜色：与通讯录/会话列表一致（基于用户状态）

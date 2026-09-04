@@ -26,7 +26,68 @@
     WHERE c_user_id = #{userId} AND c_chat_type = #{chatType} AND c_thread_id = #{threadId}
   </delete>
 
-  <select id="getFollowedUserIds" resultType="java.lang.Integer">
+  <!-- 未读判定与 c_unread 同语义；content 取根消息；chatType 转小写 -->
+  <resultMap id="followUnreadResultMap" type="com.hallo.api.thread.mapper.model.FollowUnreadModel">
+    <result column="chatType" property="chatType" />
+    <result column="threadId" property="threadId" />
+    <result column="title" property="title" />
+    <result column="content" property="content"
+      typeHandler="com.hallo.api.common.enums.typehandler.JsonbTypeHandler" />
+  </resultMap>
+
+  <select id="getUnreadFollowedThreads" resultMap="followUnreadResultMap">
+    SELECT
+      LOWER(tf.c_chat_type) AS chatType,
+      tf.c_thread_id AS threadId,
+      CASE
+        WHEN tf.c_chat_type = 'GROUP' THEN COALESCE((
+          SELECT g.c_name
+          FROM t_group_message m
+          LEFT JOIN t_group g ON g.c_id = m.c_to_id
+          WHERE m.c_id = tf.c_thread_id
+        ), '')
+        ELSE COALESCE((
+          SELECT CASE WHEN m.c_from_id = #{userId} THEN u2.c_nickname ELSE u1.c_nickname END
+          FROM t_user_message m
+          LEFT JOIN t_user u1 ON u1.c_id = m.c_from_id
+          LEFT JOIN t_user u2 ON u2.c_id = m.c_to_id
+          WHERE m.c_id = tf.c_thread_id
+        ), '')
+      END AS title,
+      CASE
+        WHEN tf.c_chat_type = 'GROUP' THEN (
+          SELECT m2.c_content
+          FROM t_group_message m2
+          WHERE m2.c_id = tf.c_thread_id
+        )
+        ELSE (
+          SELECT m2.c_content
+          FROM t_user_message m2
+          WHERE m2.c_id = tf.c_thread_id
+        )
+      END AS content
+    FROM t_thread_follow tf
+    WHERE tf.c_user_id = #{userId}
+      AND (
+        (tf.c_chat_type = 'GROUP' AND EXISTS (
+          SELECT 1 FROM t_group_message m
+          WHERE m.c_thread_id = tf.c_thread_id
+            AND m.c_status = 0
+            AND m.c_from_id != #{userId}
+            AND m.c_id > COALESCE(tf.c_last_read_reply_id, 0)
+        ))
+        OR (tf.c_chat_type = 'USER' AND EXISTS (
+          SELECT 1 FROM t_user_message m
+          WHERE m.c_thread_id = tf.c_thread_id
+            AND m.c_status = 0
+            AND m.c_from_id != #{userId}
+            AND m.c_id > COALESCE(tf.c_last_read_reply_id, 0)
+        ))
+      )
+    ORDER BY tf.c_thread_id DESC
+  </select>
+
+  <select id="getFollowedUserIds" resultType="java.lang.Long">
     SELECT c_user_id
     FROM t_thread_follow
     WHERE c_chat_type = #{chatType} AND c_thread_id = #{threadId}

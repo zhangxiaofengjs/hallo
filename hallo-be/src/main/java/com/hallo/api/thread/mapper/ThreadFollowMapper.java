@@ -5,6 +5,7 @@ import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
+import com.hallo.api.thread.mapper.model.FollowUnreadModel;
 import com.hallo.api.thread.mapper.model.ThreadFollowModel;
 
 @Mapper
@@ -20,6 +21,9 @@ public interface ThreadFollowMapper {
   /** 消息列关注者集合（回复推送受众） */
   List<Long> getFollowedUserIds(@Param("chatType") String chatType,
       @Param("threadId") Long threadId);
+
+  /** 关注且有未读的消息列（回复 id > 已读游标且排除本人发送；含会话名标题） */
+  List<FollowUnreadModel> getUnreadFollowedThreads(@Param("userId") Long userId);
 
   ThreadFollowModel getByUserAndThread(@Param("userId") Long userId,
       @Param("chatType") String chatType, @Param("threadId") Long threadId);

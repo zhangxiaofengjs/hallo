@@ -47,8 +47,9 @@ public interface GroupMessageRepositoryMapper {
   int updateContent(@Param("id") Long id, @Param("content") List<MessageSegment> content,
       @Param("updatedUserId") Long updatedUserId);
 
-  /** 批量统计根消息回复数（c_status=0，撤回的回复不计入） */
-  List<ReplyCountModel> getReplyCounts(@Param("rootIds") List<Long> rootIds);
+  /** 批量统计根消息回复数（c_status=0，撤回的回复不计入）；userId 用于计算未读（关注者 + 比已读游标更新的他人回复） */
+  List<ReplyCountModel> getReplyCounts(@Param("rootIds") List<Long> rootIds,
+      @Param("userId") Long userId);
 
   /** 批量取根消息最近回复参与者（每个消息列最多 3 个，按最近回复倒序） */
   List<ThreadParticipantModel> getThreadParticipants(@Param("rootIds") List<Long> rootIds);

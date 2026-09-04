@@ -128,14 +128,33 @@
   </select>
 
   <select id="getReplyCounts" resultType="com.hallo.api.message.mapper.model.ReplyCountModel">
-    SELECT c_thread_id AS rootId, COUNT(*) AS replyCount
-    FROM t_user_message
-    WHERE c_status = 0
-      AND c_thread_id IN
+    SELECT
+      m.c_thread_id AS rootId,
+      COUNT(*) AS replyCount,
+      (tf.c_id IS NOT NULL
+        AND COALESCE(t2.c_max_reply_id, 0) > COALESCE(tf.c_last_read_reply_id, 0)) AS unread
+    FROM t_user_message m
+    LEFT JOIN t_thread_follow tf
+      ON tf.c_user_id = #{userId}
+     AND tf.c_chat_type = 'USER'
+     AND tf.c_thread_id = m.c_thread_id
+    LEFT JOIN (
+      SELECT rp.c_thread_id, MAX(rp.c_id) AS c_max_reply_id
+      FROM t_user_message rp
+      WHERE rp.c_status = 0
+        AND rp.c_from_id != #{userId}
+        AND rp.c_thread_id IN
+        <foreach collection="rootIds" item="rootId" open="(" separator="," close=")">
+          #{rootId}
+        </foreach>
+      GROUP BY rp.c_thread_id
+    ) t2 ON t2.c_thread_id = m.c_thread_id
+    WHERE m.c_status = 0
+      AND m.c_thread_id IN
       <foreach collection="rootIds" item="rootId" open="(" separator="," close=")">
         #{rootId}
       </foreach>
-    GROUP BY c_thread_id
+    GROUP BY m.c_thread_id, tf.c_id, tf.c_last_read_reply_id, t2.c_max_reply_id
   </select>
 
   <select id="getThreadParticipants" resultType="com.hallo.api.message.mapper.model.ThreadParticipantModel">

@@ -13,7 +13,7 @@
         {{ panelStore.activeTabTitle }}
       </div>
       <div
-        v-if="panelStore.unreadTabs.length > 0"
+        v-if="panelStore.unreadMenuItems.length > 0"
         class="new-reply-wrap"
         @mouseenter="unreadHover = true"
         @mouseleave="unreadHover = false"
@@ -26,16 +26,20 @@
             class="unread-menu">
             <!-- 外层是透明 hover 过渡区（含顶部间隙，指针经过不触发 wrap 的 mouseleave） -->
             <div class="unread-menu-inner">
+              <!-- 已打开 Tab 未读 + 未打开但关注且有未读的消息列（未打开项点击新建 Tab） -->
               <div
-                v-for="tab in panelStore.unreadTabs"
-                :key="tab.key"
+                v-for="item in panelStore.unreadMenuItems"
+                :key="item.key"
                 class="unread-menu-item"
-                @click.stop="activateFromUnread(tab.key)"
+                @click.stop="activateFromUnread(item)"
               >
-                <span class="unread-menu-title text-truncate">{{ tab.title }}</span>
+                <span class="unread-menu-title text-truncate">{{ item.title }}</span>
                 <span
-                  v-if="tab.titleSuffix"
-                  class="unread-menu-suffix flex-shrink-0"> - {{ tab.titleSuffix }}</span>
+                  v-if="item.titleSuffix"
+                  class="unread-menu-suffix flex-shrink-0"> - {{ item.titleSuffix }}</span>
+                <span
+                  v-if="!item.opened"
+                  class="unread-menu-badge flex-shrink-0">未打开</span>
               </div>
             </div>
           </div>
@@ -80,7 +84,7 @@
           @auxclick.middle="onTabMiddleClick($event, tab)"
           @mousedown.middle.prevent
         >
-          <!-- 未读红点：绝对定位在 Tab 左上 padding 区内，不参与布局（宽度恒定且零额外空白） -->
+          <!-- 未读色带：绝对定位在 Tab 底部（左右内缩），不参与布局（宽度恒定且零额外空白） -->
           <span
             class="tab-dot"
             :class="{ 'tab-dot--on': tab.unreadDot }" />
@@ -101,6 +105,36 @@
     </div>
     <!-- 激活 Tab 的内容组件（v-show 保持各 Tab 滚动/草稿状态） -->
     <div class="tab-content flex-1-1-0 overflow-hidden">
+      <!-- 空状态：没有已打开的页面。存在未打开关注未读时提供直达按钮 + 通用打开引导 -->
+      <div
+        v-if="panelStore.tabs.length === 0"
+        class="tab-content-empty"
+      >
+        <v-icon
+          icon="mdi-book-open-blank-variant-outline"
+          size="40"
+          class="empty-state-icon"
+        />
+        <div class="empty-state-title">还没有打开的页面</div>
+        <div class="empty-state-hint">你可以尝试…</div>
+        <div class="empty-state-suggestions">
+          <div v-if="followedUnreadCount > 0" class="suggestion">
+            <v-btn
+              variant="tonal"
+              color="primary"
+              size="small"
+              class="empty-state-btn"
+              @click="openFirstFollowedUnread"
+            >
+              <v-icon icon="mdi-bell-ring-outline" size="14" class="mr-1" />
+              查看未读消息列（{{ followedUnreadCount }}）
+            </v-btn>
+          </div>
+          <div class="suggestion">在聊天中对一条消息右键 → 回复</div>
+          <div class="suggestion">在聊天中点击消息下方的回复气泡，查看消息列对话</div>
+          <div class="suggestion">在上方搜索栏中搜索聊天记录</div>
+        </div>
+      </div>
       <ThreadPanelView
         v-for="tab in panelStore.tabs"
         v-show="panelStore.isTabActive(tab.key)"
@@ -112,36 +146,58 @@
 </template>
 
 <script lang="ts" setup>
-  import { useSecondaryPanelStore, type PanelTab } from '@/stores/secondaryPanelStore'
-  import ThreadPanelView from '@/views/chat/ThreadPanelView.vue'
-import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+  import {
+  useSecondaryPanelStore,
+  type PanelTab,
+  type UnreadMenuItem,
+} from '@/stores/secondaryPanelStore'
+import ThreadPanelView from '@/views/chat/ThreadPanelView.vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 
   const panelStore = useSecondaryPanelStore()
 
   // 「新回复」下拉菜单显隐（悬停控制，移出即隐藏）
   const unreadHover = ref(false)
 
-  /** 直接点击链接 → 跳到最左侧未读消息列 */
+  /** 直接点击链接 → 优先跳最左侧未读 Tab；无 Tab 未读时打开第一个未打开的关注未读消息列 */
   const handleNewReplyClick = () => {
     if (panelStore.unreadTabs.length > 0) {
       panelStore.jumpToNextUnread()
+    } else if (panelStore.unreadMenuItems.length > 0) {
+      activateFromUnread(panelStore.unreadMenuItems[0])
     }
   }
 
   /** 未读清空时入口卸载（v-if），同步重置 hover：避免再次挂载时菜单残留展开（mouseleave 不会触发） */
   watch(
-    () => panelStore.unreadTabs.length,
+    () => panelStore.unreadMenuItems.length,
     (len) => {
       if (len === 0) unreadHover.value = false
     }
   )
 
-  /** 点击未读一览中的某项 → 跳到对应消息列并收起菜单 */
-  const activateFromUnread = (key: string) => {
-    panelStore.activate(key)
-    // 菜单项 @click.stop 阻止了冒泡，document 级点击监听不会触发；菜单在面板内，视同面板内点击
-    panelStore.setPanelFocused(true)
+  /** 点击未读一览中的某项：已打开 Tab → 激活；未打开的关注未读消息列 → 新建 Tab 打开，并收起菜单 */
+  const activateFromUnread = (item: UnreadMenuItem) => {
+    if (item.opened) {
+      panelStore.activate(item.key)
+      // 菜单项 @click.stop 阻止了冒泡，document 级点击监听不会触发；菜单在面板内，视同面板内点击
+      panelStore.setPanelFocused(true)
+    } else {
+      panelStore.openFollowedUnread(item.key)
+    }
     unreadHover.value = false
+  }
+
+  // ========== 空状态（没有已打开的消息列） ==========
+  /** 未打开的关注未读消息列数量（空占位按钮徽标） */
+  const followedUnreadCount = computed(() => Object.keys(panelStore.followedUnread).length)
+
+  /** 打开第一个未打开的关注未读消息列（空占位直达入口，与悬停菜单点击同语义） */
+  const openFirstFollowedUnread = () => {
+    const firstKey = Object.keys(panelStore.followedUnread)[0]
+    if (firstKey) {
+      panelStore.openFollowedUnread(firstKey)
+    }
   }
 
   // ========== 焦点跟踪（click 语义：面板内点击=有焦点；面板外点击/窗口失焦=无焦点） ==========
@@ -336,6 +392,17 @@ import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
     color: rgba(var(--v-theme-on-surface), 0.5);
   }
 
+  // 「未打开」标签：未打开的关注未读消息列提示（灰底小圆角，不参与收缩）
+  .unread-menu-badge {
+    font-size: 11px;
+    line-height: 1;
+    padding: 3px 6px;
+    border-radius: 4px;
+    color: rgba(var(--v-theme-on-surface), 0.55);
+    background: rgba(var(--v-theme-on-surface), 0.08);
+    user-select: none;
+  }
+
   .unread-fade-enter-active,
   .unread-fade-leave-active {
     transition: opacity 0.15s ease;
@@ -398,22 +465,22 @@ import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
     pointer-events: none;
   }
 
-  // 未读红点：绝对定位在 Tab 左上 padding 区内（12px 左 / 6px 上），不参与布局——
-  // 宽度恒定、零额外空白；显隐用颜色切换（透明 ↔ error 色）
+  // 未读色带：绝对定位在 Tab 底部（左右各内缩 10px），不参与布局——
+  // 宽度恒定、零额外空白；显隐用颜色切换（透明 ↔ 鲜艳红）
+  //（#ff1744 与 favicon 未读红点同色；默认 error 色 #B71C1C 过深不醒目）
   .tab-dot {
     position: absolute;
-    left: 4px;
-    top: 50%;
-    transform: translateY(-50%);
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
+    left: 10px;
+    right: 10px;
+    bottom: 1px;
+    height: 3px;
+    border-radius: 2px;
     background: transparent;
     transition: background-color 0.15s ease;
     pointer-events: none;
 
     &--on {
-      background: rgb(var(--v-theme-error));
+      background: #ff1744;
     }
   }
 
@@ -508,5 +575,72 @@ import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
   .tab-content {
     display: flex;
     flex-direction: column;
+  }
+
+  // ===== 空状态（没有已打开的页面）：居中引导 =====
+  .tab-content-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    padding: 0 24px;
+    user-select: none;
+  }
+
+  .empty-state-icon {
+    color: rgba(var(--v-theme-on-surface), 0.25);
+    margin-bottom: 10px;
+  }
+
+  .empty-state-title {
+    font-size: 15px;
+    font-weight: 500;
+    color: rgba(var(--v-theme-on-surface), 0.75);
+    text-align: center;
+  }
+
+  .empty-state-hint {
+    margin-top: 6px;
+    font-size: 13px;
+    font-weight: 500;
+    color: rgba(var(--v-theme-on-surface), 0.55);
+  }
+
+  // 建议列表：按内容自适应宽度（不铺满、不设窄上限，避免长行被容器宽度挤断换行）
+  .empty-state-suggestions {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    margin-top: 10px;
+    width: fit-content;
+    max-width: 100%;
+  }
+
+  .suggestion {
+    position: relative;
+    display: flex;
+    align-items: center;
+    min-height: 24px;
+    padding-left: 15px;
+    font-size: 12.5px;
+    line-height: 1.6;
+    text-align: left;
+    color: rgba(var(--v-theme-on-surface), 0.55);
+
+    &::before {
+      content: '・';
+      position: absolute;
+      left: 0;
+      color: rgba(var(--v-theme-on-surface), 0.4);
+    }
+  }
+
+  // 建议列表中的按钮行（前缀由外层 .suggestion 提供，与文字行对齐）
+  .empty-state-btn {
+    text-transform: none;
+    height: 26px;
+    min-height: 26px;
   }
 </style>

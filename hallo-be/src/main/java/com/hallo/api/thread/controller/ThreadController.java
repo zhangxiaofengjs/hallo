@@ -1,5 +1,7 @@
 package com.hallo.api.thread.controller;
 
+import java.util.List;
+
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -12,6 +14,7 @@ import com.hallo.api.common.dto.response.HttpResponse;
 import com.hallo.api.common.enums.UserType;
 import com.hallo.api.thread.dto.request.ThreadReadRequest;
 import com.hallo.api.thread.dto.response.FollowStatusResponse;
+import com.hallo.api.thread.mapper.model.FollowUnreadModel;
 import com.hallo.api.thread.service.ThreadFollowService;
 import com.hallo.fw.annotation.SafeResponse;
 import com.hallo.fw.context.SecurityContext;
@@ -30,6 +33,14 @@ import lombok.RequiredArgsConstructor;
 public class ThreadController {
 
   private final ThreadFollowService threadFollowService;
+
+  /** 关注且有未读的消息列列表（「新回复」悬停列表的未打开条目；已打开 Tab 的去重由前端处理） */
+  @GetMapping("/follow/unread")
+  public HttpResponse unreadFollowedThreads() {
+    List<FollowUnreadModel> rows = threadFollowService
+        .getUnreadFollowedThreads(SecurityContext.getUserId());
+    return HttpResponse.success(rows);
+  }
 
   /** 查询关注状态 */
   @GetMapping("/{chatType}/{rootId}/follow")

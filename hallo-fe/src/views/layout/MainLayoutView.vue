@@ -32,17 +32,23 @@
           <div class="main-chat-area flex-1-1-0 overflow-hidden" style="min-width: 320px">
             <router-view name="chat" />
           </div>
-          <div
-            v-if="secondaryPanelStore.isOpen"
-            class="panel-resize-handle"
-            @mousedown="startPanelResize"
-          ></div>
-          <SecondaryPanelView
-            v-if="secondaryPanelStore.isOpen"
-            ref="panelRef"
-            :style="{ width: secondaryPanelStore.width + 'px' }"
-            class="flex-shrink-0 flex-grow-0"
-          />
+          <!-- 拖拽手柄 + 侧面板：各自包 <Transition>，开/关做宽度过渡（平滑伸缩不卡顿）；
+               过渡仅 enter/leave 期间生效，不影响拖拽热路径的即时改宽 -->
+          <Transition name="panel-expand">
+            <div
+              v-if="secondaryPanelStore.isOpen"
+              class="panel-resize-handle"
+              @mousedown="startPanelResize"
+            ></div>
+          </Transition>
+          <Transition name="panel-expand">
+            <SecondaryPanelView
+              v-if="secondaryPanelStore.isOpen"
+              ref="panelRef"
+              :style="{ width: secondaryPanelStore.width + 'px' }"
+              class="flex-shrink-0 flex-grow-0"
+            />
+          </Transition>
         </div>
       </v-main>
     </v-layout>
@@ -112,6 +118,16 @@
 
   const panelRef = ref<InstanceType<typeof SecondaryPanelView>>()
 
+  // 动态上限 = min(视口宽 3/4, 视口 - 抽屉 - 主区最小宽 - 手柄)：
+  //   不再用固定 560 封顶（窗口较大时面板应能拖到接近主区，而非被 560 挡住）；
+  //   窗口较小时占宽受限，右缘不溢出视口且主区保底
+  //   拖拽结束与窗口 resize 收敛共用
+  const calcAvailMax = () =>
+    Math.min(
+      window.innerWidth * 0.75,
+      window.innerWidth - drawerWidth.value - MAIN_AREA_MIN_WIDTH - RESIZE_HANDLE_WIDTH
+    )
+
   const startPanelResize = (e: MouseEvent) => {
     isPanelResizing = true
     const startX = e.clientX
@@ -119,15 +135,10 @@
     lastPanelWidth = startWidth
     // 面板元素：拖拽热路径直接改 DOM style（绕过 Vue 响应式渲染，避免每帧全量 patch）
     const panelEl = panelRef.value?.$el as HTMLElement | undefined
-
-    // 动态上限 = min(视口宽 3/4, 视口 - 抽屉 - 主区最小宽 - 手柄)：
-    //   不再用固定 560 封顶（窗口较大时面板应能拖到接近主区，而非被 560 挡住）；
-    //   窗口较小时占宽受限，右缘不溢出视口且主区保底
-    const calcAvailMax = () =>
-      Math.min(
-        window.innerWidth * 0.75,
-        window.innerWidth - drawerWidth.value - MAIN_AREA_MIN_WIDTH - RESIZE_HANDLE_WIDTH
-      )
+    // 拖拽开始移除窗口 resize 遗留的宽度过渡：宽度即时跟随鼠标，不滞后
+    if (panelEl) {
+      panelEl.style.transition = ''
+    }
 
     // 应用宽度：拖拽中仅改 DOM 内联样式，不写 store（不触发 Vue 渲染）
     const applyWidth = (target: number) => {
@@ -170,6 +181,29 @@
     document.body.style.cursor = 'col-resize'
     document.body.style.userSelect = 'none'
     e.preventDefault()
+  }
+
+  // ===== 窗口 resize：面板宽度自适应 =====
+  // 面板宽度是固定 store 值，窗口变窄时不收敛会被挤出视口（右缘裁掉头部按钮）；
+  // 这里在面板宽超出可用上限时 clamp 到上限。为避免宽度突变抖动，期间给面板元素
+  // 临时加 width 过渡（约 0.2s），过渡在定时器后移除——不影响拖拽（拖拽开始即清空过渡）
+  let panelResizeTransitionTimer: ReturnType<typeof setTimeout> | null = null
+
+  const onWindowResize = () => {
+    const max = calcAvailMax()
+    if (!secondaryPanelStore.isOpen || secondaryPanelStore.width <= max) return
+    const panelEl = panelRef.value?.$el as HTMLElement | undefined
+    if (panelEl) {
+      panelEl.style.transition = 'width 0.2s ease'
+      if (panelResizeTransitionTimer) {
+        clearTimeout(panelResizeTransitionTimer)
+      }
+      panelResizeTransitionTimer = setTimeout(() => {
+        panelEl.style.transition = ''
+        panelResizeTransitionTimer = null
+      }, 260)
+    }
+    secondaryPanelStore.setPanelWidth(max, max)
   }
 
   const loginUserStore = useLoginUserStore()
@@ -243,10 +277,16 @@
   // 后台预加载 ChatView，首次点击进入聊天时无需等待网络请求
   onMounted(() => {
     import('@/views/chat/ChatView.vue')
+    window.addEventListener('resize', onWindowResize)
   })
 
   onUnmounted(() => {
     stopResize()
+    window.removeEventListener('resize', onWindowResize)
+    if (panelResizeTransitionTimer) {
+      clearTimeout(panelResizeTransitionTimer)
+      panelResizeTransitionTimer = null
+    }
   })
 </script>
 
@@ -287,6 +327,20 @@
     &:hover {
       background-color: rgba(var(--v-theme-on-surface), 0.12);
     }
+  }
+
+  // 侧面板开/关平滑伸缩：宽度 0 ↔ 目标宽（主区 flex 同步让位）。
+  // 仅 Transition 期间应用（class 随过渡增删），拖拽改宽时无过渡、即时跟手
+  .panel-expand-enter-active,
+  .panel-expand-leave-active {
+    transition: width 0.24s ease;
+    overflow: hidden;
+  }
+
+  .panel-expand-enter-from,
+  .panel-expand-leave-to {
+    width: 0 !important;
+    overflow: hidden;
   }
 
   .drawer-resize-handle {

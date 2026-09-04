@@ -148,6 +148,8 @@ export interface Message {
   sendStatus?: SendStatus
   /** 根消息的回复数（主会话消息查询附带） */
   replyCount?: number
+  /** 根消息的消息列是否有未读回复（仅主会话消息查询附带：关注者视角，非关注者/无未读为 false） */
+  threadUnread?: boolean
   /** 根消息最近回复的参与者（最多 3 个） */
   threadParticipants?: User[]
 }

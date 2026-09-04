@@ -108,8 +108,8 @@ public class GroupMessageRepository {
    * @param rootIds
    * @return
    */
-  public List<ReplyCountModel> getReplyCounts(List<Long> rootIds) {
-    return groupMessageRepositoryMapper.getReplyCounts(rootIds);
+  public List<ReplyCountModel> getReplyCounts(List<Long> rootIds, Long userId) {
+    return groupMessageRepositoryMapper.getReplyCounts(rootIds, userId);
   }
 
   /**
