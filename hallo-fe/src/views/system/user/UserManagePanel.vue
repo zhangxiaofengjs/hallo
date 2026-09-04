@@ -81,6 +81,15 @@
             <v-btn color="primary" size="small" variant="tonal" @click="editUser(item)">编辑</v-btn>
             <v-btn
               class="ml-2"
+              color="info"
+              size="small"
+              variant="tonal"
+              @click="confirmResetPassword(item.uid)"
+            >
+              重置密码
+            </v-btn>
+            <v-btn
+              class="ml-2"
               color="error"
               size="small"
               variant="tonal"
@@ -128,7 +137,7 @@ import UserAddDialog from '@/views/system/user/UserManagePanel/UserAddDialog.vue
     { title: '邮箱', key: 'mail', maxWidth: 200 },
     { title: '状态', key: 'status' },
     { title: '角色', key: 'role', sortable: false },
-    { title: '操作', key: 'actions', sortable: false, width: 140 },
+    { title: '操作', key: 'actions', sortable: false, width: 220 },
   ]
   // 弹框初始化
   const dialog = useShowYesNoDialog()
@@ -175,6 +184,28 @@ import UserAddDialog from '@/views/system/user/UserManagePanel/UserAddDialog.vue
   const editUser = (user: User) => {
     currentUser.value = user
     userDialogVisible.value = true
+  }
+  // 重置密码（重置为初始密码）
+  const confirmResetPassword = (userUId: string) => {
+    dialog.useShowYesNoDialog({
+      title: '提示',
+      message: '确认将该用户密码重置为初始密码吗？',
+      onConfirm: () => {
+        void resetPassword(userUId)
+      },
+    })
+  }
+  const resetPassword = async (userUId: string) => {
+    if (!userUId) {
+      return
+    }
+    try {
+      await userService.resetPassword(userUId)
+      toast.success('重置成功')
+    } catch (err) {
+      const error = err as BizError
+      toast.error(error.message)
+    }
   }
   // 删除用户（软删除）
   const deleteUser = async (userUId: string) => {

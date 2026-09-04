@@ -65,7 +65,7 @@ public class SystemUserController {
 
     /**
      * 删除用户
-     * 
+     *
      * @param UserRequest
      * @return
      */
@@ -76,6 +76,22 @@ public class SystemUserController {
         return HttpResponse.success(null);
       } catch (Exception e) {
         return HttpResponse.error(e.getMessage());
-      } 
+      }
+    }
+
+    /**
+     * 重置用户密码（重置为初始密码）
+     *
+     * @param request
+     * @return
+     */
+    @PostMapping("/reset-password")
+    public HttpResponse resetPassword(@RequestBody UserRequest request) {
+      try {
+        systemUserService.resetPassword(request.getUid());
+        return HttpResponse.success(null);
+      } catch (Exception e) {
+        return HttpResponse.error(e.getMessage());
+      }
     }
 }

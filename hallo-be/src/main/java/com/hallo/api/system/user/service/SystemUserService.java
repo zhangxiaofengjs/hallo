@@ -29,6 +29,9 @@ import lombok.RequiredArgsConstructor;
 @Service
 @RequiredArgsConstructor
 public class SystemUserService {
+  /** 初始密码 */
+  private static final String DEFAULT_PASSWORD = "123";
+
   private final UserRepository userRepository;
 
   private final PasswordEncoder passwordEncoder;
@@ -84,7 +87,7 @@ public class SystemUserService {
     user.setAccount(account);
     user.setNickname(nickname);
     user.setMail(request.getMail());
-    user.setPassword(passwordEncoder.encode("123"));
+    user.setPassword(passwordEncoder.encode(DEFAULT_PASSWORD));
     user.setStatus(UserStatus.OFFLINE);
     user.setRole(request.getRole());
     user.setCreatedUserId(SecurityContext.getUserId());
@@ -143,6 +146,27 @@ public class SystemUserService {
     userDto.setRole(request.getRole());
     userDto.setUpdatedUserId(SecurityContext.getUserId());
     userRepository.update(userDto);
+  }
+
+  /**
+   * 重置用户密码（重置为初始密码）
+   *
+   * @param uid
+   */
+  public void resetPassword(String uid) {
+    if (FWString.isNullOrEmpty(uid)) {
+      BizException.throwException("用户标识不能为空");
+    }
+    UserRepositoryModel user = userRepository.getUserByUid(uid);
+    if (user == null) {
+      BizException.throwException("指定用户不存在:{}", uid);
+    }
+
+    UserRepositoryModel update = new UserRepositoryModel();
+    update.setId(user.getId());
+    update.setPassword(passwordEncoder.encode(DEFAULT_PASSWORD));
+    update.setUpdatedUserId(SecurityContext.getUserId());
+    userRepository.update(update);
   }
 
   /**
