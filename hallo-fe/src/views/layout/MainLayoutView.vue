@@ -9,6 +9,7 @@
       @open-avatar="avatarDialogVisible = true"
       @open-signature="signatureDialogVisible = true"
       @open-theme="themeDialogVisible = true"
+      @open-password="passwordDialogVisible = true"
     />
 
     <!-- ===== 主体：侧边栏 + 聊天区 ===== -->
@@ -64,6 +65,9 @@
     <!-- 主题（白天/黑天 + 主题色） -->
     <ThemeDialog v-model="themeDialogVisible" />
 
+    <!-- 修改密码 -->
+    <ChangePasswordDialog v-model="passwordDialogVisible" />
+
     <!-- 语音通话（来电 / 呼叫中 / 通话中小窗） -->
     <VoiceCallDialog />
 
@@ -87,6 +91,7 @@
   import ConversationListView from '@/views/sidebar/ConversationListView.vue'
   import AvatarPickerDialog from '@/components/AvatarPickerDialog.vue'
   import SignatureDialog from '@/views/user/components/SignatureDialog.vue'
+  import ChangePasswordDialog from '@/views/user/components/ChangePasswordDialog.vue'
   import { storeToRefs } from 'pinia'
   import { onMounted, onUnmounted, ref } from 'vue'
 
@@ -178,6 +183,7 @@
   const avatarDialogVisible = ref(false)
   const signatureDialogVisible = ref(false)
   const themeDialogVisible = ref(false)
+  const passwordDialogVisible = ref(false)
 
   // ===== 侧边栏拖拽调整宽度 =====
   const MIN_WIDTH = 220

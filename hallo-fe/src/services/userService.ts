@@ -135,6 +135,19 @@ class UserService {
   }
 
   /**
+   * 修改密码
+   */
+  changePassword = async (oldPassword: string, newPassword: string): Promise<void> => {
+    const response = await httpService.post<HttpResponse<null>>(`/user/password`, {
+      oldPassword,
+      newPassword,
+    })
+    if (!response.success) {
+      return BizError.error(response.message)
+    }
+  }
+
+  /**
    * 获取所有用户（排除自身），支持关键词搜索
    */
   getAllUsers = async (keyword?: string): Promise<User[]> => {

@@ -115,6 +115,10 @@
             <v-icon icon="mdi-shield-account" size="15" class="topbar-menu-icon" />
             <span>后台管理</span>
           </button>
+          <button type="button" class="topbar-menu-item" @click="emit('open-password')">
+            <v-icon icon="mdi-lock-reset" size="15" class="topbar-menu-icon" />
+            <span>修改密码</span>
+          </button>
           <button type="button" class="topbar-menu-item" @click="handleLogout">
             <v-icon icon="mdi-logout" size="15" class="topbar-menu-icon" />
             <span>退出登录</span>
@@ -153,6 +157,7 @@
     'open-avatar': []
     'open-signature': []
     'open-theme': []
+    'open-password': []
   }>()
 
   const loginUserStore = useLoginUserStore()

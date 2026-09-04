@@ -37,10 +37,12 @@ import com.hallo.api.user.mapper.parameter.UserFriendParameter;
 import com.hallo.api.user.mapper.parameter.UserGroupParameter;
 import com.hallo.api.user.mapper.parameter.UserParameter;
 import com.hallo.api.user.models.UserGroup;
+import com.hallo.fw.config.PasswordEncoder;
 import com.hallo.fw.context.OnlineUserContext;
 import com.hallo.fw.context.SecurityContext;
 import com.hallo.fw.exception.BizException;
 import com.hallo.fw.util.FWList;
+import com.hallo.fw.util.FWString;
 
 import lombok.RequiredArgsConstructor;
 
@@ -48,6 +50,8 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class UserService {
   private final UserRepository userRepository;
+
+  private final PasswordEncoder passwordEncoder;
 
   private final OnlineUserContext loginUserContext;
 
@@ -329,6 +333,36 @@ public class UserService {
     userRepository.update(user);
     loginUserContext.clearUserCache(uid);
     return getLoginUser();
+  }
+
+  /**
+   * 修改当前用户密码
+   */
+  public void changePassword(String oldPassword, String newPassword) {
+    if (FWString.isNullOrEmpty(oldPassword)) {
+      BizException.throwException("请输入原密码");
+    }
+    if (FWString.isNullOrEmpty(newPassword)) {
+      BizException.throwException("请输入新密码");
+    }
+
+    Long userId = SecurityContext.getUserId();
+    UserRepositoryModel user = userRepository.getUserById(userId);
+    if (user == null) {
+      BizException.throwException("指定用户不存在:{}", userId);
+    }
+    if (!passwordEncoder.matches(oldPassword, user.getPassword())) {
+      BizException.throwException("原密码不正确");
+    }
+    if (newPassword.equals(oldPassword)) {
+      BizException.throwException("新密码不能与原密码相同");
+    }
+
+    UserRepositoryModel update = new UserRepositoryModel();
+    update.setId(userId);
+    update.setPassword(passwordEncoder.encode(newPassword));
+    update.setUpdatedUserId(userId);
+    userRepository.update(update);
   }
 
 }

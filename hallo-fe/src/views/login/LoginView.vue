@@ -108,6 +108,12 @@
   const router = useRouter()
   const toast = useToast()
   const username = ref<string>('')
+  // 修改密码成功后跳回登录页：预填账号，方便直接用新密码登录
+  const prefillAccount = sessionStorage.getItem('login-prefill-account')
+  if (prefillAccount) {
+    username.value = prefillAccount
+    sessionStorage.removeItem('login-prefill-account')
+  }
   const password = ref<string>('')
   const errorMessage = ref<string>('')
   const submitting = ref<boolean>(false)

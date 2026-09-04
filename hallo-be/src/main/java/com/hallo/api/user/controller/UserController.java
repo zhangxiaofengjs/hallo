@@ -14,6 +14,7 @@ import com.hallo.api.common.dto.User;
 import com.hallo.api.common.dto.request.UserRequest;
 import com.hallo.api.common.dto.response.HttpResponse;
 import com.hallo.api.user.dto.request.AddFriendRequest;
+import com.hallo.api.user.dto.request.ChangePasswordRequest;
 import com.hallo.api.user.dto.request.UpdateAvatarRequest;
 import com.hallo.api.user.dto.request.UpdateSignatureRequest;
 import com.hallo.api.user.models.UserGroup;
@@ -116,6 +117,15 @@ public class UserController {
   public HttpResponse updateSignature(@RequestBody UpdateSignatureRequest request) {
     User user = userService.updatePersonalSignature(request.getPersonalSignature(), request.getPersonalStatus());
     return HttpResponse.success(user);
+  }
+
+  /**
+   * 修改当前用户密码
+   */
+  @PostMapping("/password")
+  public HttpResponse changePassword(@RequestBody ChangePasswordRequest request) {
+    userService.changePassword(request.getOldPassword(), request.getNewPassword());
+    return HttpResponse.success(null);
   }
 
 }

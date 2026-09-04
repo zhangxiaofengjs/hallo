@@ -108,6 +108,9 @@
       <if test="status != null">
         c_status = #{status},
       </if>
+      <if test="password != null">
+        c_password = #{password},
+      </if>
       <if test="personalSignature != null">
         c_personal_signature = #{personalSignature},
       </if>
