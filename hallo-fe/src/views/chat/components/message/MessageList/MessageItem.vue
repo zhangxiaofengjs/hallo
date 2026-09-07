@@ -57,6 +57,9 @@
       class="d-flex align-start justify-end message-row"
     >
       <div class="d-flex flex-column align-end flex-grow-1 message-col">
+        <div class="message-time-row">
+          <span class="message-time">{{ formatMessageTime(message.timestamp, true) }}</span>
+        </div>
         <!-- 公告消息（可点击） -->
         <v-card
           v-if="announcementSegment"
@@ -152,9 +155,10 @@
         ></v-avatar>
       </div>
       <div class="d-flex flex-column align-start flex-grow-1 message-col">
-        <!-- 群聊：对方名字左对齐（分组第一条消息） -->
-        <div v-if="isGroup" class="text-caption text-grey mb-1 mt-n1">
-          <span>{{ message.from.nickname }}</span>
+        <!-- 顶部信息行：群聊他人消息显示昵称，所有消息固定显示时间 -->
+        <div class="message-time-row">
+          <span v-if="showName" class="message-name">{{ message.from.nickname }}</span>
+          <span class="message-time">{{ formatMessageTime(message.timestamp, true) }}</span>
         </div>
         <!-- 公告消息（可点击） -->
         <v-card
@@ -236,6 +240,7 @@
   import type { Message } from '@/types/message'
   import { announcementCardClass, getAnnouncementSystemSegment } from '@/utils/announcementUtil'
   import { resolveAvatarUrl } from '@/utils/avatarUtil'
+  import { formatMessageTime } from '@/utils/chatTimeUtil'
   import toolService from '@/utils/toolUtil'
   import GroupAnnouncementMessageCard from '@/views/chat/components/message/MessageList/MessageItem/AnnouncementMessageCard.vue'
   import MessageContextMenu from '@/views/chat/components/message/MessageList/MessageItem/MessageContextMenu.vue'
@@ -280,6 +285,10 @@
   const loginUserStore = useLoginUserStore()
   const { user: loginUser } = storeToRefs(loginUserStore)
   const secondaryPanelStore = useSecondaryPanelStore()
+
+  const isOwn = computed(() => props.message.from.uid === loginUser.value?.uid)
+  // 只有群聊他人消息才显示昵称；时间固定显示在每条消息顶部的信息行
+  const showName = computed(() => props.isGroup && !isOwn.value)
 
   // 公告消息片段（决定气泡是否走可点击的公告样式）
   const announcementSegment = computed(() => getAnnouncementSystemSegment(props.message))
@@ -328,6 +337,24 @@
     background-color: #f5f5f5;
     max-width: 45%;
     width: fit-content;
+  }
+
+  /* 每条消息顶部的信息行：群聊他人消息显示昵称，所有消息固定显示时间 */
+  .message-time-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 2px;
+    font-size: 12px;
+    line-height: 16px;
+    white-space: nowrap;
+  }
+  .message-name {
+    color: rgba(var(--v-theme-on-surface), 0.6);
+  }
+  .message-time {
+    color: rgba(var(--v-theme-on-surface), 0.4);
+    user-select: none;
   }
   .rotating {
     animation: rotate 1.5s linear infinite;
