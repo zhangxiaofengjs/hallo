@@ -3,7 +3,7 @@ import BizError from '@/utils/bizErrorUtil'
 import httpService from '@/utils/httpUtil'
 
 /** 配置值类型 */
-export type ConfigEditType = 'boolean' | 'integer' | 'number' | 'path' | 'text'
+export type ConfigEditType = 'boolean' | 'integer' | 'number' | 'path' | 'text' | 'long_text'
 
 /** 系统配置项 */
 export interface SystemConfigItem {

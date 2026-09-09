@@ -30,6 +30,7 @@
                   v-for="item in card.items"
                   :key="item.id"
                   class="config-card__row config-card__row--inline-input"
+                  :class="{ 'config-card__row--full': item.editType === 'long_text' }"
                 >
                   <div class="config-card__row-left">
                     <span class="config-setting-name">{{ item.comment }}：</span>
@@ -53,6 +54,18 @@
                           @update:modelValue="item.newValue = String($event)"
                         />
                       </div>
+                    </template>
+                    <template v-else-if="item.editType === 'long_text'">
+                      <v-textarea
+                        v-model="item.newValue"
+                        color="primary"
+                        variant="outlined"
+                        density="compact"
+                        hide-details
+                        rows="5"
+                        :readonly="!cardStateMap[card.title]?.editing"
+                        class="config-long-text-input"
+                      />
                     </template>
                     <template v-else-if="cardStateMap[card.title]?.editing">
                       <v-text-field
@@ -359,6 +372,10 @@
       gap: 5px;
       min-width: 0;
 
+      &--full {
+        grid-column: 1 / -1;
+      }
+
       &-left {
         display: flex;
         align-items: flex-start;
@@ -420,5 +437,28 @@
     color: @text-color;
     font-size: 0.875rem;
     overflow-wrap: anywhere;
+  }
+
+  .config-long-text-input {
+    width: 100%;
+
+    :deep(.v-field__input) {
+      font-size: 0.875rem;
+      font-family: 'Consolas', 'Monaco', monospace;
+      white-space: pre;
+      overflow-wrap: normal;
+      overflow-x: auto;
+      overflow-y: auto;
+      resize: vertical;
+    }
+
+    :deep(textarea.v-field__input) {
+      display: block;
+    }
+  }
+
+  .config-long-text-input:deep(.v-field--disabled),
+  .config-long-text-input:deep(.v-field--readonly) {
+    opacity: 1;
   }
 </style>

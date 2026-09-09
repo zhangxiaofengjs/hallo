@@ -10,7 +10,8 @@ import lombok.RequiredArgsConstructor;
 /**
  * AI 系统配置读取：集中从 t_system_config 读取 ai.* 键并给默认值。
  *
- * <p>缺行语义见设计文档 §4.3：enabled 默认为 false（离线静默）；base-url 为空视为失效；
+ * <p>
+ * 缺行语义见设计文档 §4.3：enabled 默认为 false（离线静默）；base-url 为空视为失效；
  * 数值型缺省/非法/非正数时回落默认值。全部读取发生在机器人异步线程，不依赖登录上下文。
  *
  * @author zhangxiaofeng
@@ -52,6 +53,10 @@ public class AiConfig {
   public long getTimeoutSeconds() {
     long value = systemConfigRepository.getValue(SystemConfigKey.AI_TIMEOUT_SECONDS.getKey(), 60L);
     return value > 0 ? value : 60L;
+  }
+
+  public String getTools() {
+    return systemConfigRepository.getValue(SystemConfigKey.AI_TOOLS.getKey(), "[]");
   }
 
 }

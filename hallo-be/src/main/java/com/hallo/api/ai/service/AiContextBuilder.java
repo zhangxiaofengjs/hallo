@@ -1,5 +1,7 @@
 package com.hallo.api.ai.service;
 
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -49,15 +51,19 @@ public class AiContextBuilder {
    * @param chatType     会话类型（USER=单聊，GROUP=群聊）
    * @param peerId       单聊=对端用户ID，群聊=群ID
    * @param botId        机器人用户ID
+   * @param speakerId    待归因的说话人ID（群聊=触发人ID，单聊=null）
+   * @param speakerUid   说话人UID（单聊=null）
    * @param maxMessages  最多携带的历史消息条数（用户与机器人消息都计入）
    * @param systemPrompt 系统提示词，空白则不插入
    * @return Spring AI 消息列表（升序）
    */
-  public List<Message> build(UserType chatType, Long peerId, Long botId, int maxMessages, String systemPrompt) {
-    List<MessageRepositoryModel> models = loadRecent(chatType, peerId, botId, maxMessages);
+  public List<Message> build(UserType chatType, Long peerId, Long botId, Long speakerId, String speakerUid,
+      int maxMessages, String systemPrompt) {
+    List<MessageRepositoryModel> models = loadRecent(chatType, peerId, botId, speakerId, speakerUid, maxMessages);
     List<Message> messages = new ArrayList<>();
     if (systemPrompt != null && !systemPrompt.isBlank()) {
-      messages.add(new SystemMessage(systemPrompt));
+      String today = LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE);
+      messages.add(new SystemMessage(systemPrompt + "\n今天是 " + today + "，涉及'昨天'、'今天'、'近期'等相对日期时以此日期为准。"));
     }
     for (MessageRepositoryModel model : models) {
       if (model.getStatus() == null || model.getStatus().intValue() != MessageStatus.NORMAL.getValue()) {
@@ -78,9 +84,12 @@ public class AiContextBuilder {
   }
 
   /**
-   * 按会话取最近 {@code maxMessages} 条（DESC → 升序）
+   * 按会话取最近 {@code maxMessages} 条（DESC → 升序）。
+   * 群聊上下文限定为「说话人本人发言 + 机器人回复了该说话人」，
+   * 避免多人在群 @ 机器人时上下文互相污染。
    */
-  private List<MessageRepositoryModel> loadRecent(UserType chatType, Long peerId, Long botId, int maxMessages) {
+  private List<MessageRepositoryModel> loadRecent(UserType chatType, Long peerId, Long botId, Long speakerId,
+      String speakerUid, int maxMessages) {
     MessageRepositoryParam parameter = new MessageRepositoryParam();
     parameter.setForward(false);
     parameter.setLimit(maxMessages == 0 ? 1 : maxMessages);
@@ -88,6 +97,9 @@ public class AiContextBuilder {
     parameter.setStatus(MessageStatus.NORMAL.getValue());
     if (chatType == UserType.GROUP) {
       parameter.setTo(peerId);
+      parameter.setFrom(speakerId);
+      parameter.setBotId(botId);
+      parameter.setMentionUserUid(speakerUid);
     } else {
       parameter.setFrom(peerId);
       parameter.setTo(botId);

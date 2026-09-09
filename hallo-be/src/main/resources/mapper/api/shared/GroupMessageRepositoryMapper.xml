@@ -139,7 +139,16 @@
       <if test="rootId == null">
         AND gm.c_thread_id IS NULL
       </if>
-      <if test="from != null">
+      <if test="botId != null and mentionUserUid != null">
+        AND (
+          gm.c_from_id = #{from}
+          OR (
+            gm.c_from_id = #{botId}
+            AND gm.c_content @> CAST('[{"type":"mention","userUid":"' || #{mentionUserUid} || '"}]' AS jsonb)
+          )
+        )
+      </if>
+      <if test="botId == null and from != null">
         AND gm.c_from_id = #{from}
       </if>
       <if test="status != null">

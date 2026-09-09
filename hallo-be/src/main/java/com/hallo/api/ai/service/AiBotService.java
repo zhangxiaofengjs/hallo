@@ -19,6 +19,7 @@ import reactor.core.publisher.Flux;
 import com.hallo.api.common.enums.EventType;
 
 import com.hallo.api.ai.client.AiChatClientFactory;
+import com.hallo.api.ai.tool.AiToolCallback;
 import com.hallo.fw.config.system.AiConfig;
 import com.hallo.api.common.dto.Message;
 import com.hallo.api.common.dto.MessageUserRef;
@@ -142,12 +143,14 @@ public class AiBotService {
       return;
     }
     List<org.springframework.ai.chat.messages.Message> context = aiContextBuilder.build(chatType, peerId,
-        bot.getId(), aiConfig.getMaxContextMessages(), aiConfig.getSystemPrompt());
+        bot.getId(), trigger.getFrom().getId(), trigger.getFrom().getUid(),
+        aiConfig.getMaxContextMessages(), aiConfig.getSystemPrompt());
     if (context == null || context.isEmpty()) {
       return;
     }
 
-    List<MessageSegment> segments = buildReply(chatType, trigger, bot, client, context);
+    Map<String, Object> toolCtx = buildToolContext(trigger.getFrom().getId());
+    List<MessageSegment> segments = buildReply(chatType, trigger, bot, client, context, toolCtx);
     if (segments == null) {
       return;
     }
@@ -193,12 +196,29 @@ public class AiBotService {
   }
 
   /**
+   * 构建 AI 工具调用上下文：从触发用户的资料取邮箱，随 ChatClient 的 toolContext
+   * 传给工具回调，供 ${__CURRENT_USER_MAIL__} 等保留占位符使用。
+   */
+  private Map<String, Object> buildToolContext(Long triggerUserId) {
+    String mail = null;
+    try {
+      UserRepositoryModel user = triggerUserId == null ? null : userRepository.getUserById(triggerUserId);
+      if (user != null) {
+        mail = user.getMail();
+      }
+    } catch (Exception e) {
+      FWLogUtil.warn("构建 AI 工具上下文失败: " + e.getMessage());
+    }
+    return Map.of(AiToolCallback.CTX_USER_MAIL, mail == null ? "" : mail);
+  }
+
+  /**
    * 流式调用大模型并组装最终消息片段；结束时通过 events 频道推送 STREAM_END。
    * 流式期间产生的预览片段只推送给触发者本人，不落库；全部生成完再一次性落库。
    * 返回 null 表示无可回复内容（上下文为空时）。
    */
   private List<MessageSegment> buildReply(UserType chatType, Message trigger, User bot,
-      ChatClient client, List<org.springframework.ai.chat.messages.Message> context) {
+      ChatClient client, List<org.springframework.ai.chat.messages.Message> context, Map<String, Object> toolCtx) {
     if (context == null || context.isEmpty()) {
       return null;
     }
@@ -210,7 +230,10 @@ public class AiBotService {
 
     StringBuilder sb = new StringBuilder();
     try {
-      Flux<String> flux = client.prompt().messages(context).stream().content();
+      Flux<String> flux = client.prompt()
+          .messages(context)
+          .toolContext(toolCtx)
+          .stream().content();
       flux.doOnNext(chunk -> {
         if (chunk != null && !chunk.isEmpty()) {
           sb.append(chunk);

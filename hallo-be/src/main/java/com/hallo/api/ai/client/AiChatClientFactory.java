@@ -11,6 +11,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
 import com.hallo.fw.config.system.AiConfig;
+import com.hallo.api.ai.tool.AiToolRegistry;
 
 import lombok.RequiredArgsConstructor;
 
@@ -28,6 +29,7 @@ import lombok.RequiredArgsConstructor;
 public class AiChatClientFactory {
 
   private final AiConfig aiConfig;
+  private final AiToolRegistry aiToolRegistry;
 
   // 配置指纹（baseUrl|apiKey|model）→ ChatClient 缓存。当前系统只有一套 ai.* 配置，
   // 实际至多一个条目；配置热更新时由 SystemConfigService 调 invalidate() 清空后按新指纹重建
@@ -56,6 +58,7 @@ public class AiChatClientFactory {
   }
 
   private ChatClient buildClient(String baseUrl) {
+    aiToolRegistry.refresh();
     SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
     // 秒→毫秒时防止极端配置值溢出成负数；上限取 Integer.MAX_VALUE
     long timeoutSeconds = aiConfig.getTimeoutSeconds();
@@ -73,7 +76,9 @@ public class AiChatClientFactory {
         .openAiApi(openAiApi)
         .defaultOptions(OpenAiChatOptions.builder().model(aiConfig.getModel()).build())
         .build();
-    return ChatClient.builder(chatModel).build();
+    return ChatClient.builder(chatModel)
+        .defaultToolCallbacks(aiToolRegistry.getTools())
+        .build();
   }
 
 }

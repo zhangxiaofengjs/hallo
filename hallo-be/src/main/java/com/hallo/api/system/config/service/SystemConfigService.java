@@ -109,7 +109,8 @@ public class SystemConfigService {
           configKey == SystemConfigKey.AI_MODEL ||
           configKey == SystemConfigKey.AI_SYSTEM_PROMPT ||
           configKey == SystemConfigKey.AI_TIMEOUT_SECONDS ||
-          configKey == SystemConfigKey.AI_MAX_CONTEXT_MESSAGES) {
+          configKey == SystemConfigKey.AI_MAX_CONTEXT_MESSAGES ||
+          configKey == SystemConfigKey.AI_TOOLS) {
         bAiConfigUpdated = true;
       }
     }

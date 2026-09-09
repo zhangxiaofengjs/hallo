@@ -1,7 +1,7 @@
 import { useLightbox } from '@/composables/useLightbox'
 import { useToast } from '@/composables/useToast'
 import { EventTypeEnum } from '@/enums/eventTypeEnum'
-import { MessageSegmentType, MessageStatus, SendStatus } from '@/enums/messageEnum'
+import { MessageStatus, SendStatus } from '@/enums/messageEnum'
 import { UserEnum } from '@/enums/userEnum'
 import messageService from '@/services/messageService'
 import { useLoginUserStore } from '@/stores/loginUserStore'
@@ -17,9 +17,6 @@ import { composeSendContent } from '@/views/chat/composables/message/composeSend
 import { useMessageDisplay } from '@/views/chat/composables/message/useMessageDisplay'
 import { useMessageForward } from '@/views/chat/composables/message/useMessageForward'
 import { useMessageRecall } from '@/views/chat/composables/message/useMessageRecall'
-import { storeToRefs } from 'pinia'
-import { computed, nextTick, onMounted, onUnmounted, reactive, ref, triggerRef, watch } from 'vue'
-import type { Ref } from 'vue'
 import type {
   ChatHeaderLike,
   ChatInputAreaLike,
@@ -27,6 +24,9 @@ import type {
   MessageListLike,
   SessionPanelProps,
 } from '@/views/chat/types/session'
+import { storeToRefs } from 'pinia'
+import type { Ref } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, reactive, ref, triggerRef, watch } from 'vue'
 
 const PAGE_SIZE = 20
 
@@ -74,9 +74,8 @@ export function useChatConversation(deps: ChatDeps): ChatSessionCtx {
     appendMessages,
     updateMessage,
     notifyChange,
-    beginStreaming,
-    updateStreaming,
-    endStreaming,
+    handleAiStream,
+    resetAiStream,
   } = useMessageDisplay()
   const isLoadingMessage = ref(false)
   const hasMoreOlder = ref(true)
@@ -367,8 +366,6 @@ export function useChatConversation(deps: ChatDeps): ChatSessionCtx {
   }
 
   // ============ WebSocket ============
-  /** chat：AI 流式会话切换后废弃旧预览（replaceAll 已清空，仅置空 streamId 防串流） */
-  let activeStreamId: string | null = null
   /** 会话消息：新消息追加 + 自己发送回显 + 撤回 + 回复数维护 */
   const handleReceivedMessage = (message: Message) => {
     // 用户/群消息表各自独立自增 id 会碰撞，先按会话类型过滤
@@ -434,32 +431,13 @@ export function useChatConversation(deps: ChatDeps): ChatSessionCtx {
     if (!props.user) return
     if (event.eventType === EventTypeEnum.AI_STREAM_START) {
       if (event.to?.uid !== props.user.uid) return
-      activeStreamId = event.streamId
-      const msg: Message = {
-        id: 0,
-        uid: `stream-${event.streamId}`,
-        from: {
-          id: event.from?.id ?? 0,
-          uid: event.from?.uid ?? '',
-          token: '',
-          nickname: event.from?.nickname,
-          avatar: event.from?.avatar,
-          type: UserEnum.USER,
-        },
-        to: { uid: props.user.uid, token: '', type: props.user.type, id: props.user.id },
-        content: [{ type: MessageSegmentType.MARKDOWN, content: '让我想一想...' }],
-        timestamp: Date.now(),
-      }
-      beginStreaming(event.streamId, msg)
+      handleAiStream(event.streamId, 'start', event.from, props.user)
       scrollIfNearBottom(false)
     } else if (event.eventType === EventTypeEnum.AI_STREAM_PART) {
-      if (event.streamId !== activeStreamId) return
-      updateStreaming(event.streamId, event.content)
+      handleAiStream(event.streamId, 'part', undefined, undefined, event.content)
       scrollIfNearBottom(false)
     } else if (event.eventType === EventTypeEnum.AI_STREAM_END) {
-      if (event.streamId !== activeStreamId) return
-      endStreaming(event.streamId)
-      activeStreamId = null
+      handleAiStream(event.streamId, 'end')
     }
   }
   /** WS 事件：撤回失败 / AI 流式 */
@@ -490,7 +468,7 @@ export function useChatConversation(deps: ChatDeps): ChatSessionCtx {
     async () => {
       const sessionSeq = ++loadSessionSeq
       // 切换会话后旧会话的流式预览不再展示（replaceAll 已清掉临时气泡）
-      activeStreamId = null
+      resetAiStream()
       // 同步当前浏览对象（用于桌面通知判断）
       websocketStore.setCurrentViewingUid(props.user?.uid || null)
 

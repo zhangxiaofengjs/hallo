@@ -24,7 +24,8 @@ public enum SystemConfigCategory {
       SystemConfigKey.AI_MODEL,
       SystemConfigKey.AI_SYSTEM_PROMPT,
       SystemConfigKey.AI_MAX_CONTEXT_MESSAGES,
-      SystemConfigKey.AI_TIMEOUT_SECONDS);
+      SystemConfigKey.AI_TIMEOUT_SECONDS,
+      SystemConfigKey.AI_TOOLS);
 
   private final String value;
   private final List<SystemConfigKey> keys;
