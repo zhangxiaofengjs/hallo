@@ -24,7 +24,7 @@ import com.hallo.api.shared.repository.UserGroupRepository;
 import com.hallo.api.shared.repository.UserRepository;
 import com.hallo.api.webhook.dto.WebhookEvent;
 import com.hallo.api.webhook.handler.WebhookEventHandler;
-import com.hallo.fw.context.OnlineUserContext;
+import com.hallo.fw.context.UserCache;
 import com.hallo.fw.util.FWDate;
 import com.hallo.fw.util.FWLogUtil;
 
@@ -44,7 +44,7 @@ public class MsgSendWebhookHandler implements WebhookEventHandler {
   private final UserGroupRepository userGroupRepository;
   private final UserRepository userRepository;
   private final WsMessageSender wsMessageSender;
-  private final OnlineUserContext onlineUserContext;
+  private final UserCache userCache;
 
   @Override
   public WebhookEventType getEventType() {
@@ -55,7 +55,7 @@ public class MsgSendWebhookHandler implements WebhookEventHandler {
   public void handle(WebhookEvent event) {
     MsgSendPayload payload = msgSendPayloadParser.parse(event);
     GroupRepositoryModel group = payload.getGroup();
-    User habot = onlineUserContext.getHalloBot();
+    User habot = userCache.getHalloBot();
 
     // 构造消息并落库（from=发送者, to=群组）
     List<MessageSegment> segments = new ArrayList<>();

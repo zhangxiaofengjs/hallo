@@ -17,11 +17,11 @@ import com.hallo.api.common.enums.EventType;
 import com.hallo.api.common.enums.UserGroupType;
 import com.hallo.api.common.enums.UserStatus;
 import com.hallo.api.common.enums.UserType;
-import com.hallo.api.components.cache.OnlineStatusCache;
 import com.hallo.api.components.ws.WsMessageSender;
 import com.hallo.api.shared.mapper.model.GroupRepositoryModel;
 import com.hallo.api.shared.mapper.model.UserRepositoryModel;
 import com.hallo.api.shared.mapper.parameter.GroupRepositoryParam;
+import com.hallo.api.shared.mapper.parameter.UserRepositoryParam;
 import com.hallo.api.shared.repository.GroupRepository;
 import com.hallo.api.shared.repository.UserRepository;
 import com.hallo.api.user.dto.GroupMessageInfo;
@@ -29,17 +29,15 @@ import com.hallo.api.user.dto.UserMessageInfo;
 import com.hallo.api.user.mapper.GroupMessageInfoMapper;
 import com.hallo.api.user.mapper.UserFriendMapper;
 import com.hallo.api.user.mapper.UserGroupMapper;
-import com.hallo.api.user.mapper.UserMapper;
 import com.hallo.api.user.mapper.UserMessageInfoMapper;
 import com.hallo.api.user.mapper.model.GroupModel;
 import com.hallo.api.user.mapper.model.UserModel;
 import com.hallo.api.user.mapper.parameter.UserFriendParameter;
 import com.hallo.api.user.mapper.parameter.UserGroupParameter;
-import com.hallo.api.user.mapper.parameter.UserParameter;
 import com.hallo.api.user.models.UserGroup;
 import com.hallo.fw.config.PasswordEncoder;
-import com.hallo.fw.context.OnlineUserContext;
 import com.hallo.fw.context.SecurityContext;
+import com.hallo.fw.context.UserCache;
 import com.hallo.fw.exception.BizException;
 import com.hallo.fw.util.FWList;
 import com.hallo.fw.util.FWString;
@@ -51,9 +49,9 @@ import lombok.RequiredArgsConstructor;
 public class UserService {
   private final UserRepository userRepository;
 
-  private final PasswordEncoder passwordEncoder;
+  private final UserCache userCache;
 
-  private final OnlineUserContext loginUserContext;
+  private final PasswordEncoder passwordEncoder;
 
   private final UserGroupMapper userGroupMapper;
 
@@ -61,12 +59,9 @@ public class UserService {
 
   private final UserFriendMapper userFriendMapper;
 
-  private final UserMapper userMapper;
-
   private final UserMessageInfoMapper userMessageInfoMapper;
   private final GroupMessageInfoMapper groupMessageInfoMapper;
   private final WsMessageSender wsMessageSender;
-  private final OnlineStatusCache onlineStatusCache;
 
   /**
    * 取得当前用户的群组和联系人
@@ -150,7 +145,7 @@ public class UserService {
       User u = User.from(c);
       // JVM 缓存覆写在线状态（不写数据库）
       if (c.getUid() != null) {
-        u.setStatus(onlineStatusCache.getStatus(c.getUid()));
+        u.setStatus(userCache.getStatus(c.getUid()));
       }
       UserMessageInfo info = infoMap.get(c.getId());
       u.setUnread(info != null ? info.getUnread() : 0);
@@ -198,7 +193,7 @@ public class UserService {
       BeanUtils.copyProperties(user, dto);
       User u = User.from(dto);
       // JVM 缓存覆写在线状态
-      u.setStatus(onlineStatusCache.getStatus(dto.getUid()));
+      u.setStatus(userCache.getStatus(dto.getUid()));
       return u;
     } else if (request.getType() == UserType.GROUP) {
       GroupRepositoryParam groupParameter = new GroupRepositoryParam();
@@ -221,19 +216,19 @@ public class UserService {
   public List<User> getAllUsers(String keyword) {
     Long loginUserId = SecurityContext.getUserId();
 
-    UserParameter parameter = new UserParameter();
+    UserRepositoryParam parameter = new UserRepositoryParam();
     parameter.setExcludeUserId(loginUserId);
     parameter.setExcludeStatus(UserStatus.CANCELED.getValue());
     if (keyword != null && !keyword.trim().isEmpty()) {
       parameter.setKeyword(keyword.trim());
     }
 
-    List<UserModel> userList = userMapper.getUserList(parameter);
+    List<UserRepositoryModel> userList = userRepository.getUserList(parameter);
     return userList.stream()
         .map(m -> {
           User u = User.from(m);
           // JVM 缓存覆写在线状态
-          u.setStatus(onlineStatusCache.getStatus(m.getUid()));
+          u.setStatus(userCache.getStatus(m.getUid()));
           return u;
         })
         .collect(java.util.stream.Collectors.toList());
@@ -314,7 +309,7 @@ public class UserService {
     Long userId = SecurityContext.getUserId();
     String uid = SecurityContext.getUserUid();
     userRepository.updateAvatarById(userId, avatar);
-    loginUserContext.clearUserCache(uid);
+    userCache.clearUserCache(uid);
     return getLoginUser();
   }
 
@@ -331,7 +326,7 @@ public class UserService {
     user.setPersonalStatus(personalStatus);
     user.setUpdatedUserId(SecurityContext.getUserId());
     userRepository.update(user);
-    loginUserContext.clearUserCache(uid);
+    userCache.clearUserCache(uid);
     return getLoginUser();
   }
 

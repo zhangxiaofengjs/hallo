@@ -11,7 +11,7 @@ import org.springframework.web.socket.server.HandshakeInterceptor;
 
 import com.hallo.api.common.dto.User;
 import com.hallo.fw.config.JwtUtil;
-import com.hallo.fw.context.OnlineUserContext;
+import com.hallo.fw.context.UserCache;
 import com.hallo.fw.util.FWLogUtil;
 
 import io.jsonwebtoken.Claims;
@@ -30,7 +30,7 @@ public class JwtHandshakeInterceptor implements HandshakeInterceptor {
 
   public static final String SESSION_KEY_USER = "AUTHENTICATED_USER";
 
-  private final OnlineUserContext loginUserContext;
+  private final UserCache userCache;
   private final JwtUtil jwtUtil;
 
   @Override
@@ -42,7 +42,7 @@ public class JwtHandshakeInterceptor implements HandshakeInterceptor {
         try {
           Claims claims = jwtUtil.parseToken(token);
           String uid = claims.getSubject();
-          User user = loginUserContext.getUser(uid);
+          User user = userCache.getUser(uid);
           if (user != null) {
             attributes.put(SESSION_KEY_USER, user);
             return true;

@@ -48,7 +48,20 @@
           #{id}
         </foreach>
       </if>
+      <if test="excludeUserId != null">and c_id != #{excludeUserId} </if>
+      <if test="excludeStatus != null">and c_status != #{excludeStatus} </if>
+      <if test="keyword != null and keyword != ''">
+        and (c_nickname LIKE CONCAT('%', #{keyword}, '%') escape '/' OR c_mail LIKE CONCAT('%', #{keyword}, '%') escape '/')
+      </if>
     </where>
+    ORDER BY
+      CASE
+        WHEN c_nickname_initial IS NULL OR c_nickname_initial = '' THEN 4
+        WHEN c_nickname_initial <![CDATA[>=]]> 'A' AND c_nickname_initial <![CDATA[<=]]> 'Z' THEN 1
+        WHEN c_nickname_initial = '#' THEN 3
+        ELSE 2
+      END,
+      c_nickname_key ASC
   </select>
 
   <insert id="add" parameterType="com.hallo.api.shared.mapper.model.UserRepositoryModel" useGeneratedKeys="true" keyProperty="id">

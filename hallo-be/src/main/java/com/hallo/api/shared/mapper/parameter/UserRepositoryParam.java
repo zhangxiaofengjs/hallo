@@ -17,4 +17,7 @@ public class UserRepositoryParam {
   private String mail;
   private String nickname;
   private List<Long> ids;
+  private Long excludeUserId;
+  private Integer excludeStatus;
+  private String keyword;
 }

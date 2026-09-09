@@ -14,16 +14,12 @@ import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
-import reactor.core.publisher.Flux;
-
-import com.hallo.api.common.enums.EventType;
-
 import com.hallo.api.ai.client.AiChatClientFactory;
 import com.hallo.api.ai.tool.AiToolCallback;
-import com.hallo.fw.config.system.AiConfig;
 import com.hallo.api.common.dto.Message;
 import com.hallo.api.common.dto.MessageUserRef;
 import com.hallo.api.common.dto.User;
+import com.hallo.api.common.enums.EventType;
 import com.hallo.api.common.enums.MessageReadStatus;
 import com.hallo.api.common.enums.MessageStatus;
 import com.hallo.api.common.enums.UserType;
@@ -41,11 +37,13 @@ import com.hallo.api.shared.repository.GroupRepository;
 import com.hallo.api.shared.repository.UserGroupRepository;
 import com.hallo.api.shared.repository.UserMessageRepository;
 import com.hallo.api.shared.repository.UserRepository;
-import com.hallo.fw.context.OnlineUserContext;
+import com.hallo.fw.config.system.AiConfig;
+import com.hallo.fw.context.UserCache;
 import com.hallo.fw.util.FWDate;
 import com.hallo.fw.util.FWLogUtil;
 
 import lombok.RequiredArgsConstructor;
+import reactor.core.publisher.Flux;
 
 @Service
 @RequiredArgsConstructor
@@ -62,7 +60,7 @@ public class AiBotService {
   private final UserMessageRepository userMessageRepository;
   private final GroupMessageRepository groupMessageRepository;
   private final WsMessageSender wsMessageSender;
-  private final OnlineUserContext onlineUserContext;
+  private final UserCache userCache;
 
   private final ConcurrentHashMap<String, Object> conversationLocks = new ConcurrentHashMap<>();
 
@@ -81,7 +79,7 @@ public class AiBotService {
         || message.getFrom().getUid() == null) {
       return false;
     }
-    User bot = onlineUserContext.getHalloBotOrNull();
+    User bot = userCache.getHalloBotOrNull();
     if (bot == null || bot.getId() == null || bot.getUid() == null
         || message.getFrom().getUid().equals(bot.getUid())) {
       return false;
@@ -98,7 +96,7 @@ public class AiBotService {
     }
 
     try {
-      User bot = onlineUserContext.getHalloBot();
+      User bot = userCache.getHalloBot();
       UserType chatType;
       Long peerId;
       GroupRepositoryModel group = null;

@@ -75,7 +75,7 @@ public class AiToolRegistry {
       });
       for (ToolConfig config : configs) {
         try {
-          newTools.add(new AiToolCallback(config, aiConfig.getTimeoutSeconds()));
+          newTools.add(new AiToolCallback(config));
         } catch (Exception e) {
           FWLogUtil.error("AI 工具配置构建失败: " + config.getName() + " - " + e.getMessage());
         }

@@ -28,6 +28,7 @@
       <BottomToolbar
         :editor="editor"
         :chat-type="composer.chatType"
+        :peer-is-bot="peerIsBot"
         :is-code-block-active="isCodeBlockActive"
         :mention-panel-active="mentionPanelActive"
         :show-broadcast-toggle="showBroadcastToggle"
@@ -72,8 +73,10 @@
       showBroadcastToggle?: boolean
       /** 广播勾选状态（v-model:broadcast） */
       broadcast?: boolean
+      peerIsBot?: boolean
     }>(),
     {
+      peerIsBot: false,
       showBroadcastToggle: false,
       broadcast: false,
     }

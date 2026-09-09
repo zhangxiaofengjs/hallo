@@ -17,8 +17,8 @@ import com.hallo.api.shared.mapper.model.SystemConfigRepositoryModel;
 import com.hallo.api.shared.repository.SystemConfigRepository;
 import com.hallo.api.system.config.dto.request.SystemConfigRequest;
 import com.hallo.api.system.config.dto.response.IceServerConfig;
-import com.hallo.fw.context.OnlineUserContext;
 import com.hallo.fw.context.SecurityContext;
+import com.hallo.fw.context.UserCache;
 import com.hallo.fw.exception.BizException;
 
 import lombok.RequiredArgsConstructor;
@@ -37,7 +37,7 @@ public class SystemConfigService {
 
   private final SystemConfigRepository systemConfigRepository;
   private final AiChatClientFactory aiChatClientFactory;
-  private final OnlineUserContext onlineUserContext;
+  private final UserCache userCache;
 
   /**
    * 获取按分类分组的配置项列表
@@ -118,7 +118,7 @@ public class SystemConfigService {
     // AI 配置热更新：清除 ChatClient 缓存与机器人缓存使新配置即时生效
     if (bAiConfigUpdated) {
       aiChatClientFactory.invalidate();
-      onlineUserContext.clearHalloBot();
+      userCache.clearHalloBot();
     }
   }
 

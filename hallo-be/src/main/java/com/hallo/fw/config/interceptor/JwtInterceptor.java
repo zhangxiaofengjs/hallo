@@ -5,8 +5,8 @@ import org.springframework.web.servlet.HandlerInterceptor;
 
 import com.hallo.api.common.dto.User;
 import com.hallo.fw.config.JwtUtil;
-import com.hallo.fw.context.OnlineUserContext;
 import com.hallo.fw.context.SecurityContext;
+import com.hallo.fw.context.UserCache;
 
 import io.jsonwebtoken.Claims;
 import jakarta.servlet.http.HttpServletRequest;
@@ -22,7 +22,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class JwtInterceptor implements HandlerInterceptor {
   // 注入UserContext以使用其缓存功能
-  private final OnlineUserContext loginUserContext;
+  private final UserCache userCache;
   private final JwtUtil jwtUtil;
 
   @Override
@@ -39,7 +39,7 @@ public class JwtInterceptor implements HandlerInterceptor {
       Claims claims = jwtUtil.parseToken(token.substring(PREFIX.length()));
 
       String uid = claims.getSubject();
-      User user = loginUserContext.getUser(uid);
+      User user = userCache.getUser(uid);
 
       if (user == null) {
         response.setStatus(401);

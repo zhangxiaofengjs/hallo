@@ -10,7 +10,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.hallo.api.common.dto.request.UserRequest;
 import com.hallo.api.common.enums.UserStatus;
-import com.hallo.api.components.cache.OnlineStatusCache;
 import com.hallo.api.shared.mapper.model.UserRepositoryModel;
 import com.hallo.api.shared.mapper.parameter.UserRepositoryParam;
 import com.hallo.api.shared.repository.UserGroupRepository;
@@ -19,6 +18,7 @@ import com.hallo.api.system.user.dto.request.UpdateUseRequest;
 import com.hallo.api.system.user.dto.response.SystemUserResponse;
 import com.hallo.fw.config.PasswordEncoder;
 import com.hallo.fw.context.SecurityContext;
+import com.hallo.fw.context.UserCache;
 import com.hallo.fw.exception.BizException;
 import com.hallo.fw.util.FWList;
 import com.hallo.fw.util.FWPinyinUtil;
@@ -38,7 +38,7 @@ public class SystemUserService {
 
   private final UserGroupRepository userGroupRepository;
 
-  private final OnlineStatusCache onlineStatusCache;
+  private final UserCache userCache;
 
   // 取得所有用户
   public List<SystemUserResponse> getUserList(String nickname) {
@@ -50,7 +50,7 @@ public class SystemUserService {
           SystemUserResponse target = new SystemUserResponse();
           BeanUtils.copyProperties(source, target);
           // JVM 缓存覆写在线状态
-          target.setStatus(onlineStatusCache.getStatus(source.getUid()));
+          target.setStatus(userCache.getStatus(source.getUid()));
           return target;
         })
         .sorted(Comparator.comparing(SystemUserResponse::getAccount))

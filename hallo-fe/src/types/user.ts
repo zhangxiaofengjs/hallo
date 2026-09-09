@@ -24,6 +24,7 @@ export interface User {
   /** 未读消息中 群公告的条数，群聊列表红字提醒用 */
   announcementUnread?: number
   role?: UserRoleEnum
+  isBot?: boolean
   /** 群内角色（群聊成员列表返回） */
   groupRole?: GroupRoleEnum
   personalSignature?: string

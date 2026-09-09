@@ -23,9 +23,8 @@ import com.hallo.api.common.dto.User;
 import com.hallo.api.common.enums.MessageReadStatus;
 import com.hallo.api.common.enums.MessageStatus;
 import com.hallo.api.common.enums.ScreenShareStatus;
-import com.hallo.api.common.vo.NoticeSegment;
 import com.hallo.api.common.vo.MessageSegment;
-import com.hallo.api.components.cache.OnlineStatusCache;
+import com.hallo.api.common.vo.NoticeSegment;
 import com.hallo.api.components.ws.WsMessageSender;
 import com.hallo.api.screenshare.dto.ShareSignalEvent;
 import com.hallo.api.screenshare.dto.request.InitiateScreenShareRequest;
@@ -39,8 +38,8 @@ import com.hallo.api.shared.mapper.model.MessageRepositoryModel;
 import com.hallo.api.shared.mapper.model.UserRepositoryModel;
 import com.hallo.api.shared.repository.UserMessageRepository;
 import com.hallo.api.shared.repository.UserRepository;
-import com.hallo.fw.context.OnlineUserContext;
 import com.hallo.fw.context.SecurityContext;
+import com.hallo.fw.context.UserCache;
 import com.hallo.fw.exception.BizException;
 
 import lombok.RequiredArgsConstructor;
@@ -60,8 +59,7 @@ public class ScreenShareService {
 
   private final ScreenShareMapper screenShareMapper;
   private final UserRepository userRepository;
-  private final OnlineUserContext loginUserContext;
-  private final OnlineStatusCache onlineStatusCache;
+  private final UserCache userCache;
   private final TaskScheduler voiceCallTaskScheduler;
   private final WsMessageSender wsMessageSender;
   private final UserMessageRepository userMessageRepository;
@@ -87,7 +85,7 @@ public class ScreenShareService {
       BizException.throwException("您已有分享进行中");
     }
 
-    if (!onlineStatusCache.isOnline(viewer.getUid())) {
+    if (!userCache.isOnline(viewer.getUid())) {
       BizException.throwException("对方不在线，无法发起分享");
     }
 
@@ -140,7 +138,7 @@ public class ScreenShareService {
     if (peerModel == null) {
       return null;
     }
-    User peer = loginUserContext.getUser(peerModel.getUid());
+    User peer = userCache.getUser(peerModel.getUid());
     return new ActiveScreenShareResponse(share.getUid(), share.getStatus().getValue(),
         share.getShareToken(), peer);
   }
@@ -312,8 +310,8 @@ public class ScreenShareService {
     }
     String sharerUid = resolveUid(share.getSharerId());
     String viewerUid = resolveUid(share.getViewerId());
-    boolean sharerOffline = sharerUid == null || !onlineStatusCache.isOnline(sharerUid);
-    boolean viewerOffline = viewerUid == null || !onlineStatusCache.isOnline(viewerUid);
+    boolean sharerOffline = sharerUid == null || !userCache.isOnline(sharerUid);
+    boolean viewerOffline = viewerUid == null || !userCache.isOnline(viewerUid);
     if (!sharerOffline && !viewerOffline) {
       scheduleSharingTimeout(shareUid);
       return;

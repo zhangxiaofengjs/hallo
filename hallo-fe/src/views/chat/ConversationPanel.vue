@@ -22,7 +22,9 @@
             class="flex-shrink-0 ml-auto"
             :loading="followLoading"
             @click="handleFollowToggle"
-          >关注</v-btn>
+          >
+            关注
+          </v-btn>
           <!-- 已关注 → 点击弹出取关确认 -->
           <ConfirmPopover
             v-else
@@ -40,7 +42,9 @@
                 prepend-icon="mdi-bell-check"
                 class="flex-shrink-0"
                 :loading="followLoading"
-              >已关注</v-btn>
+              >
+                已关注
+              </v-btn>
             </template>
           </ConfirmPopover>
         </v-card-title>
@@ -62,6 +66,7 @@
         v-model="messageInput"
         v-model:broadcast="broadcastReply"
         :composer="composer"
+        :peer-is-bot="isBotPeer"
         @send="composer.send"
         @file-add="composer.addPendingFiles"
         @start-voice-call="handleStartVoiceCall"
@@ -87,19 +92,20 @@
   import ConfirmPopover from '@/components/ConfirmPopover.vue'
   import ContactOverviewDialog from '@/components/ContactOverviewDialog.vue'
   import ImageLightbox from '@/components/ImageLightbox.vue'
+  import { UserEnum } from '@/enums/userEnum'
   import { useLoginUserStore } from '@/stores/loginUserStore'
   import { useScreenShareStore } from '@/stores/screenShareStore'
   import { useVoiceCallStore } from '@/stores/voiceCallStore'
-  import '@styles/common.less'
-  import { storeToRefs } from 'pinia'
-  import { computed, ref } from 'vue'
-  import type { SessionCtxCommon, SessionPanelProps } from '@/views/chat/types/session'
-  import { useChatConversation } from '@/views/chat/composables/session/useChatConversation'
-  import { useThreadConversation } from '@/views/chat/composables/session/useThreadConversation'
+  import FileDragDropZone from '@/views/chat/components/file/FileDragDropZone.vue'
   import ChatHeader from '@/views/chat/components/header/ChatHeader.vue'
   import ChatInputArea from '@/views/chat/components/input/ChatInputArea.vue'
   import MessageList from '@/views/chat/components/message/MessageList.vue'
-  import FileDragDropZone from '@/views/chat/components/file/FileDragDropZone.vue'
+  import { useChatConversation } from '@/views/chat/composables/session/useChatConversation'
+  import { useThreadConversation } from '@/views/chat/composables/session/useThreadConversation'
+  import type { SessionCtxCommon, SessionPanelProps } from '@/views/chat/types/session'
+  import '@styles/common.less'
+  import { storeToRefs } from 'pinia'
+  import { computed, ref } from 'vue'
 
   // 会话面板（主聊天面板 × 消息列面板收敛为单组件）：模板/装配在本壳，两种模式的行为
   // 各自打包成会话 composable。mode 按实例静态固定 ⇒ 每实例只实例化其中一个 composable，
@@ -116,7 +122,7 @@
   const handleStartScreenShare = () => {
     if (props.user) screenShareStore.startShare(props.user)
   }
-
+  const isBotPeer = computed(() => props.user?.type === UserEnum.USER && props.user?.isBot === true)
   const loginUserStore = useLoginUserStore()
   const { user: loginUser } = storeToRefs(loginUserStore)
 

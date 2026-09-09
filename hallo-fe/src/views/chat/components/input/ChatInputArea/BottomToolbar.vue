@@ -53,7 +53,7 @@
 
     <!-- 语音通话按钮（仅单聊） -->
     <v-btn
-      v-if="chatType !== UserEnum.GROUP"
+      v-if="chatType !== UserEnum.GROUP && !peerIsBot"
       icon="mdi-phone"
       density="comfortable"
       variant="text"
@@ -64,7 +64,7 @@
 
     <!-- 屏幕分享按钮（仅单聊） -->
     <v-btn
-      v-if="chatType !== UserEnum.GROUP"
+      v-if="chatType !== UserEnum.GROUP && !peerIsBot"
       icon="mdi-monitor-share"
       density="comfortable"
       variant="text"
@@ -118,6 +118,7 @@
     defineProps<{
       editor: Editor | undefined
       chatType: UserEnum
+      peerIsBot?: boolean
       /** @ 按钮禁用：光标位于代码块内 */
       isCodeBlockActive: boolean
       /** @ 按钮激活态：@ 选择面板打开 */
@@ -131,6 +132,7 @@
     }>(),
     {
       chatType: UserEnum.USER,
+      peerIsBot: false,
       showBroadcastToggle: false,
       broadcast: false,
     }

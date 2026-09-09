@@ -28,7 +28,6 @@ import com.hallo.api.common.enums.MessageStatus;
 import com.hallo.api.common.enums.UserType;
 import com.hallo.api.common.vo.MentionSegment;
 import com.hallo.api.common.vo.MessageSegment;
-import com.hallo.api.components.cache.OnlineStatusCache;
 import com.hallo.api.components.ws.WsMessageSender;
 import com.hallo.api.shared.mapper.model.GroupRepositoryModel;
 import com.hallo.api.shared.mapper.model.MessageRepositoryModel;
@@ -42,7 +41,7 @@ import com.hallo.api.shared.repository.UserGroupRepository;
 import com.hallo.api.shared.repository.UserMessageRepository;
 import com.hallo.api.shared.repository.UserRepository;
 import com.hallo.api.thread.service.ThreadFollowService;
-import com.hallo.fw.context.OnlineUserContext;
+import com.hallo.fw.context.UserCache;
 import com.hallo.fw.exception.BizException;
 import com.hallo.fw.util.FWDate;
 import com.hallo.fw.util.FWList;
@@ -61,8 +60,7 @@ import lombok.RequiredArgsConstructor;
 public class ChatService {
 
   private final WsMessageSender wsMessageSender;
-  private final OnlineStatusCache onlineStatusCache;
-  private final OnlineUserContext loginUserContext;
+  private final UserCache userCache;
 
   private final UserMessageRepository userMessageRepository;
   private final GroupMessageRepository groupMessageRepository;
@@ -192,7 +190,7 @@ public class ChatService {
    */
   private void enrichFromTo(Message message) {
     if (message.getFrom() != null) {
-      User sender = loginUserContext.getUser(message.getFrom().getUid());
+      User sender = userCache.getUser(message.getFrom().getUid());
       if (sender != null) {
         message.setFrom(MessageUserRef.of(sender));
       }
@@ -480,7 +478,7 @@ public class ChatService {
     }
 
     // 设置 JVM 在线状态
-    onlineStatusCache.setOnline(userUid);
+    userCache.setOnline(userUid);
 
     // 广播上线事件给所有好友和群成员
     broadcastStatusChange(userUid, EventType.USER_ONLINE);
@@ -503,7 +501,7 @@ public class ChatService {
     }
 
     // 设置 JVM 离线状态
-    onlineStatusCache.setOffline(userUid);
+    userCache.setOffline(userUid);
 
     // 广播离线事件给所有好友和群成员
     broadcastStatusChange(userUid, EventType.USER_OFFLINE);

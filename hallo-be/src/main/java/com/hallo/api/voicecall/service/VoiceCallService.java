@@ -26,7 +26,6 @@ import com.hallo.api.common.enums.MessageStatus;
 import com.hallo.api.common.enums.VoiceCallStatus;
 import com.hallo.api.common.vo.MessageSegment;
 import com.hallo.api.common.vo.NoticeSegment;
-import com.hallo.api.components.cache.OnlineStatusCache;
 import com.hallo.api.components.ws.WsMessageSender;
 import com.hallo.api.shared.mapper.model.MessageRepositoryModel;
 import com.hallo.api.shared.mapper.model.UserRepositoryModel;
@@ -41,8 +40,8 @@ import com.hallo.api.voicecall.dto.response.RecentVoiceCallResponse;
 import com.hallo.api.voicecall.mapper.VoiceCallMapper;
 import com.hallo.api.voicecall.mapper.model.VoiceCallModel;
 import com.hallo.api.voicecall.mapper.parameter.VoiceCallParameter;
-import com.hallo.fw.context.OnlineUserContext;
 import com.hallo.fw.context.SecurityContext;
+import com.hallo.fw.context.UserCache;
 import com.hallo.fw.exception.BizException;
 
 import lombok.RequiredArgsConstructor;
@@ -63,8 +62,7 @@ public class VoiceCallService {
 
   private final VoiceCallMapper voiceCallMapper;
   private final UserRepository userRepository;
-  private final OnlineUserContext loginUserContext;
-  private final OnlineStatusCache onlineStatusCache;
+  private final UserCache userCache;
   private final TaskScheduler voiceCallTaskScheduler;
   private final WsMessageSender wsMessageSender;
   private final UserMessageRepository userMessageRepository;
@@ -147,7 +145,7 @@ public class VoiceCallService {
     if (peerModel == null) {
       return null;
     }
-    User peer = loginUserContext.getUser(peerModel.getUid());
+    User peer = userCache.getUser(peerModel.getUid());
     return new ActiveVoiceCallResponse(call.getUid(), call.getStatus().getValue(),
         call.getCallToken(), peer);
   }
@@ -390,8 +388,8 @@ public class VoiceCallService {
     }
     String callerUid = resolveUid(call.getCallerId());
     String calleeUid = resolveUid(call.getCalleeId());
-    boolean callerOffline = callerUid == null || !onlineStatusCache.isOnline(callerUid);
-    boolean calleeOffline = calleeUid == null || !onlineStatusCache.isOnline(calleeUid);
+    boolean callerOffline = callerUid == null || !userCache.isOnline(callerUid);
+    boolean calleeOffline = calleeUid == null || !userCache.isOnline(calleeUid);
     if (!callerOffline && !calleeOffline) {
       scheduleConnectedTimeout(callUid);
       return;

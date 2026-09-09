@@ -23,7 +23,6 @@ import com.hallo.api.common.enums.UserStatus;
 import com.hallo.api.common.enums.UserType;
 import com.hallo.api.common.vo.AnnouncementSegment;
 import com.hallo.api.common.vo.MessageSegment;
-import com.hallo.api.components.cache.OnlineStatusCache;
 import com.hallo.api.components.ws.WsMessageSender;
 import com.hallo.api.group.dto.request.AddUsersToGroupRequest;
 import com.hallo.api.group.dto.request.CreateGroupAnnouncementRequest;
@@ -54,6 +53,7 @@ import com.hallo.api.user.dto.GroupMessageInfo;
 import com.hallo.api.user.mapper.GroupMessageInfoMapper;
 import com.hallo.api.user.mapper.model.GroupModel;
 import com.hallo.fw.context.SecurityContext;
+import com.hallo.fw.context.UserCache;
 import com.hallo.fw.exception.BizException;
 import com.hallo.fw.util.FWDate;
 import com.hallo.fw.util.FWList;
@@ -69,7 +69,7 @@ public class GroupService {
   private final GroupUserMapper groupUserMapper;
   private final GroupAnnouncementMapper announcementMapper;
   private final GroupMessageRepository groupMessageRepository;
-  private final OnlineStatusCache onlineStatusCache;
+  private final UserCache userCache;
   private final WsMessageSender wsMessageSender;
   private final GroupMessageInfoMapper groupMessageInfoMapper;
 
@@ -812,7 +812,7 @@ public class GroupService {
     response.setAccount(user.getAccount());
     response.setMail(user.getMail());
     response.setAvatar(user.getAvatar());
-    response.setStatus(onlineStatusCache.getStatus(user.getUid()));
+    response.setStatus(userCache.getStatus(user.getUid()));
     response.setPersonalSignature(user.getPersonalSignature());
     response.setPersonalStatus(user.getPersonalStatus());
     response.setGroupRole(user.getGroupRole());

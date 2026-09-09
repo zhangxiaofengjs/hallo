@@ -1,9 +1,11 @@
 package com.hallo.api.common.dto;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.hallo.api.common.HalloConstants;
 import com.hallo.api.common.enums.UserRoleType;
 import com.hallo.api.common.enums.UserStatus;
 import com.hallo.api.common.enums.UserType;
+import com.hallo.api.shared.mapper.model.UserRepositoryModel;
 import com.hallo.api.user.mapper.model.GroupModel;
 import com.hallo.api.user.mapper.model.UserModel;
 import com.hallo.fw.util.FWPinyinUtil;
@@ -30,6 +32,7 @@ public class User {
   private UserStatus status;
   private UserType type;
   private UserRoleType role;
+  private Boolean isBot;
   private String personalSignature;
   private String personalStatus;
   private String nicknameInitial;
@@ -64,6 +67,34 @@ public class User {
         .setMail(user.getMail())
         .setStatus(user.getStatus())
         .setRole(user.getRole())
+        .setIsBot(HalloConstants.SYSTEM_BOT_ACCOUNT.equals(user.getAccount()))
+        .setPersonalSignature(user.getPersonalSignature())
+        .setPersonalStatus(user.getPersonalStatus())
+        .setNicknameInitial(initial)
+        .setNicknameKey(key);
+  }
+
+  public static User from(UserRepositoryModel user) {
+    String nickname = user.getNickname();
+    String initial = user.getNicknameInitial();
+    String key = user.getNicknameKey();
+    if (initial == null || initial.isBlank()) {
+      initial = FWPinyinUtil.getNicknameInitial(nickname);
+    }
+    if (key == null || key.isBlank()) {
+      key = FWPinyinUtil.getNicknameKey(nickname);
+    }
+    return new User()
+        .setId(user.getId())
+        .setUid(user.getUid())
+        .setAccount(user.getAccount())
+        .setNickname(nickname)
+        .setAvatar(user.getAvatar())
+        .setType(UserType.USER)
+        .setMail(user.getMail())
+        .setStatus(user.getStatus())
+        .setRole(user.getRole())
+        .setIsBot(HalloConstants.SYSTEM_BOT_ACCOUNT.equals(user.getAccount()))
         .setPersonalSignature(user.getPersonalSignature())
         .setPersonalStatus(user.getPersonalStatus())
         .setNicknameInitial(initial)
@@ -82,6 +113,7 @@ public class User {
         .setMail("")
         .setStatus(UserStatus.ONLINE)
         .setRole(UserRoleType.USER)
+        .setIsBot(false)
         .setNicknameInitial(FWPinyinUtil.getNicknameInitial(name))
         .setNicknameKey(FWPinyinUtil.getNicknameKey(name));
   }

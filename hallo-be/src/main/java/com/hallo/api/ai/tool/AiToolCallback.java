@@ -13,7 +13,6 @@ import org.springframework.ai.tool.definition.DefaultToolDefinition;
 import org.springframework.ai.tool.definition.ToolDefinition;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
-import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -70,9 +69,8 @@ public class AiToolCallback implements ToolCallback {
   private final Map<String, Object> requestBody;
   private final List<String> resultFields;
   private final List<AiToolRegistry.ParamConfig> parameters;
-  private final RestClient restClient;
 
-  public AiToolCallback(AiToolRegistry.ToolConfig config, long timeoutSeconds) {
+  public AiToolCallback(AiToolRegistry.ToolConfig config) {
     this.parameters = config.getParameters() != null ? config.getParameters() : List.of();
     this.toolDefinition = DefaultToolDefinition.builder()
         .name(config.getName())
@@ -84,16 +82,6 @@ public class AiToolCallback implements ToolCallback {
     this.headers = config.getHeaders() != null ? config.getHeaders() : Map.of();
     this.requestBody = config.getRequestBody();
     this.resultFields = config.getResultFields();
-
-    SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
-    long normalizedTimeoutSeconds = timeoutSeconds > 0 ? timeoutSeconds : 60L;
-    long timeoutMs = Math.min(normalizedTimeoutSeconds * 1000L, Integer.MAX_VALUE);
-    requestFactory.setConnectTimeout((int) timeoutMs);
-    requestFactory.setReadTimeout((int) timeoutMs);
-    this.restClient = RestClient.builder()
-        .requestFactory(requestFactory)
-        .baseUrl(apiUrl)
-        .build();
   }
 
   /**
@@ -145,7 +133,7 @@ public class AiToolCallback implements ToolCallback {
       Map<String, Object> body = resolveBody(input, ctx);
       String queryLabel = buildQueryLabel(input);
 
-      RestClient client = restClient;
+      RestClient client = RestClient.builder().baseUrl(apiUrl).build();
       HttpMethod httpMethod = HttpMethod.valueOf(method);
       Object response;
       if (headers.isEmpty()) {
@@ -239,13 +227,7 @@ public class AiToolCallback implements ToolCallback {
   private Object resolvePlaceholder(Object value, Map<String, Object> input) {
     if (value instanceof String s && s.startsWith("${") && s.endsWith("}")) {
       String varName = s.substring(2, s.length() - 1);
-      if (input.containsKey(varName)) {
-        return input.get(varName);
-      }
-      if (isOptionalParameter(varName)) {
-        return "";
-      }
-      return s;
+      return input.getOrDefault(varName, s);
     }
     if (value instanceof Map<?, ?> map) {
       Map<String, Object> resolvedMap = new LinkedHashMap<>();
@@ -260,15 +242,6 @@ public class AiToolCallback implements ToolCallback {
       return resolvedList;
     }
     return value;
-  }
-
-  private boolean isOptionalParameter(String name) {
-    for (AiToolRegistry.ParamConfig parameter : parameters) {
-      if (name.equals(parameter.getName()) && !parameter.isRequired()) {
-        return true;
-      }
-    }
-    return false;
   }
 
   @SuppressWarnings("unchecked")
