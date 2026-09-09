@@ -1,14 +1,5 @@
 <template>
   <div class="chat-input-wrapper px-3 pb-3 pt-1">
-    <!-- 待发送文件预览：位于整个输入框上方 -->
-    <PendingFilePreview
-      v-if="pendingFiles.length > 0"
-      class="mb-2"
-      :files="pendingFiles"
-      @remove="(index: number) => $emit('file-remove', index)"
-      @edit="openEditorFromPending"
-    />
-
     <v-sheet class="chat-input-card" rounded="lg" border>
       <!-- 文字样式工具栏：点击切换 加粗/斜体/删除线/下划线；可由底部开关隐藏 -->
       <!-- 用 v-if 而非 v-show：d-flex 带 !important，会盖过 v-show 的内联 display:none 导致默认隐藏失效 -->
@@ -21,55 +12,24 @@
         />
       </transition>
 
-      <!-- TipTap 编辑器（含 @ 高亮） -->
-      <div class="editor-container">
-        <editor-content :editor="editor" />
-        <!-- @ 选择器面板 -->
-        <transition name="mention-fade">
-          <div
-            v-if="mentionPanel && listItems.length > 0"
-            ref="mentionPanelRef"
-            class="mention-panel h-scrollbar"
-            :style="mentionPanelStyle"
-            @mousedown.prevent
-          >
-            <div
-              v-for="(item, i) in listItems"
-              :key="item.id"
-              class="mention-item"
-              :class="{ 'mention-item-active': i === mentionIndex }"
-              @mousedown.prevent="selectItem(item)"
-              @mouseenter="mentionIndex = i"
-            >
-              <template v-if="item.mentionAll">
-                <v-icon icon="mdi-account-group-outline" size="22" class="mention-item-icon" />
-                <span class="mention-item-name">{{ item.nickname }}</span>
-              </template>
-              <template v-else>
-                <v-avatar
-                  size="22"
-                  class="mention-item-avatar"
-                  :color="toolService.getAvatarColor(item.uid ?? '')"
-                >
-                  <v-img v-if="item.avatar" :src="item.avatar" />
-                  <span v-else class="mention-avatar-text">
-                    {{ (item.nickname || '?').slice(0, 1) }}
-                  </span>
-                </v-avatar>
-                <span class="mention-item-name">{{ item.nickname }}</span>
-                <span class="mention-item-account">@{{ item.account }}</span>
-              </template>
-            </div>
-          </div>
-        </transition>
-      </div>
+      <!-- TipTap 编辑器表面：编辑器 DOM + @ 选择器面板 + 图片编辑器 + 段序列化全部内聚于子组件。
+           编辑器实时状态从子暴露面读取（getter 在父 effect 内执行 ⇒ 跨组件保响应），喂给上下两条工具栏 -->
+      <TipTapInput
+        ref="tipTapInputRef"
+        :model-value="modelValue"
+        :mention-users="composer.mentionUsers"
+        :chat-type="composer.chatType"
+        :placeholder="composer.placeholder"
+        @update:model-value="$emit('update:modelValue', $event)"
+        @send="$emit('send')"
+      />
 
       <!-- 底部工具栏 -->
       <BottomToolbar
         :editor="editor"
-        :chat-type="chatType"
+        :chat-type="composer.chatType"
         :is-code-block-active="isCodeBlockActive"
-        :mention-panel-active="mentionPanel"
+        :mention-panel-active="mentionPanelActive"
         :show-broadcast-toggle="showBroadcastToggle"
         :broadcast="broadcast"
         :show-format-toolbar="showFormatToolbar"
@@ -83,343 +43,70 @@
 
       <!-- 上传进度条 -->
       <v-progress-linear
-        v-if="uploading"
-        :model-value="uploadProgress"
+        v-if="composer.uploading"
+        :model-value="composer.uploadProgress"
         color="primary"
         height="2"
         class="upload-bar"
       />
     </v-sheet>
-
-    <!-- 图片编辑器 -->
-    <image-editor-dialog
-      v-model="showEditor"
-      :image-url="editorImageUrl"
-      :file-name="editorFileName"
-      @save="handleEditorSave"
-    />
   </div>
 </template>
 
 <script lang="ts" setup>
-  import ImageEditorDialog from '@/components/ImageEditorDialog.vue'
-  import { type EditResult } from '@/composables/useImageEditor'
-  import { MessageSegmentType } from '@/enums/messageEnum'
-  import { UserEnum } from '@/enums/userEnum'
-  import type { PendingFile } from '@/types/file'
-  import type {
-    CodeSegment,
-    ImageSegment,
-    LinkSegment,
-    MentionAllSegment,
-    MentionSegment,
-    MessageSegment,
-    TextSegment,
-  } from '@/types/message'
-  import type { User } from '@/types/user'
-  import { MENTION_ALL_ID, TEXT_MARKS } from '@/utils/mentionUtil'
-  import toolService from '@/utils/toolUtil'
+  import type { MessageSegment } from '@/types/message'
   import BottomToolbar from '@/views/chat/components/input/ChatInputArea/BottomToolbar.vue'
-  import PendingFilePreview from '@/views/chat/components/input/ChatInputArea/PendingFilePreview.vue'
   import TopFormatToolbar from '@/views/chat/components/input/ChatInputArea/TopFormatToolbar.vue'
-  import { useChatInputEditor } from '@/views/chat/composables/input/useChatInputEditor'
-  import { Editor, EditorContent } from '@tiptap/vue-3'
-  import { nextTick, ref, toRef, watch } from 'vue'
+  import TipTapInput from '@/views/chat/components/input/TipTapInput.vue'
+  import type { ChatComposer } from '@/views/chat/types/session'
+  import { Editor } from '@tiptap/vue-3'
+  import { computed, ref } from 'vue'
 
-  const props = withDefaults(
+  withDefaults(
     defineProps<{
+      /** 输入草稿（v-model，会话 composable 侧 WritableComputedRef） */
       modelValue: string
-      pendingFiles: PendingFile[]
-      uploading: boolean
-      uploadProgress: number
-      mentionUsers: User[]
-      chatType?: UserEnum
+      /** 输入态组：会话类型 / 可 @ 成员 / 待发附件 / 上传态 / 占位（会话 ctx reactive 打包整体下发） */
+      composer: ChatComposer
       /** 是否显示「同时发送到主会话」勾选框（消息列回复输入区专用） */
       showBroadcastToggle?: boolean
       /** 广播勾选状态（v-model:broadcast） */
       broadcast?: boolean
-      /** 输入区占位文案（默认「请输入消息」，消息列可传「输入回复」） */
-      placeholder?: string
     }>(),
     {
-      mentionUsers: () => [],
-      chatType: UserEnum.USER,
       showBroadcastToggle: false,
       broadcast: false,
-      placeholder: '请输入消息',
     }
   )
 
-  const emit = defineEmits<{
+  defineEmits<{
     'update:modelValue': [value: string]
     send: []
     'file-add': [files: FileList | File[]]
-    'file-remove': [index: number]
     'start-voice-call': []
     'start-screen-share': []
     'update:broadcast': [value: boolean]
   }>()
 
-  // ========== TipTap 编辑器核心（编辑器实例/@ 选择器/样式命令/段序列化/草稿同步） ==========
-  const mentionPanelRef = ref<HTMLDivElement>()
+  // ========== 编辑器表面桥接 ==========
+  // TipTap 编辑器（实例 / @ 选择器 / 段序列化 / 图片编辑）已内聚到 TipTapInput，本组件只留壳：
+  // 持有子组件 ref，把其实时状态经 computed 转喂上下两条工具栏，并把对外方法转发出去。
+  // 子暴露面均为 getter/函数 —— 父级在 computed 中读取时 getter 在父 effect 内执行、内部 ref 读取
+  // 建立依赖 ⇒ 跨组件保响应（工具栏按钮禁用态、@ 面板高亮等照常跟随光标/选区变化）。
+  const tipTapInputRef = ref<InstanceType<typeof TipTapInput>>()
 
-  const {
-    editor,
-    mentionPanel,
-    mentionIndex,
-    mentionPanelStyle,
-    listItems,
-    selectItem,
-    toggleCodeBlock,
-    isCodeBlockActive,
-    selectionHasProtectedNode,
-    insertInlineImage,
-    setImageEditHandler,
-  } = useChatInputEditor({
-    modelValue: toRef(props, 'modelValue'),
-    mentionUsers: toRef(props, 'mentionUsers'),
-    chatType: toRef(props, 'chatType'),
-    placeholder: props.placeholder,
-    onSend: () => emit('send'),
-    onUpdateModelValue: (json) => emit('update:modelValue', json),
-    onFileAdd: (files) => emit('file-add', files),
-    mentionPanelRef,
-  })
-
-  // ========== 段序列化 / 对外工具（原 useChatInputEditor 导出，唯一调用方即本组件，已内联） ==========
-  const getSegments = (): MessageSegment[] => {
-    if (!editor.value) return []
-    const json = editor.value.getJSON()
-    const segments: MessageSegment[] = []
-
-    const processContent = (content: any[]) => {
-      // 段落内累积的文本样式片段（跨段落共享，供 flushText 输出）
-      let textParts: string[] = []
-      let currentMarks: string[] | undefined
-
-      /** 把累积的文本片段输出为一个 TEXT 段（携带当前样式），并重置累积器 */
-      const flushText = () => {
-        if (textParts.length > 0) {
-          const textSeg: TextSegment = {
-            type: MessageSegmentType.TEXT,
-            content: textParts.join(''),
-          }
-          if (currentMarks && currentMarks.length > 0) {
-            textSeg.marks = currentMarks
-          }
-          segments.push(textSeg)
-          textParts = []
-          currentMarks = undefined
-        }
-      }
-
-      for (const node of content) {
-        // 代码块：块级节点，独立成段（保留多行文本与可选语言）
-        if (node.type === 'codeBlock') {
-          flushText()
-          const codeSeg: CodeSegment = {
-            type: MessageSegmentType.CODE,
-            content: (node.content ?? [])
-              .map((t: any) => (typeof t.text === 'string' ? t.text : ''))
-              .join(''),
-          }
-          if (node.attrs?.language) {
-            codeSeg.language = node.attrs.language
-          }
-          segments.push(codeSeg)
-          continue
-        }
-
-        if (node.type === 'paragraph' && node.content) {
-          for (const item of node.content) {
-            if (item.type === 'text') {
-              // 链接段：linkOnPaste 打上的 link mark 优先于文字样式，独立成 LINK segment
-              const linkMark = (item.marks ?? []).find((m: { type?: string }) => m.type === 'link')
-              const linkHref = linkMark?.attrs?.href as string | undefined
-              if (linkHref && item.text) {
-                flushText()
-                segments.push({
-                  type: MessageSegmentType.LINK,
-                  content: item.text,
-                  href: linkHref,
-                } as LinkSegment)
-                continue
-              }
-              const marks = (item.marks ?? [])
-                .map((m: { type?: string }) => m.type ?? '')
-                .filter((t: string) => TEXT_MARKS.has(t))
-              // 相邻文本样式不一致时拆成独立 TEXT 段，避免不同样式被合并丢失
-              if (currentMarks === undefined) {
-                currentMarks = marks
-              } else if (marks.join(',') !== currentMarks.join(',')) {
-                flushText()
-                currentMarks = marks
-              }
-              textParts.push(item.text || '')
-            } else if (item.type === 'hardBreak') {
-              textParts.push('\n')
-            } else if (item.type === 'inlineImage') {
-              // 行内图片：位置即文档位置。fileUid 先用 tempId 占位，发送时上传后替换为真实 fileUid/url。
-              // 图片在气泡里行内渲染。
-              flushText()
-              const attrs = item.attrs ?? {}
-              segments.push({
-                type: MessageSegmentType.IMAGE,
-                fileUid: attrs.tempId || '',
-                url: attrs.src || undefined,
-                fileName: attrs.fileName || undefined,
-                fileSize: attrs.fileSize,
-                mimeType: attrs.mimeType || undefined,
-              } as ImageSegment)
-            } else if (item.type === 'mention') {
-              flushText()
-              const uid = item.attrs?.id || ''
-              if (uid === MENTION_ALL_ID) {
-                segments.push({ type: MessageSegmentType.MENTION_ALL } as MentionAllSegment)
-              } else {
-                const member = props.mentionUsers.find((u) => u.uid === uid)
-                segments.push({
-                  type: MessageSegmentType.MENTION,
-                  userUid: uid,
-                  nickname: member?.nickname,
-                } as MentionSegment)
-              }
-            }
-          }
-          flushText()
-        }
-      }
-    }
-
-    if (json.content) {
-      processContent(json.content)
-    }
-    return segments
-  }
-  const getText = () => editor.value?.getText() ?? ''
-  const clearContent = () => {
-    const ed = editor.value
-    if (!ed) return
-    // 清空（发送/丢弃草稿）前回收行内图片的本地 blob 预览 URL，避免内存泄漏
-    ed.state.doc.descendants((node) => {
-      const src = node.attrs?.src
-      if (node.type.name === 'inlineImage' && typeof src === 'string' && src.startsWith('blob:')) {
-        URL.revokeObjectURL(src)
-      }
-    })
-    ed.commands.clearContent()
-  }
-  const focus = () => editor.value?.commands.focus()
+  const editor = computed(() => tipTapInputRef.value?.editor ?? undefined)
+  const isCodeBlockActive = computed(() => tipTapInputRef.value?.isCodeBlockActive ?? false)
+  const selectionHasProtectedNode = computed(
+    () => tipTapInputRef.value?.selectionHasProtectedNode ?? false
+  )
+  const mentionPanelActive = computed(() => tipTapInputRef.value?.mentionPanel ?? false)
+  const toggleCodeBlock = () => tipTapInputRef.value?.toggleCodeBlock()
 
   // ========== 上方文字样式工具栏显隐（底部"文本"开关控制，组件内展示） ==========
   const showFormatToolbar = ref(false)
 
-  // ========== 有新文件时自动聚焦编辑器 ==========
-  watch(
-    () => props.pendingFiles.length,
-    (newLen, oldLen) => {
-      if (newLen > oldLen) {
-        nextTick(() => focus())
-      }
-    }
-  )
-
-  // ========== 图片编辑器 ==========
-  const showEditor = ref(false)
-  const editorImageUrl = ref('')
-  const editorFileName = ref('edited-image.png')
-  const editorPendingIndex = ref(-1)
-  /** 正在编辑的行内图片节点 tempId（非空 = 编辑行内图片，保存后替换回原节点） */
-  const editingInlineTempId = ref<string | null>(null)
-
-  function openEditorFromPending(index: number) {
-    const pf = props.pendingFiles[index]
-    if (!pf) return
-    editingInlineTempId.value = null
-    editorPendingIndex.value = index
-    editorImageUrl.value = pf.previewUrl
-    editorFileName.value = pf.file.name
-    showEditor.value = true
-  }
-
-  function openEditor(url: string, fileName: string) {
-    editingInlineTempId.value = null
-    editorPendingIndex.value = -1
-    editorImageUrl.value = url
-    editorFileName.value = fileName
-    showEditor.value = true
-  }
-
-  /** 行内图片 NodeView 铅笔按钮 → 打开图片编辑器，保存后替换回原节点 */
-  function handleInlineImageEdit(info: {
-    tempId: string
-    src: string
-    fileName: string
-    mimeType: string
-  }) {
-    editingInlineTempId.value = info.tempId
-    editorImageUrl.value = info.src
-    editorFileName.value = info.fileName || 'image.png'
-    showEditor.value = true
-  }
-
-  // 编辑器就绪后挂接行内图片编辑回调
-  watch(
-    editor,
-    (ed) => {
-      if (ed) setImageEditHandler(handleInlineImageEdit)
-    },
-    { immediate: true }
-  )
-
-  function handleEditorSave(result: EditResult) {
-    // 行内图片：把编辑后的文件替换回原节点（更新 blob 预览与文件元数据）
-    if (editingInlineTempId.value) {
-      const tempId = editingInlineTempId.value
-      editingInlineTempId.value = null
-      const ed = editor.value
-      if (ed) {
-        let targetPos: number | null = null
-        ed.state.doc.descendants((node, pos) => {
-          if (node.type.name === 'inlineImage' && node.attrs.tempId === tempId) {
-            targetPos = pos
-            return false
-          }
-          return true
-        })
-        if (targetPos !== null) {
-          const oldAttrs = (ed.state.doc.nodeAt(targetPos)?.attrs ?? {}) as { src?: string }
-          const newSrc = URL.createObjectURL(result.file)
-          ed.view.dispatch(
-            ed.state.tr.setNodeMarkup(targetPos, undefined, {
-              ...oldAttrs,
-              src: newSrc,
-              fileName: result.file.name,
-              fileSize: result.file.size,
-              mimeType: result.file.type,
-            })
-          )
-          if (oldAttrs.src?.startsWith('blob:')) URL.revokeObjectURL(oldAttrs.src)
-        }
-      }
-      return
-    }
-    if (editorPendingIndex.value >= 0) {
-      const idx = editorPendingIndex.value
-      if (idx < props.pendingFiles.length) {
-        const oldUrl = props.pendingFiles[idx].previewUrl
-        if (oldUrl) URL.revokeObjectURL(oldUrl)
-        props.pendingFiles[idx] = {
-          file: result.file,
-          previewUrl: URL.createObjectURL(result.file),
-        }
-      }
-    } else {
-      // 灯箱编辑的图片 → 重新行内插入（编辑后发送的是新图）
-      insertInlineImage(result.file)
-    }
-  }
-
+  // ========== 对外契约（ChatInputAreaLike）保持不变，仅转发到编辑器表面 ==========
   defineExpose<{
     getSegments: () => MessageSegment[]
     getText: () => string
@@ -427,16 +114,18 @@
     focusInput: () => void
     openEditor: (url: string, fileName: string) => void
     insertInlineImage: (file: File) => void
+    insertInlineFile: (file: File) => void
     editor: Editor | null
   }>({
-    getSegments,
-    getText,
-    clearContent,
-    focusInput: () => focus(),
-    openEditor,
-    insertInlineImage,
+    getSegments: () => tipTapInputRef.value?.getSegments() ?? [],
+    getText: () => tipTapInputRef.value?.getText() ?? '',
+    clearContent: () => tipTapInputRef.value?.clearContent(),
+    focusInput: () => tipTapInputRef.value?.focus(),
+    openEditor: (url, fileName) => tipTapInputRef.value?.openEditor(url, fileName),
+    insertInlineImage: (file) => tipTapInputRef.value?.insertInlineImage(file),
+    insertInlineFile: (file) => tipTapInputRef.value?.insertInlineFile(file),
     get editor(): Editor | null {
-      return editor.value ?? null
+      return tipTapInputRef.value?.editor ?? null
     },
   })
 </script>
@@ -445,96 +134,6 @@
   .chat-input-wrapper {
     background: transparent;
     position: relative;
-  }
-
-  .editor-container {
-    position: relative;
-    padding: 10px 0 10px 16px;
-  }
-
-  .mention-panel {
-    position: absolute;
-    z-index: 60;
-    width: fit-content;
-    min-width: 160px;
-    max-width: 240px;
-    max-height: 150px;
-    overflow-y: auto;
-    background: rgb(var(--v-theme-surface));
-    border: 1px solid rgba(var(--v-theme-on-surface), 0.12);
-    border-radius: 8px;
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
-    padding: 4px;
-  }
-
-  .mention-empty-panel {
-    min-height: 40px;
-  }
-
-  .mention-item {
-    display: flex;
-    align-items: center;
-    padding: 4px 8px;
-    border-radius: 6px;
-    cursor: pointer;
-    font-size: 13px;
-    white-space: nowrap;
-  }
-
-  .mention-item-active {
-    background: rgba(var(--v-theme-primary), 0.08);
-  }
-
-  .mention-item-icon {
-    margin-right: 6px;
-    color: rgb(var(--v-theme-primary));
-    flex-shrink: 0;
-  }
-
-  .mention-item-avatar {
-    margin-right: 6px;
-    flex-shrink: 0;
-  }
-
-  .mention-item-name {
-    font-weight: 500;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .mention-item-account {
-    margin-left: 4px;
-    font-size: 11px;
-    color: rgba(var(--v-theme-on-surface), 0.45);
-    flex-shrink: 0;
-  }
-
-  .mention-avatar-text {
-    width: 100%;
-    height: 100%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 12px;
-    background: rgba(var(--v-theme-on-surface), 0.08);
-  }
-
-  .mention-empty {
-    padding: 10px;
-    text-align: center;
-    font-size: 13px;
-    color: rgba(var(--v-theme-on-surface), 0.45);
-  }
-
-  .mention-fade-enter-active,
-  .mention-fade-leave-active {
-    transition: opacity 0.12s ease;
-  }
-
-  .mention-fade-enter-from,
-  .mention-fade-leave-to {
-    opacity: 0;
   }
 
   .chat-input-card {
@@ -683,6 +282,51 @@
   }
   .chat-input-wrapper .ProseMirror .inline-image-btn:hover {
     background: rgba(0, 0, 0, 0.8);
+  }
+
+  .chat-input-wrapper .ProseMirror .inline-file-node {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    max-width: 100%;
+    vertical-align: bottom;
+    margin: 0 2px;
+    padding: 0 6px 0 8px;
+    border-radius: 4px;
+    background: rgba(var(--v-theme-primary), 0.1);
+    color: rgb(var(--v-theme-primary));
+    font-size: 15px;
+    line-height: 1.5;
+    cursor: default;
+  }
+  .chat-input-wrapper .ProseMirror .inline-file-node:hover {
+    background: rgba(var(--v-theme-primary), 0.18);
+  }
+  .chat-input-wrapper .ProseMirror .inline-file-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    word-break: normal;
+  }
+  .chat-input-wrapper .ProseMirror .inline-file-btn {
+    flex-shrink: 0;
+    width: 16px;
+    height: 16px;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    color: rgb(var(--v-theme-primary));
+    font-size: 12px;
+    line-height: 16px;
+    text-align: center;
+    cursor: pointer;
+    padding: 0;
+  }
+  .chat-input-wrapper .ProseMirror .inline-file-btn:hover {
+    background: rgba(var(--v-theme-primary), 0.2);
+    color: rgb(var(--v-theme-primary));
   }
 
   .chat-input-wrapper .ProseMirror p {

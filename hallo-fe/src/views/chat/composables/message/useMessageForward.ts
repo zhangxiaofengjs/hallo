@@ -5,6 +5,7 @@ import { useWebSocketStore } from '@/stores/websocketStore'
 import type { Message } from '@/types/message'
 import type { User } from '@/types/user'
 import { convertMentionsToText } from '@/utils/mentionUtil'
+import { toMarkdownSegments } from '@/views/chat/domain/segmentToMarkdown'
 import toolService from '@/utils/toolUtil'
 import { storeToRefs } from 'pinia'
 import { ref } from 'vue'
@@ -49,8 +50,10 @@ export function useMessageForward(options: UseMessageForwardOptions) {
           uid: toolService.getUuid(),
           from: loginUser.value,
           to: target,
-          // @成员/@所有人 段转成普通文本（目标会话不一定有原成员，转发不应携带 @ 提醒语义）
-          content: convertMentionsToText(original.content ?? [], memberNameMap()),
+          // @成员/@所有人 段转成普通文本（目标会话不一定有原成员，转发不应携带 @ 提醒语义）；
+          content: toMarkdownSegments(
+            convertMentionsToText(original.content ?? [], memberNameMap())
+          ),
           timestamp: Date.now(),
           sendStatus: SendStatus.SENDING,
         }

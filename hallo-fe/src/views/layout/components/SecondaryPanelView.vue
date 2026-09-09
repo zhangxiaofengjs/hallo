@@ -135,10 +135,11 @@
           <div class="suggestion">在上方搜索栏中搜索聊天记录</div>
         </div>
       </div>
-      <ThreadPanelView
+      <ConversationPanel
         v-for="tab in panelStore.tabs"
         v-show="panelStore.isTabActive(tab.key)"
         :key="tab.key"
+        mode="thread"
         :tab="tab"
       />
     </div>
@@ -151,7 +152,7 @@
   type PanelTab,
   type UnreadMenuItem,
 } from '@/stores/secondaryPanelStore'
-import ThreadPanelView from '@/views/chat/ThreadPanelView.vue'
+import ConversationPanel from '@/views/chat/ConversationPanel.vue'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 
   const panelStore = useSecondaryPanelStore()

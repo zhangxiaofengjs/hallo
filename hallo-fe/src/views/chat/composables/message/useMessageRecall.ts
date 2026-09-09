@@ -1,10 +1,9 @@
-﻿import { RECALL_WINDOW_MS } from '@/constants/messageConstant'
+import { RECALL_WINDOW_MS } from '@/constants/messageConstant'
 import { MessageSegmentType, MessageStatus } from '@/enums/messageEnum'
-import type { CodeSegment, FileSegment, ImageSegment, LinkSegment, MentionSegment } from '@/types/message'
+import type { MarkdownSegment, MentionSegment } from '@/types/message'
 import { type Message } from '@/types/message'
 import type { User } from '@/types/user'
-import errorService from '@/utils/logUtil'
-import { buildInlineImageNodeData } from '@/editor/extensions/inlineImageExtension'
+import { toMarkdownSegments } from '@/views/chat/domain/segmentToMarkdown'
 import type { Editor } from '@tiptap/vue-3'
 
 interface UseMessageRecallOptions {
@@ -16,8 +15,6 @@ interface UseMessageRecallOptions {
   editor: () => Editor | null | undefined
   /** 群成员 uid → 昵称 映射（把服务端丢失昵称的 uid 解析回昵称，与气泡渲染一致） */
   memberNameMap?: () => Record<string, string>
-  /** 添加待发送文件 */
-  addPendingFiles: (files: File[]) => void
   /** 发送撤回请求（websocketStore.sendRecallRequest） */
   sendRecallRequest: (payload: {
     messageId: number
@@ -28,16 +25,16 @@ interface UseMessageRecallOptions {
 }
 
 const MENTION_ALL_ID = 'all'
+function cleanTokenValue(value: string): string {
+  return (value ?? '').replace(/["'[\]\\\r\n]/g, ' ')
+}
+
+function toMentionToken(userUid: string, label: string): string {
+  return `[@ id="${cleanTokenValue(userUid)}" label="${cleanTokenValue(label)}"]`
+}
 
 export function useMessageRecall(options: UseMessageRecallOptions) {
-  const {
-    loginUser,
-    peerUser,
-    editor,
-    memberNameMap,
-    addPendingFiles,
-    sendRecallRequest,
-  } = options
+  const { loginUser, peerUser, editor, memberNameMap, sendRecallRequest } = options
 
   /** 判断是否自己的消息、已落库、在撤回时间窗口内 */
   function isOwnMessageWithinWindow(message: Message): boolean {
@@ -76,93 +73,40 @@ export function useMessageRecall(options: UseMessageRecallOptions) {
     })
   }
 
-  /** 重新编辑已撤回的消息：文本与 @ 标记恢复到编辑器，文件重新加入待发送列表 */
+  /** 重新编辑已撤回的消息：把存储内容合成 markdown 串，经 md→doc 解析还原到编辑器
+   * （保留原样式/代码块/行内图位置，与展示层同一 markdown 方言）。 */
   async function reEditMessage(message: Message) {
     const segments = message.content ?? []
     const ed = editor()
     if (!ed) return
 
-    // 构建 TipTap JSON content（paragraph > text + mention nodes；代码块为独立块级节点）
-    const docContent: any[] = []
-    let paragraphContent: any[] = []
+    // 先把存储段归一为「文本 markdown、对象留节点」：历史旧格式（TEXT/LINK/CODE/含真实 url 的
+    // IMAGE/FILE 节点段）会被折进 markdown（文件折成 `[文件名](/file/…)`，还原时由行内文件节点
+    // 按 /file/ 链接识别成 chip），已规范化的消息原样通过。
+    const normalized = toMarkdownSegments(segments)
 
-    /** 把累积的段内内容刷成一个 paragraph 节点（连续文本/@ 保持在同一段落） */
-    const flushParagraph = () => {
-      if (paragraphContent.length > 0) {
-        docContent.push({ type: 'paragraph', content: paragraphContent })
-        paragraphContent = []
-      }
-    }
-
-    for (const seg of segments) {
-      if (seg.type === MessageSegmentType.TEXT) {
-        paragraphContent.push({ type: 'text', text: seg.content })
-      } else if (seg.type === MessageSegmentType.LINK) {
-        const link = seg as LinkSegment
-        // 恢复为输入框内 link mark（带 href），撤回重编辑后链接仍可再编辑
-        paragraphContent.push({
-          type: 'text',
-          text: link.content,
-          marks: [{ type: 'link', attrs: { href: link.href } }],
-        })
-      } else if (seg.type === MessageSegmentType.MENTION) {
+    // 合成一个 markdown 串：MARKDOWN 段原文保留，@ 标记恢复成短代码 token（与展示层同款
+    // `[@ id="…" label="…"]`，渲染端解析回节点），保持图文/@ 在文本流中的原始交错位置
+    const mdParts: string[] = []
+    for (const seg of normalized) {
+      if (seg.type === MessageSegmentType.MENTION) {
         const mention = seg as MentionSegment
         // 先用段内昵称（新消息已随消息持久化），历史消息无昵称时用群成员表把 uid 解析回昵称
         const nickname = mention.nickname || memberNameMap?.()?.[mention.userUid] || mention.userUid
-        paragraphContent.push({ type: 'mention', attrs: { id: mention.userUid, label: nickname } })
+        mdParts.push(toMentionToken(mention.userUid, nickname))
       } else if (seg.type === MessageSegmentType.MENTION_ALL) {
-        paragraphContent.push({ type: 'mention', attrs: { id: MENTION_ALL_ID } })
-      } else if (seg.type === MessageSegmentType.CODE) {
-        const code = seg as CodeSegment
-        flushParagraph()
-        const codeBlock: any = {
-          type: 'codeBlock',
-          content: [{ type: 'text', text: code.content }],
-        }
-        if (code.language) {
-          codeBlock.attrs = { language: code.language }
-        }
-        docContent.push(codeBlock)
-      } else if (seg.type === MessageSegmentType.IMAGE) {
-        const image = seg as ImageSegment
-        if (!image.url) {
-          continue
-        }
-        try {
-          const response = await fetch(image.url)
-          if (!response.ok) throw new Error('图片下载失败')
-          const blob = await response.blob()
-          const file = new File([blob], image.fileName ?? 'unknown', {
-            type: image.mimeType ?? '',
-          })
-          // 行内图片 → 恢复到编辑器中（保持图文混排的位置）
-          paragraphContent.push(buildInlineImageNodeData(file))
-        } catch (error) {
-          errorService.error(error)
-        }
-      } else if (seg.type === MessageSegmentType.FILE) {
-        const fileSeg = seg as FileSegment
-        if (!fileSeg.url) {
-          continue
-        }
-        try {
-          const response = await fetch(fileSeg.url)
-          if (!response.ok) throw new Error('文件下载失败')
-          const blob = await response.blob()
-          const file = new File([blob], fileSeg.fileName ?? 'unknown', {
-            type: fileSeg.mimeType ?? '',
-          })
-          addPendingFiles([file])
-        } catch (error) {
-          errorService.error(error)
-        }
+        mdParts.push(toMentionToken(MENTION_ALL_ID, '所有人'))
+      } else if (seg.type === MessageSegmentType.MARKDOWN) {
+        mdParts.push((seg as MarkdownSegment).content)
       }
+      // toMarkdownSegments 之后仍残留的 IMAGE/FILE 均为无 url 的异常数据（无法上传），直接丢弃
     }
-    flushParagraph()
 
-    if (docContent.length > 0) {
+    // 只裁掉文末空行（避免解析出多余空段落）；行尾空格/文字原样保留
+    const md = mdParts.join('').replace(/\n+$/, '')
+    if (md) {
       ed.commands.clearContent()
-      ed.commands.setContent({ type: 'doc', content: docContent })
+      ed.commands.setContent(md, { contentType: 'markdown' })
     }
   }
 

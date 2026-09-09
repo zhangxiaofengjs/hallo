@@ -1,5 +1,5 @@
 <template>
-  <h-chat-panel :user="user" />
+  <h-conversation-panel mode="chat" :user="user" />
 </template>
 
 <script lang="ts" setup>
@@ -7,7 +7,7 @@
   import { useLoginUserStore } from '@/stores/loginUserStore'
   import type { User } from '@/types/user'
   import errorService from '@/utils/logUtil'
-  import HChatPanel from '@/views/chat/ChatPanelView.vue'
+  import HConversationPanel from '@/views/chat/ConversationPanel.vue'
   import { onMounted, onUnmounted, ref, watch } from 'vue'
   import { useRouter } from 'vue-router'
 

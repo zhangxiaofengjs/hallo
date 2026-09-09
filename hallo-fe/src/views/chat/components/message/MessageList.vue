@@ -6,16 +6,35 @@
   >
     <!-- 顶部状态提示：始终占位，避免出现/消失时页面抖动 -->
     <div class="d-flex justify-center align-center" style="min-height: 36px">
-      <span v-show="isLoadingOlder" class="loading-indicator-text">消息加载中...</span>
-      <span
-        v-show="!hasMoreOlder && hasTriedLoadOlder && !isLoadingOlder"
-        class="loading-indicator-text"
-      >
-        消息已到顶部
+      <span v-show="paging.isLoadingOlder" class="loading-indicator-text">消息加载中...</span>
+      <span v-show="showDoneText" class="loading-indicator-text">
+        {{ paging.topDoneText }}
       </span>
     </div>
     <v-list class="pa-0">
-      <template v-for="item in items" :key="item.key">
+      <!-- 置顶根消息（消息列面板）：hasMoreOlder 翻尽后才展示在回复上方；chat 恒 null 则不渲染 -->
+      <v-list-item
+        v-if="paging.rootMessage && !paging.hasMoreOlder"
+        class="pl-2 pr-2 pt-2 pb-1"
+      >
+        <MessageItem
+          :message="paging.rootMessage"
+          :is-group="feed.isGroup"
+          :member-name-map="feed.memberNameMap"
+          :recall-capable="messageActions.canRecall(paging.rootMessage)"
+          :re-edit-capable="messageActions.canReEdit(paging.rootMessage)"
+          :hide-thread-count="paging.hideThreadCount"
+          @forward="messageActions.handleForward"
+          @recall="messageActions.recallMessage"
+          @re-edit="messageActions.reEditMessage"
+          @reply="messageActions.handleItemReply"
+          @lightbox="messageActions.openLightboxBySegment"
+          @announcement-click="messageActions.handleAnnouncementClick"
+          @image-loaded="handleImageLoaded"
+        />
+        <v-divider class="my-2"></v-divider>
+      </v-list-item>
+      <template v-for="item in feed.items" :key="item.key">
         <!-- 时间分割线 -->
         <div v-if="item.type === 'time-separator'" class="d-flex align-center justify-center py-2">
           <span class="date-separator-text">{{ item.time }}</span>
@@ -29,23 +48,24 @@
           <MessageItem
             v-else
             :message="item.message"
-            :is-group="isGroup"
-            :member-name-map="memberNameMap"
-            :recall-capable="canRecall(item.message)"
-            :re-edit-capable="canReEdit(item.message)"
-            @forward="emit('forward', $event)"
-            @recall="emit('recall', $event)"
-            @re-edit="emit('re-edit', $event)"
-            @reply="emit('reply', $event)"
-            @lightbox="(message, fileUid) => emit('lightbox', message, fileUid)"
-            @announcement-click="emit('announcement-click', $event)"
+            :is-group="feed.isGroup"
+            :member-name-map="feed.memberNameMap"
+            :recall-capable="messageActions.canRecall(item.message)"
+            :re-edit-capable="messageActions.canReEdit(item.message)"
+            :hide-thread-count="paging.hideThreadCount"
+            @forward="messageActions.handleForward"
+            @recall="messageActions.recallMessage"
+            @re-edit="messageActions.reEditMessage"
+            @reply="messageActions.handleItemReply"
+            @lightbox="messageActions.openLightboxBySegment"
+            @announcement-click="messageActions.handleAnnouncementClick"
             @image-loaded="handleImageLoaded"
           />
         </v-list-item>
       </template>
     </v-list>
-    <!-- 加载更新消息的指示器 -->
-    <div v-if="isLoadingNewer" class="d-flex justify-center py-4">
+    <!-- 加载更新消息的指示器（消息列面板不启用向更新方向分页，不渲染） -->
+    <div v-if="paging.enableNewer && paging.isLoadingNewer" class="d-flex justify-center py-4">
       <span class="loading-indicator-text">消息加载中...</span>
     </div>
   </v-card-text>
@@ -54,32 +74,31 @@
   import { MessageSegmentType } from '@/enums/messageEnum'
   import type { Message } from '@/types/message'
   import MessageItem from '@/views/chat/components/message/MessageList/MessageItem.vue'
-  import type { DisplayItem } from '@/views/chat/composables/message/useMessageDisplay'
+  import type {
+    MessageActions,
+    MessageFeed,
+    MessagePaging,
+  } from '@/views/chat/types/session'
   import '@styles/common.less'
-  import { nextTick, onMounted, onUnmounted, ref } from 'vue'
+  import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
   import type { VCardText } from 'vuetify/components'
 
-  defineProps<{
-    items: DisplayItem[]
-    isGroup: boolean
-    memberNameMap: Record<string, string>
-    isLoadingOlder: boolean
-    hasMoreOlder: boolean
-    hasTriedLoadOlder: boolean
-    isLoadingNewer: boolean
-    canRecall: (message: Message) => boolean
-    canReEdit: (message: Message) => boolean
+  const props = defineProps<{
+    /** feed：消息流渲染数据（列表项 + 群聊上下文） */
+    feed: MessageFeed
+    /** paging：分页/滚动状态 + 置顶根消息 + 向两个方向加载动作 */
+    paging: MessagePaging
+    /** messageActions：单条消息的可用性判定与操作回调 */
+    messageActions: MessageActions
   }>()
-  const emit = defineEmits<{
-    (e: 'load-older'): void
-    (e: 'load-newer'): void
-    (e: 'forward', message: Message): void
-    (e: 'recall', message: Message): void
-    (e: 're-edit', message: Message): void
-    (e: 'reply', message: Message): void
-    (e: 'lightbox', message: Message, fileUid: string): void
-    (e: 'announcement-click', announcementId: number): void
-  }>()
+
+  /** 顶部「到底了」文案显示条件：无更早消息 ∧ 不在加载中 ∧（消息列免门控 ∨ 主面板翻页触发过） */
+  const showDoneText = computed(
+    () =>
+      !props.paging.hasMoreOlder &&
+      !props.paging.isLoadingOlder &&
+      (props.paging.doneImmediate || props.paging.hasTriedLoadOlder)
+  )
 
   // 是否为系统通知消息（是则返回居中展示文案，否则返回空串）
   const getNoticeContent = (message: Message): string => {
@@ -113,11 +132,11 @@
       if (!container) return
       // 滚动到顶部附近 → 加载更早的消息
       if (container.scrollTop <= SCROLL_THRESHOLD) {
-        emit('load-older')
+        props.paging.loadOlderMessages()
       }
-      // 滚动到底部附近 → 加载更新的消息
-      if (nearBottom.value) {
-        emit('load-newer')
+      // 滚动到底部附近 → 加载更新的消息（消息列面板 enableNewer=false 不加载）
+      if (props.paging.enableNewer && nearBottom.value) {
+        props.paging.loadNewerMessages()
       }
     }, 350) // 350ms 防抖
   }
@@ -157,6 +176,22 @@
     if (!nearBottom.value) return
     scrollToBottom(false)
   }
+
+  // 置顶根消息插入（消息列）：hasMoreOlder 翻尽 / 根消息就绪后首次出现时，记录插入前容器高度，
+  // 渲染后按视口位置恢复——贴底则维持底部；翻到顶则按高度差补回，内容不跳动
+  let rootInsertPrevHeight = 0
+  watch(
+    () => props.paging.rootMessage != null && !props.paging.hasMoreOlder,
+    (visible, wasVisible) => {
+      if (!visible || wasVisible) return
+      rootInsertPrevHeight = getScrollContainer()?.scrollHeight || 0
+      nextTick(() => {
+        const el = getScrollContainer()
+        if (!el) return
+        el.scrollTop = nearBottom.value ? el.scrollHeight : el.scrollHeight - rootInsertPrevHeight
+      })
+    }
+  )
 
   // 监听消息容器高度变化（输入框增高时容器缩小，保持在底部）
   let resizeObserver: ResizeObserver | null = null

@@ -1,7 +1,6 @@
 package com.hallo.api.chat.service;
 
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
@@ -27,33 +26,27 @@ import com.hallo.api.common.enums.MessageReadStatus;
 import com.hallo.api.common.enums.MessageSegmentType;
 import com.hallo.api.common.enums.MessageStatus;
 import com.hallo.api.common.enums.UserType;
-import com.hallo.api.common.vo.FileSegment;
-import com.hallo.api.common.vo.ImageSegment;
 import com.hallo.api.common.vo.MentionSegment;
 import com.hallo.api.common.vo.MessageSegment;
 import com.hallo.api.components.cache.OnlineStatusCache;
 import com.hallo.api.components.ws.WsMessageSender;
-import com.hallo.api.shared.mapper.model.FileRepositoryModel;
 import com.hallo.api.shared.mapper.model.GroupRepositoryModel;
 import com.hallo.api.shared.mapper.model.MessageRepositoryModel;
 import com.hallo.api.shared.mapper.model.UserGroupRepositoryModel;
 import com.hallo.api.shared.mapper.model.UserRepositoryModel;
 import com.hallo.api.shared.mapper.parameter.GroupRepositoryParam;
 import com.hallo.api.shared.mapper.parameter.MessageRepositoryParam;
-import com.hallo.api.shared.repository.FileRepository;
 import com.hallo.api.shared.repository.GroupMessageRepository;
 import com.hallo.api.shared.repository.GroupRepository;
 import com.hallo.api.shared.repository.UserGroupRepository;
 import com.hallo.api.shared.repository.UserMessageRepository;
 import com.hallo.api.shared.repository.UserRepository;
 import com.hallo.api.thread.service.ThreadFollowService;
-import com.hallo.fw.config.system.FileConfig;
 import com.hallo.fw.context.OnlineUserContext;
 import com.hallo.fw.exception.BizException;
 import com.hallo.fw.util.FWDate;
 import com.hallo.fw.util.FWList;
 import com.hallo.fw.util.FWLogUtil;
-import com.hallo.fw.util.FWPath;
 
 import lombok.RequiredArgsConstructor;
 
@@ -77,9 +70,6 @@ public class ChatService {
   private final GroupRepository groupRepository;
   private final UserGroupRepository userGroupRepository;
   private final UserRepository userRepository;
-
-  private final FileRepository fileRepository;
-  private final FileConfig fileConfig;
 
   private final ThreadFollowService threadFollowService;
 
@@ -253,9 +243,6 @@ public class ChatService {
       segments = FWList.create();
     }
 
-    // 发消息时查一次文件表，把 url 写进 segment（后续持久化到 JSON）
-    enrichFileInfo(message);
-
     MessageRepositoryModel m = new MessageRepositoryModel()
         .setFromId(message.getFrom().getId())
         .setToId(message.getTo().getId())
@@ -315,82 +302,6 @@ public class ChatService {
     // 更新消息ID，并用服务器时间覆盖前端时间戳
     message.setId(m.getId());
     message.setTimestamp(FWDate.toEpochMs(m.getTimestamp()));
-  }
-
-  // ==================== 文件信息补充 ====================
-
-  /**
-   * 从文件表查询 url 写入 segment（仅发消息时调用，持久化到 JSON）
-   * 幂等：如果 segment 已有 url，跳过。
-   */
-  private void enrichFileInfo(Message message) {
-    if (message.getContent() == null) {
-      return;
-    }
-
-    List<String> fileUids = collectFileUids(message.getContent());
-    if (fileUids.isEmpty()) {
-      return;
-    }
-
-    List<FileRepositoryModel> fileModels = fileRepository.getByUids(fileUids);
-    if (fileModels.isEmpty()) {
-      return;
-    }
-    Map<String, FileRepositoryModel> uidToModel = fileModels.stream()
-        .collect(Collectors.toMap(FileRepositoryModel::getUid, fm -> fm));
-
-    String urlPrefix = FWPath.ensureTrailingSlash(fileConfig.getUrlPrefix());
-    for (MessageSegment seg : message.getContent()) {
-      if (seg instanceof ImageSegment img) {
-        if (img.getUrl() != null)
-          continue; // 已有快照，跳过
-        FileRepositoryModel fm = uidToModel.get(img.getFileUid());
-        if (fm != null) {
-          img.setUrl(urlPrefix + fm.getRelativePath().replace("\\", "/"));
-          if (img.getFileName() == null)
-            img.setFileName(fm.getFileName());
-          if (img.getFileSize() == null)
-            img.setFileSize(fm.getFileSize());
-          if (img.getMimeType() == null)
-            img.setMimeType(fm.getMimeType());
-        }
-      } else if (seg instanceof FileSegment file) {
-        if (file.getUrl() != null)
-          continue;
-        FileRepositoryModel fm = uidToModel.get(file.getFileUid());
-        if (fm != null) {
-          file.setUrl(urlPrefix + fm.getRelativePath().replace("\\", "/"));
-          if (file.getFileName() == null)
-            file.setFileName(fm.getFileName());
-          if (file.getFileSize() == null)
-            file.setFileSize(fm.getFileSize());
-          if (file.getMimeType() == null)
-            file.setMimeType(fm.getMimeType());
-        }
-      }
-    }
-  }
-
-  /**
-   * 从 segments 中提取所有 fileUid（ImageSegment / FileSegment 类型）
-   */
-  private static List<String> collectFileUids(List<MessageSegment> segments) {
-    if (segments == null)
-      return Collections.emptyList();
-    List<String> result = new ArrayList<>();
-    for (MessageSegment s : segments) {
-      if (s instanceof ImageSegment img) {
-        if (img.getFileUid() != null && !img.getFileUid().isEmpty()) {
-          result.add(img.getFileUid());
-        }
-      } else if (s instanceof FileSegment file) {
-        if (file.getFileUid() != null && !file.getFileUid().isEmpty()) {
-          result.add(file.getFileUid());
-        }
-      }
-    }
-    return result;
   }
 
   // ==================== 群成员查询 ====================

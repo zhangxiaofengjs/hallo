@@ -11,7 +11,7 @@ import lombok.NoArgsConstructor;
 /**
  * Markdown 消息片段：内容按 Markdown 渲染。
  *
- * <p>用于 AI 机器人回复等富文本场景。区别于 {@link TextSegment}（纯文本逐行渲染），
+ * <p>人类消息与 AI 机器人回复的文本都统一以此形态存储（样式/代码/行内图折入 md 源码）。
  * 前端对本类型调用 Markdown 渲染器（marked + highlight.js）输出富文本，支持标题、
  * 列表、表格、代码块高亮等。
  *

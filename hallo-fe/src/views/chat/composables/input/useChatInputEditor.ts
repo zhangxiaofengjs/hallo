@@ -1,21 +1,26 @@
 import { globalToast } from '@/composables/useToast'
 import { buildLineCodeBlockTr } from '@/editor/lineCodeBlock'
+import { sanitizePastedSlice } from '@/editor/pasteSanitize'
 import { LinkWithPasteRespect } from '@/editor/extensions/linkWithPasteRespect'
 import { UserEnum } from '@/enums/userEnum'
 import { useLoginUserStore } from '@/stores/loginUserStore'
 import type { User } from '@/types/user'
 import { resolveAvatarUrl } from '@/utils/avatarUtil'
 import { isImage } from '@/utils/fileUtil'
-import { MENTION_ALL_ID, MENTION_ALL_TEXT, TEXT_MARKS } from '@/utils/mentionUtil'
+import { MENTION_ALL_ID, MENTION_ALL_TEXT } from '@/utils/mentionUtil'
 import { buildInlineImageNodeData, InlineImage, type InlineImageStorage } from '@/editor/extensions/inlineImageExtension'
+import { buildInlineFileNodeData, InlineFile } from '@/editor/extensions/inlineFileExtension'
+import { MAX_FILES_PER_SEND } from '@/types/file'
 import CharacterCount from '@tiptap/extension-character-count'
 import Mention from '@tiptap/extension-mention'
 import Placeholder from '@tiptap/extension-placeholder'
 import Strike from '@tiptap/extension-strike'
+import { Markdown } from '@tiptap/markdown'
 import type { Node } from '@tiptap/pm/model'
 import { Fragment, Slice } from '@tiptap/pm/model'
 import StarterKit from '@tiptap/starter-kit'
 import { useEditor } from '@tiptap/vue-3'
+import type { Editor } from '@tiptap/vue-3'
 import { storeToRefs } from 'pinia'
 import { computed, nextTick, onMounted, ref, watch, type Ref } from 'vue'
 
@@ -53,18 +58,17 @@ export interface UseChatInputEditorOptions {
   onSend: () => void
   /** 编辑器内容变化 → 父级草稿（存 JSON 字符串） */
   onUpdateModelValue: (json: string) => void
-  /** 粘贴文件时回调 */
-  onFileAdd: (files: File[] | FileList) => void
   /** 输入区占位文案（默认「请输入消息」） */
   placeholder?: string
-  /** @ 选择器面板元素（由 ChatInputArea 模板 ref 提供，定位测量用）。 */
+  /** @ 选择器面板元素（由 TipTapInput 模板 ref 提供，定位测量用）。 */
   mentionPanelRef: Ref<HTMLDivElement | undefined>
 }
 
 /**
- * ChatInputArea 的 TipTap 编辑器核心：编辑器实例、@ 成员选择器、文字样式命令、行级代码块、草稿同步等。
- * 段序列化（getSegments）与 getText/clearContent/focus 已在 ChatInputArea 内联（唯一调用方即其组件）。
- * 上下工具栏 UI 见 components/input/ChatInputArea/TopFormatToolbar.vue 与 BottomToolbar.vue。
+ * TipTapInput 的 TipTap 编辑器核心：编辑器实例、@ 成员选择器、文字样式命令、行级代码块、草稿同步等。
+ * 段序列化（getSegments）与 getText/clearContent/focus 已在 TipTapInput 内联（唯一调用方即其组件）。
+ * 上下工具栏 UI 见 components/input/ChatInputArea/TopFormatToolbar.vue 与 BottomToolbar.vue
+ * （TipTapInput 是其上属组件 ChatInputArea 的编辑器表面，实时状态经 defineExpose 上抛喂给两条工具栏）。
  */
 export function useChatInputEditor(options: UseChatInputEditorOptions) {
   const {
@@ -73,7 +77,6 @@ export function useChatInputEditor(options: UseChatInputEditorOptions) {
     chatType,
     onSend,
     onUpdateModelValue,
-    onFileAdd,
     mentionPanelRef,
     placeholder,
   } = options
@@ -198,12 +201,8 @@ export function useChatInputEditor(options: UseChatInputEditorOptions) {
           event.preventDefault()
           const file = items[i].getAsFile()
           if (file) {
-            // 图片 → 光标处行内插入（图文混排）；其他文件 → 附件栏
-            if (isImage(file.type)) {
-              insertInlineImage(file)
-            } else {
-              onFileAdd([file])
-            }
+            // 图片 / 文件都插到光标处：图片显缩略图、文件显文件名 chip，走同一条媒体插入路径
+            insertInlineMedia(file, isImage(file.type))
           }
           return true
         }
@@ -340,37 +339,8 @@ export function useChatInputEditor(options: UseChatInputEditorOptions) {
           })
         return new Slice(Fragment.fromArray([schema.nodes.paragraph.create(null, nodes)]), 0, 0)
       },
-      // 粘贴来自网页的链接时，Chromium 会把计算样式内联进 <a>（如 text-decoration: underline），
-      // 被 Underline 等扩展的 style parse 规则解析成文字样式 mark。链接不参与文字样式（见 selectionHasProtectedNode），
-      // 这里在插入前去掉链接文本上的 bold/italic/strike/underline mark——避免"编辑时能看见、发出去却丢"的假象，
-      // 也避免输入框内链接自带下划线。非链接的正文样式原样保留。
-      transformPasted: (slice) => {
-        const schema = slice.content.firstChild?.type.schema
-        if (!schema || !slice.content.size) return slice
-        const linkType = schema.marks.link
-        if (!linkType) return slice
-        const stripStylesFromLinks = (frag: Fragment): Fragment => {
-          const children: Node[] = []
-          frag.forEach((child) => {
-            if (child.isText) {
-              if (child.marks.some((m) => m.type === linkType)) {
-                const kept = child.marks.filter(
-                  (m) => m.type === linkType || !TEXT_MARKS.has(m.type.name)
-                )
-                children.push(child.mark(kept))
-              } else {
-                children.push(child)
-              }
-            } else if (child.content.size > 0) {
-              children.push(child.copy(stripStylesFromLinks(child.content)))
-            } else {
-              children.push(child)
-            }
-          })
-          return Fragment.fromArray(children)
-        }
-        return new Slice(stripStylesFromLinks(slice.content), slice.openStart, slice.openEnd)
-      },
+      // 粘贴净化（@ 成员节点退化为普通文本、链接去文字样式 mark）：纯函数见 src/editor/pasteSanitize.ts
+      transformPasted: (slice) => sanitizePastedSlice(slice),
       // 粘贴网址（被识别成链接）后继续输入：新内容不应并入链接，应为普通文本。
       // ProseMirror 默认继承光标处的 marks，link mark 会顺着输入一直延续；这里在链接边界处
       // （光标任一侧不在链接内）手动插入不带 link mark 的文本，只有光标在链接正中间才保留继承
@@ -420,6 +390,10 @@ export function useChatInputEditor(options: UseChatInputEditorOptions) {
         // 导致"行转代码块"后下方多出一行空内容。本输入框 Enter 即发送、结构由 toggle 自行管理，无需该保证。
         trailingNode: false,
       }),
+      // 行内文件节点（文件名 chip）。markdownTokenName 同为 'link'，靠 priority 1100（> Link 的 1000）
+      // 成为 'link' token 的第一个 handler（MarkdownManager 按 priority 降序注册、只取第一个 handler）：
+      // md→doc 还原时 /file/ 链接被它解析成文件节点，其余链接由它转交 Link 的 mark 结果（无回退 handler）。
+      InlineFile,
       // markdownLinks 关闭避免 [text](url) 被悄悄转成链接。"粘贴后继续输入"的问题由 handleTextInput 处理。
       // openOnClick 关闭：输入框内的链接点击不跳转（避免编辑时误点打开新标签页），点进去只是放光标
       LinkWithPasteRespect.configure({
@@ -506,26 +480,53 @@ export function useChatInputEditor(options: UseChatInputEditorOptions) {
           }),
         },
       }),
+      // 撤回重编辑的 markdown→编辑器还原（md 解析为 doc）：breaks:true 使单个 \n 还原为
+      // hardBreak（与消息序列化「字面 \n」一致）。平时编辑器不产 markdown，仅此还原路径用到。
+      Markdown.configure({ markedOptions: { breaks: true } }),
     ],
   })
 
-  // ========== 行内图片 ==========
-  /** 在光标处插入一张图片（本地 blob 预览；发送时由 sendMessage 上传） */
-  const insertInlineImage = (file: File) => {
+  // ========== 行内媒体（图片缩略图 / 文件 chip）==========
+  /** 当前文档内行内 图片+文件 节点数（单条消息媒体上限，插入前软校验、发送时再权威校验） */
+  const countInlineMedia = (ed: Editor): number => {
+    let count = 0
+    ed.state.doc.descendants((node) => {
+      if (node.type.name === 'inlineImage' || node.type.name === 'inlineFile') count++
+      return true
+    })
+    return count
+  }
+
+  /**
+   * 在光标处插入一个行内媒体（图片→缩略图 / 文件→文件名 chip，本质同属文件媒体，走同一条插入路径）。
+   * 本地 blob 预览；发送时由发送管线 fetch(blob) 上传。图片/文件仅节点构建与代码块内提示文案不同。
+   * 达到单条消息媒体上限时给出提示、不插入。
+   */
+  const insertInlineMedia = (file: File, image: boolean) => {
     const ed = editor.value
     if (!ed) return
-    // 代码块内不能放行内图片（代码块 schema 只允许文本），给出提示而不是静默失败
+    // 代码块内不能放行内媒体（代码块 schema 只允许文本），给出提示而不是静默失败
     if (ed.isActive('codeBlock')) {
-      globalToast.info('代码块内不能插入图片')
+      globalToast.info(image ? '代码块内不能插入图片' : '代码块内不能插入文件')
+      return
+    }
+    if (countInlineMedia(ed) >= MAX_FILES_PER_SEND) {
+      globalToast.info(`一次最多发送 ${MAX_FILES_PER_SEND} 个文件`)
       return
     }
     const from = ed.state.selection.from
-    ed.commands.insertContent(buildInlineImageNodeData(file))
+    ed.commands.insertContent(image ? buildInlineImageNodeData(file) : buildInlineFileNodeData(file))
     ed.commands.setTextSelection(from + 1)
     ed.commands.focus()
   }
 
-  /** 挂接行内图片的编辑回调（NodeView 铅笔按钮 → ChatInputArea 图片编辑对话框） */
+  /** 插入图片（对外保留原方法名；内部同一条媒体插入路径） */
+  const insertInlineImage = (file: File) => insertInlineMedia(file, true)
+
+  /** 插入文件 chip（对外保留原方法名；内部同一条媒体插入路径） */
+  const insertInlineFile = (file: File) => insertInlineMedia(file, false)
+
+  /** 挂接行内图片的编辑回调（NodeView 铅笔按钮 → TipTapInput 的图片编辑对话框） */
   const setImageEditHandler = (
     handler: (info: { tempId: string; src: string; fileName: string; mimeType: string }) => void,
   ) => {
@@ -620,7 +621,6 @@ export function useChatInputEditor(options: UseChatInputEditorOptions) {
 
   return {
     editor,
-    // @ 选择器
     mentionPanel,
     mentionIndex,
     mentionPanelStyle,
@@ -629,8 +629,8 @@ export function useChatInputEditor(options: UseChatInputEditorOptions) {
     toggleCodeBlock,
     isCodeBlockActive,
     selectionHasProtectedNode,
-    // 行内图片
     insertInlineImage,
+    insertInlineFile,
     setImageEditHandler,
   }
 }

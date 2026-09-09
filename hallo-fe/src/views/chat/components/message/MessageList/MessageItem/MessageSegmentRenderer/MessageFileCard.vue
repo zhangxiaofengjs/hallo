@@ -1,16 +1,13 @@
-﻿<template>
+<template>
   <div class="file-card d-flex align-center pa-2">
-    <v-icon :icon="getFileIcon(attachment?.mimeType || '')" color="primary" />
+    <v-icon :icon="fileIcon" color="primary" />
     <div class="ml-2 flex-grow-1 text-left" style="min-width: 0">
       <div
         class="text-body-2 font-weight-medium text-truncate"
         style="max-width: 180px"
-        :title="attachment?.fileName || '未知文件'"
+        :title="displayName"
       >
-        {{ attachment?.fileName || '未知文件' }}
-      </div>
-      <div class="text-caption text-grey">
-        {{ attachment?.fileSize != null ? formatFileSize(attachment.fileSize) : '文件已过期' }}
+        {{ displayName }}
       </div>
     </div>
     <v-btn
@@ -31,13 +28,19 @@
   import { useToast } from '@/composables/useToast'
   import type { FileSegment } from '@/types/message'
   import { downloadFile } from '@/utils/downloadUtil'
-  import { formatFileSize, getFileIcon } from '@/utils/fileUtil'
+  import { fileIconFromUrl } from '@/utils/fileUtil'
+  import { computed } from 'vue'
 
   const toast = useToast()
 
   const props = defineProps<{
     attachment: FileSegment | null
   }>()
+
+  const displayName = computed(() => props.attachment?.fileName?.trim() || '未知文件')
+
+  /** 文件图标：文件卡仅持文件名+url（markdown 折入，无 MIME），按 url 扩展名归类，缺省通用文件图标。 */
+  const fileIcon = computed(() => fileIconFromUrl(props.attachment?.url || ''))
 
   const handleDownload = async () => {
     if (!props.attachment?.url) {
@@ -46,7 +49,7 @@
     }
     try {
       await downloadFile(props.attachment.url, {
-        fileName: props.attachment.fileName || '未知文件',
+        fileName: displayName.value,
       })
     } catch {
       toast.error('文件已被清理或破损！')

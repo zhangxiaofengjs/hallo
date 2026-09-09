@@ -1,7 +1,7 @@
-import { mergeAttributes, Node } from '@tiptap/core'
 import toolService from '@/utils/toolUtil'
+import { mergeAttributes, Node } from '@tiptap/core'
 
-/** 行内图片编辑请求（NodeView 的铅笔按钮 → ChatInputArea 的图片编辑对话框） */
+/** 行内图片编辑请求（NodeView 的铅笔按钮 → TipTapInput 的图片编辑对话框） */
 export interface InlineImageEditInfo {
   tempId: string
   src: string
@@ -9,7 +9,7 @@ export interface InlineImageEditInfo {
   mimeType: string
 }
 
-/** 行内图片节点的 storage 回调（ChatInputArea 挂接图片编辑对话框） */
+/** 行内图片节点的 storage 回调（TipTapInput 挂接图片编辑对话框） */
 export interface InlineImageStorage {
   onEdit?: (info: InlineImageEditInfo) => void
 }
@@ -33,9 +33,6 @@ export function buildInlineImageNodeData(file: File) {
 
 /**
  * 行内图片节点：把图片插入文字流中（图文混排）。
- * - 原子行内节点，编辑器内显示缩略图，hover 出现编辑/删除按钮；
- * - attrs 只存可 JSON 序列化的元数据，真实 File 在发送时通过 fetch(blob src) 还原；
- * - 编辑按钮通过 storage.onEdit 委托给 ChatInputArea 的图片编辑对话框。
  */
 export const InlineImage = Node.create<Record<string, never>, InlineImageStorage>({
   name: 'inlineImage',
@@ -68,6 +65,20 @@ export const InlineImage = Node.create<Record<string, never>, InlineImageStorage
       }),
       ['img', { src: HTMLAttributes.src, class: 'inline-image-thumb', draggable: 'true' }],
     ]
+  },
+
+  markdownTokenName: 'image',
+  parseMarkdown(token, h) {
+    return h.createNode('inlineImage', {
+      src: token.href || '',
+      fileName: token.text || null,
+      tempId: toolService.getUuid(),
+    })
+  },
+  renderMarkdown(node) {
+    const src = node.attrs?.src ? String(node.attrs.src) : ''
+    const alt = node.attrs?.fileName ? String(node.attrs.fileName) : ''
+    return `![${alt}](${src})`
   },
 
   addStorage() {

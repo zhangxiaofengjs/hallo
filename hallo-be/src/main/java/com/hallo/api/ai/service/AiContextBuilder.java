@@ -12,11 +12,8 @@ import org.springframework.stereotype.Component;
 
 import com.hallo.api.common.enums.MessageStatus;
 import com.hallo.api.common.enums.UserType;
-import com.hallo.api.common.vo.FileSegment;
-import com.hallo.api.common.vo.ImageSegment;
 import com.hallo.api.common.vo.MarkdownSegment;
 import com.hallo.api.common.vo.MessageSegment;
-import com.hallo.api.common.vo.TextSegment;
 import com.hallo.api.shared.mapper.model.MessageRepositoryModel;
 import com.hallo.api.shared.mapper.parameter.MessageRepositoryParam;
 import com.hallo.api.shared.repository.GroupMessageRepository;
@@ -103,7 +100,8 @@ public class AiContextBuilder {
   }
 
   /**
-   * 抽取段文本：文本段拼接，图片/文件段占位，其余段忽略
+   * 抽取段文本：文本统一按 markdown 存储，直接取 markdown 源码（行内图片以 ![..](url) 形式
+   * 内嵌其中一并进入上下文）；其余段（文件/系统等）忽略。
    */
   private String extractText(List<MessageSegment> segments) {
     if (segments == null) {
@@ -111,14 +109,8 @@ public class AiContextBuilder {
     }
     StringBuilder sb = new StringBuilder();
     for (MessageSegment segment : segments) {
-      if (segment instanceof TextSegment text) {
-        if (text.getContent() != null) {
-          sb.append(text.getContent());
-        }
-      } else if (segment instanceof MarkdownSegment md) {
+      if (segment instanceof MarkdownSegment md) {
         sb.append(md.getContent());
-      } else if (segment instanceof ImageSegment) {
-      } else if (segment instanceof FileSegment) {
       }
     }
     return sb.toString();

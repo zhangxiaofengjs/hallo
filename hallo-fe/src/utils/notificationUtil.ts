@@ -8,6 +8,7 @@ import type { User } from '@/types/user'
 import logService from '@/utils/logUtil'
 import toolService from '@/utils/toolUtil'
 import { resolveAvatarUrl } from './avatarUtil'
+import { renderMarkdownSummary } from '@/utils/markdownRenderer'
 
 const ICON_SIZE = 128
 const RADIUS = 20 // 圆角半径，正方形头像四角微圆
@@ -281,20 +282,17 @@ class NotificationUtil {
     // 从 segments 生成摘要
     const parts: string[] = []
     for (const seg of segments) {
-      if (seg.type === MessageSegmentType.TEXT || seg.type === MessageSegmentType.ANNOUNCEMENT) {
+      if (seg.type === MessageSegmentType.ANNOUNCEMENT) {
         parts.push(seg.content || '')
-      } else if (seg.type === MessageSegmentType.IMAGE) {
-        parts.push('[图片]')
       } else if (seg.type === MessageSegmentType.FILE) {
         parts.push('[文件]')
       } else if (seg.type === MessageSegmentType.MENTION) {
         parts.push(`@${seg.nickname || seg.userUid}`)
       } else if (seg.type === MessageSegmentType.MENTION_ALL) {
         parts.push('@所有人')
-      } else if (seg.type === MessageSegmentType.CODE) {
-        parts.push('[代码]')
-      } else if (seg.type === MessageSegmentType.LINK) {
-        parts.push(seg.content || seg.href || '')
+      } else if (seg.type === MessageSegmentType.MARKDOWN) {
+        // markdown 段：压成单行摘要（图片折叠为 [图片] 占位、保留位置，通知正文单行展示）
+        parts.push(renderMarkdownSummary(seg.content))
       } else if (seg.type === MessageSegmentType.NOTICE) {
         parts.push(seg.content || '')
       }

@@ -1,5 +1,5 @@
 import { ref, triggerRef } from 'vue'
-import type { Message, TextSegment } from '@/types/message'
+import type { MarkdownSegment, Message } from '@/types/message'
 import { formatMessageTime } from '@/utils/chatTimeUtil'
 
 // ── Constants ────────────────────────────────────────────
@@ -163,19 +163,19 @@ export function useMessageDisplay() {
     }
   }
 
-  /** AI 流式预览：追加临时纯文本气泡（key 以 stream- 前缀区分，不加时间分割线） */
+  /** AI 流式预览：追加临时 Markdown 预览气泡（key 以 stream- 前缀区分，不加时间分割线） */
   function beginStreaming(streamId: string, msg: Message) {
     const items = [...displayItems.value]
     items.push({ type: 'message', message: msg, key: `stream-${streamId}` })
     displayItems.value = items
   }
 
-  /** AI 流式预览：原地更新临时气泡的文本内容（空增量不覆盖占位文案） */
+  /** AI 流式预览：原地更新临时气泡的 Markdown 内容（空增量不覆盖占位文案） */
   function updateStreaming(streamId: string, text: string) {
     if (!text) return
     const item = displayItems.value.find((i) => i.key === `stream-${streamId}`)
     if (!item || item.type !== 'message') return
-    const seg = (item as MessageItem).message.content[0] as TextSegment | undefined
+    const seg = (item as MessageItem).message.content[0] as MarkdownSegment | undefined
     if (seg) {
       seg.content = text
       triggerRef(displayItems)

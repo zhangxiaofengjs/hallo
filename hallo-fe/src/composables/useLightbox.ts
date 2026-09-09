@@ -1,10 +1,11 @@
 import type { LightboxImage } from '@/components/ImageLightbox.vue'
 import { MessageSegmentType } from '@/enums/messageEnum'
-import type { ImageSegment, Message } from '@/types/message'
+import type { ImageSegment, MarkdownSegment, Message } from '@/types/message'
+import { markdownImageSegments } from '@/utils/markdownMediaUtil'
 import { ref } from 'vue'
 
 interface UseLightboxOptions {
-  /** 面板侧的消息来源：灯箱图片从这些消息的 IMAGE 段里收集（主面板=会话消息；消息列=root+回复） */
+  /** 面板侧的消息来源：灯箱图片从这些消息的 markdown 内嵌图里收集（主面板=会话消息；消息列=root+回复） */
   getMessages: () => (Message | null)[]
   /** 灯箱「编辑」后：打开输入区编辑器（ImageLightbox 不感知输入区，由面板接入；url 已校验非空） */
   onEdit: (url: string, fileName: string) => void
@@ -17,27 +18,39 @@ export function useLightbox(options: UseLightboxOptions) {
   const lightboxImages = ref<LightboxImage[]>([])
   const lightboxIndex = ref(0)
 
-  /** 收集所有消息中的所有图片（每条消息可有多张图，每张图一个条目） */
   const collectAllImageEntries = (): LightboxImage[] => {
     const entries: LightboxImage[] = []
     for (const m of getMessages()) {
       if (!m) continue
-      const imageSegs = (m.content ?? []).filter(
-        (s) => s.type === MessageSegmentType.IMAGE && s.url
-      ) as ImageSegment[]
-      for (const seg of imageSegs) {
-        entries.push({ message: m, segment: seg })
+      for (const seg of m.content ?? []) {
+        if (seg.type === MessageSegmentType.MARKDOWN) {
+          for (const synthetic of markdownImageSegments(seg as MarkdownSegment)) {
+            entries.push({ message: m, segment: synthetic })
+          }
+        }
       }
     }
     return entries
   }
 
-  // 打开灯箱（由 MessageSegmentRenderer 触发，fileUid 定位到具体图片）
-  const openLightboxBySegment = (message: Message, fileUid: string) => {
+  /**
+   * 打开灯箱（由 MessageSegmentRenderer 触发）。
+   * imageKey 定位到具体图片：markdown 内嵌图传渲染后 <img> 的 src 属性值。
+   */
+  const openLightboxBySegment = (message: Message, imageKey: string) => {
     const allEntries = collectAllImageEntries()
     if (allEntries.length === 0) return
-    // 优先按 fileUid 定位到具体图片，其次按消息定位
-    let idx = allEntries.findIndex((e) => e.segment.fileUid === fileUid)
+    let idx = -1
+    if (imageKey) {
+      idx = allEntries.findIndex(
+        (e) => e.message === message && (e.segment.fileUid === imageKey || e.segment.url === imageKey)
+      )
+      if (idx < 0) {
+        idx = allEntries.findIndex(
+          (e) => e.segment.fileUid === imageKey || e.segment.url === imageKey
+        )
+      }
+    }
     if (idx < 0) {
       idx = allEntries.findIndex(
         (e) =>

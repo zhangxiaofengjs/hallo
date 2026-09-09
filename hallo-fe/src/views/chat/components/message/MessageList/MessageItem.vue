@@ -85,7 +85,7 @@
             <MessageSegmentRenderer
               :segments="message.content ?? []"
               :member-name-map="memberNameMap"
-              @lightbox="(fileUid: string) => emit('lightbox', message, fileUid)"
+              @lightbox="(imageKey: string) => emit('lightbox', message, imageKey)"
               @image-loaded="() => emit('image-loaded')"
             >
               <template v-if="message.sendStatus !== undefined" #trailing>
@@ -184,7 +184,7 @@
             <MessageSegmentRenderer
               :segments="message.content ?? []"
               :member-name-map="memberNameMap"
-              @lightbox="(fileUid: string) => emit('lightbox', message, fileUid)"
+              @lightbox="(imageKey: string) => emit('lightbox', message, imageKey)"
               @image-loaded="() => emit('image-loaded')"
             />
           </v-card-text>
@@ -271,8 +271,8 @@
     're-edit': [message: Message]
     /** 面板级差异：主面板 = 打开 thread 聚焦输入框；thread 面板 = 聚焦本面板输入框 */
     reply: [message: Message]
-    /** message 用于灯箱按消息定位的兜底（fileUid 缺失时） */
-    lightbox: [message: Message, fileUid: string]
+    /** imageKey 用于灯箱定位：IMAGE 段传 fileUid、markdown 内嵌图传 <img> src；message 兜底定位 */
+    lightbox: [message: Message, imageKey: string]
     'announcement-click': [announcementId: number]
     'image-loaded': []
   }>()
