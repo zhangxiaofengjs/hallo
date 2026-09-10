@@ -58,6 +58,7 @@
     >
       <div class="d-flex flex-column align-end flex-grow-1 message-col">
         <div class="message-time-row">
+          <span class="message-name">{{ message.from.nickname }}</span>
           <span class="message-time">{{ formatMessageTime(message.timestamp, true) }}</span>
         </div>
         <!-- 公告消息（可点击） -->
@@ -155,9 +156,9 @@
         ></v-avatar>
       </div>
       <div class="d-flex flex-column align-start flex-grow-1 message-col">
-        <!-- 顶部信息行：群聊他人消息显示昵称，所有消息固定显示时间 -->
+        <!-- 顶部信息行：显示发送者昵称和时间 -->
         <div class="message-time-row">
-          <span v-if="showName" class="message-name">{{ message.from.nickname }}</span>
+          <span class="message-name">{{ message.from.nickname }}</span>
           <span class="message-time">{{ formatMessageTime(message.timestamp, true) }}</span>
         </div>
         <!-- 公告消息（可点击） -->
@@ -286,10 +287,6 @@
   const { user: loginUser } = storeToRefs(loginUserStore)
   const secondaryPanelStore = useSecondaryPanelStore()
 
-  const isOwn = computed(() => props.message.from.uid === loginUser.value?.uid)
-  // 只有群聊他人消息才显示昵称；时间固定显示在每条消息顶部的信息行
-  const showName = computed(() => props.isGroup && !isOwn.value)
-
   // 公告消息片段（决定气泡是否走可点击的公告样式）
   const announcementSegment = computed(() => getAnnouncementSystemSegment(props.message))
 
@@ -340,7 +337,7 @@
     width: fit-content;
   }
 
-  /* 每条消息顶部的信息行：群聊他人消息显示昵称，所有消息固定显示时间 */
+  /* 每条消息顶部的信息行：显示发送者昵称和时间 */
   .message-time-row {
     display: flex;
     align-items: center;
@@ -351,7 +348,10 @@
     white-space: nowrap;
   }
   .message-name {
-    color: rgba(var(--v-theme-on-surface), 0.6);
+    color: rgba(var(--v-theme-on-surface), 0.4);
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 16px;
   }
   .message-time {
     color: rgba(var(--v-theme-on-surface), 0.4);

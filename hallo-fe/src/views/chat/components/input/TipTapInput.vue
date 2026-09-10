@@ -72,6 +72,8 @@
   import { EditorContent } from '@tiptap/vue-3'
   import { computed, ref, toRef, watch } from 'vue'
 
+  const STRUCTURAL_MARKDOWN_NODES = new Set(['bulletList', 'blockquote', 'horizontalRule'])
+
   /**
    * ChatInputArea 的 TipTap 编辑器表面：编辑器 DOM（editor-content + @ 成员选择器面板）
    */
@@ -121,13 +123,15 @@
   // ========== 段序列化 / 对外工具（原 useChatInputEditor 导出，唯一调用方即本组件，已内联） ==========
   const getSegments = (): MessageSegment[] => {
     if (!editor.value) return []
-    const json = editor.value.getJSON()
+    const ed = editor.value
+    const json = ed.getJSON()
     const segments: MessageSegment[] = []
 
     const processContent = (content: any[]) => {
       // 段落内累积的文本样式片段（跨段落共享，供 flushText 输出）
       let textParts: string[] = []
       let currentMarks: string[] | undefined
+      let previousTopLevelType: string | undefined
 
       /** 把累积的文本片段输出为一个 TEXT 段（携带当前样式），并重置累积器 */
       const flushText = () => {
@@ -146,6 +150,17 @@
       }
 
       for (const node of content) {
+        if (
+          node.type === 'paragraph' &&
+          previousTopLevelType &&
+          (previousTopLevelType === 'paragraph' ||
+            STRUCTURAL_MARKDOWN_NODES.has(previousTopLevelType))
+        ) {
+          flushText()
+          segments.push({ type: MessageSegmentType.TEXT, content: '\n' })
+        }
+        previousTopLevelType = node.type
+
         // 代码块：块级节点，独立成段（保留多行文本与可选语言）
         if (node.type === 'codeBlock') {
           flushText()
@@ -159,6 +174,18 @@
             codeSeg.language = node.attrs.language
           }
           segments.push(codeSeg)
+          continue
+        }
+
+        if (STRUCTURAL_MARKDOWN_NODES.has(node.type)) {
+          flushText()
+          const markdown = ed.markdown?.serialize({ type: 'doc', content: [node] }).trim()
+          if (markdown) {
+            segments.push({
+              type: MessageSegmentType.MARKDOWN,
+              content: `\n${markdown}\n`,
+            })
+          }
           continue
         }
 

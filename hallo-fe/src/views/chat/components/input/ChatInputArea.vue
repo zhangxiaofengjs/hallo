@@ -201,6 +201,47 @@
     margin-top: 0.25em;
   }
 
+  .chat-input-wrapper .ProseMirror ul,
+  .chat-input-wrapper .ProseMirror ol {
+    margin: 0.25em 0;
+    padding-left: 1.5em;
+  }
+
+  .chat-input-wrapper .ProseMirror ul {
+    list-style: disc;
+  }
+
+  .chat-input-wrapper .ProseMirror ol {
+    list-style: decimal;
+  }
+
+  .chat-input-wrapper .ProseMirror li {
+    margin: 2px 0;
+  }
+
+  .chat-input-wrapper .ProseMirror li > p {
+    margin: 0;
+  }
+
+  .chat-input-wrapper .ProseMirror blockquote {
+    margin: 0.35em 0;
+    padding: 4px 10px;
+    border-left: 3px solid rgba(var(--v-theme-primary), 0.45);
+    border-radius: 0 4px 4px 0;
+    background: rgba(var(--v-theme-primary), 0.04);
+    color: rgba(var(--v-theme-on-surface), 0.72);
+  }
+
+  .chat-input-wrapper .ProseMirror blockquote > * + * {
+    margin-top: 0.25em;
+  }
+
+  .chat-input-wrapper .ProseMirror hr {
+    margin: 8px 0;
+    border: 0;
+    border-top: 1px solid rgba(var(--v-theme-on-surface), 0.18);
+  }
+
   /* 斜体：CJK 字体无斜体字形且 Chromium 不合成，用 skew 强制倾斜；inline-block 让 transform 对内联元素生效 */
   .chat-input-wrapper .ProseMirror em {
     font-style: italic;

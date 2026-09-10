@@ -125,7 +125,7 @@ export function useChatConversation(deps: ChatDeps): ChatSessionCtx {
 
   // ============ 文件上传 / 添加 ============
   const { uploading, uploadProgress, uploadSingleFile } = useFileUpload()
-  /** 图片/文件统一在光标处行内插入（附件栏已移除；图片显缩略图、文件显文件名 chip） */
+  /** 图片/文件统一在光标处行内插入 */
   const addPendingFiles = (files: FileList | File[]) => {
     for (const file of Array.from(files)) {
       if (isImage(file.type)) {

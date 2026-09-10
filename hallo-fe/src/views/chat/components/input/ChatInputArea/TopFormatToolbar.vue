@@ -1,6 +1,11 @@
 <template>
   <div class="format-toolbar d-flex align-center px-2">
-    <v-tooltip :text="formatTooltips.bold" color="primary" location="top">
+    <v-tooltip
+      :text="formatTooltips.bold"
+      color="primary"
+      location="top"
+      content-class="format-tooltip-content"
+    >
       <template #activator="{ props }">
         <v-btn
           v-bind="props"
@@ -15,7 +20,12 @@
         />
       </template>
     </v-tooltip>
-    <v-tooltip :text="formatTooltips.italic" color="primary" location="top">
+    <v-tooltip
+      :text="formatTooltips.italic"
+      color="primary"
+      location="top"
+      content-class="format-tooltip-content"
+    >
       <template #activator="{ props }">
         <v-btn
           v-bind="props"
@@ -30,7 +40,12 @@
         />
       </template>
     </v-tooltip>
-    <v-tooltip :text="formatTooltips.strike" color="primary" location="top">
+    <v-tooltip
+      :text="formatTooltips.strike"
+      color="primary"
+      location="top"
+      content-class="format-tooltip-content"
+    >
       <template #activator="{ props }">
         <v-btn
           v-bind="props"
@@ -45,7 +60,12 @@
         />
       </template>
     </v-tooltip>
-    <v-tooltip :text="formatTooltips.underline" color="primary" location="top">
+    <v-tooltip
+      :text="formatTooltips.underline"
+      color="primary"
+      location="top"
+      content-class="format-tooltip-content"
+    >
       <template #activator="{ props }">
         <v-btn
           v-bind="props"
@@ -60,7 +80,12 @@
         />
       </template>
     </v-tooltip>
-    <v-tooltip :text="formatTooltips.code" color="primary" location="top">
+    <v-tooltip
+      :text="formatTooltips.code"
+      color="primary"
+      location="top"
+      content-class="format-tooltip-content"
+    >
       <template #activator="{ props }">
         <v-btn
           v-bind="props"
@@ -72,6 +97,66 @@
           :class="{ 'format-btn-active': isActive('codeBlock') }"
           :disabled="selectionHasProtectedNode"
           @click="toggleCodeBlock"
+        />
+      </template>
+    </v-tooltip>
+    <v-divider vertical class="mx-1 my-2" />
+    <v-tooltip
+      :text="formatTooltips.bulletList"
+      color="primary"
+      location="top"
+      content-class="format-tooltip-content"
+    >
+      <template #activator="{ props }">
+        <v-btn
+          v-bind="props"
+          icon="mdi-format-list-bulleted"
+          density="comfortable"
+          variant="text"
+          color="grey-darken-1"
+          class="format-btn icon-hover-primary"
+          :class="{ 'format-btn-active': isActive('bulletList') }"
+          :disabled="isCodeBlockActive || selectionHasProtectedNode"
+          @click="toggleBulletList"
+        />
+      </template>
+    </v-tooltip>
+    <v-tooltip
+      :text="formatTooltips.blockquote"
+      color="primary"
+      location="top"
+      content-class="format-tooltip-content"
+    >
+      <template #activator="{ props }">
+        <v-btn
+          v-bind="props"
+          icon="mdi-format-quote-close"
+          density="comfortable"
+          variant="text"
+          color="grey-darken-1"
+          class="format-btn icon-hover-primary"
+          :class="{ 'format-btn-active': isActive('blockquote') }"
+          :disabled="isCodeBlockActive || selectionHasProtectedNode"
+          @click="toggleBlockquote"
+        />
+      </template>
+    </v-tooltip>
+    <v-tooltip
+      :text="formatTooltips.horizontalRule"
+      color="primary"
+      location="top"
+      content-class="format-tooltip-content"
+    >
+      <template #activator="{ props }">
+        <v-btn
+          v-bind="props"
+          icon="mdi-minus"
+          density="comfortable"
+          variant="text"
+          color="grey-darken-1"
+          class="format-btn icon-hover-primary"
+          :disabled="isCodeBlockActive || selectionHasProtectedNode"
+          @click="insertHorizontalRule"
         />
       </template>
     </v-tooltip>
@@ -99,32 +184,43 @@
       ? `${alt ? '⌥' : ''}${shift ? '⇧' : ''}⌘${key}`
       : `Ctrl+${alt ? 'Alt+' : ''}${shift ? 'Shift+' : ''}${key}`
 
-  /** 格式按钮的 tooltip：名称 + 快捷键（与扩展 keymap 一致：Mod-b/i/u、Mod-Alt-s、Mod-Alt-c；删除线快捷键避开网页截图占用） */
+  /** 格式按钮的 tooltip：名称 + Markdown 语法 + 可选快捷键 */
+  const formatTooltip = (name: string, syntax: string, shortcut?: string) =>
+    `${shortcut ? `${name}｜${shortcut}` : name}\nMarkdown：${syntax}`
+
   const formatTooltips = {
-    bold: `加粗 (${shortcutText('B')})`,
-    italic: `斜体 (${shortcutText('I')})`,
-    strike: `删除线 (${shortcutText('S', false, true)})`,
-    underline: `下划线 (${shortcutText('U')})`,
-    code: `代码块 (${shortcutText('C', false, true)})`,
+    bold: formatTooltip('加粗', '**文字**', shortcutText('B')),
+    italic: formatTooltip('斜体', '*文字*', shortcutText('I')),
+    strike: formatTooltip('删除线', '~~文字~~', shortcutText('S', false, true)),
+    underline: formatTooltip('下划线', '++文字++', shortcutText('U')),
+    code: formatTooltip('代码块', '```代码```', shortcutText('C', false, true)),
+    bulletList: formatTooltip('无序列表', '- 文本', shortcutText('7', true)),
+    blockquote: formatTooltip('引用块', '> 文本', shortcutText('8', true)),
+    horizontalRule: formatTooltip('分割线', '---', shortcutText('9', true)),
   }
 
   /** 光标是否位于代码块内：代码块中不支持加粗/斜体等文字样式 mark，对应按钮禁用（editor.state 响应式，选区变化自动更新） */
   const isCodeBlockActive = computed(() => props.editor?.isActive('codeBlock') ?? false)
 
   /** 格式 mark 激活态（加粗/斜体/删除线/下划线/代码块） */
-  const isActive = (mark: 'bold' | 'italic' | 'strike' | 'underline' | 'codeBlock') =>
-    props.editor?.isActive(mark) ?? false
+  const isActive = (
+    mark: 'bold' | 'italic' | 'strike' | 'underline' | 'codeBlock' | 'bulletList' | 'blockquote'
+  ) => props.editor?.isActive(mark) ?? false
 
   // ===== 文字样式命令（原 useChatInputEditor 的 toggle*，仅本组件调用，已搬入）=====
   const toggleBold = () => props.editor?.chain().focus().toggleBold().run()
   const toggleItalic = () => props.editor?.chain().focus().toggleItalic().run()
   const toggleStrike = () => props.editor?.chain().focus().toggleStrike().run()
   const toggleUnderline = () => props.editor?.chain().focus().toggleUnderline().run()
+  const toggleBulletList = () => props.editor?.chain().focus().toggleBulletList().run()
+  const toggleBlockquote = () => props.editor?.chain().focus().toggleBlockquote().run()
+  const insertHorizontalRule = () => props.editor?.chain().focus().setHorizontalRule().run()
 </script>
 
 <style scoped>
   /* 仅顶部文字样式工具栏保留浅灰底色 */
   .format-toolbar {
+    flex-wrap: wrap;
     background: rgba(var(--v-theme-on-surface), 0.03);
     border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.06);
     border-radius: 12px 12px 0 0;
@@ -150,5 +246,11 @@
   .v-theme--dark .format-btn.format-btn-active,
   .v-theme--dark .format-btn:hover {
     color: rgb(var(--v-theme-primary)) !important;
+  }
+</style>
+
+<style>
+  .v-tooltip .format-tooltip-content {
+    white-space: pre-line;
   }
 </style>

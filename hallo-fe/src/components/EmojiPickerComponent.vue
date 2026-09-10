@@ -5,7 +5,7 @@
       <v-card-title
         :ref="setTitleRef"
         class="d-flex align-center pa-3 font-weight-bold"
-        style="cursor: move; user-select: none;"
+        style="cursor: move; user-select: none"
       >
         表情
         <v-spacer />
@@ -60,12 +60,10 @@
   // 触发自定义元素注册
   import 'emoji-picker-element'
   // 本地表情数据（内网离线可用）
+  import { useDialogController } from '@/composables/useDialogController'
   import dataSource from 'emoji-picker-element-data/en/emojibase/data.json?url'
   import rawZhCN from 'emoji-picker-element/i18n/zh_CN'
   import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
-  import { useDialogController } from '@/composables/useDialogController'
-  const zhCN = { ...rawZhCN, loadingMessage: '' }
-
   interface Props {
     modelValue: boolean
     /** true 时以悬浮面板显示；默认对话框 */
@@ -81,6 +79,12 @@
     anchor: null,
     position: null,
   })
+  const zhCN = computed(() => ({
+    ...rawZhCN,
+    loadingMessage: '',
+    searchLabel: props.floating ? '搜索(按住Shift可多选)' : rawZhCN.searchLabel,
+  }))
+
   const emit = defineEmits<{
     'update:modelValue': [value: boolean]
     select: [emoji: string]
@@ -113,7 +117,7 @@
     const unicode = event.detail?.unicode
     if (unicode) {
       emit('select', unicode)
-      visible.value = false
+      if (!shiftPressed) visible.value = false
     }
   }
 
@@ -166,7 +170,10 @@
     const borderRight = parseFloat(styles.borderRightWidth) || 0
     const borderTop = parseFloat(styles.borderTopWidth) || 0
     // 文本内容区宽度（决定换行是否与 textarea 一致）
-    const contentWidth = Math.max(0, rect.width - borderLeft - borderRight - paddingLeft - paddingRight)
+    const contentWidth = Math.max(
+      0,
+      rect.width - borderLeft - borderRight - paddingLeft - paddingRight
+    )
     if (contentWidth <= 0) return null
 
     const mirror = document.createElement('div')
@@ -230,7 +237,10 @@
     }
     // 画面缩小时把面板限制在视口内，避免跑到屏幕外消失
     top = Math.max(POSITION_GAP, Math.min(top, window.innerHeight - panelHeight - POSITION_GAP))
-    left = Math.min(Math.max(left, POSITION_GAP), Math.max(POSITION_GAP, window.innerWidth - panelWidth - POSITION_GAP))
+    left = Math.min(
+      Math.max(left, POSITION_GAP),
+      Math.max(POSITION_GAP, window.innerWidth - panelWidth - POSITION_GAP)
+    )
     const leftPx = `${left}px`
     const topPx = `${top}px`
     // 位置没变化时不触发重渲染
@@ -267,26 +277,45 @@
     visible.value = false
   }
 
+  let shiftPressed = false
+
   const onWindowKeydown = (event: KeyboardEvent) => {
+    if (event.key === 'Shift') shiftPressed = true
     if (event.key === 'Escape') close()
+  }
+
+  const onWindowKeyup = (event: KeyboardEvent) => {
+    if (event.key === 'Shift') shiftPressed = false
+  }
+
+  const onWindowBlur = () => {
+    shiftPressed = false
   }
 
   watch(
     () => props.modelValue,
     (val) => {
+      if (val) {
+        window.addEventListener('keydown', onWindowKeydown)
+        window.addEventListener('keyup', onWindowKeyup)
+        window.addEventListener('blur', onWindowBlur)
+      } else {
+        shiftPressed = false
+        window.removeEventListener('keydown', onWindowKeydown)
+        window.removeEventListener('keyup', onWindowKeyup)
+        window.removeEventListener('blur', onWindowBlur)
+      }
       if (val && props.floating) {
         positionPanel()
         window.addEventListener('resize', reposition)
         window.addEventListener('scroll', reposition, true)
         // 光标移动时面板跟随（打字 / 点击定位光标）
         document.addEventListener('selectionchange', reposition)
-        window.addEventListener('keydown', onWindowKeydown)
       } else {
         clearReposition()
         window.removeEventListener('resize', reposition)
         window.removeEventListener('scroll', reposition, true)
         document.removeEventListener('selectionchange', reposition)
-        window.removeEventListener('keydown', onWindowKeydown)
       }
     }
   )
@@ -297,6 +326,8 @@
     window.removeEventListener('scroll', reposition, true)
     document.removeEventListener('selectionchange', reposition)
     window.removeEventListener('keydown', onWindowKeydown)
+    window.removeEventListener('keyup', onWindowKeyup)
+    window.removeEventListener('blur', onWindowBlur)
   })
 </script>
 

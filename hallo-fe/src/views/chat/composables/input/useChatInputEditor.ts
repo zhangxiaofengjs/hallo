@@ -16,6 +16,7 @@ import Mention from '@tiptap/extension-mention'
 import Placeholder from '@tiptap/extension-placeholder'
 import Strike from '@tiptap/extension-strike'
 import { Markdown } from '@tiptap/markdown'
+import { Extension, markInputRule } from '@tiptap/core'
 import type { Node } from '@tiptap/pm/model'
 import { Fragment, Slice } from '@tiptap/pm/model'
 import StarterKit from '@tiptap/starter-kit'
@@ -25,6 +26,30 @@ import { storeToRefs } from 'pinia'
 import { computed, nextTick, onMounted, ref, watch, type Ref } from 'vue'
 
 const MAX_TEXT_LENGTH = 5000
+
+const InlineMarkInputRules = Extension.create({
+  name: 'inlineMarkInputRules',
+  addInputRules() {
+    return [
+      markInputRule({
+        find: /(\*\*(?!\s+\*\*)((?:[^*]+))\*\*)$/,
+        type: this.editor.schema.marks.bold,
+      }),
+      markInputRule({
+        find: /(?<!\*)(\*(?!\s+\*)((?:[^*\n]+))\*(?!\s+\*))$/,
+        type: this.editor.schema.marks.italic,
+      }),
+      markInputRule({
+        find: /(~~(?!\s+~~)((?:[^~]+))~~(?!\s+~~))$/,
+        type: this.editor.schema.marks.strike,
+      }),
+      markInputRule({
+        find: /(\+\+(?!\s+\+\+)((?:[^+]+))\+\+(?!\s+\+\+))$/,
+        type: this.editor.schema.marks.underline,
+      }),
+    ]
+  },
+})
 
 /**
  * 归一化剪贴板纯文本：统一换行符为 \n，并去掉首尾的空行。
@@ -293,6 +318,25 @@ export function useChatInputEditor(options: UseChatInputEditorOptions) {
             return true
           }
         }
+        if ((event.ctrlKey || event.metaKey) && event.shiftKey && !event.altKey) {
+          const isDigit = (digit: string) =>
+            event.code === `Digit${digit}` || event.code === `Numpad${digit}` || event.key === digit
+          if (isDigit('7')) {
+            event.preventDefault()
+            editor.value?.chain().focus().toggleBulletList().run()
+            return true
+          }
+          if (isDigit('8')) {
+            event.preventDefault()
+            editor.value?.chain().focus().toggleBlockquote().run()
+            return true
+          }
+          if (isDigit('9')) {
+            event.preventDefault()
+            editor.value?.chain().focus().setHorizontalRule().run()
+            return true
+          }
+        }
         // Ctrl+Alt+C / ⌘⌥C：行级代码块切换（仅转换选区覆盖的行或光标所在行），
         // 覆盖 StarterKit 内置 keymap（内置命令会把整个父块变成代码块）
         if (event.key.toLowerCase() === 'c' && event.altKey && (event.ctrlKey || event.metaKey)) {
@@ -302,15 +346,27 @@ export function useChatInputEditor(options: UseChatInputEditorOptions) {
         }
         if (event.key === 'Enter' && !event.ctrlKey && !event.altKey && !event.metaKey) {
           const inCodeBlock = editor.value?.isActive('codeBlock') ?? false
-          // Shift+Enter：普通文本交给默认 hardBreak；代码块内用 newlineInCode 在块内插入换行
-          // （splitBlock 会把代码块拆成两个块，不能用来换行）
+          // Shift+Enter：普通文本新建段落，列表继续新增列表项，引用块内新建段落，
+          // 代码块用 newlineInCode 在块内换行（splitBlock 会把代码块拆成两个块）。
           if (event.shiftKey) {
             if (inCodeBlock) {
               event.preventDefault()
               editor.value?.commands.newlineInCode()
               return true
             }
-            return false
+            if (editor.value?.isActive('bulletList')) {
+              event.preventDefault()
+              editor.value?.chain().focus().splitListItem('listItem').run()
+              return true
+            }
+            if (editor.value?.isActive('blockquote')) {
+              event.preventDefault()
+              editor.value?.chain().focus().splitBlock().run()
+              return true
+            }
+            event.preventDefault()
+            editor.value?.chain().focus().splitBlock().run()
+            return true
           }
           // 纯 Enter：代码块内同样发送消息（与普通文本一致，换行统一用 Shift+Enter）
           event.preventDefault()
@@ -322,16 +378,41 @@ export function useChatInputEditor(options: UseChatInputEditorOptions) {
       handlePaste: (_view, event) => {
         return handlePaste(event)
       },
-      // 自定义纯文本粘贴解析：保留中间空行，且不引入段落边界。
-      // PM 默认按 \n+ 切分会把连续空行吞掉（"第一行\n\n\n第二行" 只剩两段，空行消失）；
-      // 而本应用消息序列化（getSegments）把段落边界当作无（段与段之间不产换行），只有 hardBreak 才产 \n，
-      // 所以多段落结构反而会在发送时丢换行。这里归一化后按 \n 拆成"同一段落内 text + hardBreak"，
-      // 序列化精确得到字面 \n：中间空行保留、首尾空行剔除，且与 handlePaste 的截断路径（insertText 字面 \n）完全一致。
+      // 粘贴纯文本时先按 Markdown 解析，让多行列表/引用/分割线都能生成对应节点；
+      // breaks:true 会把普通单换行解析为 hardBreak，因此仍保留原有换行语义。
+      // Markdown 解析不可用时回退到旧的纯文本 + hardBreak 逻辑。
       clipboardTextParser: (text, context, _plainText, view) => {
         const { schema } = view.state
+        const normalized = normalizePasteText(text)
+        const parsed = editor.value?.markdown?.parse(normalized)
+        if (parsed?.content?.length) {
+          const activeMarks = context.marks().map((mark) => ({
+            type: mark.type.name,
+            attrs: mark.attrs,
+          }))
+          const mergeActiveMarks = (node: any): any => {
+            if (node.type === 'text') {
+              const marks = [...(node.marks ?? [])]
+              for (const mark of activeMarks) {
+                if (!marks.some((item) => item.type === mark.type)) marks.push(mark)
+              }
+              return { ...node, marks }
+            }
+            return Array.isArray(node.content)
+              ? { ...node, content: node.content.map(mergeActiveMarks) }
+              : node
+          }
+          return new Slice(
+            Fragment.fromArray(
+              parsed.content.map((node) => schema.nodeFromJSON(mergeActiveMarks(node)))
+            ),
+            0,
+            0
+          )
+        }
         const marks = context.marks()
         const nodes: Node[] = []
-        normalizePasteText(text)
+        normalized
           .split('\n')
           .forEach((line, i) => {
             if (i > 0) nodes.push(schema.nodes.hardBreak.create())
@@ -370,12 +451,8 @@ export function useChatInputEditor(options: UseChatInputEditorOptions) {
       // 删除线单独注册（见下方 Strike），以便去掉与网页截图冲突的 Mod-Shift-s 快捷键
       StarterKit.configure({
         code: false,
-        horizontalRule: false,
-        blockquote: false,
         heading: false,
-        bulletList: false,
         orderedList: false,
-        listItem: false,
         paragraph: {
           HTMLAttributes: { class: 'chat-paragraph' },
         },
@@ -393,6 +470,7 @@ export function useChatInputEditor(options: UseChatInputEditorOptions) {
       // 行内文件节点（文件名 chip）。markdownTokenName 同为 'link'，靠 priority 1100（> Link 的 1000）
       // 成为 'link' token 的第一个 handler（MarkdownManager 按 priority 降序注册、只取第一个 handler）：
       // md→doc 还原时 /file/ 链接被它解析成文件节点，其余链接由它转交 Link 的 mark 结果（无回退 handler）。
+      InlineMarkInputRules,
       InlineFile,
       // markdownLinks 关闭避免 [text](url) 被悄悄转成链接。"粘贴后继续输入"的问题由 handleTextInput 处理。
       // openOnClick 关闭：输入框内的链接点击不跳转（避免编辑时误点打开新标签页），点进去只是放光标
@@ -478,6 +556,14 @@ export function useChatInputEditor(options: UseChatInputEditorOptions) {
               closeMention()
             },
           }),
+        },
+      }).extend({
+        renderMarkdown(node) {
+          const uid = node.attrs?.id || ''
+          if (uid === MENTION_ALL_ID) return `@${MENTION_ALL_TEXT}`
+          const member = mentionUsers.value.find((u) => u.uid === uid)
+          const label = node.attrs?.label || member?.nickname || uid
+          return label ? `@${label}` : ''
         },
       }),
       // 撤回重编辑的 markdown→编辑器还原（md 解析为 doc）：breaks:true 使单个 \n 还原为

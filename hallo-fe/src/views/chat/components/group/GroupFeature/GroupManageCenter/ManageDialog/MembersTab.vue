@@ -43,19 +43,11 @@
               />
             </template>
             <div class="member-menu">
-              <button
-                type="button"
-                class="member-menu-item"
-                @click="showTransferDialog = true"
-              >
+              <button type="button" class="member-menu-item" @click="showTransferDialog = true">
                 <v-icon icon="mdi-account-convert" size="15" class="member-menu-icon" />
                 <span>转让群主</span>
               </button>
-              <button
-                type="button"
-                class="member-menu-item"
-                @click="showSetAdminDialog = true"
-              >
+              <button type="button" class="member-menu-item" @click="showSetAdminDialog = true">
                 <v-icon icon="mdi-account-cog" size="15" class="member-menu-icon" />
                 <span>设置管理员</span>
               </button>
@@ -125,10 +117,7 @@
           </template>
         </v-list-item>
       </v-list>
-      <div
-        v-else-if="searchKeyword"
-        class="text-center text-body-2 text-medium-emphasis py-2"
-      >
+      <div v-else-if="searchKeyword" class="text-center text-body-2 text-medium-emphasis py-2">
         无匹配成员
       </div>
     </template>
@@ -174,9 +163,9 @@
   import type { User } from '@/types/user'
   import { resolveAvatarUrl } from '@/utils/avatarUtil'
   import toolService from '@/utils/toolUtil'
+  import { computed, ref, watch } from 'vue'
   import SetAdminDialog from './MembersTab/SetAdminDialog.vue'
   import TransferOwnerDialog from './MembersTab/TransferOwnerDialog.vue'
-  import { computed, ref, watch } from 'vue'
 
   const props = defineProps<{
     /** 对话框可见性：打开时清空搜索词 */
@@ -224,9 +213,7 @@
   const ownerUser = computed(() => props.users.find((u) => u.groupRole === GroupRoleEnum.OWNER))
   const adminUsers = computed(() => props.users.filter((u) => u.groupRole === GroupRoleEnum.ADMIN))
   // 转让候选：除自己外的全部成员
-  const transferCandidates = computed(() =>
-    props.users.filter((u) => u.uid !== props.loginUserUid)
-  )
+  const transferCandidates = computed(() => props.users.filter((u) => u.uid !== props.loginUserUid))
 
   const matchKeyword = (u: User) => {
     if (!searchKeyword.value) return true
@@ -407,6 +394,12 @@
 
   .member-item :deep(.v-list-item__prepend) {
     align-self: center;
+  }
+
+  :deep(.member-item) {
+    min-height: 36px;
+    padding-top: 2px;
+    padding-bottom: 2px;
   }
 
   :deep(.v-list-item) {

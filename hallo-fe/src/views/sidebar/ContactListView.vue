@@ -48,7 +48,7 @@
                 dot
                 :color="colorService.getStatusColor(user)"
                 location="bottom right"
-                offset-x="6"
+                offset-x="2"
                 offset-y="0"
               >
                 <v-avatar

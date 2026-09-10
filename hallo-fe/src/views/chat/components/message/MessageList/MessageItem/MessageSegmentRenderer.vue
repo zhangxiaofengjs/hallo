@@ -10,9 +10,16 @@
         v-else-if="seg.type === MessageSegmentType.MENTION"
         class="mention-tag"
         :class="{ 'mention-self': isMentionSelf(asMention(seg).userUid) }"
-      >@{{ mentionNickname(asMention(seg)) || asMention(seg).userUid }}</span>
+      >
+        @{{ mentionNickname(asMention(seg)) || asMention(seg).userUid }}
+      </span>
       <!-- @所有人（@所有人 也对自己高亮） -->
-      <span v-else-if="seg.type === MessageSegmentType.MENTION_ALL" class="mention-tag mention-self">@所有人</span>
+      <span
+        v-else-if="seg.type === MessageSegmentType.MENTION_ALL"
+        class="mention-tag mention-self"
+      >
+        @所有人
+      </span>
       <!-- Markdown 单段文本（恰好一个 <p>，如人类消息文本流）：行内渲染，与图片/@ 流式同排。
            v-html 注入的 <img>/代码无法直接绑事件：点击/加载/失败统一在容器上做委托（.message-markdown 同理） -->
       <span
@@ -46,18 +53,18 @@
 
 <script setup lang="ts">
   import { MessageSegmentType } from '@/enums/messageEnum'
+  import { useLoginUserStore } from '@/stores/loginUserStore'
   import type {
     FileSegment,
     MarkdownSegment,
     MentionSegment,
     MessageSegment,
   } from '@/types/message'
-  import { storeToRefs } from 'pinia'
-  import { useLoginUserStore } from '@/stores/loginUserStore'
-  import MessageFileCard from '@/views/chat/components/message/MessageList/MessageItem/MessageSegmentRenderer/MessageFileCard.vue'
-  import { computed } from 'vue'
-  import { renderMarkdownInfo } from '@/utils/markdownRenderer'
   import { expandDisplaySegments } from '@/utils/markdownMediaUtil'
+  import { renderMarkdownInfo } from '@/utils/markdownRenderer'
+  import MessageFileCard from '@/views/chat/components/message/MessageList/MessageItem/MessageSegmentRenderer/MessageFileCard.vue'
+  import { storeToRefs } from 'pinia'
+  import { computed } from 'vue'
 
   const props = defineProps<{
     segments: MessageSegment[]
@@ -176,10 +183,7 @@
   const isLastSegmentInline = computed(() => {
     const last = displaySegments.value[displaySegments.value.length - 1]
     if (!last) return false
-    if (
-      last.type === MessageSegmentType.MENTION ||
-      last.type === MessageSegmentType.MENTION_ALL
-    ) {
+    if (last.type === MessageSegmentType.MENTION || last.type === MessageSegmentType.MENTION_ALL) {
       return true
     }
     // Markdown 段：单段文本视为行内（图标紧跟文本）；块级富文本落到下方右对齐
@@ -198,7 +202,7 @@
   /* 文件等对象段：独占一行，垂直间距由 margin 提供（相邻块 margin 折叠，效果与原来 gap 一致） */
   .segment-block {
     display: block;
-    margin: 8px 0;
+    margin: 4px 0;
   }
   .segment-block:first-child {
     margin-top: 0;
@@ -300,12 +304,24 @@
     line-height: 1.4;
     word-break: break-word;
   }
-  .message-markdown :deep(h1) { font-size: 20px; margin: 12px 0 6px; }
-  .message-markdown :deep(h2) { font-size: 18px; margin: 10px 0 5px; }
-  .message-markdown :deep(h3) { font-size: 16px; margin: 8px 0 4px; }
+  .message-markdown :deep(h1) {
+    font-size: 20px;
+    margin: 12px 0 6px;
+  }
+  .message-markdown :deep(h2) {
+    font-size: 18px;
+    margin: 10px 0 5px;
+  }
+  .message-markdown :deep(h3) {
+    font-size: 16px;
+    margin: 8px 0 4px;
+  }
   .message-markdown :deep(h4),
   .message-markdown :deep(h5),
-  .message-markdown :deep(h6) { font-size: 15px; margin: 6px 0 3px; }
+  .message-markdown :deep(h6) {
+    font-size: 15px;
+    margin: 6px 0 3px;
+  }
   .message-markdown :deep(ul),
   .message-markdown :deep(ol) {
     padding-left: 1.5em;
@@ -423,29 +439,29 @@
 </style>
 
 <style>
-/* markdown 破图占位（onMarkdownImgError 运行时创建的元素不带 scoped data 属性，放全局样式） */
-.message-md-broken-image {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  box-sizing: border-box;
-  min-width: 120px;
-  min-height: 90px;
-  max-width: 100%;
-  padding: 6px 10px;
-  border-radius: 6px;
-  background: rgba(0, 0, 0, 0.05);
-  color: rgba(0, 0, 0, 0.38);
-  font-size: 12px;
-  text-align: center;
-  /* 与原图一致：文字与占位同排时底边对齐，避免换成占位后垂直位置跳变 */
-  vertical-align: bottom;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.v-theme--dark .message-md-broken-image {
-  background: rgba(255, 255, 255, 0.06);
-  color: rgba(255, 255, 255, 0.4);
-}
+  /* markdown 破图占位（onMarkdownImgError 运行时创建的元素不带 scoped data 属性，放全局样式） */
+  .message-md-broken-image {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    min-width: 120px;
+    min-height: 90px;
+    max-width: 100%;
+    padding: 6px 10px;
+    border-radius: 6px;
+    background: rgba(0, 0, 0, 0.05);
+    color: rgba(0, 0, 0, 0.38);
+    font-size: 12px;
+    text-align: center;
+    /* 与原图一致：文字与占位同排时底边对齐，避免换成占位后垂直位置跳变 */
+    vertical-align: bottom;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .v-theme--dark .message-md-broken-image {
+    background: rgba(255, 255, 255, 0.06);
+    color: rgba(255, 255, 255, 0.4);
+  }
 </style>
