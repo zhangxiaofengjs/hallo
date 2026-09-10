@@ -52,6 +52,12 @@ export function useThreadConversation(deps: ThreadDeps): ThreadSessionCtx {
   const scrollBottom = (animate = true) => messageListRef.value?.scrollToBottom(animate)
   const isNearBottom = () => messageListRef.value?.isNearBottom?.() ?? false
   const focusInput = () => nextTick(() => chatInputAreaRef.value?.focusInput())
+  /** 面板从 width:0 展开时先经历 visibility/width 动画，焦点等两帧后 DOM 可见再落点 */
+  const focusInputAfterPanelOpen = () => {
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => focusInput())
+    })
+  }
   /** 用户贴底时把列表钉回底部（消息/布局变化后补滚） */
   const scrollIfNearBottom = (animate = true) => {
     if (isNearBottom()) scrollBottom(animate)
@@ -446,11 +452,37 @@ export function useThreadConversation(deps: ThreadDeps): ThreadSessionCtx {
     const pending = secondaryPanelStore.pendingFocusInput
     if (pending && tab.value && pending === tab.value.key && isTabActive.value) {
       secondaryPanelStore.consumeFocusInput()
-      nextTick(() => chatInputAreaRef.value?.focusInput())
+      focusInputAfterPanelOpen()
     }
   }
 
   // ============ 本 mode watcher / 生命周期 ============
+  // 消息列 Tab 可能在面板内 v-show 切换：切走前保留滚动位置，切回后按原位置/贴底恢复
+  const preserveThreadScroll = () => messageListRef.value?.captureScroll?.()
+  const restoreThreadScroll = () => messageListRef.value?.restoreScroll?.()
+
+  watch(isTabActive, (active) => {
+    if (!active) {
+      preserveThreadScroll()
+      messageListRef.value?.cancelInitialBottomPin?.()
+      return
+    }
+    if (secondaryPanelStore.isOpen) {
+      nextTick(restoreThreadScroll)
+    }
+  })
+
+  // 面板收起只压裁剪壳宽度并隐藏可见性，不会改变激活 Tab 的滚动位置；
+  // 仅在隐藏期间停掉首开贴底观察，避免继续做不可见的滚动
+  watch(
+    () => secondaryPanelStore.isOpen,
+    (open) => {
+      if (!open && isTabActive.value) {
+        messageListRef.value?.cancelInitialBottomPin?.()
+      }
+    }
+  )
+
   // 进入「正在看」时推进已读（覆盖 切 Tab 激活、面板失焦后重新点击面板 两种时机）
   watch(watching, (now) => {
     if (now) {
@@ -467,6 +499,9 @@ export function useThreadConversation(deps: ThreadDeps): ThreadSessionCtx {
     )
     // 记录本次挂载是否处于激活态：决定回复加载完成后是否推进已读游标（打开即读）
     mountedActivated = isTabActive.value
+    if (mountedActivated) {
+      messageListRef.value?.startInitialBottomPin?.()
+    }
     loadFollowStatus()
     loadReplies()
     loadRootMessage()

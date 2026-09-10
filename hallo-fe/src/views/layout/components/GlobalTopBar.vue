@@ -46,6 +46,9 @@
 
     <!-- 右侧：用户卡片 / 菜单 -->
     <div class="topbar-side topbar-side--right">
+      <!-- 通知入口独立成组件，避免顶栏继续承担通知状态与弹层逻辑 -->
+      <TopBarNotification />
+
       <!-- 用户卡片：头像 + 昵称 + 心情 -->
       <div class="topbar-user" @click="emit('open-signature')" title="设置心情配方">
         <div class="topbar-avatar-wrap" @click.stop="emit('open-avatar')" title="修改头像">
@@ -141,8 +144,9 @@ import { useSecondaryPanelStore } from '@/stores/secondaryPanelStore'
 import { resolveAvatarUrl } from '@/utils/avatarUtil'
 import colorService from '@/utils/toolUtil'
 import { storeToRefs } from 'pinia'
-import { computed } from 'vue'
-import { useRouter } from 'vue-router'
+  import { computed } from 'vue'
+  import { useRouter } from 'vue-router'
+  import TopBarNotification from '@/views/layout/components/TopBarNotification.vue'
 
   withDefaults(
     defineProps<{

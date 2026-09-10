@@ -181,6 +181,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
   const activateFromUnread = (item: UnreadMenuItem) => {
     if (item.opened) {
       panelStore.activate(item.key)
+      panelStore.requestFocusInput(item.key)
       // 菜单项 @click.stop 阻止了冒泡，document 级点击监听不会触发；菜单在面板内，视同面板内点击
       panelStore.setPanelFocused(true)
     } else {
@@ -280,9 +281,33 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
   // 靠右的激活 Tab 可能被推出可视区，标题/数量变化后需重新滚动
   const scrollActiveTabIntoView = () => {
     nextTick(() => {
-      tabListRef.value
-        ?.querySelector('.tab-item-active')
-        ?.scrollIntoView({ inline: 'nearest', block: 'nearest' })
+      // 外层面板打开由 ready 状态延迟一帧；再等一帧确保内部 Tab 列表已按固定宽度完成布局
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          const list = tabListRef.value
+          const activeTab = list?.querySelector<HTMLElement>('.tab-item-active')
+          if (!list || !activeTab) return
+
+          // 显式只滚动 Tab 容器；scrollIntoView 在多层 overflow/展开动画中可能选错祖先
+          const listRect = list.getBoundingClientRect()
+          const tabRect = activeTab.getBoundingClientRect()
+          const activeLeft = tabRect.left - listRect.left + list.scrollLeft
+          const maxScroll = Math.max(0, list.scrollWidth - list.clientWidth)
+          const edge = 8
+          let targetScroll = list.scrollLeft
+
+          if (tabRect.left < listRect.left + edge) {
+            targetScroll = activeLeft - edge
+          } else if (tabRect.right > listRect.right - edge) {
+            targetScroll = activeLeft + activeTab.offsetWidth - list.clientWidth + edge
+          }
+
+          targetScroll = Math.min(Math.max(targetScroll, 0), maxScroll)
+          if (Math.abs(targetScroll - list.scrollLeft) > 1) {
+            list.scrollTo({ left: targetScroll, behavior: 'auto' })
+          }
+        })
+      })
     })
   }
 
@@ -294,6 +319,22 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
     ],
     scrollActiveTabIntoView,
     { immediate: true }
+  )
+
+  /** 面板每次展开都强制把激活 Tab 滚到可视区：目标 Tab 已激活时 activeKey 不变化，不会命中上方 watcher */
+  watch(
+    () => panelStore.isOpen,
+    (open) => {
+      if (open) scrollActiveTabIntoView()
+    }
+  )
+
+  /** 主会话气泡重复打开同一 Tab 时 activeKey 可能不变；用 store 的滚动信号兜底 */
+  watch(
+    () => panelStore.activeTabScrollRequest,
+    () => {
+      if (panelStore.isOpen) scrollActiveTabIntoView()
+    }
   )
 </script>
 
@@ -474,7 +515,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
     left: 10px;
     right: 10px;
     bottom: 1px;
-    height: 3px;
+    height: 4px;
     border-radius: 2px;
     background: transparent;
     transition: background-color 0.15s ease;
@@ -492,18 +533,18 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
     inset: 0;
     z-index: -1;
     border-radius: inherit;
-    background: rgba(var(--v-theme-primary), 0.06);
-    animation: tab-unread-pulse 2.4s ease-in-out infinite;
+    background: rgba(var(--v-theme-primary), 0.12);
+    animation: tab-unread-pulse 1.2s ease-in-out infinite;
     pointer-events: none;
   }
 
   @keyframes tab-unread-pulse {
     0%,
     100% {
-      background: rgba(var(--v-theme-primary), 0.06);
+      background: rgba(var(--v-theme-primary), 0.14);
     }
     50% {
-      background: rgba(var(--v-theme-primary), 0.2);
+      background: rgba(var(--v-theme-primary), 0.42);
     }
   }
 

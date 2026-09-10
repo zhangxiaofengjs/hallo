@@ -101,7 +101,7 @@ class NotificationUtil {
       // 消息列回复通知（含广播，broadcast 为运行时标志不落库）：只打开对应消息列面板
       // （Tab 不存在则新建，标题在根消息加载后校正），不跳转主会话
       if (message.threadId != null) {
-        useSecondaryPanelStore().openThread(message)
+        useSecondaryPanelStore().openThread(message, { focus: true })
       } else {
         const type = isGroup ? 'group' : 'user'
         const uid = isGroup ? message.to.uid : sender.uid

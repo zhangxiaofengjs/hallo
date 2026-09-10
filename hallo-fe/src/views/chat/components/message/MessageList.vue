@@ -3,55 +3,30 @@
     ref="containerRef"
     class="pa-0 overflow-y-auto flex-1-1-0 h-scrollbar"
     @scroll="handleScroll"
+    @wheel.passive="cancelInitialBottomPin"
+    @touchstart.passive="cancelInitialBottomPin"
+    @pointerdown="cancelInitialBottomPin"
   >
-    <!-- 顶部状态提示：始终占位，避免出现/消失时页面抖动 -->
-    <div class="d-flex justify-center align-center" style="min-height: 36px">
-      <span v-show="paging.isLoadingOlder" class="loading-indicator-text">消息加载中...</span>
-      <span v-show="showDoneText" class="loading-indicator-text">
-        {{ paging.topDoneText }}
-      </span>
-    </div>
-    <v-list class="pa-0">
-      <!-- 置顶根消息（消息列面板）：hasMoreOlder 翻尽后才展示在回复上方；chat 恒 null 则不渲染 -->
-      <v-list-item
-        v-if="paging.rootMessage && !paging.hasMoreOlder"
-        class="pl-2 pr-2 pt-2 pb-1"
-      >
-        <MessageItem
-          :message="paging.rootMessage"
-          :is-group="feed.isGroup"
-          :member-name-map="feed.memberNameMap"
-          :recall-capable="messageActions.canRecall(paging.rootMessage)"
-          :re-edit-capable="messageActions.canReEdit(paging.rootMessage)"
-          :hide-thread-count="paging.hideThreadCount"
-          @forward="messageActions.handleForward"
-          @recall="messageActions.recallMessage"
-          @re-edit="messageActions.reEditMessage"
-          @reply="messageActions.handleItemReply"
-          @lightbox="messageActions.openLightboxBySegment"
-          @announcement-click="messageActions.handleAnnouncementClick"
-          @image-loaded="handleImageLoaded"
-        />
-        <v-divider class="my-2"></v-divider>
-      </v-list-item>
-      <template v-for="item in feed.items" :key="item.key">
-        <!-- 时间分割线 -->
-        <div v-if="item.type === 'time-separator'" class="d-flex align-center justify-center py-2">
-          <span class="date-separator-text">{{ item.time }}</span>
-        </div>
-        <!-- 消息项 -->
-        <v-list-item v-else class="pl-2 pr-2 pt-1 pb-1">
-          <!-- 系统通知 -->
-          <div v-if="getNoticeContent(item.message)" class="d-flex justify-center py-2">
-            <span class="notice-text">{{ getNoticeContent(item.message) }}</span>
-          </div>
+    <div ref="contentRef">
+      <!-- 顶部状态提示：始终占位，避免出现/消失时页面抖动 -->
+      <div class="d-flex justify-center align-center" style="min-height: 36px">
+        <span v-show="paging.isLoadingOlder" class="loading-indicator-text">消息加载中...</span>
+        <span v-show="showDoneText" class="loading-indicator-text">
+          {{ paging.topDoneText }}
+        </span>
+      </div>
+      <v-list class="pa-0">
+        <!-- 置顶根消息（消息列面板）：hasMoreOlder 翻尽后才展示在回复上方；chat 恒 null 则不渲染 -->
+        <v-list-item
+          v-if="paging.rootMessage && !paging.hasMoreOlder"
+          class="pl-2 pr-2 pt-2 pb-1"
+        >
           <MessageItem
-            v-else
-            :message="item.message"
+            :message="paging.rootMessage"
             :is-group="feed.isGroup"
             :member-name-map="feed.memberNameMap"
-            :recall-capable="messageActions.canRecall(item.message)"
-            :re-edit-capable="messageActions.canReEdit(item.message)"
+            :recall-capable="messageActions.canRecall(paging.rootMessage)"
+            :re-edit-capable="messageActions.canReEdit(paging.rootMessage)"
             :hide-thread-count="paging.hideThreadCount"
             @forward="messageActions.handleForward"
             @recall="messageActions.recallMessage"
@@ -61,9 +36,39 @@
             @announcement-click="messageActions.handleAnnouncementClick"
             @image-loaded="handleImageLoaded"
           />
+          <v-divider class="my-2"></v-divider>
         </v-list-item>
-      </template>
-    </v-list>
+        <template v-for="item in feed.items" :key="item.key">
+          <!-- 时间分割线 -->
+          <div v-if="item.type === 'time-separator'" class="d-flex align-center justify-center py-2">
+            <span class="date-separator-text">{{ item.time }}</span>
+          </div>
+          <!-- 消息项 -->
+          <v-list-item v-else class="pl-2 pr-2 pt-1 pb-1">
+            <!-- 系统通知 -->
+            <div v-if="getNoticeContent(item.message)" class="d-flex justify-center py-2">
+              <span class="notice-text">{{ getNoticeContent(item.message) }}</span>
+            </div>
+            <MessageItem
+              v-else
+              :message="item.message"
+              :is-group="feed.isGroup"
+              :member-name-map="feed.memberNameMap"
+              :recall-capable="messageActions.canRecall(item.message)"
+              :re-edit-capable="messageActions.canReEdit(item.message)"
+              :hide-thread-count="paging.hideThreadCount"
+              @forward="messageActions.handleForward"
+              @recall="messageActions.recallMessage"
+              @re-edit="messageActions.reEditMessage"
+              @reply="messageActions.handleItemReply"
+              @lightbox="messageActions.openLightboxBySegment"
+              @announcement-click="messageActions.handleAnnouncementClick"
+              @image-loaded="handleImageLoaded"
+            />
+          </v-list-item>
+        </template>
+      </v-list>
+    </div>
     <!-- 加载更新消息的指示器（消息列面板不启用向更新方向分页，不渲染） -->
     <div v-if="paging.enableNewer && paging.isLoadingNewer" class="d-flex justify-center py-4">
       <span class="loading-indicator-text">消息加载中...</span>
@@ -110,6 +115,7 @@
 
   // 滚动区域
   const containerRef = ref<VCardText>()
+  const contentRef = ref<HTMLElement>()
   const getScrollContainer = (): HTMLDivElement | undefined =>
     containerRef.value?.$el as HTMLDivElement | undefined
 
@@ -124,6 +130,7 @@
     if (container) {
       nearBottom.value =
         container.scrollTop + container.clientHeight >= container.scrollHeight - SCROLL_THRESHOLD
+      captureScroll()
     }
     if (scrollTimer) return
     scrollTimer = setTimeout(() => {
@@ -168,6 +175,54 @@
         if (el) el.scrollTop = el.scrollHeight - prevScrollHeight
       })
     }
+  }
+
+  /** 保留非激活 Tab 切换前的滚动位置；切回时恢复 */
+  let preservedScrollTop = 0
+  let preservedNearBottom = true
+
+  const captureScroll = () => {
+    const container = getScrollContainer()
+    if (!container) return
+    preservedScrollTop = container.scrollTop
+    preservedNearBottom = nearBottom.value
+  }
+
+  const restoreScroll = () => {
+    nextTick(() => {
+      const container = getScrollContainer()
+      if (!container) return
+      if (preservedNearBottom) {
+        scrollToBottom(false)
+        return
+      }
+      container.scrollTop = preservedScrollTop
+      nearBottom.value =
+        container.scrollTop + container.clientHeight >= container.scrollHeight - SCROLL_THRESHOLD
+    })
+  }
+
+  /** 首次打开时，消息流先渲染，图片/字体/后续布局仍可能改变高度；持续贴底直到用户主动滚动 */
+  let initialBottomPinObserver: ResizeObserver | null = null
+
+  const cancelInitialBottomPin = () => {
+    if (!initialBottomPinObserver) return
+    initialBottomPinObserver.disconnect()
+    initialBottomPinObserver = null
+  }
+
+  const startInitialBottomPin = () => {
+    if (initialBottomPinObserver) return
+    nextTick(() => {
+      const content = contentRef.value
+      if (!content) return
+      initialBottomPinObserver = new ResizeObserver(() => {
+        if (!initialBottomPinObserver) return
+        scrollToBottom(false)
+      })
+      initialBottomPinObserver.observe(content)
+      scrollToBottom(false)
+    })
   }
 
   // 图片布局变化（加载完成/加载失败切换占位）后：仅当用户位于底部附近时才滚动到底部。
@@ -219,9 +274,18 @@
       resizeObserver.disconnect()
       resizeObserver = null
     }
+    cancelInitialBottomPin()
   })
 
-  defineExpose({ scrollToBottom, isNearBottom, preserveScrollOnPrepend })
+  defineExpose({
+    scrollToBottom,
+    isNearBottom,
+    preserveScrollOnPrepend,
+    captureScroll,
+    restoreScroll,
+    startInitialBottomPin,
+    cancelInitialBottomPin,
+  })
 </script>
 <style scoped>
   .date-separator-text {

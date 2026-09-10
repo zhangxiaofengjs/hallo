@@ -259,12 +259,16 @@ public class ChatService {
       userMessageRepository.add(m);
     }
     // 自动关注：仅当发送回复时，回复者、被回复者（根消息作者）、被 @ 的人、以及 @所有人 时的
-    // 会话全体成员都关注所属消息列。目标用 Set 去重后统一写入，避免同一用户重复写库
+    // 会话全体成员都关注所属消息列。私聊对端也必须关注：对方回复自己的根消息时，
+    // 回复者与根作者相同，不能因 Set 去重把当前会话另一端漏掉。
     if (message.getThreadId() != null) {
       Long threadId = message.getThreadId();
       String chatType = message.getTo().getType().name();
       Set<Long> followTargets = new HashSet<>();
       followTargets.add(m.getFromId()); // 回复者
+      if (message.getTo().getType() == UserType.USER) {
+        followTargets.add(m.getToId()); // 私聊对端
+      }
       MessageRepositoryModel rootMsg = message.getTo().getType() == UserType.GROUP
           ? groupMessageRepository.getMessageById(threadId)
           : userMessageRepository.getMessageById(threadId);

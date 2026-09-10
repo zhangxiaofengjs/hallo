@@ -80,6 +80,8 @@ export const useSecondaryPanelStore = defineStore('secondary-panel', () => {
   /** 副面板是否持有焦点（click 语义：面板内点击=有焦点；面板外点击/窗口失焦/面板隐藏=无焦点）。
    *  「正在看某消息列」= 面板有焦点 ∧ 该 Tab 为当前激活，供红点/通知/已读推进三处共用 */
   const panelFocused = ref(false)
+  /** 主动打开/激活 Tab 时递增；副面板据此把激活 Tab 滚回可视区（同一 Tab 重复激活也需要触发） */
+  const activeTabScrollRequest = ref(0)
   /** 未打开但关注且有未读的消息列（「新回复」悬停列表补充条目；刷新时从后端恢复，实时由 WS 增量维护） */
   const followedUnread = ref<Record<string, FollowedUnreadEntry>>({})
 
@@ -156,6 +158,11 @@ export const useSecondaryPanelStore = defineStore('secondary-panel', () => {
     isOpen.value = true
     clearUnread(key)
     persistActiveTab(key)
+  }
+
+  /** UI 层滚动信号：不改变 activeKey，也能让已激活 Tab 重新滚到可视区 */
+  const requestActiveTabScroll = () => {
+    activeTabScrollRequest.value += 1
   }
 
   /** 点亮 Tab 红点：仅「正在看」（激活且有焦点）时不点亮；未激活、或激活但面板无焦点都要点亮 */
@@ -237,7 +244,9 @@ export const useSecondaryPanelStore = defineStore('secondary-panel', () => {
   /** 跳到最左侧（列表最前）的未读消息列 */
   const jumpToNextUnread = () => {
     if (unreadTabs.value.length > 0) {
-      activate(unreadTabs.value[0].key)
+      const key = unreadTabs.value[0].key
+      activate(key)
+      requestFocusInput(key)
     }
   }
 
@@ -388,6 +397,7 @@ export const useSecondaryPanelStore = defineStore('secondary-panel', () => {
       if (focus) {
         requestFocusInput(key)
       }
+      requestActiveTabScroll()
       // 点击事件冒泡到 document 级焦点跟踪（面板外点击=失焦）在本函数之后执行，
       // 会覆盖这里的置位 → 延迟到下一轮再置位，保证「用户主动打开消息列=在看」不被同一点击重置
       nextTick(() => {
@@ -410,6 +420,7 @@ export const useSecondaryPanelStore = defineStore('secondary-panel', () => {
     if (focus) {
       requestFocusInput(key)
     }
+    requestActiveTabScroll()
     // 同上：延迟置位，避免被同一点击的 document 冒泡处理（面板外=失焦）覆盖
     nextTick(() => {
       panelFocused.value = true
@@ -439,7 +450,7 @@ export const useSecondaryPanelStore = defineStore('secondary-panel', () => {
   const openFollowedUnread = (key: string) => {
     const item = followedUnread.value[key]
     if (!item) return
-    openTab(item.chatType, item.threadId, item.title, '', false)
+    openTab(item.chatType, item.threadId, item.title, '', true)
   }
 
   /** 关闭单个 Tab；Tabs 清空后自动隐藏面板。
@@ -499,6 +510,7 @@ export const useSecondaryPanelStore = defineStore('secondary-panel', () => {
 
   const closeAllTabs = async () => {
     const snapshot = tabs.value
+    const previousActiveKey = activeKey.value
     // 先收集带未读的 Tab：清空成功后再迁移到「新回复」（失败回滚则不清 followedUnread，避免重复）
     const retain = snapshot.filter((t) => t.unreadDot && t.kind === 'thread')
     tabs.value = []
@@ -511,6 +523,7 @@ export const useSecondaryPanelStore = defineStore('secondary-panel', () => {
     } catch (error) {
       globalToast.error((error as Error)?.message || '关闭全部消息列失败')
       tabs.value = snapshot
+      activeKey.value = previousActiveKey
     }
   }
 
@@ -610,6 +623,8 @@ export const useSecondaryPanelStore = defineStore('secondary-panel', () => {
     setPanelWidth,
     pendingFocusInput,
     requestFocusInput,
+    requestActiveTabScroll,
+    activeTabScrollRequest,
     consumeFocusInput,
     clear,
   }

@@ -37,6 +37,10 @@ export interface MessageListLike {
   scrollToBottom: (animate?: boolean) => void
   isNearBottom: () => boolean
   preserveScrollOnPrepend: () => (() => void) | undefined
+  captureScroll?: () => void
+  restoreScroll?: () => void
+  startInitialBottomPin?: () => void
+  cancelInitialBottomPin?: () => void
 }
 
 /** ChatHeader.groupFeature（群功能宿主）暴露面的最小结构契约 */

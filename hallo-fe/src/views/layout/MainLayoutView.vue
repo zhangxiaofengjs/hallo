@@ -32,8 +32,9 @@
           <div class="main-chat-area flex-1-1-0 overflow-hidden" style="min-width: 320px">
             <router-view name="chat" />
           </div>
-          <!-- 拖拽手柄 + 侧面板：各自包 <Transition>，开/关做宽度过渡（平滑伸缩不卡顿）；
-               过渡仅 enter/leave 期间生效，不影响拖拽热路径的即时改宽 -->
+          <!-- 拖拽手柄 + 侧面板：各自包 <Transition>，开/关做宽度过渡；
+               外壳只做右对齐裁剪，内层面板宽度保持不变；
+               首次打开后保留面板，收起只压壳宽/隐藏可见性，避免 display:none 丢滚动状态 -->
           <Transition name="panel-expand">
             <div
               v-if="secondaryPanelStore.isOpen"
@@ -42,12 +43,20 @@
             ></div>
           </Transition>
           <Transition name="panel-expand">
-            <SecondaryPanelView
-              v-if="secondaryPanelStore.isOpen"
-              ref="panelRef"
-              :style="{ width: secondaryPanelStore.width + 'px' }"
-              class="flex-shrink-0 flex-grow-0"
-            />
+            <div
+              v-if="panelEverOpened"
+              ref="panelShellRef"
+              class="secondary-panel-shell flex-shrink-0 flex-grow-0"
+              :class="{ 'secondary-panel-shell--open': panelShellReady }"
+              :style="{
+                width: (panelShellReady ? secondaryPanelStore.width : 0) + 'px',
+              }"
+            >
+              <SecondaryPanelView
+                :style="{ width: secondaryPanelStore.width + 'px' }"
+                class="h-100 flex-shrink-0"
+              />
+            </div>
           </Transition>
         </div>
       </v-main>
@@ -88,8 +97,6 @@
   import { useLoginUserStore } from '@/stores/loginUserStore'
   import { useSecondaryPanelStore } from '@/stores/secondaryPanelStore'
   import type { User } from '@/types/user'
-  import VoiceCallDialog from '@/views/layout/components/VoiceCallDialog.vue'
-  import ScreenShareDialog from '@/views/layout/components/ScreenShareDialog.vue'
   import GlobalTopBar from '@/views/layout/components/GlobalTopBar.vue'
   import NotificationBanner from '@/views/layout/components/NotificationBanner.vue'
   import SecondaryPanelView from '@/views/layout/components/SecondaryPanelView.vue'
@@ -98,8 +105,10 @@
   import AvatarPickerDialog from '@/components/AvatarPickerDialog.vue'
   import SignatureDialog from '@/views/user/components/SignatureDialog.vue'
   import ChangePasswordDialog from '@/views/user/components/ChangePasswordDialog.vue'
+  import VoiceCallDialog from '@/views/layout/components/VoiceCallDialog.vue'
+  import ScreenShareDialog from '@/views/layout/components/ScreenShareDialog.vue'
   import { storeToRefs } from 'pinia'
-  import { onMounted, onUnmounted, ref } from 'vue'
+  import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 
   const secondaryPanelStore = useSecondaryPanelStore()
 
@@ -116,7 +125,17 @@
   // 面板拖拽手柄宽度（与 .panel-resize-handle 一致）
   const RESIZE_HANDLE_WIDTH = 4
 
-  const panelRef = ref<InstanceType<typeof SecondaryPanelView>>()
+  const panelShellRef = ref<HTMLElement>()
+  /** 首次展开后才挂载副面板；后续保留组件树，收起只压壳宽，避免滚动状态被重置 */
+  const panelEverOpened = ref(false)
+  /** ready 仅控制壳宽/可见性；内层面板挂载后始终保留，避免 display:none 重置滚动状态 */
+  const panelShellReady = ref(false)
+
+  // ===== 侧边栏拖拽调整宽度 =====
+  // 面板可用空间计算依赖 drawerWidth，须先于 immediate watcher 初始化
+  const MIN_WIDTH = 220
+  const MAX_WIDTH = 400
+  const drawerWidth = ref(260)
 
   // 动态上限 = min(视口宽 3/4, 视口 - 抽屉 - 主区最小宽 - 手柄)：
   //   不再用固定 560 封顶（窗口较大时面板应能拖到接近主区，而非被 560 挡住）；
@@ -128,17 +147,52 @@
       window.innerWidth - drawerWidth.value - MAIN_AREA_MIN_WIDTH - RESIZE_HANDLE_WIDTH
     )
 
+  const clampPanelWidth = () => {
+    const max = calcAvailMax()
+    if (secondaryPanelStore.width <= max) return
+    secondaryPanelStore.setPanelWidth(max, max)
+  }
+
+  watch(
+    () => secondaryPanelStore.isOpen,
+    (open) => {
+      if (open) {
+        // 刷新恢复 / 关闭期间窗口或抽屉已变窄：先按当前可用空间收敛，再触发展开动画
+        clampPanelWidth()
+        panelEverOpened.value = true
+        // 两帧后放开宽度：保证首次挂载先以 0 宽进入布局，再触发展开过渡
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            panelShellReady.value = true
+          })
+        })
+      } else {
+        panelShellReady.value = false
+      }
+    },
+    { immediate: true }
+  )
+
   const startPanelResize = (e: MouseEvent) => {
     isPanelResizing = true
     const startX = e.clientX
     const startWidth = secondaryPanelStore.width
     lastPanelWidth = startWidth
     // 面板元素：拖拽热路径直接改 DOM style（绕过 Vue 响应式渲染，避免每帧全量 patch）
-    const panelEl = panelRef.value?.$el as HTMLElement | undefined
-    // 拖拽开始移除窗口 resize 遗留的宽度过渡：宽度即时跟随鼠标，不滞后
+    const panelEl = panelShellRef.value
+    // 拖拽开始显式关闭宽度过渡：外壳样式表中的过渡仍然存在，清空内联值不会取消它
     if (panelEl) {
-      panelEl.style.transition = ''
+      panelEl.style.transition = 'none'
     }
+    // 窗口 resize 可能遗留延迟恢复定时器；拖拽期间不能再把 CSS 过渡加回来
+    if (panelResizeTransitionTimer) {
+      clearTimeout(panelResizeTransitionTimer)
+      panelResizeTransitionTimer = null
+    }
+
+    // 拖拽时内外一起改宽，避免壳宽超过内层面板时露出空隙；
+    // 展开/收起动画仍只改壳宽，内层面板保持目标宽度不回流
+    const panelContentEl = panelEl?.firstElementChild as HTMLElement | undefined
 
     // 应用宽度：拖拽中仅改 DOM 内联样式，不写 store（不触发 Vue 渲染）
     const applyWidth = (target: number) => {
@@ -146,6 +200,9 @@
       lastPanelWidth = w
       if (panelEl) {
         panelEl.style.width = `${w}px`
+      }
+      if (panelContentEl) {
+        panelContentEl.style.width = `${w}px`
       }
     }
 
@@ -174,6 +231,15 @@
       }
       // 结束拖拽：最终宽度写回 store（触发 Vue 渲染同步 + 持久化），与 DOM 内联样式一致
       secondaryPanelStore.setPanelWidth(lastPanelWidth, calcAvailMax())
+      // Vue 应用最终宽度后再移除内联 transition 覆盖；避免移除瞬间又交给 CSS 过渡
+      nextTick(() => {
+        if (panelEl) {
+          panelEl.style.transition = ''
+        }
+        if (panelContentEl) {
+          panelContentEl.style.transition = ''
+        }
+      })
     }
 
     document.addEventListener('mousemove', onMove)
@@ -191,9 +257,9 @@
 
   const onWindowResize = () => {
     const max = calcAvailMax()
-    if (!secondaryPanelStore.isOpen || secondaryPanelStore.width <= max) return
-    const panelEl = panelRef.value?.$el as HTMLElement | undefined
-    if (panelEl) {
+    if (secondaryPanelStore.width <= max) return
+    const panelEl = panelShellRef.value
+    if (secondaryPanelStore.isOpen && panelEl) {
       panelEl.style.transition = 'width 0.2s ease'
       if (panelResizeTransitionTimer) {
         clearTimeout(panelResizeTransitionTimer)
@@ -203,7 +269,7 @@
         panelResizeTransitionTimer = null
       }, 260)
     }
-    secondaryPanelStore.setPanelWidth(max, max)
+    clampPanelWidth()
   }
 
   const loginUserStore = useLoginUserStore()
@@ -218,11 +284,6 @@
   const signatureDialogVisible = ref(false)
   const themeDialogVisible = ref(false)
   const passwordDialogVisible = ref(false)
-
-  // ===== 侧边栏拖拽调整宽度 =====
-  const MIN_WIDTH = 220
-  const MAX_WIDTH = 400
-  const drawerWidth = ref(260)
 
   let isResizing = false
 
@@ -239,6 +300,7 @@
     if (!isResizing) return
     const newWidth = Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, e.clientX))
     drawerWidth.value = newWidth
+    if (secondaryPanelStore.isOpen) clampPanelWidth()
   }
 
   const stopResize = () => {
@@ -336,12 +398,33 @@
     }
   }
 
+  // 宽度动画只作用于裁剪壳；内层面板保持目标宽度，避免消息区在展开过程中反复回流。
+  // 右对齐保证拖拽/动画时面板右缘贴住视口右侧，左侧像抽屉一样展开。
+  .secondary-panel-shell {
+    display: flex;
+    justify-content: flex-end;
+    height: 100%;
+    overflow: hidden;
+    visibility: hidden;
+    pointer-events: none;
+    transition:
+      width 0.24s ease,
+      visibility 0s linear 0.24s;
+  }
+
+  .secondary-panel-shell--open {
+    visibility: visible;
+    pointer-events: auto;
+    transition:
+      width 0.24s ease,
+      visibility 0s;
+  }
+
   // 侧面板开/关平滑伸缩：宽度 0 ↔ 目标宽（主区 flex 同步让位）。
   // 仅 Transition 期间应用（class 随过渡增删），拖拽改宽时无过渡、即时跟手
   .panel-expand-enter-active,
   .panel-expand-leave-active {
     transition: width 0.24s ease;
-    overflow: hidden;
   }
 
   .panel-expand-enter-from,
