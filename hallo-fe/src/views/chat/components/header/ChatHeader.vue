@@ -85,10 +85,4 @@
     align-self: center;
   }
 
-  /* 黑色主题色 + 黑天模式：聊天头部 color="primary" 图标（头像图标、群成员管理、群公告）
-     在黑色主色下渲染为纯黑，与深色底几乎同色不可见，统一反白 */
-  html.theme-black.theme-dark .chat-header-bar .v-icon,
-  html.theme-black.theme-dark .chat-header-actions :deep(.v-btn) {
-    color: rgba(255, 255, 255, 0.78) !important;
-  }
 </style>

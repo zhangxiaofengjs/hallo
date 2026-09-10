@@ -32,84 +32,84 @@
         </div>
 
         <template v-if="!collapsedGroups[userGroup.type]">
-          <v-list-item
+          <div
             v-for="user in userGroup.users"
             :key="user.uid"
-            density="comfortable"
-            :lines="false"
+            class="side-item"
+            :class="{
+              'side-item--active': user.uid === activeChatUid,
+              'side-item--unread': (user.unread ?? 0) > 0,
+            }"
             @click="handleContactClick(user)"
-            :value="user"
-            color="primary"
-            :class="{ 'unread-item': user.unread, 'active-item': user.uid === activeChatUid }"
           >
-            <template v-slot:prepend>
-              <div class="d-flex align-center">
-                <!-- 状态指示器 -->
-                <v-badge
-                  dot
-                  :color="colorService.getStatusColor(user)"
-                  location="bottom right"
-                  offset-x="6"
-                  offset-y="0"
-                >
-                  <v-avatar
-                    size="32"
-                    :color="colorService.getAvatarColor(user.uid)"
-                    :text="user.nickname?.substring(0, 1)"
-                    :image="resolveAvatarUrl(user.avatar)"
-                    class="mr-2"
-                  ></v-avatar>
-                </v-badge>
-              </div>
-            </template>
-            <v-list-item-title class="text-truncate" style="font-size: 14px">
-              {{ user.nickname }}
-              <!-- 未读@我的红字提醒（仅群聊） -->
-              <span
-                v-if="userGroup.type === 'group' && (user.mentionUnread ?? 0) > 0"
-                class="mention-reminder"
+            <!-- 头像 + 在线状态点 -->
+            <div class="side-item__avatar">
+              <v-badge
+                dot
+                :color="colorService.getStatusColor(user)"
+                location="bottom right"
+                offset-x="6"
+                offset-y="0"
               >
-                [@你]
-              </span>
-              <!-- 未读[新公告]的红字提醒（仅群聊） -->
-              <transition name="badge-pop">
+                <v-avatar
+                  size="32"
+                  :color="colorService.getAvatarColor(user.uid)"
+                  :text="user.nickname?.substring(0, 1)"
+                  :image="resolveAvatarUrl(user.avatar)"
+                ></v-avatar>
+              </v-badge>
+            </div>
+
+            <!-- 昵称 + @提醒 / 新公告 / 心情 -->
+            <div class="side-item__body">
+              <div class="side-item__name-row">
+                <span class="side-item__name">{{ user.nickname }}</span>
                 <span
-                  v-if="userGroup.type === 'group' && (user.announcementUnread ?? 0) > 0"
-                  class="announcement-reminder"
+                  v-if="userGroup.type === 'group' && (user.mentionUnread ?? 0) > 0"
+                  class="mention-reminder"
                 >
-                  [新公告]
+                  [@你]
                 </span>
-              </transition>
-              <!-- 表情状态：tooltip 显示签名 -->
-              <v-tooltip
-                v-if="user.personalStatus"
-                :text="user.personalSignature || ''"
-                :disabled="!user.personalSignature"
-                location="bottom"
-              >
-                <template v-slot:activator="{ props }">
-                  <span v-bind="props" class="contact-emoji-status">{{ user.personalStatus }}</span>
-                </template>
-              </v-tooltip>
-              <!-- 仅文字、无表情：显示默认图标 -->
-              <v-tooltip
-                v-else-if="user.personalSignature"
-                :text="user.personalSignature"
-                location="bottom"
-              >
-                <template v-slot:activator="{ props }">
-                  <v-icon
-                    v-bind="props"
-                    icon="mdi-chat-processing"
-                    size="22px"
-                    class="contact-text-icon text-medium-emphasis"
-                  />
-                </template>
-              </v-tooltip>
-            </v-list-item-title>
-            <template v-slot:append>
+                <transition name="badge-pop">
+                  <span
+                    v-if="userGroup.type === 'group' && (user.announcementUnread ?? 0) > 0"
+                    class="announcement-reminder"
+                  >
+                    [新公告]
+                  </span>
+                </transition>
+                <v-tooltip
+                  v-if="user.personalStatus"
+                  :text="user.personalSignature || ''"
+                  :disabled="!user.personalSignature"
+                  location="bottom"
+                >
+                  <template v-slot:activator="{ props }">
+                    <span v-bind="props" class="contact-emoji-status">{{ user.personalStatus }}</span>
+                  </template>
+                </v-tooltip>
+                <!-- 仅文字、无表情：显示默认图标 -->
+                <v-tooltip
+                  v-else-if="user.personalSignature"
+                  :text="user.personalSignature"
+                  location="bottom"
+                >
+                  <template v-slot:activator="{ props }">
+                    <v-icon
+                      v-bind="props"
+                      icon="mdi-chat-processing"
+                      size="22px"
+                      class="contact-text-icon text-medium-emphasis"
+                    />
+                  </template>
+                </v-tooltip>
+              </div>
+            </div>
+
+            <!-- 右侧：未读角标 + 更多操作（仅好友） -->
+            <div class="side-item__extra">
               <transition name="badge-pop">
-                <span v-if="user.unread" class="unread-badge">
+                <span v-if="user.unread" class="side-item__badge">
                   {{ user.unread > 99 ? '99+' : user.unread }}
                 </span>
               </transition>
@@ -140,8 +140,8 @@
                   </div>
                 </v-list>
               </v-menu>
-            </template>
-          </v-list-item>
+            </div>
+          </div>
         </template>
       </template>
 
@@ -560,62 +560,11 @@
     flex-shrink: 0;
   }
 
-  .unread-item {
-    position: relative;
-  }
-
   .announcement-reminder {
     margin-left: 4px;
     font-size: 12px;
     color: #f3543e;
     flex-shrink: 0;
-  }
-
-  .unread-item::before {
-    content: '';
-    position: absolute;
-    left: 0;
-    top: 8px;
-    bottom: 8px;
-    width: 3px;
-    background: #f3543e;
-    border-radius: 0 2px 2px 0;
-  }
-
-  .unread-badge {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 26px;
-    height: 20px;
-    padding: 0 7px;
-    background: #f3543e;
-    color: #fff;
-    font-size: 11px;
-    font-weight: 700;
-    border-radius: 10px;
-    line-height: 1;
-    letter-spacing: 0.3px;
-  }
-
-  // 当前会话高亮
-  .active-item {
-    background-color: rgba(var(--v-theme-primary), 0.12) !important;
-
-    &:hover {
-      background-color: rgba(var(--v-theme-primary), 0.16) !important;
-    }
-
-    &::before {
-      content: '';
-      position: absolute;
-      left: 0;
-      top: 10px;
-      bottom: 10px;
-      width: 3px;
-      border-radius: 0 3px 3px 0;
-      background: rgb(var(--v-theme-primary));
-    }
   }
 
   .badge-pop-enter-active {
@@ -652,7 +601,8 @@
     transition: opacity 0.15s;
   }
 
-  .v-list-item:hover .contact-menu-trigger {
+  .side-item:hover .contact-menu-trigger,
+  .side-item--active .contact-menu-trigger {
     opacity: 1;
   }
 

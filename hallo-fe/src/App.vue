@@ -21,14 +21,13 @@
   import { useWebSocketStore } from '@/stores/websocketStore'
   import { ConnectionStatus } from '@/enums/websocketEnum'
   import { UserStatusEnum } from '@/enums/userEnum'
-  import { useTheme } from '@/composables/useTheme'
+  import { useThemeStore } from '@/stores/themeStore'
   import { useSecondaryPanelStore } from '@/stores/secondaryPanelStore'
   import loginService from './services/loginService'
   import logService from './utils/logUtil'
 
-  // 恢复并应用用户保存的主题色（登录前后都生效）
-  const { initTheme } = useTheme()
-  initTheme()
+  // 恢复并应用用户保存的主题色（登录前后都生效；主题状态收敛在 themeStore 单源）
+  useThemeStore().initTheme()
 
   const loginUserStore = useLoginUserStore()
   const websocketStore = useWebSocketStore()

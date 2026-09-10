@@ -84,7 +84,6 @@
   gap: 10px;
   padding: 8px 10px;
   margin: 1px 0;
-  border-radius: 8px;
   cursor: pointer;
   user-select: none;
   transition: background-color 0.15s;
@@ -104,6 +103,7 @@
 
   // 当前聊天高亮：主题色浅底 + 左侧小色条
   &--active {
+    border-radius: 0;
     background-color: rgba(var(--v-theme-primary), 0.12);
 
     &:hover {
@@ -114,13 +114,22 @@
       content: '';
       position: absolute;
       left: 0;
-      top: 10px;
-      bottom: 10px;
+      top: 5px;
+      bottom: 5px;
       width: 3px;
-      border-radius: 0 3px 3px 0;
+      border-radius: 0;
       background: rgb(var(--v-theme-primary));
     }
   }
+}
+
+// 选中竖条在白天淡雅底上再加深：主题色直接作竖条与整块色差小、不够醒目，
+// 故向黑加深 ~22% 提高辨识度。仅白天生效——黑天主题色已由 store 自动提亮，保持原样；
+// 鲜艳纯色底下的反白竖条覆盖见下方 html.theme-vivid 块（特异性相同，靠源顺序后置生效）。
+// 不支持 color-mix 的浏览器退回上一行主题色（不加深但可见）。
+html:not(.theme-dark) .side-item--active::before {
+  background: rgb(var(--v-theme-primary));
+  background: color-mix(in srgb, rgb(var(--v-theme-primary)) 78%, #000 22%);
 }
 
 .side-item__avatar {
@@ -231,48 +240,47 @@
 }
 
 // =============================================================
-// 黑色主题色（#000000）适配：顶栏/侧边栏为不透明纯黑时，
-// 悬停 / 选中 / 置顶等原本用主题色（黑）的浅底在黑色上看不见，
-// 这里统一改为白色系浅底 + 白色高亮条。
-// （<html> 上的 .theme-black 类由 useTheme.ts 控制）
+// 鲜艳模式（混色关闭，html 上的 .theme-vivid 类由 useTheme.ts 控制）：
+// 左栏为高饱和纯主题色底（见 MainLayoutView），面板文字经 on-surface 整树翻转后
+// 已自动反色，这里只需补 hover/选中/置顶的白色浅底，以及用主题色着色的
+// 元素（高亮条 / 图钉 / 分组操作图标）反色，保证纯色底上可读。
 // =============================================================
-html.theme-black .side-item:hover {
-  background-color: rgba(255, 255, 255, 0.07);
+html.theme-vivid .side-item:hover {
+  background-color: rgba(255, 255, 255, 0.13);
 }
 
-html.theme-black .side-item--pinned {
-  background-color: rgba(255, 255, 255, 0.05);
-
-  &:hover {
-    background-color: rgba(255, 255, 255, 0.09);
-  }
-}
-
-html.theme-black .side-item--active {
-  background-color: rgba(255, 255, 255, 0.12);
+html.theme-vivid .side-item--pinned {
+  background-color: rgba(255, 255, 255, 0.09);
 
   &:hover {
     background-color: rgba(255, 255, 255, 0.16);
   }
+}
+
+html.theme-vivid .side-item--active {
+  background-color: rgba(255, 255, 255, 0.19);
+
+  &:hover {
+    background-color: rgba(255, 255, 255, 0.25);
+  }
 
   &::before {
-    background: #ffffff;
+    background: rgb(var(--theme-vivid-on-surface));
   }
 }
 
-html.theme-black .side-item__pin {
-  color: #ffffff;
+// 图钉：原色为主题色，纯色底上不可见
+html.theme-vivid .side-item__pin {
+  color: rgb(var(--theme-vivid-on-surface));
 }
 
-// 黑色主题色（#000000，白天/黑天均可能）：分组标题右侧「添加群组 / 添加好友」图标
-// 保持原有「悬停分组标题才显示（opacity:0）」逻辑，此处只修图标自身颜色：
-// 1) 显示时显式反白，避免继承 on-surface 的半透明灰在深色侧栏上偏暗；
-// 2) hover 用主色（黑）会变黑不可见，改为浅蓝（与链接/@提及一致的深色底强调色）。
-// 侧栏在黑色主题下背景固定为 rgba(0,0,0,.5)（见 MainLayoutView），与明暗模式无关，故用 .theme-black 覆盖两种模式。
-html.theme-black .side-subheader__actions .v-icon {
-  color: rgba(255, 255, 255, 0.85) !important;
+// 分组标题右侧「添加群组 / 添加好友」图标：保持悬停分组标题才显示（opacity:0）的逻辑，
+// 此处只修图标自身颜色（普通态反色、hover 态避免落到主色而不可见）
+html.theme-vivid .side-subheader__actions .v-icon {
+  color: rgb(var(--theme-vivid-on-surface)) !important;
 }
 
-html.theme-black .side-subheader__actions .v-icon:hover {
-  color: #64b5f6 !important;
+html.theme-vivid .side-subheader__actions .v-icon:hover {
+  color: rgb(var(--theme-vivid-on-surface)) !important;
+  opacity: 0.85 !important;
 }

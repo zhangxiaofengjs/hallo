@@ -262,12 +262,4 @@
   .v-theme--dark .send-btn:hover {
     color: rgb(var(--v-theme-primary)) !important;
   }
-
-  /* 黑色主题色 + 黑天模式：激活/悬停态用主色（黑）在黑底不可见，
-     改用与链接一致的浅蓝高亮（specificity 更高以覆盖上面的主色规则与 .icon-hover-primary） */
-  html.theme-black.theme-dark .toolbar-btn.format-toggle-active,
-  html.theme-black.theme-dark .toolbar-btn:hover,
-  html.theme-black.theme-dark .send-btn:hover {
-    color: #64b5f6 !important;
-  }
 </style>

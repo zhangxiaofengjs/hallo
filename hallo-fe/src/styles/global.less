@@ -4,8 +4,17 @@
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   /* 全局字体：统一优先微软雅黑（非 Windows 平台无此字体，自动回退系统字体） */
-  --font-family: 'Microsoft YaHei', '微软雅黑', -apple-system, BlinkMacSystemFont, 'Segoe UI',
-    Roboto, 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans CJK SC', 'Source Han Sans SC', sans-serif;
+  --font-family:
+    'Microsoft YaHei', '微软雅黑', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+    'PingFang SC', 'Hiragino Sans GB', 'Noto Sans CJK SC', 'Source Han Sans SC', sans-serif;
+  /* 淡雅面板底（混色开启）：主题色掺 60% 灰的配方。顶栏/左侧栏/后台抽屉三处共用，
+     只随 --v-theme-primary 变化，故 color-mix 会自动重算，无需 JS 注入；
+     不支持 color-mix 的浏览器该变量无效，调用处需先给 background-color 兜底 */
+  --panel-tint-bg: color-mix(
+    in srgb,
+    rgba(var(--v-theme-primary), 0.5) 40%,
+    rgba(128, 128, 128, 0.5) 60%
+  );
 }
 
 /* 重置默认样式 */
@@ -94,31 +103,6 @@ html.theme-dark .h-scrollbar::-webkit-scrollbar-thumb {
 }
 html.theme-dark .h-scrollbar::-webkit-scrollbar-thumb:hover {
   background-color: rgba(255, 255, 255, 0.4);
-}
-
-// 黑色主题色（primary=#000000）时，链接/@提及等交互文本改用固定强调蓝：
-// 否则白天黑字与普通正文难辨，黑天黑字黑底不可见。
-// （.theme-black 类由 useTheme.ts 在 primary=#000000 时打到 <html> 上，.theme-dark 为黑天模式）
-html.theme-black .message-link,
-html.theme-black .content-link,
-html.theme-black .recalled-reedit-link,
-html.theme-black .mention-tag:not(.mention-self),
-html.theme-black
-  .chat-input-wrapper
-  .ProseMirror
-  .mention-node:not([data-mention-self='true']):not([data-mention-all='true']) {
-  color: #4096ff;
-}
-html.theme-black.theme-dark .message-link,
-html.theme-black.theme-dark .content-link,
-html.theme-black.theme-dark .recalled-reedit-link,
-html.theme-black.theme-dark .mention-tag:not(.mention-self),
-html.theme-black.theme-dark .topbar-menu-icon,
-html.theme-black.theme-dark
-  .chat-input-wrapper
-  .ProseMirror
-  .mention-node:not([data-mention-self='true']):not([data-mention-all='true']) {
-  color: #64b5f6;
 }
 
 // 全局头像样式：方形圆角

@@ -206,9 +206,4 @@
     white-space: nowrap;
   }
 
-  /* 黑色主题色 + 黑天模式：胶囊文字用主色（黑）也一并反白 */
-  html.theme-black.theme-dark .chat-header-count {
-    color: rgba(255, 255, 255, 0.78) !important;
-    background: rgba(255, 255, 255, 0.12) !important;
-  }
 </style>

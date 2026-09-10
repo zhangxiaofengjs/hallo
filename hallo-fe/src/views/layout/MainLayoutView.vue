@@ -293,16 +293,23 @@
 <style lang="less" scoped>
   // ===== 侧边栏（背景随主题色联动：白天浅底 / 黑夜深底） =====
   .left-panel {
-    background: color-mix(
-      in srgb,
-      rgba(var(--v-theme-primary), 0.5) 40%,
-      rgba(128, 128, 128, 0.5) 60%
-    ) !important;
+    // 淡雅底：主题色掺 60% 灰，配方统一见 global.less 的 --panel-tint-bg
+    // （不支持 color-mix 的浏览器退到低透明主题色底）
+    background-color: rgba(var(--v-theme-primary), 0.3);
+    background: var(--panel-tint-bg) !important;
     border-right: 1px solid rgba(var(--v-theme-primary), 0.08) !important;
     // 明暗切换时背景/边框平滑过渡
     transition:
       background-color 0.3s ease,
       border-color 0.3s ease;
+  }
+
+  // 鲜艳模式（关闭混色）：纯主题色底（仅白天；黑天下面板恒为近黑，见下方 .v-theme--dark）
+  // 整树翻转 --v-theme-on-surface，让通讯录/会话列表等所有基于 on-surface 的文字自动反色
+  html.theme-vivid:not(.theme-dark) .left-panel {
+    background: rgb(var(--v-theme-primary)) !important;
+    border-right: 1px solid rgba(var(--v-theme-primary), 0.25) !important;
+    --v-theme-on-surface: var(--theme-vivid-on-surface);
   }
 
   .main-chat-area {
@@ -361,13 +368,5 @@
   .v-theme--dark .left-panel {
     background: rgb(var(--v-theme-background)) !important;
     border-right: 1px solid rgba(255, 255, 255, 0.08) !important;
-  }
-
-  // ===== 选中黑色主题色时：侧边栏 50% 不透明度黑，内部文字反白 =====
-  // （主题色为 #000000 时 <html> 上有 .theme-black 类，见 useTheme.ts）
-  html.theme-black .left-panel {
-    background: rgba(0, 0, 0, 0.5) !important;
-    border-right: 1px solid rgba(255, 255, 255, 0.14) !important;
-    --v-theme-on-surface: 255, 255, 255;
   }
 </style>

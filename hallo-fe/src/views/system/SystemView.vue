@@ -69,19 +69,17 @@
     height: 100vh;
     background: rgba(var(--v-theme-primary), 0.04);
     overflow: hidden;
-    /* 后台管理固定使用默认蓝作为 primary（覆盖全局主题色，含黑色 #000000），
-       保证抽屉渐变/主色按钮/激活态始终是白天观感，不随用户所选主题色变化 */
-    --v-theme-primary: 97, 153, 221;
+    /* 后台管理固定品牌窃蓝 #58A1B5（覆盖全局主题色，含用户自选/黑色主题）：
+       抽屉、主色按钮、激活态恒为品牌窃蓝的白天观感，不随用户主题色变化 */
+    --v-theme-primary: 88, 161, 181;
     --v-theme-on-primary: 255, 255, 255;
   }
   .system-drawer {
     border-right: 1px solid rgba(var(--v-theme-primary), 0.12);
-    /* 与前端左侧栏一致：去渐变，纯色底 + 掺 60% 灰 */
-    background: color-mix(
-      in srgb,
-      rgba(var(--v-theme-primary), 0.5) 40%,
-      rgba(128, 128, 128, 0.5) 60%
-    );
+    /* 淡雅底：与前端左侧栏共用 global.less 的 --panel-tint-bg 配方；
+       此处作用域内 --v-theme-primary 被固定为品牌色，故解析出的底色恒为品牌色掺灰 */
+    background-color: rgba(var(--v-theme-primary), 0.3);
+    background: var(--panel-tint-bg);
   }
   .drawer-brand {
     background: transparent;

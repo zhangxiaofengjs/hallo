@@ -328,7 +328,8 @@
     overflow-y: auto;
   }
   .message-sent {
-    background-color: #e3fded;
+    /* 自己的气泡：浅主题色底（随主题色联动），文字继承 on-surface 深色 */
+    background-color: rgba(var(--v-theme-primary), 0.12);
     max-width: 45%;
     width: fit-content;
     margin-left: auto;
@@ -439,7 +440,8 @@
 
   /* ===== 黑天模式：硬编码浅色覆盖为暗色，保证黑底上可读 ===== */
   .v-theme--dark .message-sent {
-    background-color: rgba(76, 175, 80, 0.18);
+    /* 黑天模式下自己的气泡不再用主题色，与对方气泡一致的暗色底 */
+    background-color: rgba(255, 255, 255, 0.08);
   }
   .v-theme--dark .message-received {
     background-color: rgba(255, 255, 255, 0.08);

@@ -200,12 +200,10 @@ import { useRouter } from 'vue-router'
     height: 48px;
     padding: 0 10px;
     gap: 8px;
-    // 去掉渐变，改为纯色底；复古：加深(不透明度 0.5) + 掺入 60% 灰，降低明亮度与饱和度
-    background: color-mix(
-      in srgb,
-      rgba(var(--v-theme-primary), 0.5) 40%,
-      rgba(128, 128, 128, 0.5) 60%
-    );
+    // 淡雅底：主题色掺 60% 灰，配方统一见 global.less 的 --panel-tint-bg
+    // （不支持 color-mix 的浏览器退到低透明主题色底）
+    background-color: rgba(var(--v-theme-primary), 0.3);
+    background: var(--panel-tint-bg);
     flex-shrink: 0;
     z-index: 20;
     overflow: hidden;
@@ -213,6 +211,13 @@ import { useRouter } from 'vue-router'
     transition:
       background-color 0.3s ease,
       border-color 0.3s ease;
+  }
+
+  // 鲜艳模式（关闭混色）：纯主题色底，图标反色保证可见（仅白天；黑天下顶栏为近黑，见下方 .v-theme--dark）
+  // 整树翻转 --v-theme-on-surface，让用户卡片/分隔线等基于 on-surface 的文字自动反色
+  html.theme-vivid:not(.theme-dark) .global-topbar {
+    background: rgb(var(--v-theme-primary));
+    --v-theme-on-surface: var(--theme-vivid-on-surface);
   }
 
   // ---- 左右两侧弹性区：各占一半权重，让中间搜索框始终居中 ----
@@ -341,9 +346,19 @@ import { useRouter } from 'vue-router'
     }
   }
 
-  // 选中黑色主题色时：顶栏为 50% 黑底，图标需反白保证可见
-  html.theme-black .global-topbar .topbar-btn {
-    color: #ffffff !important;
+  // 鲜艳模式（关闭混色）：纯主题色底，图标反色保证可见
+  html.theme-vivid:not(.theme-dark) .global-topbar .topbar-btn {
+    color: rgb(var(--theme-vivid-on-surface)) !important;
+  }
+
+  // 鲜艳模式：中间搜索框 / 左侧会话切换胶囊为浅色底，内部文字需局部翻转回深色（否则整树反白后白字白底）
+  html.theme-vivid:not(.theme-dark) .global-topbar .topbar-search,
+  html.theme-vivid:not(.theme-dark) .global-topbar .topbar-mode-switch {
+    --v-theme-on-surface: 33, 33, 33;
+  }
+
+  html.theme-vivid .global-topbar .topbar-user:hover {
+    background: rgba(255, 255, 255, 0.12);
   }
 
   // ---- 设置菜单（自定义实现：不用 v-list，字号/间距/图标颜色完全可控）----
@@ -467,24 +482,5 @@ import { useRouter } from 'vue-router'
   .v-theme--dark .global-topbar {
     background: rgb(var(--v-theme-background));
     border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  }
-
-  // ===== 选中黑色主题色时：顶栏 50% 不透明度黑，内部文字反白 =====
-  // （主题色为 #000000 时 <html> 上有 .theme-black 类，见 useTheme.ts）
-  html.theme-black .global-topbar {
-    background: rgba(0, 0, 0, 0.5);
-    border-bottom: 1px solid rgba(255, 255, 255, 0.14);
-    --v-theme-on-surface: 255, 255, 255;
-  }
-
-  // 顶栏搜索框：黑底上用深色胶囊 + 白字（避免白底白字）
-  html.theme-black .global-topbar .topbar-search {
-    background: rgba(255, 255, 255, 0.1);
-    border-color: rgba(255, 255, 255, 0.18);
-
-    &:focus-within {
-      background: rgba(255, 255, 255, 0.16);
-      border-color: #ffffff;
-    }
   }
 </style>

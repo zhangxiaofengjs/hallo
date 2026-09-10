@@ -15,10 +15,11 @@
   }
 }
 
-// v-tooltip 统一蓝底白字
+// v-tooltip 统一主题色底白字；色块 tooltip 可内联 --tooltip-bg/--tooltip-text 覆盖（见 ThemeDialog），
+// 二者共用一条规则，无需再叠加 contentClass 覆盖（去掉了原来的 !important 分层）
 .v-tooltip .v-overlay__content {
-  background: rgb(var(--v-theme-primary)) !important;
-  color: #fff !important;
+  background: var(--tooltip-bg, rgb(var(--v-theme-primary))) !important;
+  color: var(--tooltip-text, #fff) !important;
 }
 
 // 数据表格行 hover 蓝色背景
