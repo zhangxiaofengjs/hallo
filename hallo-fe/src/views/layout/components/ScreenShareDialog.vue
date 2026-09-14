@@ -17,8 +17,8 @@
       <div class="text-h6 font-weight-medium">{{ peer?.nickname || '...' }}</div>
       <div class="text-body-1 text-medium-emphasis mt-1">想分享屏幕给你观看</div>
       <div class="d-flex align-center justify-center ga-6 mt-6">
-        <v-btn color="error" icon="mdi-close" size="x-large" round @click="screenShareStore.rejectShare()" />
-        <v-btn color="success" icon="mdi-monitor-share" size="x-large" round @click="screenShareStore.acceptShare()" />
+        <v-btn color="error" icon="mdi-close" size="x-large" round :disabled="accepting" @click="screenShareStore.rejectShare()" />
+        <v-btn color="success" icon="mdi-monitor-share" size="x-large" round :disabled="accepting" :loading="accepting" @click="onAccept" />
       </div>
     </v-card>
   </v-dialog>
@@ -131,6 +131,16 @@
 
   const screenShareStore = useScreenShareStore()
   const { state, peer, isSharer, paused, localStream } = storeToRefs(screenShareStore)
+
+  const accepting = ref(false)
+  const onAccept = async () => {
+    accepting.value = true
+    try {
+      await screenShareStore.acceptShare()
+    } finally {
+      accepting.value = false
+    }
+  }
 
   const localPreviewRef = ref<HTMLVideoElement | null>(null)
   const remoteVideoRef = ref<HTMLVideoElement | null>(null)
