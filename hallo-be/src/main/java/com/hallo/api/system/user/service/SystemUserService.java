@@ -8,6 +8,7 @@ import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.hallo.api.common.constants.PasswordPolicy;
 import com.hallo.api.common.dto.request.UserRequest;
 import com.hallo.api.common.enums.UserStatus;
 import com.hallo.api.shared.mapper.model.UserRepositoryModel;
@@ -29,8 +30,6 @@ import lombok.RequiredArgsConstructor;
 @Service
 @RequiredArgsConstructor
 public class SystemUserService {
-  /** 初始密码 */
-  private static final String DEFAULT_PASSWORD = "123";
 
   private final UserRepository userRepository;
 
@@ -87,7 +86,7 @@ public class SystemUserService {
     user.setAccount(account);
     user.setNickname(nickname);
     user.setMail(request.getMail());
-    user.setPassword(passwordEncoder.encode(DEFAULT_PASSWORD));
+    user.setPassword(passwordEncoder.encode(PasswordPolicy.DEFAULT_PASSWORD));
     user.setStatus(UserStatus.OFFLINE);
     user.setRole(request.getRole());
     user.setCreatedUserId(SecurityContext.getUserId());
@@ -149,11 +148,12 @@ public class SystemUserService {
   }
 
   /**
-   * 重置用户密码（重置为初始密码）
+   * 重置用户密码：生成随机 6 位密码（小写字母 + 数字）并返回明文
    *
    * @param uid
+   * @return 新密码明文
    */
-  public void resetPassword(String uid) {
+  public String resetPassword(String uid) {
     if (FWString.isNullOrEmpty(uid)) {
       BizException.throwException("用户标识不能为空");
     }
@@ -162,11 +162,13 @@ public class SystemUserService {
       BizException.throwException("指定用户不存在:{}", uid);
     }
 
+    String newPassword = PasswordPolicy.generateRandomPassword();
     UserRepositoryModel update = new UserRepositoryModel();
     update.setId(user.getId());
-    update.setPassword(passwordEncoder.encode(DEFAULT_PASSWORD));
+    update.setPassword(passwordEncoder.encode(newPassword));
     update.setUpdatedUserId(SecurityContext.getUserId());
     userRepository.update(update);
+    return newPassword;
   }
 
   /**

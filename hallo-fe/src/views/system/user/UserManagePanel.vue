@@ -84,7 +84,7 @@
               color="info"
               size="small"
               variant="tonal"
-              @click="confirmResetPassword(item.uid)"
+              @click="confirmResetPassword(item)"
             >
               重置密码
             </v-btn>
@@ -185,13 +185,14 @@ import UserAddDialog from '@/views/system/user/UserManagePanel/UserAddDialog.vue
     currentUser.value = user
     userDialogVisible.value = true
   }
-  // 重置密码（重置为初始密码）
-  const confirmResetPassword = (userUId: string) => {
+  // 重置密码（生成随机密码）
+  const confirmResetPassword = (user: User) => {
+    const name = user.nickname || user.account || user.uid
     dialog.useShowYesNoDialog({
       title: '提示',
-      message: '确认将该用户密码重置为初始密码吗？',
+      message: `确认重置用户「${name}」的密码吗？`,
       onConfirm: () => {
-        void resetPassword(userUId)
+        void resetPassword(user.uid)
       },
     })
   }
@@ -200,8 +201,15 @@ import UserAddDialog from '@/views/system/user/UserManagePanel/UserAddDialog.vue
       return
     }
     try {
-      await userService.resetPassword(userUId)
-      toast.success('重置成功')
+      const newPassword = await userService.resetPassword(userUId)
+      dialog.useShowYesNoDialog({
+        title: '提示',
+        message: '密码已经更新为：',
+        copyText: newPassword,
+        hideCancel: true,
+        confirmText: '确定',
+        onConfirm: () => {},
+      })
     } catch (err) {
       const error = err as BizError
       toast.error(error.message)

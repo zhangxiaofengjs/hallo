@@ -196,15 +196,16 @@ class UserService {
   }
 
   /**
-   * 重置用户密码（重置为初始密码）
+   * 重置用户密码（返回新生成的随机密码）
    */
-  resetPassword = async (uid: string): Promise<void> => {
-    const response = await httpService.post<HttpResponse<null>>(`/system/user/reset-password`, {
+  resetPassword = async (uid: string): Promise<string> => {
+    const response = await httpService.post<HttpResponse<string>>(`/system/user/reset-password`, {
       uid,
     })
     if (!response.success) {
       return BizError.error(response.message)
     }
+    return response.data
   }
 }
 

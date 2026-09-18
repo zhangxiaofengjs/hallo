@@ -17,11 +17,17 @@ export function useShowYesNoDialog() {
       message,
       onConfirm,
       onCancel,
+      hideCancel = false,
+      confirmText,
+      copyText,
     }: {
       title?: string
       message: string
       onConfirm: () => void
       onCancel?: () => void
+      hideCancel?: boolean
+      confirmText?: string
+      copyText?: string
     }) {
       const appRoot = document.getElementById('app')!
       const container = document.createElement('div')
@@ -31,6 +37,9 @@ export function useShowYesNoDialog() {
       const vnode = createVNode(Dialog, {
         title,
         message,
+        hideCancel,
+        confirmText,
+        copyText,
         onConfirm: () => {
           onConfirm()
           close()

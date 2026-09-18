@@ -80,7 +80,7 @@ public class SystemUserController {
     }
 
     /**
-     * 重置用户密码（重置为初始密码）
+     * 重置用户密码（生成随机 6 位密码）
      *
      * @param request
      * @return
@@ -88,8 +88,8 @@ public class SystemUserController {
     @PostMapping("/reset-password")
     public HttpResponse resetPassword(@RequestBody UserRequest request) {
       try {
-        systemUserService.resetPassword(request.getUid());
-        return HttpResponse.success(null);
+        String newPassword = systemUserService.resetPassword(request.getUid());
+        return HttpResponse.success(newPassword);
       } catch (Exception e) {
         return HttpResponse.error(e.getMessage());
       }
