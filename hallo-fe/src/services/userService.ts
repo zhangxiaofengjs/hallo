@@ -196,6 +196,18 @@ class UserService {
   }
 
   /**
+   * 恢复已注销用户（状态改回离线）
+   */
+  restoreUser = async (uid: string): Promise<void> => {
+    const response = await httpService.post<HttpResponse<null>>(`/system/user/restore`, {
+      uid,
+    })
+    if (!response.success) {
+      return BizError.error(response.message)
+    }
+  }
+
+  /**
    * 重置用户密码（返回新生成的随机密码）
    */
   resetPassword = async (uid: string): Promise<string> => {

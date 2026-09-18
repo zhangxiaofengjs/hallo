@@ -12,4 +12,5 @@ public class UserFriendParameter {
   private Long userId;
   private Long friendId;
   private String friendUid;
+  private Integer excludeStatus;
 }

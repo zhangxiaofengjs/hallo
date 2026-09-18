@@ -137,15 +137,4 @@
     WHERE c_id = #{id}
   </update>
 
-  <select id="getFriendUids" resultType="string">
-    SELECT
-      u.c_uid
-    FROM
-      t_user_friend uf
-    INNER JOIN
-      t_user u ON u.c_id = uf.c_friend_id
-    WHERE
-      uf.c_user_id = #{userId}
-  </select>
-
 </mapper>

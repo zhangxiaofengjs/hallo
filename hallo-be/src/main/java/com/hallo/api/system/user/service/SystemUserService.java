@@ -2,6 +2,7 @@ package com.hallo.api.system.user.service;
 
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 import org.springframework.beans.BeanUtils;
@@ -10,9 +11,12 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.hallo.api.common.constants.PasswordPolicy;
 import com.hallo.api.common.dto.request.UserRequest;
+import com.hallo.api.common.enums.EventType;
 import com.hallo.api.common.enums.UserStatus;
+import com.hallo.api.components.ws.WsMessageSender;
 import com.hallo.api.shared.mapper.model.UserRepositoryModel;
 import com.hallo.api.shared.mapper.parameter.UserRepositoryParam;
+import com.hallo.api.shared.repository.UserFriendRepository;
 import com.hallo.api.shared.repository.UserGroupRepository;
 import com.hallo.api.shared.repository.UserRepository;
 import com.hallo.api.system.user.dto.request.UpdateUseRequest;
@@ -37,6 +41,10 @@ public class SystemUserService {
 
   private final UserGroupRepository userGroupRepository;
 
+  private final UserFriendRepository userFriendRepository;
+
+  private final WsMessageSender wsMessageSender;
+
   private final UserCache userCache;
 
   // 取得所有用户
@@ -48,8 +56,10 @@ public class SystemUserService {
         .map(source -> {
           SystemUserResponse target = new SystemUserResponse();
           BeanUtils.copyProperties(source, target);
-          // JVM 缓存覆写在线状态
-          target.setStatus(userCache.getStatus(source.getUid()));
+          // JVM 缓存覆写在线状态（已注销用户保留注销状态）
+          target.setStatus(source.getStatus() == UserStatus.CANCELED
+              ? UserStatus.CANCELED
+              : userCache.getStatus(source.getUid()));
           return target;
         })
         .sorted(Comparator.comparing(SystemUserResponse::getAccount))
@@ -175,7 +185,8 @@ public class SystemUserService {
    * 注销用户（软删除）：
    * 1) 用户状态置为已注销
    * 2) 退出所有群组（删除用户-群关系）
-   * 3) 保留所有历史聊天消息
+   * 3) 清理好友关系并通知好友
+   * 4) 保留所有历史聊天消息
    */
   @Transactional(rollbackFor = Exception.class)
   public void deleteUser(UserRequest request) {
@@ -197,10 +208,41 @@ public class SystemUserService {
     if (user.getStatus() == UserStatus.CANCELED) {
       return;
     }
+    // 删除前取得好友列表（用于通知好友）
+    List<String> friendUids = userFriendRepository.getFriendUids(targetUserId);
     // 更新用户状态
     userRepository.updateStatusById(targetUserId, UserStatus.CANCELED);
     // 注销用户自动解绑群组
     userGroupRepository.delete(null, targetUserId);
+    // 清理好友关系（双向）
+    userFriendRepository.deleteAllByUser(targetUserId);
+    // 通知每个好友：好友已被移除
+    for (String friendUid : friendUids) {
+      Map<String, String> payload = Map.of("eventType", EventType.FRIEND_REMOVED.name(), "friendUid", user.getUid());
+      wsMessageSender.sendEventToUser(friendUid, payload);
+    }
+  }
+
+  /**
+   * 恢复已注销用户（状态改回离线，可重新登录；群组/好友关系不恢复）
+   *
+   * @param request
+   */
+  public void restoreUser(UserRequest request) {
+    if (request.getUid() == null) {
+      BizException.throwException("用户标识不能为空");
+    }
+    UserRepositoryModel user = userRepository.getUserByUid(request.getUid());
+    if (user == null) {
+      BizException.throwException("指定用户不存在:{}", request.getUid());
+    }
+    if (user.getStatus() != UserStatus.CANCELED) {
+      BizException.throwException("该用户未注销，无需恢复");
+    }
+    // 恢复状态为离线
+    userRepository.updateStatusById(user.getId(), UserStatus.OFFLINE);
+    // 清除缓存，避免返回陈旧的已注销状态
+    userCache.clearUserCache(user.getUid());
   }
 
 }

@@ -41,6 +41,9 @@
       WHERE
         u.c_id = #{userId}
     )
+    <if test="excludeStatus != null">
+      AND c_status != #{excludeStatus}
+    </if>
     ORDER BY
       CASE
         WHEN c_nickname_initial IS NULL OR c_nickname_initial = '' THEN 4
@@ -50,35 +53,4 @@
       END,
       c_nickname_key ASC
   </select>
-
-  <insert id="add" parameterType="com.hallo.api.user.mapper.parameter.UserFriendParameter">
-    INSERT INTO t_user_friend (
-      c_user_id,
-      c_friend_id,
-      c_created_user_id,
-      c_updated_user_id
-    ) VALUES (
-      #{userId},
-      #{friendId},
-      #{userId},
-      #{userId}
-    )
-  </insert>
-
-  <select id="getFriendUids" resultType="string">
-    SELECT
-      u.c_uid
-    FROM
-      t_user_friend uf
-    INNER JOIN
-      t_user u ON u.c_id = uf.c_friend_id
-    WHERE
-      uf.c_user_id = #{userId}
-  </select>
-
-  <delete id="delete" parameterType="com.hallo.api.user.mapper.parameter.UserFriendParameter">
-    DELETE FROM t_user_friend
-    WHERE c_user_id = #{userId}
-      AND c_friend_id = #{friendId}
-  </delete>
 </mapper>

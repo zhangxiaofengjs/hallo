@@ -8,18 +8,12 @@ import com.hallo.api.user.mapper.model.UserModel;
 import com.hallo.api.user.mapper.parameter.UserFriendParameter;
 
 /**
- * 用户-好友关系表
- * 
+ * 用户-好友关系表（业务展示查询）
+ *
  * @author zhangxiaofeng
  * @create 2025年9月28日 18:49:54
  */
 @Mapper
 public interface UserFriendMapper {
   List<UserModel> getFriendList(UserFriendParameter parameter);
-
-  List<String> getFriendUids(Integer userId);
-
-  int add(UserFriendParameter parameter);
-
-  int delete(UserFriendParameter parameter);
 }

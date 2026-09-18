@@ -165,14 +165,4 @@ public class UserRepository {
     update(user);
   }
 
-  /**
-   * 查询用户的所有好友 UID 列表
-   *
-   * @param userId
-   * @return
-   */
-  public List<String> getFriendUids(Long userId) {
-    return userRepositoryMapper.getFriendUids(userId);
-  }
-
 }

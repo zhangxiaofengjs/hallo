@@ -80,6 +80,22 @@ public class SystemUserController {
     }
 
     /**
+     * 恢复已注销用户
+     *
+     * @param request
+     * @return
+     */
+    @PostMapping("/restore")
+    public HttpResponse restoreUser(@RequestBody UserRequest request) {
+      try {
+        systemUserService.restoreUser(request);
+        return HttpResponse.success(null);
+      } catch (Exception e) {
+        return HttpResponse.error(e.getMessage());
+      }
+    }
+
+    /**
      * 重置用户密码（生成随机 6 位密码）
      *
      * @param request

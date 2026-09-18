@@ -38,6 +38,7 @@ import com.hallo.api.shared.mapper.parameter.GroupRepositoryParam;
 import com.hallo.api.shared.mapper.parameter.MessageRepositoryParam;
 import com.hallo.api.shared.repository.GroupMessageRepository;
 import com.hallo.api.shared.repository.GroupRepository;
+import com.hallo.api.shared.repository.UserFriendRepository;
 import com.hallo.api.shared.repository.UserGroupRepository;
 import com.hallo.api.shared.repository.UserMessageRepository;
 import com.hallo.api.shared.repository.UserRepository;
@@ -68,6 +69,7 @@ public class ChatService {
 
   private final GroupRepository groupRepository;
   private final UserGroupRepository userGroupRepository;
+  private final UserFriendRepository userFriendRepository;
   private final UserRepository userRepository;
 
   private final ThreadFollowService threadFollowService;
@@ -525,7 +527,7 @@ public class ChatService {
     Set<String> recipientUids = new LinkedHashSet<>();
 
     // 好友
-    List<String> friendUids = userRepository.getFriendUids(user.getId());
+    List<String> friendUids = userFriendRepository.getFriendUids(user.getId());
     if (friendUids != null) {
       recipientUids.addAll(friendUids);
     }

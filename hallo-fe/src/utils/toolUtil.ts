@@ -35,6 +35,7 @@ class ToolUtil {
         return '#ffb300'
       case UserStatusEnum.BUSY:
         return '#f44336'
+      case UserStatusEnum.CANCELED:
       case UserStatusEnum.OFFLINE:
       default:
         return '#a1a1a1'

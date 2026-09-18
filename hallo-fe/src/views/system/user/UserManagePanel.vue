@@ -89,6 +89,17 @@
               重置密码
             </v-btn>
             <v-btn
+              v-if="item.status === UserStatusEnum.CANCELED"
+              class="ml-2"
+              color="success"
+              size="small"
+              variant="tonal"
+              @click="confirmRestoreUser(item.uid)"
+            >
+              恢复
+            </v-btn>
+            <v-btn
+              v-else
               class="ml-2"
               color="error"
               size="small"
@@ -111,18 +122,18 @@
 
 <script setup lang="ts">
   import { useShowYesNoDialog } from '@/composables/useComDialog'
-import '@styles/common.less'
-import { useToast } from '@/composables/useToast'
-import { USER_ROLE_MAP, USER_STATUS_MAP } from '@/constants/userConstant.ts'
-import { UserRoleEnum, UserStatusEnum } from '@/enums/userEnum'
-import { EventTypeEnum } from '@/enums/eventTypeEnum'
-import { useWebSocketStore } from '@/stores/websocketStore'
-import userService from '@/services/userService'
-import type BizError from '@/utils/bizErrorUtil'
-import type { User } from '@/types/user'
-import { onMounted, onUnmounted, ref, watch } from 'vue'
-import type { DataTableHeader } from 'vuetify'
-import UserAddDialog from '@/views/system/user/UserManagePanel/UserAddDialog.vue'
+  import { useToast } from '@/composables/useToast'
+  import { USER_ROLE_MAP, USER_STATUS_MAP } from '@/constants/userConstant.ts'
+  import { EventTypeEnum } from '@/enums/eventTypeEnum'
+  import { UserRoleEnum, UserStatusEnum } from '@/enums/userEnum'
+  import userService from '@/services/userService'
+  import { useWebSocketStore } from '@/stores/websocketStore'
+  import type { User } from '@/types/user'
+  import type BizError from '@/utils/bizErrorUtil'
+  import UserAddDialog from '@/views/system/user/UserManagePanel/UserAddDialog.vue'
+  import '@styles/common.less'
+  import { onMounted, onUnmounted, ref, watch } from 'vue'
+  import type { DataTableHeader } from 'vuetify'
 
   const users = ref<User[]>([])
   const loading = ref(false)
@@ -229,6 +240,29 @@ import UserAddDialog from '@/views/system/user/UserManagePanel/UserAddDialog.vue
       toast.error(error.message)
     }
   }
+  // 恢复已注销用户
+  const confirmRestoreUser = (userUId: string) => {
+    dialog.useShowYesNoDialog({
+      title: '提示',
+      message: '确认恢复该用户吗？',
+      onConfirm: () => {
+        void restoreUser(userUId)
+      },
+    })
+  }
+  const restoreUser = async (userUId: string) => {
+    if (!userUId) {
+      return
+    }
+    try {
+      await userService.restoreUser(userUId)
+      toast.success('恢复成功')
+      await loadUsers()
+    } catch (err) {
+      const error = err as BizError
+      toast.error(error.message)
+    }
+  }
 
   const handleDialogSuccess = async () => {
     await loadUsers()
@@ -238,10 +272,16 @@ import UserAddDialog from '@/views/system/user/UserManagePanel/UserAddDialog.vue
   let unsubscribeWs: (() => void) | null = null
 
   const handleStatusEvent = (event: any) => {
-    if (event.eventType === EventTypeEnum.USER_ONLINE || event.eventType === EventTypeEnum.USER_OFFLINE) {
+    if (
+      event.eventType === EventTypeEnum.USER_ONLINE ||
+      event.eventType === EventTypeEnum.USER_OFFLINE
+    ) {
       const target = users.value.find((u) => u.uid === event.userUid)
-      if (target) {
-        target.status = event.eventType === EventTypeEnum.USER_ONLINE ? UserStatusEnum.ONLINE : UserStatusEnum.OFFLINE
+      if (target && target.status !== UserStatusEnum.CANCELED) {
+        target.status =
+          event.eventType === EventTypeEnum.USER_ONLINE
+            ? UserStatusEnum.ONLINE
+            : UserStatusEnum.OFFLINE
       }
     }
   }

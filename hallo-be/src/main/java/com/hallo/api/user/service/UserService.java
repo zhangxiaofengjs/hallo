@@ -23,6 +23,7 @@ import com.hallo.api.shared.mapper.model.UserRepositoryModel;
 import com.hallo.api.shared.mapper.parameter.GroupRepositoryParam;
 import com.hallo.api.shared.mapper.parameter.UserRepositoryParam;
 import com.hallo.api.shared.repository.GroupRepository;
+import com.hallo.api.shared.repository.UserFriendRepository;
 import com.hallo.api.shared.repository.UserRepository;
 import com.hallo.api.user.dto.GroupMessageInfo;
 import com.hallo.api.user.dto.UserMessageInfo;
@@ -58,6 +59,8 @@ public class UserService {
   private final GroupRepository groupRepository;
 
   private final UserFriendMapper userFriendMapper;
+
+  private final UserFriendRepository userFriendRepository;
 
   private final UserMessageInfoMapper userMessageInfoMapper;
   private final GroupMessageInfoMapper groupMessageInfoMapper;
@@ -192,8 +195,10 @@ public class UserService {
       UserModel dto = new UserModel();
       BeanUtils.copyProperties(user, dto);
       User u = User.from(dto);
-      // JVM 缓存覆写在线状态
-      u.setStatus(userCache.getStatus(dto.getUid()));
+      // JVM 缓存覆写在线状态（已注销用户保留注销状态）
+      u.setStatus(dto.getStatus() == UserStatus.CANCELED
+          ? UserStatus.CANCELED
+          : userCache.getStatus(dto.getUid()));
       return u;
     } else if (request.getType() == UserType.GROUP) {
       GroupRepositoryParam groupParameter = new GroupRepositoryParam();
@@ -250,16 +255,11 @@ public class UserService {
         continue;
       }
 
-      UserFriendParameter parameter = new UserFriendParameter();
       // A → B
-      parameter.setUserId(loginUserId);
-      parameter.setFriendId(friendUser.getId());
-      userFriendMapper.add(parameter);
+      userFriendRepository.add(loginUserId, friendUser.getId());
 
       // B → A（互相好友）
-      parameter.setUserId(friendUser.getId());
-      parameter.setFriendId(loginUserId);
-      userFriendMapper.add(parameter);
+      userFriendRepository.add(friendUser.getId(), loginUserId);
 
       // Notify both parties
       Map<String, String> payload = Map.of("eventType", EventType.FRIEND_ADDED.name());
@@ -281,14 +281,8 @@ public class UserService {
     }
 
     // Delete both directions: me → them, them → me
-    UserFriendParameter parameter = new UserFriendParameter();
-    parameter.setUserId(loginUserId);
-    parameter.setFriendId(friendUser.getId());
-    userFriendMapper.delete(parameter);
-
-    parameter.setUserId(friendUser.getId());
-    parameter.setFriendId(loginUserId);
-    userFriendMapper.delete(parameter);
+    userFriendRepository.delete(loginUserId, friendUser.getId());
+    userFriendRepository.delete(friendUser.getId(), loginUserId);
 
     // Notify both parties via point-to-point WebSocket
     Map<String, String> payloadToSelf = Map.of("eventType", EventType.FRIEND_REMOVED.name(), "friendUid", friendUid);
