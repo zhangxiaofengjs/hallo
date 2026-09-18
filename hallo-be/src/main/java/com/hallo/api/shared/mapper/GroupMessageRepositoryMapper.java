@@ -45,6 +45,7 @@ public interface GroupMessageRepositoryMapper {
    * 更新单条群消息的 content
    */
   int updateContent(@Param("id") Long id, @Param("content") List<MessageSegment> content,
+      @Param("searchText") String searchText,
       @Param("updatedUserId") Long updatedUserId);
 
   /** 批量统计根消息回复数（c_status=0，撤回的回复不计入）；userId 用于计算未读（关注者 + 比已读游标更新的他人回复） */

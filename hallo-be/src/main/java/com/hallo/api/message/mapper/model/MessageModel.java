@@ -21,6 +21,7 @@ public class MessageModel {
   private Long fromId;
   private Long toId;
   private List<MessageSegment> content;
+  private String searchText;
   private Long threadId;
   private Integer status;
   private Integer read;

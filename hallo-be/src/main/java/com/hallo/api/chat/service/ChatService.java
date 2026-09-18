@@ -26,6 +26,7 @@ import com.hallo.api.common.enums.MessageReadStatus;
 import com.hallo.api.common.enums.MessageSegmentType;
 import com.hallo.api.common.enums.MessageStatus;
 import com.hallo.api.common.enums.UserType;
+import com.hallo.api.common.util.MessageSearchText;
 import com.hallo.api.common.vo.MentionSegment;
 import com.hallo.api.common.vo.MessageSegment;
 import com.hallo.api.components.ws.WsMessageSender;
@@ -245,6 +246,7 @@ public class ChatService {
         .setFromId(message.getFrom().getId())
         .setToId(message.getTo().getId())
         .setContent(segments)
+        .setSearchText(MessageSearchText.build(segments))
         .setThreadId(message.getThreadId())
         .setStatus(message.getStatus() != null ? message.getStatus() : 0)
         .setRead(MessageReadStatus.UNREAD.getValue())

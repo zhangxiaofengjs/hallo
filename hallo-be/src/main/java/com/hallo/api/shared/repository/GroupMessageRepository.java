@@ -5,6 +5,7 @@ import java.util.List;
 import org.springframework.stereotype.Repository;
 
 import com.hallo.api.common.vo.MessageSegment;
+import com.hallo.api.common.util.MessageSearchText;
 import com.hallo.api.message.mapper.model.ReplyCountModel;
 import com.hallo.api.message.mapper.model.ThreadParticipantModel;
 import com.hallo.api.shared.mapper.GroupMessageRepositoryMapper;
@@ -99,7 +100,8 @@ public class GroupMessageRepository {
    * @return
    */
   public int updateContent(Long id, List<MessageSegment> content, Long updatedUserId) {
-    return groupMessageRepositoryMapper.updateContent(id, content, updatedUserId);
+    String searchText = MessageSearchText.build(content);
+    return groupMessageRepositoryMapper.updateContent(id, content, searchText, updatedUserId);
   }
 
   /**

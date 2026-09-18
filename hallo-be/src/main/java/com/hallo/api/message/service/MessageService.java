@@ -1,8 +1,13 @@
 package com.hallo.api.message.service;
 
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -13,7 +18,9 @@ import com.hallo.api.common.dto.Message;
 import com.hallo.api.common.dto.MessageUserRef;
 import com.hallo.api.common.dto.User;
 import com.hallo.api.common.enums.UserType;
+import com.hallo.api.message.dto.request.MessageContextRequest;
 import com.hallo.api.message.dto.request.MessageRequest;
+import com.hallo.api.message.dto.request.MessageSearchRequest;
 import com.hallo.api.message.mapper.GroupMessageMapper;
 import com.hallo.api.message.mapper.UserMessageMapper;
 import com.hallo.api.message.mapper.model.MessageModel;
@@ -315,6 +322,188 @@ public class MessageService {
   }
 
   /**
+   * 跨会话按关键词搜索当前用户参与的消息（单聊 + 群聊，包含消息列回复）。
+   *
+   * <p>
+   * 结果复用 {@link Message} DTO：{@code from}=发送者、{@code to}=会话（单聊为对方、
+   * 群聊为群），前端据此展示与跳转。命中消息列回复时携带 threadId，供前端打开消息列定位。
+   */
+  public List<Message> searchMessages(MessageSearchRequest request) {
+    String keyword = request.getKeyword();
+    if (keyword == null || keyword.trim().isEmpty()) {
+      return FWList.create();
+    }
+    keyword = keyword.replaceAll("[\\p{Cntrl}]", "");
+    if (keyword.isBlank()) {
+      return FWList.create();
+    }
+    keyword = escapeLike(keyword.trim());
+    Long loginUserId = SecurityContext.getUserId();
+
+    Long fromId = null;
+    if (request.getFromUid() != null && !request.getFromUid().trim().isEmpty()) {
+      UserRepositoryModel sender = userRepository.getUserByUid(request.getFromUid());
+      if (sender == null) {
+        return FWList.create();
+      }
+      fromId = sender.getId();
+    }
+
+    int limit = request.getLimit() > 0 ? request.getLimit() : 20;
+
+    List<MessageModel> userRows = userMessageMapper.searchByKeyword(keyword, loginUserId, fromId, limit);
+    List<MessageModel> groupRows = groupMessageMapper.searchByKeyword(keyword, loginUserId, fromId, limit);
+
+    List<Message> results = new ArrayList<>();
+    results.addAll(toUserSearchResults(userRows, loginUserId));
+    results.addAll(toGroupSearchResults(groupRows));
+    results.sort(Comparator.comparing(Message::getTimestamp,
+        Comparator.nullsLast(Comparator.reverseOrder())));
+    return results.size() > limit ? results.subList(0, limit) : results;
+  }
+
+  /**
+   * 取以某消息 id 为中心的一段消息窗口（升序，含目标消息自身），用于搜索结果跳转定位。
+   * 权限校验与 {@link #getMessageById(Long, UserType)} 一致。
+   */
+  public List<Message> getMessageContext(MessageContextRequest request) {
+    Long id = request.getId();
+    if (id == null) {
+      return FWList.create();
+    }
+    UserType type = request.getType();
+    int before = request.getBefore() != null && request.getBefore() > 0 ? request.getBefore() : 10;
+    int after = request.getAfter() != null && request.getAfter() > 0 ? request.getAfter() : 10;
+    int afterLimit = after + 1;
+    Long loginUserId = SecurityContext.getUserId();
+
+    if (type == UserType.GROUP) {
+      MessageRepositoryModel m = groupMessageRepository.getMessageById(id);
+      if (m == null) {
+        return FWList.create();
+      }
+      GroupRepositoryParam groupParam = new GroupRepositoryParam();
+      groupParam.setId(m.getToId());
+      List<GroupRepositoryModel> groupList = groupRepository.getGroupList(groupParam);
+      if (FWList.isEmpty(groupList)) {
+        return FWList.create();
+      }
+      boolean member = userGroupRepository.getUserGroupList(m.getToId()).stream()
+          .anyMatch(ug -> ug.getUserId() != null && ug.getUserId().equals(loginUserId));
+      if (!member) {
+        return BizException.throwException("无权查看该消息");
+      }
+      GroupModel group = new GroupModel();
+      BeanUtils.copyProperties(groupList.get(0), group);
+      if (m.getThreadId() != null) {
+        return toGroupMessages(
+            groupMessageMapper.getThreadContextWindow(
+                m.getToId(), loginUserId, m.getThreadId(), id, before, afterLimit),
+            group);
+      }
+      List<Message> contextMessages = toGroupMessages(
+          groupMessageMapper.getContextWindow(m.getToId(), loginUserId, id, before, afterLimit),
+          group);
+      enrichThreadSummary(contextMessages, true);
+      return contextMessages;
+    }
+
+    MessageRepositoryModel m = userMessageRepository.getMessageById(id);
+    if (m == null) {
+      return FWList.create();
+    }
+    if (!loginUserId.equals(m.getFromId()) && !loginUserId.equals(m.getToId())) {
+      return BizException.throwException("无权查看该消息");
+    }
+    Long peerId = loginUserId.equals(m.getFromId()) ? m.getToId() : m.getFromId();
+    List<UserRepositoryModel> users = userRepository.getUserListByIds(List.of(peerId));
+    if (FWList.isEmpty(users)) {
+      return FWList.create();
+    }
+    UserModel other = new UserModel();
+    BeanUtils.copyProperties(users.get(0), other);
+    if (m.getThreadId() != null) {
+      return toUserMessages(
+          userMessageMapper.getThreadContextWindow(
+              loginUserId, m.getThreadId(), id, before, afterLimit),
+          other);
+    }
+    List<Message> contextMessages = toUserMessages(
+        userMessageMapper.getContextWindow(loginUserId, peerId, id, before, afterLimit),
+        other);
+    enrichThreadSummary(contextMessages, false);
+    return contextMessages;
+  }
+
+  /**
+   * 单聊搜索结果映射：from=发送者，to=会话对方（跨会话，不复用会话内的 toUserMessages）
+   */
+  private List<Message> toUserSearchResults(List<MessageModel> rows, Long loginUserId) {
+    if (FWList.isEmpty(rows)) {
+      return FWList.create();
+    }
+    Set<Long> ids = new HashSet<>();
+    for (MessageModel m : rows) {
+      ids.add(m.getFromId());
+      ids.add(m.getToId());
+    }
+    Map<Long, UserRepositoryModel> userMap = userRepository.getUserListByIds(new ArrayList<>(ids)).stream()
+        .collect(Collectors.toMap(UserRepositoryModel::getId, Function.identity()));
+    return rows.stream().map(m -> {
+      Message message = new Message();
+      message.setId(m.getId());
+      message.setContent(m.getContent());
+      message.setSearchText(m.getSearchText());
+      message.setThreadId(m.getThreadId());
+      message.setStatus(m.getStatus());
+      message.setRead(m.getRead());
+      message.setTimestamp(FWDate.toEpochMs(m.getTimestamp()));
+      Long peerId = m.getFromId().equals(loginUserId) ? m.getToId() : m.getFromId();
+      message.setFrom(MessageUserRef.of(userMap.get(m.getFromId())));
+      message.setTo(MessageUserRef.of(userMap.get(peerId)));
+      return message;
+    }).collect(Collectors.toList());
+  }
+
+  /**
+   * 群聊搜索结果映射：from=发送者，to=群
+   */
+  private List<Message> toGroupSearchResults(List<MessageModel> rows) {
+    if (FWList.isEmpty(rows)) {
+      return FWList.create();
+    }
+    Set<Long> senderIds = new HashSet<>();
+    Set<Long> groupIds = new HashSet<>();
+    for (MessageModel m : rows) {
+      senderIds.add(m.getFromId());
+      groupIds.add(m.getToId());
+    }
+    Map<Long, UserRepositoryModel> senderMap = userRepository.getUserListByIds(new ArrayList<>(senderIds)).stream()
+        .collect(Collectors.toMap(UserRepositoryModel::getId, Function.identity()));
+    Map<Long, GroupRepositoryModel> groupMap = new HashMap<>();
+    for (Long gid : groupIds) {
+      GroupRepositoryParam p = new GroupRepositoryParam();
+      p.setId(gid);
+      List<GroupRepositoryModel> gl = groupRepository.getGroupList(p);
+      if (!FWList.isEmpty(gl)) {
+        groupMap.put(gid, gl.get(0));
+      }
+    }
+    return rows.stream().map(m -> {
+      Message message = new Message();
+      message.setId(m.getId());
+      message.setContent(m.getContent());
+      message.setSearchText(m.getSearchText());
+      message.setThreadId(m.getThreadId());
+      message.setStatus(m.getStatus());
+      message.setTimestamp(FWDate.toEpochMs(m.getTimestamp()));
+      message.setFrom(MessageUserRef.of(senderMap.get(m.getFromId())));
+      message.setTo(MessageUserRef.of(groupMap.get(m.getToId())));
+      return message;
+    }).collect(Collectors.toList());
+  }
+
+  /**
    * 主会话消息批量附带消息列摘要（replyCount + 最近 3 个参与者），避免 N+1
    */
   private void enrichThreadSummary(List<Message> messages, boolean group) {
@@ -357,6 +546,14 @@ public class MessageService {
             .collect(Collectors.toList()));
       }
     }
+  }
+
+  /** Escape LIKE wildcards while keeping ordinary text searchable. */
+  private String escapeLike(String value) {
+    return value
+        .replace("\\", "\\\\")
+        .replace("%", "\\%")
+        .replace("_", "\\_");
   }
 
 }

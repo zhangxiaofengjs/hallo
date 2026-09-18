@@ -1,7 +1,7 @@
 <template>
   <div class="h-100 d-flex flex-column">
     <div class="side-list">
-      <template v-for="userGroup in filteredUserGroups" :key="userGroup.type">
+      <template v-for="userGroup in userGroups" :key="userGroup.type">
         <!-- 分组标题：收藏 / 群组 / 好友 -->
         <div class="side-subheader" @click="toggleGroupCollapse(userGroup.type)">
           <v-icon
@@ -145,8 +145,6 @@
         </template>
       </template>
 
-      <!-- 搜索无结果占位 -->
-      <div v-if="searchKeyword && !filteredUserGroups.length" class="side-empty">无匹配联系人</div>
     </div>
 
     <contact-overview-dialog
@@ -187,7 +185,6 @@
 <script lang="ts" setup>
   import ContactOverviewDialog from '@/components/ContactOverviewDialog.vue'
   import { useShowYesNoDialog } from '@/composables/useComDialog'
-  import { useContactSearch } from '@/composables/useContactSearch'
   import { useDialogController } from '@/composables/useDialogController'
   import { useToast } from '@/composables/useToast'
   import { USER_GROUP_TYPE_MAP } from '@/constants/userConstant'
@@ -236,26 +233,6 @@
   const toggleGroupCollapse = (type: string) => {
     collapsedGroups.value[type] = !collapsedGroups.value[type]
   }
-
-  // 顶栏搜索关键词（与 MainLayoutView 共享）
-  const { keyword: searchKeyword } = useContactSearch()
-
-  /** 搜索过滤：按昵称 / 账号 / 邮箱模糊匹配，无关键词时原样返回 */
-  const filteredUserGroups = computed(() => {
-    const filter = searchKeyword.value.trim().toLowerCase()
-    if (!filter) return userGroups.value
-    return userGroups.value
-      .map((group) => ({
-        ...group,
-        users: group.users.filter(
-          (u) =>
-            u.nickname?.toLowerCase().includes(filter) ||
-            u.account?.toLowerCase().includes(filter) ||
-            u.mail?.toLowerCase().includes(filter)
-        ),
-      }))
-      .filter((g) => g.users.length > 0)
-  })
 
   const loadContacts = async () => {
     try {

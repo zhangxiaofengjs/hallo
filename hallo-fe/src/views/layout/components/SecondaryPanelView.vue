@@ -79,6 +79,7 @@
           :class="{
             'tab-item-active': panelStore.isTabActive(tab.key),
             'tab-item-unread': tab.unreadDot,
+            'tab-item-search': tab.kind === 'search',
           }"
           @click="panelStore.activate(tab.key)"
           @auxclick.middle="onTabMiddleClick($event, tab)"
@@ -135,13 +136,22 @@
           <div class="suggestion">在上方搜索栏中搜索聊天记录</div>
         </div>
       </div>
-      <ConversationPanel
+      <template
         v-for="tab in panelStore.tabs"
-        v-show="panelStore.isTabActive(tab.key)"
         :key="tab.key"
-        mode="thread"
-        :tab="tab"
-      />
+      >
+        <ConversationPanel
+          v-if="tab.kind === 'thread'"
+          v-show="panelStore.isTabActive(tab.key)"
+          mode="thread"
+          :tab="tab"
+        />
+        <SearchPanelView
+          v-else-if="tab.kind === 'search'"
+          v-show="panelStore.isTabActive(tab.key)"
+          :tab="tab"
+        />
+      </template>
     </div>
   </div>
 </template>
@@ -154,6 +164,7 @@
 } from '@/stores/secondaryPanelStore'
 import ConversationPanel from '@/views/chat/ConversationPanel.vue'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import SearchPanelView from '@/views/layout/components/SecondaryPanelView/SearchPanelView.vue'
 
   const panelStore = useSecondaryPanelStore()
 
@@ -489,6 +500,23 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 
     &:hover {
       background: rgba(var(--v-theme-on-surface), 0.06);
+    }
+  }
+
+  // 搜索 Tab 使用独立的 info 主题色，和消息列 Tab 区分
+  .tab-item-search {
+    background: rgba(var(--v-theme-info), 0.12);
+
+    &:hover {
+      background: rgba(var(--v-theme-info), 0.2);
+    }
+
+    .tab-name {
+      color: rgb(var(--v-theme-info));
+    }
+
+    &.tab-item-active::after {
+      background: rgb(var(--v-theme-info));
     }
   }
 

@@ -29,6 +29,9 @@ public class Message {
   private MessageUserRef to;
   private List<MessageSegment> content;
 
+  /** Search-only canonical plain text returned with search results. */
+  private String searchText;
+
   /** 消息列根消息 id（原 c_quote_id 改名）：null = 根消息（主会话消息）；非 null = 指向该根消息的回复 */
   private Long threadId;
 

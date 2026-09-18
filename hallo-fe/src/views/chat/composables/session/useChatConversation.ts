@@ -53,6 +53,10 @@ export function useChatConversation(deps: ChatDeps): ChatSessionCtx {
   // 滚动 / 输入聚焦（MessageList、ChatInputArea 经 ref 传入）
   const scrollBottom = (animate = true) => messageListRef.value?.scrollToBottom(animate)
   const isNearBottom = () => messageListRef.value?.isNearBottom?.() ?? false
+  /** 搜索结果跳转：委托 MessageList 滚动到目标消息并临时高亮 */
+  const scrollToMessage = (messageId: number) => {
+    messageListRef.value?.scrollToMessage?.(messageId)
+  }
   /** 用户贴底时把列表钉回底部（消息/回复数/布局变化后补滚） */
   const scrollIfNearBottom = (animate = true) => {
     if (isNearBottom()) scrollBottom(animate)
@@ -464,7 +468,7 @@ export function useChatConversation(deps: ChatDeps): ChatSessionCtx {
 
   // 监听当前交谈对象变化：切换会话重载
   watch(
-    () => [props.user],
+    () => [props.user, props.targetMessageId, props.targetMessageFocus],
     async () => {
       const sessionSeq = ++loadSessionSeq
       // 切换会话后旧会话的流式预览不再展示（replaceAll 已清掉临时气泡）
@@ -473,6 +477,19 @@ export function useChatConversation(deps: ChatDeps): ChatSessionCtx {
       websocketStore.setCurrentViewingUid(props.user?.uid || null)
 
       if (props.user?.uid) {
+        // 重复定位当前会话中已加载的消息时，只重放滚动与闪烁，不重新请求上下文
+        const targetId = props.targetMessageId
+        const targetAlreadyLoaded =
+          targetId != null &&
+          list.value.some(
+            (m) =>
+              m.id === targetId && m.to?.uid === props.user?.uid && m.to?.type === props.user?.type
+          )
+        if (targetId != null && targetAlreadyLoaded) {
+          scrollToMessage(targetId)
+          return
+        }
+
         isLoadingMessage.value = true
         // 重置分页状态
         hasMoreOlder.value = true
@@ -481,6 +498,31 @@ export function useChatConversation(deps: ChatDeps): ChatSessionCtx {
         isLoadingNewer.value = false
         hasTriedLoadOlder.value = false
         try {
+          // 搜索结果跳转：加载以目标消息为中心的上下文窗口，并滚动居中 + 高亮
+          if (props.targetMessageId) {
+            const context = await messageService.getMessageContext(
+              props.targetMessageId,
+              props.user.type
+            )
+            if (sessionSeq !== loadSessionSeq) return
+            // 目标消息存在 → 加载上下文窗口并滚动居中；不存在/被撤回 → 静默回退为最新一批
+            if (context.some((m) => m.id === props.targetMessageId)) {
+              // 后端上下文窗口已升序
+              list.value = context
+              replaceAll(list.value)
+              hasMoreOlder.value = true
+              hasMoreNewer.value = true
+              isLoadingMessage.value = false
+              if (isGroup.value) {
+                await chatHeaderRef.value?.groupFeature?.loadGroupSession?.()
+              }
+              scrollToMessage(props.targetMessageId)
+              // 跳转到会话面板即视为进入会话：群聊推进到最新，单聊整体置已读
+              sendReadReceiptDebounced()
+              return
+            }
+          }
+
           // 等一帧确保 ChatHeader ref 可读
           await nextTick()
           const [result] = await Promise.all([

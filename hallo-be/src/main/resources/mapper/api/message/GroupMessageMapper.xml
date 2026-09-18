@@ -6,6 +6,7 @@
     <result column="c_from_id" property="fromId" />
     <result column="c_to_id" property="toId" />
     <result column="c_content" property="content" />
+    <result column="c_search_text" property="searchText" />
     <result column="c_thread_id" property="threadId" />
     <result column="c_status" property="status" />
     <result column="read" property="read" />
@@ -18,6 +19,7 @@
       gm.c_from_id,
       gm.c_to_id,
       gm.c_content,
+      gm.c_search_text,
       gm.c_thread_id,
       gm.c_status,
       gm.c_created_time,
@@ -74,5 +76,137 @@
     FROM t_group_message_read
     WHERE c_group_id = #{groupId}
       AND c_user_id = #{userId}
+  </select>
+
+  <select id="searchByKeyword" resultMap="messageResultMap">
+    SELECT
+      gm.c_id,
+      gm.c_from_id,
+      gm.c_to_id,
+      gm.c_content,
+      gm.c_search_text,
+      gm.c_thread_id,
+      gm.c_status,
+      gm.c_created_time
+    FROM
+      t_group_message gm
+    <where>
+      AND gm.c_to_id IN (SELECT c_group_id FROM t_user_group WHERE c_user_id = #{loginUserId})
+      AND gm.c_status != 1
+      AND gm.c_search_text ILIKE CONCAT('%', #{keyword}, '%')
+      <if test="fromId != null">
+        AND gm.c_from_id = #{fromId}
+      </if>
+    </where>
+    ORDER BY gm.c_id DESC
+    LIMIT #{limit}
+  </select>
+
+  <select id="getContextWindow" resultMap="messageResultMap">
+    SELECT window_rows.*
+    FROM (
+      (
+        SELECT
+          gm.c_id,
+          gm.c_from_id,
+          gm.c_to_id,
+          gm.c_content,
+          gm.c_search_text,
+          gm.c_thread_id,
+          gm.c_status,
+          gm.c_created_time,
+          CASE
+            WHEN gm.c_id <![CDATA[ <= ]]> COALESCE(gmr.c_last_read_message_id, 0) THEN 1
+            ELSE 0
+          END AS read
+        FROM
+          t_group_message gm
+        LEFT JOIN t_group_message_read gmr
+          ON gm.c_to_id = gmr.c_group_id AND gmr.c_user_id = #{loginUserId}
+        <where>
+          AND gm.c_to_id = #{groupId}
+          AND gm.c_thread_id IS NULL
+          AND gm.c_id <![CDATA[ < ]]> #{targetId}
+        </where>
+        ORDER BY gm.c_id DESC
+        LIMIT #{beforeLimit}
+      )
+      UNION ALL
+      (
+        SELECT
+          gm.c_id,
+          gm.c_from_id,
+          gm.c_to_id,
+          gm.c_content,
+          gm.c_search_text,
+          gm.c_thread_id,
+          gm.c_status,
+          gm.c_created_time,
+          CASE
+            WHEN gm.c_id <![CDATA[ <= ]]> COALESCE(gmr.c_last_read_message_id, 0) THEN 1
+            ELSE 0
+          END AS read
+        FROM
+          t_group_message gm
+        LEFT JOIN t_group_message_read gmr
+          ON gm.c_to_id = gmr.c_group_id AND gmr.c_user_id = #{loginUserId}
+        <where>
+          AND gm.c_to_id = #{groupId}
+          AND gm.c_thread_id IS NULL
+          AND gm.c_id <![CDATA[ >= ]]> #{targetId}
+        </where>
+        ORDER BY gm.c_id ASC
+        LIMIT #{afterLimit}
+      )
+    ) window_rows
+    ORDER BY window_rows.c_id ASC
+  </select>
+
+  <select id="getThreadContextWindow" resultMap="messageResultMap">
+    SELECT window_rows.*
+    FROM (
+      (
+        SELECT
+          gm.c_id,
+          gm.c_from_id,
+          gm.c_to_id,
+          gm.c_content,
+          gm.c_search_text,
+          gm.c_thread_id,
+          gm.c_status,
+          gm.c_created_time
+        FROM
+          t_group_message gm
+        <where>
+          AND gm.c_to_id = #{groupId}
+          AND gm.c_thread_id = #{rootId}
+          AND gm.c_id <![CDATA[ < ]]> #{targetId}
+        </where>
+        ORDER BY gm.c_id DESC
+        LIMIT #{beforeLimit}
+      )
+      UNION ALL
+      (
+        SELECT
+          gm.c_id,
+          gm.c_from_id,
+          gm.c_to_id,
+          gm.c_content,
+          gm.c_search_text,
+          gm.c_thread_id,
+          gm.c_status,
+          gm.c_created_time
+        FROM
+          t_group_message gm
+        <where>
+          AND gm.c_to_id = #{groupId}
+          AND gm.c_thread_id = #{rootId}
+          AND gm.c_id <![CDATA[ >= ]]> #{targetId}
+        </where>
+        ORDER BY gm.c_id ASC
+        LIMIT #{afterLimit}
+      )
+    ) window_rows
+    ORDER BY window_rows.c_id ASC
   </select>
 </mapper>

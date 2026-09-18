@@ -1,48 +1,11 @@
 <template>
   <!-- ===== 全宽顶部栏 ===== -->
   <div class="global-topbar">
-    <!-- 左侧：会话 / 通讯录 切换（当前先隐藏，默认显示通讯录；恢复时改为 true） -->
-    <div class="topbar-side topbar-side--left">
-      <div v-if="modeSwitchVisible" class="topbar-mode-switch">
-        <button
-          class="mode-btn"
-          :class="{ 'mode-btn--active': sidebarMode === 'conversations' }"
-          title="会话列表"
-          @click="emit('update:sidebarMode', 'conversations')"
-        >
-          <v-icon icon="mdi-forum" size="16" />
-          <span>会话</span>
-        </button>
-        <button
-          class="mode-btn"
-          :class="{ 'mode-btn--active': sidebarMode === 'contacts' }"
-          title="通讯录"
-          @click="emit('update:sidebarMode', 'contacts')"
-        >
-          <v-icon icon="mdi-account-group" size="16" />
-          <span>通讯录</span>
-        </button>
-      </div>
-    </div>
+    <!-- 左侧占位：与右侧弹性区对称，保持中间搜索框居中 -->
+    <div class="topbar-side topbar-side--left"></div>
 
-    <!-- 中间：搜索框（过滤通讯录联系人） -->
-    <div class="topbar-search">
-      <v-icon icon="mdi-magnify" size="18" class="topbar-search-icon" />
-      <input
-        v-model="searchKeyword"
-        type="text"
-        class="topbar-search-input"
-        placeholder="搜索联系人"
-        @keydown.esc="searchKeyword = ''"
-      />
-      <v-icon
-        v-if="searchKeyword"
-        icon="mdi-close-circle"
-        size="16"
-        class="topbar-search-clear"
-        @click="searchKeyword = ''"
-      />
-    </div>
+    <!-- 中间：全局搜索（输入即联想，下拉展示联系人 + 消息结果） -->
+    <TopbarSearch />
 
     <!-- 右侧：用户卡片 / 菜单 -->
     <div class="topbar-side topbar-side--right">
@@ -137,32 +100,18 @@
 </template>
 
 <script setup lang="ts">
-  import { useContactSearch } from '@/composables/useContactSearch'
 import { UserRoleEnum } from '@/enums/userEnum'
 import { useLoginUserStore } from '@/stores/loginUserStore'
 import { useSecondaryPanelStore } from '@/stores/secondaryPanelStore'
 import { resolveAvatarUrl } from '@/utils/avatarUtil'
 import colorService from '@/utils/toolUtil'
 import { storeToRefs } from 'pinia'
+  import TopbarSearch from '@/views/layout/components/GlobalTopBar/TopbarSearch.vue'
   import { computed } from 'vue'
   import { useRouter } from 'vue-router'
   import TopBarNotification from '@/views/layout/components/TopBarNotification.vue'
 
-  withDefaults(
-    defineProps<{
-      /** 会话/通讯录 切换是否可见（当前隐藏；恢复时改为 true 即可） */
-      modeSwitchVisible?: boolean
-      /** 侧边栏展示模式：会话 / 通讯录 */
-      sidebarMode?: 'conversations' | 'contacts'
-    }>(),
-    {
-      modeSwitchVisible: false,
-      sidebarMode: 'contacts',
-    }
-  )
-
   const emit = defineEmits<{
-    'update:sidebarMode': [mode: 'conversations' | 'contacts']
     'open-avatar': []
     'open-signature': []
     'open-theme': []
@@ -179,9 +128,6 @@ import { storeToRefs } from 'pinia'
     if (!loginUser.value) return '#a1a1a1'
     return colorService.getStatusColor(loginUser.value)
   })
-
-  // ===== 搜索联系人（与通讯录列表共享关键词） =====
-  const { keyword: searchKeyword } = useContactSearch()
 
   // ===== 用户操作 =====
   const handleGoSystem = () => {
@@ -209,8 +155,8 @@ import { storeToRefs } from 'pinia'
     background-color: rgba(var(--v-theme-primary), 0.3);
     background: var(--panel-tint-bg);
     flex-shrink: 0;
-    z-index: 20;
-    overflow: hidden;
+    z-index: 1000;
+    // 不裁剪：让搜索框的下拉联想结果能延伸到顶栏下方
     // 明暗切换时背景/边框平滑过渡
     transition:
       background-color 0.3s ease,
@@ -236,107 +182,6 @@ import { storeToRefs } from 'pinia'
   .topbar-side--right {
     justify-content: flex-end;
     min-width: max-content; // 防止内容被压缩裁剪，窗口变窄时优先压缩搜索框
-  }
-
-  // ---- 左侧：会话/通讯录切换 ----
-  .topbar-mode-switch {
-    display: flex;
-    align-items: center;
-    gap: 2px;
-    padding: 3px;
-    background: rgba(var(--v-theme-surface), 0.7);
-    border-radius: 8px;
-    flex-shrink: 0;
-  }
-
-  .mode-btn {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    padding: 5px 12px;
-    border: none;
-    background: transparent;
-    border-radius: 6px;
-    font-size: 13px;
-    font-family: inherit;
-    line-height: 1;
-    color: rgba(var(--v-theme-on-surface), 0.6);
-    cursor: pointer;
-    transition: all 0.18s;
-    user-select: none;
-
-    &:hover {
-      color: rgb(var(--v-theme-primary));
-    }
-
-    &--active {
-      background: rgb(var(--v-theme-primary));
-      color: #fff;
-      font-weight: 600;
-      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
-    }
-  }
-
-  // ---- 中间：搜索框（仅布局；flex 伸缩，窗口变窄时优先压缩自身，不与两侧重叠） ----
-  .topbar-search {
-    flex: 0 1 auto;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    width: 38%;
-    max-width: 420px;
-    min-width: 120px;
-    height: 32px;
-    padding: 0 12px;
-    background: rgba(var(--v-theme-surface), 0.85);
-    border: 1px solid rgba(var(--v-theme-primary), 0.12);
-    border-radius: 16px;
-    box-sizing: border-box;
-    transition:
-      background-color 0.15s,
-      border-color 0.15s,
-      box-shadow 0.15s;
-
-    &:focus-within {
-      background: rgb(var(--v-theme-surface));
-      border-color: rgb(var(--v-theme-primary));
-      box-shadow: 0 0 0 3px rgba(var(--v-theme-primary), 0.15);
-    }
-  }
-
-  .topbar-search-icon {
-    flex-shrink: 0;
-    color: rgba(var(--v-theme-on-surface), 0.45);
-  }
-
-  .topbar-search-input {
-    flex: 1;
-    min-width: 0;
-    border: none;
-    outline: none;
-    background: transparent;
-    color: rgba(var(--v-theme-on-surface), 0.85);
-    font-size: 14px;
-    line-height: 32px;
-    font-family: inherit;
-    padding: 0;
-    margin: 0;
-
-    &::placeholder {
-      color: rgba(var(--v-theme-on-surface), 0.4);
-      opacity: 1;
-    }
-  }
-
-  .topbar-search-clear {
-    flex-shrink: 0;
-    cursor: pointer;
-    color: rgba(var(--v-theme-on-surface), 0.45);
-    transition: color 0.15s;
-
-    &:hover {
-      color: rgba(var(--v-theme-on-surface), 0.75);
-    }
   }
 
   // ---- 右侧 ----

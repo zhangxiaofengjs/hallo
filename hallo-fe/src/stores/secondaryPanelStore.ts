@@ -25,6 +25,14 @@ export interface PanelTab {
   /** 内容前缀（如「- 你好」），空串表示无后缀；渲染时后缀不参与收缩 */
   titleSuffix: string
   unreadDot: boolean // 未激活状态下收到新回复时置 true，激活后清除
+  /** search 类型专用：搜索关键词（面板按此拉取全部结果；thread/second-conversation 不用） */
+  searchKeyword?: string
+  /** search 类型专用：每次回车复用同关键词时自增，强制 SearchPanelView 重新拉取（避免同词再搜不刷新） */
+  searchRefreshToken?: number
+  /** search 类型专用：锁定后再次搜索另开结果 Tab 而非覆盖本 Tab（默认不锁） */
+  locked?: boolean
+  /** thread 类型专用：搜索结果要定位的回复 id（定位完成后可清空） */
+  targetMessageId?: number | null
 }
 
 /** 「新回复」悬停列表条目（已打开的 Tab 未读 + 未打开但关注且有未读的消息列） */
@@ -61,6 +69,9 @@ const KEY_ACTIVE_TAB = 'secondary-panel-active-tab'
 
 /** 面板宽度持久化 key（同 sessionStorage：同一标签页刷新后恢复上次拖拽宽度） */
 const KEY_PANEL_WIDTH = 'secondary-panel-width'
+
+/** 搜索 Tab key 前缀：锁定后新搜索另开 Tab，用自增序号保证唯一（搜索 Tab 仅本地、不持久化） */
+const SEARCH_TAB_PREFIX = 'search:results'
 
 export const useSecondaryPanelStore = defineStore('secondary-panel', () => {
   // ── 状态 ────────────────────────────────────────────────
@@ -387,12 +398,14 @@ export const useSecondaryPanelStore = defineStore('secondary-panel', () => {
     threadId: number,
     base: string,
     suffix: string,
-    focus: boolean
+    focus: boolean,
+    targetMessageId?: number | null
   ) => {
     const key = threadKey(chatType, threadId)
     removeFollowedUnread(key)
     const existing = findTab(key)
     if (existing) {
+      existing.targetMessageId = targetMessageId ?? null
       activate(key)
       if (focus) {
         requestFocusInput(key)
@@ -413,6 +426,7 @@ export const useSecondaryPanelStore = defineStore('secondary-panel', () => {
       threadId,
       title: base,
       titleSuffix: suffix,
+      targetMessageId: targetMessageId ?? null,
       unreadDot: false,
     }
     tabs.value.push(optimistic)
@@ -435,7 +449,10 @@ export const useSecondaryPanelStore = defineStore('secondary-panel', () => {
     }
   }
 
-  const openThread = async (message: Message, opts?: { focus?: boolean }) => {
+  const openThread = async (
+    message: Message,
+    opts?: { focus?: boolean; targetMessageId?: number | null }
+  ) => {
     const chatType = (message.to.type as 'user' | 'group') ?? 'user'
     // 广播回复自身也是消息列回复：threadId 指向根消息列
     const threadId = message.threadId ?? message.id
@@ -443,7 +460,68 @@ export const useSecondaryPanelStore = defineStore('secondary-panel', () => {
     // 图片/文件/mention 等特殊消息由 buildThreadTitleSuffix 给出固定标签）
     const base = truncateThreadTitleName(message.to.nickname) || `消息列 ${threadId}`
     const suffix = buildThreadTitleSuffix(message.content ?? [])
-    await openTab(chatType, threadId, base, suffix, opts?.focus ?? false)
+    await openTab(
+      chatType,
+      threadId,
+      base,
+      suffix,
+      opts?.focus ?? false,
+      opts?.targetMessageId ?? null
+    )
+  }
+
+  /** 搜索 Tab 自增序号（仅内存；搜索 Tab 刷新即消失，无需持久化） */
+  let searchTabSeq = 0
+
+  /** 新搜索落点 Tab：优先当前激活的搜索 Tab；不在搜索 Tab 时退回最近一个搜索 Tab（列表末尾）。
+   *  命中且未锁定 → 复用（覆盖关键词）；命中但已锁定 / 无搜索 Tab → 新建 */
+  const findTargetSearchTab = () => {
+    const active = activeTab.value
+    if (active?.kind === 'search') return active
+    for (let i = tabs.value.length - 1; i >= 0; i--) {
+      if (tabs.value[i].kind === 'search') return tabs.value[i]
+    }
+    return null
+  }
+
+  /** 打开/复用搜索 Tab：回车触发，右侧面板展示全部结果。
+   *  目标搜索 Tab（激活的搜索 Tab，或最近一个）未锁定时更新关键词并激活（覆盖）；
+   *  已锁定时另开新 Tab，保留被锁定 Tab 的结果（SearchPanelView 监听 searchKeyword/searchRefreshToken 重新拉取）。
+   *  搜索 Tab 仅本地存在（不写 DB，刷新后消失，syncFromServer 重建 tabs 时自然丢弃） */
+  const openSearch = (keyword: string) => {
+    const trimmed = keyword.trim()
+    if (!trimmed) return
+    const title = `搜索结果-${trimmed}`
+    const target = findTargetSearchTab()
+    if (target && !target.locked) {
+      target.searchKeyword = trimmed
+      // 同关键词再次回车时 searchKeyword 值不变，watch 不会触发；靠 refreshToken 自增强制重拉
+      target.searchRefreshToken = (target.searchRefreshToken ?? 0) + 1
+      target.title = title
+      activate(target.key)
+      return
+    }
+    const tab: PanelTab = {
+      key: `${SEARCH_TAB_PREFIX}:${++searchTabSeq}`,
+      kind: 'search',
+      id: 0,
+      chatType: 'user',
+      threadId: 0,
+      title,
+      titleSuffix: '',
+      unreadDot: false,
+      searchKeyword: trimmed,
+      searchRefreshToken: 0,
+      locked: false,
+    }
+    tabs.value.push(tab)
+    activate(tab.key)
+  }
+
+  /** 切换搜索 Tab 锁定态：锁定后该 Tab 结果保留，后续新搜索另开结果 Tab */
+  const setSearchLocked = (key: string, locked: boolean) => {
+    const tab = findTab(key)
+    if (tab && tab.kind === 'search') tab.locked = locked
   }
 
   /** 打开「新回复」悬停列表中的未打开条目（乐观标题 = 接口返回的会话名，根消息加载后校正） */
@@ -616,6 +694,8 @@ export const useSecondaryPanelStore = defineStore('secondary-panel', () => {
     isWatchingThread,
     loadTabs,
     openThread,
+    openSearch,
+    setSearchLocked,
     closeTab,
     closeAllTabs,
     hidePanel,

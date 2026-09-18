@@ -44,7 +44,7 @@
             <span class="date-separator-text">{{ item.time }}</span>
           </div>
           <!-- 消息项 -->
-          <v-list-item v-else class="pl-2 pr-2 pt-1 pb-1">
+        <v-list-item v-else :data-message-id="item.message.id" class="pl-2 pr-2 pt-1 pb-1">
             <!-- 系统通知 -->
             <div v-if="getNoticeContent(item.message)" class="d-flex justify-center py-2">
               <span class="notice-text">{{ getNoticeContent(item.message) }}</span>
@@ -69,7 +69,7 @@
         </template>
       </v-list>
     </div>
-    <!-- 加载更新消息的指示器（消息列面板不启用向更新方向分页，不渲染） -->
+    <!-- 加载更新消息的指示器（消息列搜索定位后可能继续向最新方向加载） -->
     <div v-if="paging.enableNewer && paging.isLoadingNewer" class="d-flex justify-center py-4">
       <span class="loading-indicator-text">消息加载中...</span>
     </div>
@@ -121,6 +121,8 @@
 
   const SCROLL_THRESHOLD = 50 // 距离边缘的阈值（px）
   let scrollTimer: ReturnType<typeof setTimeout> | null = null
+  let highlightTimer: ReturnType<typeof setTimeout> | null = null
+  let highlightedEl: HTMLElement | null = null
   const nearBottom = ref(true)
 
   const handleScroll = () => {
@@ -141,7 +143,7 @@
       if (container.scrollTop <= SCROLL_THRESHOLD) {
         props.paging.loadOlderMessages()
       }
-      // 滚动到底部附近 → 加载更新的消息（消息列面板 enableNewer=false 不加载）
+      // 滚动到底部附近 → 加载更新的消息（消息列也会在搜索定位后启用）
       if (props.paging.enableNewer && nearBottom.value) {
         props.paging.loadNewerMessages()
       }
@@ -164,6 +166,40 @@
 
   /** 是否位于底部附近（父级在追加/更新消息后判断是否补滚） */
   const isNearBottom = () => nearBottom.value
+
+  const clearMessageHighlight = () => {
+    if (highlightTimer) {
+      clearTimeout(highlightTimer)
+      highlightTimer = null
+    }
+    highlightedEl?.classList.remove('highlight-flash')
+    highlightedEl = null
+  }
+
+  /** 搜索结果跳转：滚动到指定消息并临时高亮闪烁 */
+  const scrollToMessage = (messageId: number) => {
+    // 目标定位优先于“首开持续贴底”：否则目标上下文渲染后的高度变化会再次把列表拉到底部
+    cancelInitialBottomPin()
+    nextTick(() => {
+      const container = getScrollContainer()
+      if (!container) return
+      const el = container.querySelector(`[data-message-id="${messageId}"]`) as HTMLElement | null
+      if (!el) return
+      // 跳转后不再视为贴底，避免后续图片加载/容器变化把用户拽回底部
+      nearBottom.value = false
+      el.scrollIntoView({ block: 'center' })
+      clearMessageHighlight()
+      // 移除类后强制回流，确保连续定位同一消息也能重新播放闪烁动画
+      void el.offsetWidth
+      el.classList.add('highlight-flash')
+      highlightedEl = el
+      highlightTimer = setTimeout(() => {
+        el.classList.remove('highlight-flash')
+        if (highlightedEl === el) highlightedEl = null
+        highlightTimer = null
+      }, 2000)
+    })
+  }
 
   /** 加载更早消息前保存滚动位置，返回恢复函数（父级在头部插入数据后调用） */
   const preserveScrollOnPrepend = (): (() => void) => {
@@ -269,6 +305,7 @@
       clearTimeout(scrollTimer)
       scrollTimer = null
     }
+    clearMessageHighlight()
     // 清理 ResizeObserver
     if (resizeObserver) {
       resizeObserver.disconnect()
@@ -281,6 +318,7 @@
     scrollToBottom,
     isNearBottom,
     preserveScrollOnPrepend,
+    scrollToMessage,
     captureScroll,
     restoreScroll,
     startInitialBottomPin,
@@ -306,6 +344,20 @@
     color: #bbb;
     font-size: 12px;
     user-select: none;
+  }
+
+  /* 搜索结果跳转：目标消息临时高亮闪烁 */
+  .highlight-flash {
+    animation: highlight-flash-anim 2s ease-out;
+  }
+
+  @keyframes highlight-flash-anim {
+    0% {
+      background-color: rgba(var(--v-theme-primary), 0.35);
+    }
+    100% {
+      background-color: transparent;
+    }
   }
   :deep(.v-list-item__content) {
     overflow: visible;

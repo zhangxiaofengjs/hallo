@@ -135,6 +135,8 @@ export interface Message {
   from: User
   to: User
   content: MessageSegment[]
+  /** Backend canonical search summary; only returned by search endpoints. */
+  searchText?: string
   /** 消息列根消息 id：null = 根消息；非 null = 消息列回复（指向根消息） */
   threadId?: number
   /** 仅回复发送时有效：是否临时广播到主会话（仅传输，不落库） */

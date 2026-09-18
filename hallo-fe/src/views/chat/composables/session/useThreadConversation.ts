@@ -65,6 +65,8 @@ export function useThreadConversation(deps: ThreadDeps): ThreadSessionCtx {
 
   // ============ 激活 / 关注 / 根消息状态 ============
   const tab = computed(() => props.tab)
+  /** 搜索结果定位的回复 id；加载/滚动完成后清空，避免复用 Tab 时重复定位 */
+  const targetMessageId = computed(() => tab.value?.targetMessageId ?? null)
   const isTabActive = computed(() => secondaryPanelStore.isTabActive(tab.value?.key ?? ''))
   /** 正在看本消息列：Tab 激活 ∧ 副面板有焦点（click 语义）。已读推进/红点亮灭均以此为准 */
   const watching = computed(() => isTabActive.value && secondaryPanelStore.panelFocused)
@@ -76,6 +78,8 @@ export function useThreadConversation(deps: ThreadDeps): ThreadSessionCtx {
   let mountedActivated = false
   /** 上次成功推送的游标 id：游标未前进（无新回复）时跳过请求 */
   let lastPushedReadId = 0
+  /** 消息列加载序号：搜索定位与最新一页并发时，丢弃过期响应，避免旧结果覆盖目标上下文 */
+  let replyLoadSeq = 0
 
   // ============ 会话属性 ============
   const isGroup = computed(() => tab.value?.chatType === 'group')
@@ -95,6 +99,7 @@ export function useThreadConversation(deps: ThreadDeps): ThreadSessionCtx {
     displayItems,
     replaceAll,
     appendMessage,
+    appendMessages,
     prependMessages,
     updateMessage,
     notifyChange,
@@ -103,12 +108,20 @@ export function useThreadConversation(deps: ThreadDeps): ThreadSessionCtx {
   const hasMoreOlder = ref(true)
   const hasTriedLoadOlder = ref(false)
   const isLoadingNewer = ref(false)
+  const hasMoreNewer = ref(false)
   const isLoadingMessage = ref(false)
 
   /** 最旧已持久化 id（跳过发送中 id=0 的占位） */
   const getOldestPersistedId = (): number | null => {
     for (const m of list.value) {
       if (m.id > 0) return m.id
+    }
+    return null
+  }
+  /** 最新已持久化 id */
+  const getNewestPersistedId = (): number | null => {
+    for (let i = list.value.length - 1; i >= 0; i--) {
+      if (list.value[i].id > 0) return list.value[i].id
     }
     return null
   }
@@ -204,9 +217,44 @@ export function useThreadConversation(deps: ThreadDeps): ThreadSessionCtx {
     }
     return rootLoadPromise
   }
+  /** 搜索结果跳转：加载目标回复为中心的窗口并滚动定位 */
+  const loadTargetReplies = async () => {
+    const targetId = targetMessageId.value
+    if (!tab.value || !targetId) return false
+    const seq = ++replyLoadSeq
+    try {
+      const before = 10
+      const after = 10
+      const context = await messageService.getMessageContext(targetId, tab.value.chatType, before, after)
+      if (seq !== replyLoadSeq) return true
+      const targetIndex = context.findIndex((m) => m.id === targetId)
+      if (targetIndex < 0) {
+        throw new Error('目标消息不存在')
+      }
+      list.value = context
+      replaceAll(list.value)
+      // 后端已按实际消息条数截取：不足 before/after 才说明该方向到底
+      hasMoreOlder.value = targetIndex >= before
+      hasMoreNewer.value = context.length - targetIndex - 1 >= after
+      hasTriedLoadOlder.value = false
+      await nextTick()
+      messageListRef.value?.scrollToMessage?.(targetId)
+      if (tab.value.targetMessageId === targetId) {
+        tab.value.targetMessageId = null
+      }
+      return true
+    } catch (error) {
+      if (seq !== replyLoadSeq) return true
+      toast.error((error as Error)?.message || '回复定位失败')
+      return false
+    }
+  }
+
   /** 初次加载：最新一批回复（uid 后端忽略，会话上下文按根消息推导，无需先加载根消息） */
   const loadReplies = async () => {
     if (!tab.value) return
+    if (await loadTargetReplies()) return
+    const seq = ++replyLoadSeq
     try {
       const result = await messageService.getThreadReplies({
         uid: '',
@@ -215,8 +263,10 @@ export function useThreadConversation(deps: ThreadDeps): ThreadSessionCtx {
         forward: false,
         limit: PAGE_SIZE,
       })
+      if (seq !== replyLoadSeq) return
       list.value = result.reverse()
       replaceAll(list.value)
+      hasMoreNewer.value = false
       if (list.value.length < PAGE_SIZE) {
         hasMoreOlder.value = false
       }
@@ -316,7 +366,7 @@ export function useThreadConversation(deps: ThreadDeps): ThreadSessionCtx {
     onEdit: (url, fileName) => chatInputAreaRef.value?.openEditor(url, fileName),
   })
 
-  // ============ 分页（thread：只向更早翻页，无新向分页） ============
+  // ============ 分页（thread：通常只向更早；搜索定位到中间后可按需向更新方向加载） ============
   const loadOlderMessages = async () => {
     if (isLoadingOlder.value || !hasMoreOlder.value) return
     if (!tab.value) return
@@ -348,8 +398,36 @@ export function useThreadConversation(deps: ThreadDeps): ThreadSessionCtx {
       isLoadingOlder.value = false
     }
   }
-  /** 消息列不启用向更新方向分页（MessageList enable-newer=false，不会触发） */
-  const loadNewerMessages = async () => {}
+  const loadNewerMessages = async () => {
+    if (isLoadingNewer.value || !hasMoreNewer.value || !tab.value) return
+    const anchorId = getNewestPersistedId()
+    if (!anchorId) return
+    isLoadingNewer.value = true
+    try {
+      const newerMessages = await messageService.getThreadReplies({
+        uid: '',
+        type: tab.value.chatType,
+        rootId: tab.value.threadId,
+        anchorId,
+        forward: true,
+        limit: PAGE_SIZE,
+      })
+      if (newerMessages.length < PAGE_SIZE) {
+        hasMoreNewer.value = false
+      }
+      if (newerMessages.length > 0) {
+        const existingIds = new Set(list.value.map((m) => m.id))
+        const uniqueMessages = newerMessages.filter((m) => !existingIds.has(m.id))
+        list.value = [...list.value, ...uniqueMessages]
+        appendMessages(uniqueMessages)
+        await nextTick()
+      }
+    } catch (error: any) {
+      toast.error(error?.message || '加载更新消息失败')
+    } finally {
+      isLoadingNewer.value = false
+    }
+  }
 
   // ============ 发送回复 ============
   const handleSend = async () => {
@@ -491,6 +569,12 @@ export function useThreadConversation(deps: ThreadDeps): ThreadSessionCtx {
   })
   // 聚焦请求指向本 Tab 且本 Tab 激活时消费
   watch(() => secondaryPanelStore.pendingFocusInput, consumeFocusIfTargeted)
+  // 已打开的 Tab 收到新的搜索定位请求：重新按目标回复加载窗口
+  watch(targetMessageId, (id, previous) => {
+    if (id && id !== previous) {
+      loadTargetReplies()
+    }
+  })
 
   let unsubscribeWs: (() => void) | null = null
   onMounted(() => {
@@ -499,7 +583,7 @@ export function useThreadConversation(deps: ThreadDeps): ThreadSessionCtx {
     )
     // 记录本次挂载是否处于激活态：决定回复加载完成后是否推进已读游标（打开即读）
     mountedActivated = isTabActive.value
-    if (mountedActivated) {
+    if (mountedActivated && !targetMessageId.value) {
       messageListRef.value?.startInitialBottomPin?.()
     }
     loadFollowStatus()
@@ -530,7 +614,7 @@ export function useThreadConversation(deps: ThreadDeps): ThreadSessionCtx {
     hasMoreOlder,
     hasTriedLoadOlder,
     isLoadingNewer,
-    enableNewer: false,
+    enableNewer: true,
     doneImmediate: true,
     topDoneText: '消息列开始',
     hideThreadCount: true,

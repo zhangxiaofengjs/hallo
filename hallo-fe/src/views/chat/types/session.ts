@@ -12,6 +12,9 @@ export interface SessionPanelProps {
   mode: 'chat' | 'thread'
   /** chat：当前会话对象（初始/路由跳转期间可为空） */
   user?: User
+  targetMessageId?: number | null
+  /** chat：每次搜索结果定位请求的令牌；同一消息重复定位时用于重新触发滚动与闪烁 */
+  targetMessageFocus?: string | null
   /** thread：消息列 Tab（实例与 Tab 一一对应，SecondaryPanelView 按 key 复用） */
   tab?: PanelTab
 }
@@ -37,6 +40,7 @@ export interface MessageListLike {
   scrollToBottom: (animate?: boolean) => void
   isNearBottom: () => boolean
   preserveScrollOnPrepend: () => (() => void) | undefined
+  scrollToMessage?: (messageId: number) => void
   captureScroll?: () => void
   restoreScroll?: () => void
   startInitialBottomPin?: () => void
@@ -78,7 +82,7 @@ export interface MessagePaging {
   /** 是否已尝试过加载更早消息（主面板「消息已到顶部」门控；消息列不要求翻页触发过） */
   hasTriedLoadOlder: boolean
   isLoadingNewer: boolean
-  /** 是否启用「向更新方向」分页（chat true / thread false） */
+  /** 是否启用「向更新方向」分页（chat 始终启用；thread 在搜索结果定位到历史位置后启用） */
   enableNewer: boolean
   /** 「到底了」是否无需 hasTriedLoadOlder 门控（消息列初次不满一页即显示） */
   doneImmediate: boolean

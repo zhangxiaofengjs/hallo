@@ -19,4 +19,31 @@ public interface GroupMessageMapper {
    * 查询某用户在某群组的最后已读消息ID
    */
   Long getLastReadMessageId(@Param("groupId") Long groupId, @Param("userId") Long userId);
+
+  /**
+   * 按关键词搜索当前用户加入的群消息（包含消息列回复）
+   */
+  List<MessageModel> searchByKeyword(@Param("keyword") String keyword,
+      @Param("loginUserId") Long loginUserId,
+      @Param("fromId") Long fromId,
+      @Param("limit") int limit);
+
+  /**
+   * 取群聊中以某根消息为中心的上下文窗口（升序，前后按实际消息条数截取）
+   */
+  List<MessageModel> getContextWindow(@Param("groupId") Long groupId,
+      @Param("loginUserId") Long loginUserId,
+      @Param("targetId") Long targetId,
+      @Param("beforeLimit") int beforeLimit,
+      @Param("afterLimit") int afterLimit);
+
+  /**
+   * 取群聊某消息列内以某回复为中心的上下文窗口（升序，前后按实际回复条数截取）
+   */
+  List<MessageModel> getThreadContextWindow(@Param("groupId") Long groupId,
+      @Param("loginUserId") Long loginUserId,
+      @Param("rootId") Long rootId,
+      @Param("targetId") Long targetId,
+      @Param("beforeLimit") int beforeLimit,
+      @Param("afterLimit") int afterLimit);
 }

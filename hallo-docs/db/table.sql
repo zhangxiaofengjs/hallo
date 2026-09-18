@@ -134,6 +134,7 @@ CREATE TABLE IF NOT EXISTS t_user_message (
     c_from_id integer NOT NULL,
     c_to_id integer NOT NULL,
     c_content jsonb NOT NULL DEFAULT '[]'::jsonb,
+    c_search_text text NOT NULL DEFAULT '',
     c_thread_id bigint,
     c_status smallint NOT NULL DEFAULT 0,
     c_read smallint NOT NULL DEFAULT 0,
@@ -148,6 +149,7 @@ COMMENT ON COLUMN t_user_message.c_id IS '消息ID';
 COMMENT ON COLUMN t_user_message.c_from_id IS '发送者ID';
 COMMENT ON COLUMN t_user_message.c_to_id IS '接收者ID';
 COMMENT ON COLUMN t_user_message.c_content IS '消息内容(JSONB segments数组)';
+COMMENT ON COLUMN t_user_message.c_search_text IS '消息搜索索引文本(语义分段用US分隔)';
 COMMENT ON COLUMN t_user_message.c_thread_id IS '消息列根消息ID(NULL=根消息，非NULL=指向根消息的回复)';
 COMMENT ON COLUMN t_user_message.c_status IS '消息状态：0-正常, 1-已撤回';
 COMMENT ON COLUMN t_user_message.c_read IS '是否已读：0-未读, 1-已读';
@@ -159,6 +161,7 @@ COMMENT ON COLUMN t_user_message.c_updated_time IS '更新时间';
 CREATE INDEX IF NOT EXISTS idx_user_message_from_to_time ON t_user_message (c_from_id, c_to_id, c_created_time DESC);
 CREATE INDEX IF NOT EXISTS idx_user_message_thread_id ON t_user_message (c_thread_id);
 CREATE INDEX IF NOT EXISTS idx_user_message_content_gin ON t_user_message USING gin (c_content jsonb_path_ops);
+CREATE INDEX IF NOT EXISTS idx_user_message_search_text_trgm ON t_user_message USING gin (c_search_text gin_trgm_ops);
 
 
 -- ============================================================
@@ -169,6 +172,7 @@ CREATE TABLE IF NOT EXISTS t_group_message (
     c_from_id integer NOT NULL,
     c_to_id integer NOT NULL,
     c_content jsonb NOT NULL DEFAULT '[]'::jsonb,
+    c_search_text text NOT NULL DEFAULT '',
     c_thread_id bigint,
     c_status smallint NOT NULL DEFAULT 0,
     c_created_user_id integer NOT NULL,
@@ -182,6 +186,7 @@ COMMENT ON COLUMN t_group_message.c_id IS '消息ID';
 COMMENT ON COLUMN t_group_message.c_from_id IS '发送者ID';
 COMMENT ON COLUMN t_group_message.c_to_id IS '接收群组ID';
 COMMENT ON COLUMN t_group_message.c_content IS '消息内容(JSONB segments数组)';
+COMMENT ON COLUMN t_group_message.c_search_text IS '消息搜索索引文本(语义分段用US分隔)';
 COMMENT ON COLUMN t_group_message.c_thread_id IS '消息列根消息ID(NULL=根消息，非NULL=指向根消息的回复)';
 COMMENT ON COLUMN t_group_message.c_status IS '消息状态：0-正常, 1-已撤回';
 COMMENT ON COLUMN t_group_message.c_created_user_id IS '创建者ID';
@@ -193,6 +198,7 @@ CREATE INDEX IF NOT EXISTS idx_group_message_to_time ON t_group_message (c_to_id
 CREATE INDEX IF NOT EXISTS idx_group_message_from_to_time ON t_group_message (c_from_id, c_to_id, c_created_time DESC);
 CREATE INDEX IF NOT EXISTS idx_group_message_thread_id ON t_group_message (c_thread_id);
 CREATE INDEX IF NOT EXISTS idx_group_message_content_gin ON t_group_message USING gin (c_content jsonb_path_ops);
+CREATE INDEX IF NOT EXISTS idx_group_message_search_text_trgm ON t_group_message USING gin (c_search_text gin_trgm_ops);
 
 
 -- ============================================================

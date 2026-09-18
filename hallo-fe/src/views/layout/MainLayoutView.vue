@@ -3,9 +3,6 @@
     <NotificationBanner />
     <!-- ===== 全宽顶部栏 ===== -->
     <GlobalTopBar
-      :mode-switch-visible="modeSwitchVisible"
-      :sidebar-mode="sidebarMode"
-      @update:sidebar-mode="sidebarMode = $event"
       @open-avatar="avatarDialogVisible = true"
       @open-signature="signatureDialogVisible = true"
       @open-theme="themeDialogVisible = true"
@@ -16,12 +13,8 @@
     <v-layout class="flex-grow-1">
       <v-navigation-drawer permanent :width="drawerWidth" class="left-panel">
         <v-container fluid class="h-100 pa-0 d-flex flex-column">
-          <!-- 会话列表 / 通讯录 切换展示（当前默认通讯录，会话列表隐藏时不挂载） -->
-          <ConversationListView
-            v-if="sidebarMode === 'conversations'"
-            class="h-100 d-flex flex-column"
-          />
-          <router-view v-else name="contactList" class="h-100 d-flex flex-column" />
+          <!-- 通讯录列表 -->
+          <router-view name="contactList" class="h-100 d-flex flex-column" />
         </v-container>
         <div class="drawer-resize-handle" @mousedown="startResize"></div>
       </v-navigation-drawer>
@@ -101,7 +94,6 @@
   import NotificationBanner from '@/views/layout/components/NotificationBanner.vue'
   import SecondaryPanelView from '@/views/layout/components/SecondaryPanelView.vue'
   import ThemeDialog from '@/views/layout/components/ThemeDialog.vue'
-  import ConversationListView from '@/views/sidebar/ConversationListView.vue'
   import AvatarPickerDialog from '@/components/AvatarPickerDialog.vue'
   import SignatureDialog from '@/views/user/components/SignatureDialog.vue'
   import ChangePasswordDialog from '@/views/user/components/ChangePasswordDialog.vue'
@@ -276,10 +268,6 @@
   const { user: loginUser } = storeToRefs(loginUserStore)
   const toast = useToast()
 
-  // 侧边栏展示模式：会话 / 通讯录（默认通讯录）
-  const sidebarMode = ref<'conversations' | 'contacts'>('contacts')
-  // 会话/通讯录切换当前先隐藏；后续需要恢复时改为 true 即可
-  const modeSwitchVisible = ref(false)
   const avatarDialogVisible = ref(false)
   const signatureDialogVisible = ref(false)
   const themeDialogVisible = ref(false)

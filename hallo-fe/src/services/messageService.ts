@@ -54,6 +54,44 @@ class MessageService {
 
     return response.data
   }
+
+  /**
+   * 跨会话关键词搜索消息（包含消息列回复，可选按发送者过滤）
+   */
+  searchMessages = async (keyword: string, fromUid?: string, limit = 20): Promise<Message[]> => {
+    const response = await httpService.post<MessageResponse>(`/message/search`, {
+      keyword,
+      fromUid: fromUid || null,
+      limit,
+    })
+    if (!response.success) {
+      return BizError.error(response.message)
+    }
+
+    return response.data
+  }
+
+  /**
+   * 取以某消息 id 为中心的一段消息窗口（搜索结果跳转定位）
+   */
+  getMessageContext = async (
+    id: number,
+    type: string,
+    before = 10,
+    after = 10
+  ): Promise<Message[]> => {
+    const response = await httpService.post<MessageResponse>(`/message/context`, {
+      id,
+      type,
+      before,
+      after,
+    })
+    if (!response.success) {
+      return BizError.error(response.message)
+    }
+
+    return response.data
+  }
 }
 
 export default new MessageService()

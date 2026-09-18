@@ -9,7 +9,9 @@ import org.springframework.web.bind.annotation.RestController;
 import com.hallo.api.common.dto.Message;
 import com.hallo.api.common.dto.response.HttpResponse;
 import com.hallo.api.message.dto.request.MessageByIdRequest;
+import com.hallo.api.message.dto.request.MessageContextRequest;
 import com.hallo.api.message.dto.request.MessageRequest;
+import com.hallo.api.message.dto.request.MessageSearchRequest;
 import com.hallo.api.message.service.MessageService;
 import com.hallo.fw.annotation.SafeResponse;
 
@@ -55,5 +57,23 @@ public class MessageController {
   public HttpResponse messageById(@RequestBody MessageByIdRequest request) {
     Message message = messageService.getMessageById(request.getId(), request.getType());
     return HttpResponse.success(message);
+  }
+
+  /**
+   * 跨会话关键词搜索消息（包含消息列回复，可指定发送者过滤）
+   */
+  @RequestMapping("search")
+  public HttpResponse search(@RequestBody MessageSearchRequest request) {
+    List<Message> messages = messageService.searchMessages(request);
+    return HttpResponse.success(messages);
+  }
+
+  /**
+   * 取以某消息 id 为中心的一段消息窗口（跳转定位）
+   */
+  @RequestMapping("context")
+  public HttpResponse context(@RequestBody MessageContextRequest request) {
+    List<Message> messages = messageService.getMessageContext(request);
+    return HttpResponse.success(messages);
   }
 }

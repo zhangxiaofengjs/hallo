@@ -46,6 +46,7 @@
         c_from_id,
         c_to_id,
         c_content,
+        c_search_text,
         c_thread_id,
         c_status,
         c_created_user_id,
@@ -56,6 +57,7 @@
       #{fromId},
       #{toId},
       #{content},
+      #{searchText},
       #{threadId},
       #{status},
       #{createdUserId},
@@ -104,6 +106,7 @@
       c_from_id,
       c_to_id,
       c_content,
+      c_search_text,
       c_thread_id,
       c_status,
       c_created_time
@@ -118,6 +121,7 @@
       gm.c_from_id,
       gm.c_to_id,
       gm.c_content,
+      gm.c_search_text,
       gm.c_thread_id,
       gm.c_status,
       gm.c_created_time,
@@ -240,6 +244,7 @@
   <update id="updateContent">
     UPDATE t_group_message
     SET c_content = #{content, typeHandler=com.hallo.api.common.enums.typehandler.JsonbTypeHandler},
+        c_search_text = #{searchText},
         c_updated_user_id = #{updatedUserId},
         c_updated_time = CURRENT_TIMESTAMP
     WHERE c_id = #{id}
