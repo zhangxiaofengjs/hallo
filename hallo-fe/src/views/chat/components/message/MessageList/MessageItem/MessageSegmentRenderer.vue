@@ -40,6 +40,12 @@
         @error.capture="onMarkdownImgError"
       />
     </template>
+    <!-- AI 流式思考态：内容末尾三点动画（依次浮现） -->
+    <span v-if="thinking" class="thinking-dots">
+      <span class="thinking-dot"></span>
+      <span class="thinking-dot"></span>
+      <span class="thinking-dot"></span>
+    </span>
     <!-- 发送状态图标：始终渲染在整条消息内容的末尾（行内内容后跟随 / 图片文件下方右对齐） -->
     <span
       v-if="$slots.trailing"
@@ -70,6 +76,8 @@
     segments: MessageSegment[]
     /** 群成员 uid → 昵称 映射（渲染 @ 时把历史消息的 uid 解析回昵称） */
     memberNameMap?: Record<string, string>
+    /** AI 流式思考态：内容末尾追加三点动画（占位/流式期间） */
+    thinking?: boolean
   }>()
 
   const emit = defineEmits<{
@@ -216,6 +224,38 @@
   }
   .segment-trailing-inline {
     display: inline;
+  }
+  /* AI 流式思考态：内容末尾三点动画（依次浮现） */
+  .thinking-dots {
+    display: inline-flex;
+    gap: 3px;
+    margin-left: 4px;
+    vertical-align: middle;
+  }
+  .thinking-dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: rgba(var(--v-theme-on-surface), 0.55);
+    animation: thinkingDot 1.2s infinite ease-in-out;
+  }
+  .thinking-dot:nth-child(2) {
+    animation-delay: 0.2s;
+  }
+  .thinking-dot:nth-child(3) {
+    animation-delay: 0.4s;
+  }
+  @keyframes thinkingDot {
+    0%,
+    80%,
+    100% {
+      opacity: 0.25;
+      transform: translateY(0);
+    }
+    40% {
+      opacity: 1;
+      transform: translateY(-3px);
+    }
   }
   /* @提醒：与输入框中的 @ 节点同款高亮（原 MentionTag 组件，唯一消费者即本组件，已内联） */
   .mention-tag {

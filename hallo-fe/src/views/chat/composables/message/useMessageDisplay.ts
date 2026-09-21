@@ -1,6 +1,6 @@
 import { MessageSegmentType } from '@/enums/messageEnum'
 import { UserEnum } from '@/enums/userEnum'
-import type { Message, TextSegment } from '@/types/message'
+import type { Message, MarkdownSegment } from '@/types/message'
 import type { User } from '@/types/user'
 import { formatMessageTime } from '@/utils/chatTimeUtil'
 import { ref, triggerRef } from 'vue'
@@ -8,33 +8,8 @@ import { ref, triggerRef } from 'vue'
 // ── Constants ────────────────────────────────────────────
 const GROUP_WINDOW_MS = 5 * 60 * 1000
 
-// AI 流式回复首 token 到达前的占位文案，随机挑选以增加人味、避免每次相同
-const AI_THINKING_PLACEHOLDERS = [
-  '让我想一想😄...',
-  '脑细胞飞速运转中⚡...',
-  '正在翻阅我的知识库📚...',
-  '喝口咖啡马上回你☕...',
-  '灵感正在袭来✨...',
-  '手指打字太快，等我一下⌨️...',
-  '让我翻翻小本本📖...',
-  '正在组织语言💬...',
-  '稍等，我在想怎么把话说漂亮✍️...',
-  '收到！让我捋一捋🧠...',
-  '正在召唤回复模式🤖...',
-  '查资料、理思路、组织语言，稍候...',
-  '话到嘴边了，再想想怎么开口🗣️...',
-  '正在打磨我的回答，马上好🧐...',
-  '好嘞，让我把思路理清楚🔍...',
-  '这个问题有点意思，容我想想😏...',
-  '正在加载机智回答🚀...',
-  '别急，好回答需要酝酿🍵...',
-  '让我先消化一下你的话🤔...',
-  '差不多了，再润色润色🪄...',
-]
-
-function pickThinkingPlaceholder(): string {
-  return AI_THINKING_PLACEHOLDERS[Math.floor(Math.random() * AI_THINKING_PLACEHOLDERS.length)]
-}
+// AI 流式回复首 token 到达前的固定占位文案（尾部三点动画由 MessageSegmentRenderer 的 thinking 态渲染）
+const AI_THINKING_PLACEHOLDER = '让我想一想'
 
 // ── Types ─────────────────────────────────────────────────
 export interface TimeSeparatorItem {
@@ -229,7 +204,7 @@ export function useMessageDisplay() {
           type: to.type,
           id: to.id,
         },
-        content: [{ type: MessageSegmentType.TEXT, content: pickThinkingPlaceholder() }],
+        content: [{ type: MessageSegmentType.MARKDOWN, content: AI_THINKING_PLACEHOLDER }],
         timestamp: Date.now(),
       }
       displayItems.value = [
@@ -241,7 +216,7 @@ export function useMessageDisplay() {
       if (!content) return
       const item = displayItems.value.find((i) => i.key === `stream-${streamId}`)
       if (!item || item.type !== 'message') return
-      const seg = (item as MessageItem).message.content[0] as TextSegment | undefined
+      const seg = (item as MessageItem).message.content[0] as MarkdownSegment | undefined
       if (seg) {
         seg.content = content
         triggerRef(displayItems)

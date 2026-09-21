@@ -4,6 +4,7 @@ import java.util.List;
 
 import org.springframework.stereotype.Repository;
 
+import com.hallo.api.common.util.MessageSearchText;
 import com.hallo.api.message.mapper.model.ReplyCountModel;
 import com.hallo.api.message.mapper.model.ThreadParticipantModel;
 import com.hallo.api.shared.mapper.UserMessageRepositoryMapper;
@@ -23,6 +24,9 @@ public class UserMessageRepository {
    * @param message
    */
   public void add(MessageRepositoryModel message) {
+    if (message.getSearchText() == null) {
+      message.setSearchText(MessageSearchText.build(message.getContent()));
+    }
     userMessageRepositoryMapper.add(message);
   }
 

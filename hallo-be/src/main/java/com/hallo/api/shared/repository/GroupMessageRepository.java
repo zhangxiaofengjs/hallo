@@ -25,6 +25,9 @@ public class GroupMessageRepository {
    * @param message
    */
   public void add(MessageRepositoryModel message) {
+    if (message.getSearchText() == null) {
+      message.setSearchText(MessageSearchText.build(message.getContent()));
+    }
     groupMessageRepositoryMapper.add(message);
   }
 

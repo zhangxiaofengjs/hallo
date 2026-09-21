@@ -189,6 +189,7 @@
             <MessageSegmentRenderer
               :segments="message.content ?? []"
               :member-name-map="memberNameMap"
+              :thinking="isStreamingBubble"
               @lightbox="(imageKey: string) => emit('lightbox', message, imageKey)"
               @image-loaded="() => emit('image-loaded')"
             />
@@ -289,6 +290,9 @@
 
   // 公告消息片段（决定气泡是否走可点击的公告样式）
   const announcementSegment = computed(() => getAnnouncementSystemSegment(props.message))
+
+  // AI 流式思考态气泡（uid 以 stream- 前缀标识）：内容末尾显示三点动画
+  const isStreamingBubble = computed(() => (props.message.uid ?? '').startsWith('stream-'))
 
   /** 点击公告卡片 → 打开公告详情（已删除的不发射） */
   const handleAnnouncementClick = () => {
