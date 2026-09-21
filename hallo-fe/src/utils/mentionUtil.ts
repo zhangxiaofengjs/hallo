@@ -8,7 +8,7 @@ export const MENTION_ALL_TEXT = '所有人'
 export const MENTION_ALL_ID = 'all'
 
 /** 支持的 inline 文字样式（对应 ProseMirror mark type），序列化时仅保留这些 */
-export const TEXT_MARKS = new Set(['bold', 'italic', 'strike', 'underline'])
+export const TEXT_MARKS = new Set(['bold', 'italic', 'strike', 'underline', 'code'])
 
 /** 判断消息内容里是否 @了某用户（含 @所有人） */
 export function isMentioningMe(segments: MessageSegment[] | undefined, myUid?: string): boolean {

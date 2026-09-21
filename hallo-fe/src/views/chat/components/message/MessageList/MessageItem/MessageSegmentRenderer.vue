@@ -356,11 +356,17 @@
     font-size: 16px;
     margin: 8px 0 4px;
   }
-  .message-markdown :deep(h4),
-  .message-markdown :deep(h5),
-  .message-markdown :deep(h6) {
+  .message-markdown :deep(h4) {
     font-size: 15px;
     margin: 6px 0 3px;
+  }
+  .message-markdown :deep(h5) {
+    font-size: 14px;
+    margin: 5px 0 2px;
+  }
+  .message-markdown :deep(h6) {
+    font-size: 13px;
+    margin: 4px 0 2px;
   }
   .message-markdown :deep(ul),
   .message-markdown :deep(ol) {

@@ -76,12 +76,22 @@ const MARK_WRAPPERS: ReadonlyArray<readonly [string, string]> = [
   ['bold', '**'],
 ]
 
+function inlineCodeToMarkdown(content: string): string {
+  let maxRun = 0
+  for (const match of content.matchAll(/`+/g)) {
+    maxRun = Math.max(maxRun, match[0].length)
+  }
+  const fence = '`'.repeat(maxRun + 1)
+  return `${fence}${content}${fence}`
+}
+
 function styleTextRun(content: string, marks?: string[]): string {
   const active = new Set(marks ?? [])
   return content
     .split('\n')
     .map((line) => {
       if (line === '') return ''
+      if (active.has('code')) return inlineCodeToMarkdown(line)
       let md = escapeTextLine(line)
       // 内→外：先包最内层的 underline，最后包 bold（成为最外层）
       for (const [mark, marker] of MARK_WRAPPERS) {

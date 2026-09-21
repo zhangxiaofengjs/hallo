@@ -183,6 +183,41 @@
     scrollbar-width: thin;
     scrollbar-color: #ccc transparent;
   }
+
+  .chat-input-wrapper .ProseMirror h1,
+  .chat-input-wrapper .ProseMirror h2,
+  .chat-input-wrapper .ProseMirror h3,
+  .chat-input-wrapper .ProseMirror h4,
+  .chat-input-wrapper .ProseMirror h5,
+  .chat-input-wrapper .ProseMirror h6 {
+    margin: 4px 0;
+    font-weight: 600;
+    line-height: 1.4;
+  }
+
+  .chat-input-wrapper .ProseMirror h1 {
+    font-size: 20px;
+  }
+
+  .chat-input-wrapper .ProseMirror h2 {
+    font-size: 18px;
+  }
+
+  .chat-input-wrapper .ProseMirror h3 {
+    font-size: 16px;
+  }
+
+  .chat-input-wrapper .ProseMirror h4 {
+    font-size: 15px;
+  }
+
+  .chat-input-wrapper .ProseMirror h5 {
+    font-size: 14px;
+  }
+
+  .chat-input-wrapper .ProseMirror h6 {
+    font-size: 13px;
+  }
   .chat-input-wrapper .ProseMirror::-webkit-scrollbar {
     width: 6px;
   }
@@ -240,6 +275,31 @@
     margin: 8px 0;
     border: 0;
     border-top: 1px solid rgba(var(--v-theme-on-surface), 0.18);
+  }
+
+  .chat-input-wrapper .ProseMirror table {
+    width: 100%;
+    margin: 6px 0;
+    border-collapse: collapse;
+    table-layout: fixed;
+  }
+
+  .chat-input-wrapper .ProseMirror th,
+  .chat-input-wrapper .ProseMirror td {
+    min-width: 48px;
+    border: 1px solid rgba(var(--v-theme-on-surface), 0.16);
+    padding: 5px 8px;
+    text-align: left;
+    vertical-align: top;
+  }
+
+  .chat-input-wrapper .ProseMirror th {
+    background: rgba(var(--v-theme-on-surface), 0.06);
+    font-weight: 600;
+  }
+
+  .chat-input-wrapper .ProseMirror .selectedCell {
+    background: rgba(var(--v-theme-primary), 0.1);
   }
 
   /* 斜体：CJK 字体无斜体字形且 Chromium 不合成，用 skew 强制倾斜；inline-block 让 transform 对内联元素生效 */
@@ -401,6 +461,15 @@
     color: inherit;
     background: none;
     padding: 0;
+  }
+
+  .chat-input-wrapper .ProseMirror code:not(pre code) {
+    border-radius: 3px;
+    background: rgba(var(--v-theme-on-surface), 0.06);
+    border: 1px solid rgba(var(--v-theme-on-surface), 0.08);
+    padding: 1px 4px;
+    font-family: 'Cascadia Code', Consolas, 'Courier New', monospace;
+    font-size: 0.92em;
   }
 
   /* 黑天模式：@自己/所有人高亮 + 输入框滚动条改用暗色，保证黑底可读 */
