@@ -56,6 +56,22 @@ class MessageService {
   }
 
   /**
+   * 给消息添加表情反应
+   */
+  addReaction = async (messageId: number, type: string, reaction: string): Promise<Message> => {
+    const response = await httpService.post<HttpResponse<Message>>(`/message/add-reaction`, {
+      messageId,
+      type,
+      reaction,
+    })
+    if (!response.success) {
+      return BizError.error(response.message)
+    }
+
+    return response.data
+  }
+
+  /**
    * 跨会话关键词搜索消息（包含消息列回复，可选按发送者过滤）
    */
   searchMessages = async (keyword: string, fromUid?: string, limit = 20): Promise<Message[]> => {
@@ -63,6 +79,22 @@ class MessageService {
       keyword,
       fromUid: fromUid || null,
       limit,
+    })
+    if (!response.success) {
+      return BizError.error(response.message)
+    }
+
+    return response.data
+  }
+
+  /**
+   * 移除登录用户对消息的表情反应
+   */
+  removeReaction = async (messageId: number, type: string, reaction: string): Promise<Message> => {
+    const response = await httpService.post<HttpResponse<Message>>(`/message/remove-reaction`, {
+      messageId,
+      type,
+      reaction,
     })
     if (!response.success) {
       return BizError.error(response.message)

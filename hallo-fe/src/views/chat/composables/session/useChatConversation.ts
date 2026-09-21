@@ -1,6 +1,6 @@
 import { useLightbox } from '@/composables/useLightbox'
 import { useToast } from '@/composables/useToast'
-import { EventTypeEnum } from '@/enums/eventTypeEnum'
+import { UserEventTypeEnum } from '@/enums/eventTypeEnum'
 import { MessageStatus, SendStatus } from '@/enums/messageEnum'
 import { UserEnum } from '@/enums/userEnum'
 import messageService from '@/services/messageService'
@@ -16,7 +16,9 @@ import { useFileUpload } from '@/views/chat/composables/file/useFileUpload'
 import { composeSendContent } from '@/views/chat/composables/message/composeSendContent'
 import { useMessageDisplay } from '@/views/chat/composables/message/useMessageDisplay'
 import { useMessageForward } from '@/views/chat/composables/message/useMessageForward'
+import { useMessageReaction } from '@/views/chat/composables/message/useMessageReaction'
 import { useMessageRecall } from '@/views/chat/composables/message/useMessageRecall'
+import { segmentsToEditableMarkdown } from '@/views/chat/domain/segmentsToEditableMarkdown'
 import type {
   ChatHeaderLike,
   ChatInputAreaLike,
@@ -87,6 +89,13 @@ export function useChatConversation(deps: ChatDeps): ChatSessionCtx {
   const isLoadingOlder = ref(false)
   const isLoadingNewer = ref(false)
   const hasTriedLoadOlder = ref(false)
+
+  // ============ 表情反应 ============
+  const { reactions, toggleReaction, applyReactionEvent } = useMessageReaction({
+    getMessages: () => list.value,
+    getChatType: () => chatType.value,
+    notifyChange,
+  })
 
   /** 最旧已持久化 id（跳过发送中 id=0 的占位） */
   const getOldestPersistedId = (): number | null => {
@@ -159,26 +168,22 @@ export function useChatConversation(deps: ChatDeps): ChatSessionCtx {
 
   // ============ 撤回 / 重编 ============
   const recallPeer = () => props.user
-  const {
-    canRecall,
-    canReEdit,
-    recallMessage: doRecall,
-    reEditMessage: doReEdit,
-  } = useMessageRecall({
-    loginUser: () => loginUser.value,
-    peerUser: recallPeer,
-    editor: () => chatInputAreaRef.value?.editor,
-    memberNameMap: () => memberNameMap.value,
-    sendRecallRequest: (payload) => websocketStore.sendRecallRequest(payload),
-  })
+  const { canRecall, recall: doRecall } = useMessageRecall()
   /** 撤回：chat 无需补加载会话信息 */
   const recallMessage = async (message: Message) => {
     if (!canRecall(message)) return
     doRecall(message)
   }
-  /** 重新编辑：恢复内容后将焦点移到输入框 */
+  /** 重新编辑：把存储段还原成 markdown 写回编辑器，再聚焦输入框 */
   const reEditMessage = async (message: Message) => {
-    await doReEdit(message)
+    const ed = chatInputAreaRef.value?.editor
+    if (ed) {
+      const md = segmentsToEditableMarkdown(message.content ?? [], memberNameMap.value)
+      if (md) {
+        ed.commands.clearContent()
+        ed.commands.setContent(md, { contentType: 'markdown' })
+      }
+    }
     nextTick(() => chatInputAreaRef.value?.focusInput())
   }
   /** 回复：打开消息列并请求聚焦副面板输入框 */
@@ -433,25 +438,27 @@ export function useChatConversation(deps: ChatDeps): ChatSessionCtx {
   /** AI 流式预览 */
   const handleAiStreamEvent = (event: any) => {
     if (!props.user) return
-    if (event.eventType === EventTypeEnum.AI_STREAM_START) {
+    if (event.eventType === UserEventTypeEnum.AI_STREAM_START) {
       if (event.to?.uid !== props.user.uid) return
       handleAiStream(event.streamId, 'start', event.from, props.user)
       scrollIfNearBottom(false)
-    } else if (event.eventType === EventTypeEnum.AI_STREAM_PART) {
+    } else if (event.eventType === UserEventTypeEnum.AI_STREAM_PART) {
       handleAiStream(event.streamId, 'part', undefined, undefined, event.content)
       scrollIfNearBottom(false)
-    } else if (event.eventType === EventTypeEnum.AI_STREAM_END) {
+    } else if (event.eventType === UserEventTypeEnum.AI_STREAM_END) {
       handleAiStream(event.streamId, 'end')
     }
   }
-  /** WS 事件：撤回失败 / AI 流式 */
+  /** WS 事件：撤回失败 / AI 流式 / 表情反应 */
   const handleEventMessage = (event: any) => {
-    if (event.eventType === EventTypeEnum.RECALL_FAILED) {
+    if (event.eventType === UserEventTypeEnum.RECALL_FAILED) {
       toast.error('撤回失败')
+    } else if (event.eventType === UserEventTypeEnum.MESSAGE_REACTION) {
+      applyReactionEvent(event)
     } else if (
-      event.eventType === EventTypeEnum.AI_STREAM_START ||
-      event.eventType === EventTypeEnum.AI_STREAM_PART ||
-      event.eventType === EventTypeEnum.AI_STREAM_END
+      event.eventType === UserEventTypeEnum.AI_STREAM_START ||
+      event.eventType === UserEventTypeEnum.AI_STREAM_PART ||
+      event.eventType === UserEventTypeEnum.AI_STREAM_END
     ) {
       handleAiStreamEvent(event)
       return
@@ -611,6 +618,7 @@ export function useChatConversation(deps: ChatDeps): ChatSessionCtx {
     items: displayItems,
     isGroup,
     memberNameMap,
+    reactions,
   })
   const paging = reactive({
     rootMessage: root,
@@ -621,19 +629,19 @@ export function useChatConversation(deps: ChatDeps): ChatSessionCtx {
     enableNewer: true,
     doneImmediate: false,
     topDoneText: '消息已到顶部',
-    hideThreadCount: false,
+    showThreadInfo: true,
     loadOlderMessages,
     loadNewerMessages,
   })
   const messageActions = reactive({
     canRecall,
-    canReEdit,
     recallMessage,
     reEditMessage,
     handleItemReply,
     handleForward,
     openLightboxBySegment,
     handleAnnouncementClick,
+    toggleReaction,
   })
   const composer = reactive({
     chatType,

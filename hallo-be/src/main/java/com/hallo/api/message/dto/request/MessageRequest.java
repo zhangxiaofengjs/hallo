@@ -12,7 +12,11 @@ import lombok.Data;
  */
 @Data
 public class MessageRequest {
+  /**
+   * Group 或者 User 的uid
+   */
   private String uid;
+
   private UserType type;
 
   /**

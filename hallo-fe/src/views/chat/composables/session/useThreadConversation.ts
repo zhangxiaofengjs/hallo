@@ -1,5 +1,6 @@
 import { useLightbox } from '@/composables/useLightbox'
 import { useToast } from '@/composables/useToast'
+import { UserEventTypeEnum } from '@/enums/eventTypeEnum'
 import { MessageStatus, SendStatus } from '@/enums/messageEnum'
 import { UserEnum } from '@/enums/userEnum'
 import messageService from '@/services/messageService'
@@ -8,24 +9,26 @@ import { useLoginUserStore } from '@/stores/loginUserStore'
 import { useSecondaryPanelStore } from '@/stores/secondaryPanelStore'
 import { useWebSocketStore } from '@/stores/websocketStore'
 import type { Message } from '@/types/message'
-import { buildThreadTitleSuffix, truncateThreadTitleName } from '@/utils/threadUtil'
 import { isImage } from '@/utils/fileUtil'
+import { buildThreadTitleSuffix, truncateThreadTitleName } from '@/utils/threadUtil'
 import toolService from '@/utils/toolUtil'
 import { useFileUpload } from '@/views/chat/composables/file/useFileUpload'
 import { useUsers as useGroupUsers } from '@/views/chat/composables/group/useUsers'
 import { composeSendContent } from '@/views/chat/composables/message/composeSendContent'
 import { useMessageDisplay } from '@/views/chat/composables/message/useMessageDisplay'
 import { useMessageForward } from '@/views/chat/composables/message/useMessageForward'
+import { useMessageReaction } from '@/views/chat/composables/message/useMessageReaction'
 import { useMessageRecall } from '@/views/chat/composables/message/useMessageRecall'
-import { storeToRefs } from 'pinia'
-import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
-import type { Ref } from 'vue'
+import { segmentsToEditableMarkdown } from '@/views/chat/domain/segmentsToEditableMarkdown'
 import type {
   ChatInputAreaLike,
   MessageListLike,
   SessionPanelProps,
   ThreadSessionCtx,
 } from '@/views/chat/types/session'
+import { storeToRefs } from 'pinia'
+import type { Ref } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 
 const PAGE_SIZE = 20
 
@@ -104,6 +107,14 @@ export function useThreadConversation(deps: ThreadDeps): ThreadSessionCtx {
     updateMessage,
     notifyChange,
   } = useMessageDisplay()
+
+  // ============ 表情反应 ============
+  const { reactions, toggleReaction, applyReactionEvent } = useMessageReaction({
+    getMessages: () => [...(root.value ? [root.value] : []), ...list.value],
+    getChatType: () => chatType.value,
+    notifyChange,
+  })
+
   const isLoadingOlder = ref(false)
   const hasMoreOlder = ref(true)
   const hasTriedLoadOlder = ref(false)
@@ -127,9 +138,7 @@ export function useThreadConversation(deps: ThreadDeps): ThreadSessionCtx {
   }
 
   // ============ 输入草稿 / 广播勾选（按 Tab 标识独立） ============
-  const draftKey = computed(() =>
-    tab.value ? `${tab.value.chatType}:${tab.value.threadId}` : ''
-  )
+  const draftKey = computed(() => (tab.value ? `${tab.value.chatType}:${tab.value.threadId}` : ''))
   const messageInputs = ref<Record<string, string>>({})
   const messageInput = computed({
     get: () => (draftKey.value ? messageInputs.value[draftKey.value] || '' : ''),
@@ -318,18 +327,7 @@ export function useThreadConversation(deps: ThreadDeps): ThreadSessionCtx {
 
   // ============ 撤回 / 重编 ============
   const recallPeer = () => root.value?.to
-  const {
-    canRecall,
-    canReEdit,
-    recallMessage: doRecall,
-    reEditMessage: doReEdit,
-  } = useMessageRecall({
-    loginUser: () => loginUser.value,
-    peerUser: recallPeer,
-    editor: () => chatInputAreaRef.value?.editor,
-    memberNameMap: () => memberNameMap.value,
-    sendRecallRequest: (payload) => websocketStore.sendRecallRequest(payload),
-  })
+  const { canRecall, recall: doRecall } = useMessageRecall()
   /** 撤回：根消息未加载时补加载（撤回请求需要会话对方信息 root.to） */
   const recallMessage = async (message: Message) => {
     if (!canRecall(message)) return
@@ -339,9 +337,16 @@ export function useThreadConversation(deps: ThreadDeps): ThreadSessionCtx {
     if (!root.value) return
     doRecall(message)
   }
-  /** 重新编辑：恢复内容后将焦点移到输入框 */
+  /** 重新编辑：把存储段还原成 markdown 写回编辑器，再聚焦输入框 */
   const reEditMessage = async (message: Message) => {
-    await doReEdit(message)
+    const ed = chatInputAreaRef.value?.editor
+    if (ed) {
+      const md = segmentsToEditableMarkdown(message.content ?? [], memberNameMap.value)
+      if (md) {
+        ed.commands.clearContent()
+        ed.commands.setContent(md, { contentType: 'markdown' })
+      }
+    }
     nextTick(() => chatInputAreaRef.value?.focusInput())
   }
   /** 回复：聚焦本面板输入框 */
@@ -456,9 +461,7 @@ export function useThreadConversation(deps: ThreadDeps): ThreadSessionCtx {
       content: segments,
       timestamp: Date.now(),
       sendStatus: SendStatus.SENDING,
-      ...(root.value
-        ? { threadId: root.value.id, broadcast: broadcastReply.value }
-        : {}),
+      ...(root.value ? { threadId: root.value.id, broadcast: broadcastReply.value } : {}),
     }
     list.value.push(message)
     appendMessage(message)
@@ -578,9 +581,16 @@ export function useThreadConversation(deps: ThreadDeps): ThreadSessionCtx {
 
   let unsubscribeWs: (() => void) | null = null
   onMounted(() => {
-    unsubscribeWs = websocketStore.subscribe((type, data) =>
-      handleThreadMessage(type, data as Message)
-    )
+    unsubscribeWs = websocketStore.subscribe((type, data) => {
+      if (type === 'message') {
+        handleThreadMessage(type, data as Message)
+      } else if (type === 'event') {
+        if (data.eventType === UserEventTypeEnum.MESSAGE_REACTION) {
+          /** WS 事件：表情反应（消息列回复/根消息的反应变更） */
+          applyReactionEvent(data)
+        }
+      }
+    })
     // 记录本次挂载是否处于激活态：决定回复加载完成后是否推进已读游标（打开即读）
     mountedActivated = isTabActive.value
     if (mountedActivated && !targetMessageId.value) {
@@ -607,6 +617,7 @@ export function useThreadConversation(deps: ThreadDeps): ThreadSessionCtx {
     items: displayItems,
     isGroup,
     memberNameMap,
+    reactions,
   })
   const paging = reactive({
     rootMessage: root,
@@ -617,19 +628,19 @@ export function useThreadConversation(deps: ThreadDeps): ThreadSessionCtx {
     enableNewer: true,
     doneImmediate: true,
     topDoneText: '消息列开始',
-    hideThreadCount: true,
+    showThreadInfo: false,
     loadOlderMessages,
     loadNewerMessages,
   })
   const messageActions = reactive({
     canRecall,
-    canReEdit,
     recallMessage,
     reEditMessage,
     handleItemReply,
     handleForward,
     openLightboxBySegment,
     handleAnnouncementClick: () => {},
+    toggleReaction,
   })
   const composer = reactive({
     chatType,

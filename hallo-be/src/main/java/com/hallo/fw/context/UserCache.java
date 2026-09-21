@@ -2,7 +2,6 @@ package com.hallo.fw.context;
 
 import java.util.concurrent.ConcurrentHashMap;
 
-import org.springframework.beans.BeanUtils;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
 import org.springframework.cache.annotation.CacheEvict;
@@ -14,7 +13,6 @@ import com.hallo.api.common.dto.User;
 import com.hallo.api.common.enums.UserStatus;
 import com.hallo.api.shared.mapper.model.UserRepositoryModel;
 import com.hallo.api.shared.repository.UserRepository;
-import com.hallo.api.user.mapper.model.UserModel;
 import com.hallo.fw.config.system.AiConfig;
 import com.hallo.fw.exception.BizException;
 import com.hallo.fw.util.FWLogUtil;
@@ -61,9 +59,7 @@ public class UserCache {
       return getHalloBotOrNull();
     }
 
-    UserModel dto = new UserModel();
-    BeanUtils.copyProperties(user, dto);
-    return User.from(dto);
+    return User.from(user);
   }
 
   /**
@@ -91,12 +87,8 @@ public class UserCache {
     if (habot == null) {
       return null;
     }
-    UserModel dto = new UserModel();
-    BeanUtils.copyProperties(habot, dto);
-
     // 设置机器人状态
-    dto.setStatus(aiConfig.isEnabled() ? UserStatus.ONLINE : UserStatus.OFFLINE);
-    HALLO_BOT = User.from(dto);
+    HALLO_BOT = User.from(habot).setStatus(aiConfig.isEnabled() ? UserStatus.ONLINE : UserStatus.OFFLINE);
 
     return HALLO_BOT;
   }

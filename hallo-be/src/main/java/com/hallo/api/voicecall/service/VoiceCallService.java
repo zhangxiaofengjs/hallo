@@ -312,7 +312,8 @@ public class VoiceCallService {
   /**
    * 通话结束落一条单聊系统通知（voice-call 的 missed/rejected/cancelled）。
    *
-   * <p>c_read=UNREAD(0) 使其参与未读数计算（仅对 c_to_id=被叫 计未读，主叫不因自己“发送”计未读）；
+   * <p>
+   * c_read=UNREAD(0) 使其参与未读数计算（仅对 c_to_id=被叫 计未读，主叫不因自己“发送”计未读）；
    * c_status=NORMAL 使其随历史正常加载、会话时间上浮。落库后向主被叫双方各推同一条消息，
    * 展示文案由发布方在此生成（双端同一行文案）。
    */
@@ -351,8 +352,8 @@ public class VoiceCallService {
     message.setRead(MessageReadStatus.UNREAD.getValue());
     message.setTimestamp(System.currentTimeMillis());
 
-    wsMessageSender.sendMessageToUser(caller.getUid(), message);
-    wsMessageSender.sendMessageToUser(callee.getUid(), message);
+    wsMessageSender.sendMessageEvent(caller.getUid(), message);
+    wsMessageSender.sendMessageEvent(callee.getUid(), message);
   }
 
   /**
@@ -472,7 +473,7 @@ public class VoiceCallService {
     if (uid == null) {
       return;
     }
-    wsMessageSender.sendVoiceToUser(uid, event);
+    wsMessageSender.sendVoiceEvent(uid, event);
   }
 
   private VoiceSignalEvent cancelEvent(String callUid) {

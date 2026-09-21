@@ -15,24 +15,35 @@ import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
 
 import com.hallo.api.common.dto.Message;
+import com.hallo.api.common.dto.MessageReaction;
 import com.hallo.api.common.dto.MessageUserRef;
 import com.hallo.api.common.dto.User;
+import com.hallo.api.common.enums.SystemConfigKey;
+import com.hallo.api.common.enums.UserEventType;
 import com.hallo.api.common.enums.UserType;
+import com.hallo.api.components.ws.WsMessageSender;
 import com.hallo.api.message.dto.request.MessageContextRequest;
 import com.hallo.api.message.dto.request.MessageRequest;
 import com.hallo.api.message.dto.request.MessageSearchRequest;
 import com.hallo.api.message.mapper.GroupMessageMapper;
 import com.hallo.api.message.mapper.UserMessageMapper;
 import com.hallo.api.message.mapper.model.MessageModel;
+import com.hallo.api.message.mapper.model.MessageReactionModel;
 import com.hallo.api.message.mapper.model.ReplyCountModel;
 import com.hallo.api.message.mapper.model.ThreadParticipantModel;
-import com.hallo.api.message.mapper.parameter.MessageParameter;
+import com.hallo.api.message.mapper.parameter.GroupMessageParameter;
+import com.hallo.api.message.mapper.parameter.UserMessageParameter;
 import com.hallo.api.shared.mapper.model.GroupRepositoryModel;
 import com.hallo.api.shared.mapper.model.MessageRepositoryModel;
+import com.hallo.api.shared.mapper.model.UserGroupRepositoryModel;
 import com.hallo.api.shared.mapper.model.UserRepositoryModel;
 import com.hallo.api.shared.mapper.parameter.GroupRepositoryParam;
+import com.hallo.api.shared.mapper.parameter.MessageReactionRepositoryParameter;
+import com.hallo.api.shared.mapper.parameter.UserGroupRepositoryParam;
 import com.hallo.api.shared.repository.GroupMessageRepository;
 import com.hallo.api.shared.repository.GroupRepository;
+import com.hallo.api.shared.repository.MessageReactionRepository;
+import com.hallo.api.shared.repository.SystemConfigRepository;
 import com.hallo.api.shared.repository.UserGroupRepository;
 import com.hallo.api.shared.repository.UserMessageRepository;
 import com.hallo.api.shared.repository.UserRepository;
@@ -63,6 +74,12 @@ public class MessageService {
 
   private final UserMessageRepository userMessageRepository;
 
+  private final MessageReactionRepository messageReactionRepository;
+
+  private final SystemConfigRepository systemConfigRepository;
+
+  private final WsMessageSender wsMessageSender;
+
   /** 默认每次加载消息条数 */
   private static final int DEFAULT_LIMIT = 10;
 
@@ -77,69 +94,186 @@ public class MessageService {
       return loadThreadReplies(request);
     }
     if (request.getType() == UserType.GROUP) {
-      return loadGroupMessages(request);
+      GroupMessageParameter parameter = new GroupMessageParameter();
+      parameter.setToUid(request.getUid());
+      parameter.setForward(request.isForward());
+      parameter.setAnchorId(request.getAnchorId());
+      parameter.setLimit(request.getLimit() > 0 ? request.getLimit() : DEFAULT_LIMIT);
+      // 群聊无 c_read 列，已读状态由登录用户的已读游标实时计算
+      parameter.setSelfId(SecurityContext.getUserId());
+      List<MessageModel> messageList = groupMessageMapper.getMessageList(parameter);
+
+      List<Message> messages = messageList.stream().map(Message::of).collect(Collectors.toList());
+      enrichReactionSummary(messages, UserType.GROUP, SecurityContext.getUserId());
+      enrichThreadSummary(messages, true);
+      return messages;
+    } else if (request.getType() == UserType.USER) {
+      UserRepositoryModel peer = userRepository.getUserByUid(request.getUid());
+      if (peer == null) {
+        return BizException.throwException("指定用户不存在:{}", request.getUid());
+      }
+      UserMessageParameter parameter = new UserMessageParameter();
+      parameter.setSelfId(SecurityContext.getUserId());
+      parameter.setPeerId(peer.getId());
+      parameter.setForward(request.isForward());
+      parameter.setAnchorId(request.getAnchorId());
+      parameter.setLimit(request.getLimit() > 0 ? request.getLimit() : DEFAULT_LIMIT);
+      List<MessageModel> messageList = userMessageMapper.getMessageList(parameter);
+
+      List<Message> messages = messageList.stream().map(Message::of).collect(Collectors.toList());
+      enrichReactionSummary(messages, UserType.USER, SecurityContext.getUserId());
+      enrichThreadSummary(messages, false);
+      return messages;
+    } else {
+      return BizException.throwException("未知的消息类型:{}", request.getType());
     }
-    if (request.getType() == UserType.USER) {
-      return loadUserMessages(request);
-    }
-    return BizException.throwException("未知的消息类型:{}", request.getType());
   }
 
   /**
-   * 加载群聊消息
+   * 加载消息列回复：会话上下文（单聊对端/群）由根消息自身推导，请求里的 uid 不使用
    */
-  private List<Message> loadGroupMessages(MessageRequest request) {
-    GroupRepositoryParam groupParam = new GroupRepositoryParam();
-    groupParam.setUid(request.getUid());
-    List<GroupRepositoryModel> groupList = groupRepository.getGroupList(groupParam);
-    if (FWList.isEmpty(groupList)) {
+  private List<Message> loadThreadReplies(MessageRequest request) {
+    Message root = getMessageById(request.getRootId(), request.getType());
+    if (root == null) {
+      return BizException.throwException("消息列根消息不存在:{}", request.getRootId());
+    }
+    if (request.getType() == UserType.GROUP) {
+      GroupMessageParameter parameter = new GroupMessageParameter();
+      parameter.setThreadId(request.getRootId());
+      parameter.setForward(request.isForward());
+      parameter.setAnchorId(request.getAnchorId());
+      parameter.setLimit(request.getLimit() > 0 ? request.getLimit() : DEFAULT_LIMIT);
+      parameter.setToId(root.getTo().getId());
+      parameter.setSelfId(SecurityContext.getUserId());
+      List<Message> messages = groupMessageMapper.getMessageList(parameter).stream().map(Message::of)
+          .collect(Collectors.toList());
+      enrichReactionSummary(messages, UserType.GROUP, SecurityContext.getUserId());
+      return messages;
+    } else {
+      Long selfId = SecurityContext.getUserId();
+      Long peerId = root.getFrom().getId().equals(selfId)
+          ? root.getTo().getId()
+          : root.getFrom().getId();
+      UserMessageParameter parameter = new UserMessageParameter();
+      parameter.setThreadId(request.getRootId());
+      parameter.setForward(request.isForward());
+      parameter.setAnchorId(request.getAnchorId());
+      parameter.setLimit(request.getLimit() > 0 ? request.getLimit() : DEFAULT_LIMIT);
+      parameter.setSelfId(selfId);
+      parameter.setPeerId(peerId);
+      List<Message> messages = userMessageMapper.getMessageList(parameter).stream().map(Message::of)
+          .collect(Collectors.toList());
+      enrichReactionSummary(messages, UserType.USER, selfId);
+      return messages;
+    }
+  }
+
+  /**
+   * 按 id 取单条消息（消息列根消息懒校验；不存在返回 null）
+   *
+   * <p>
+   * 越权防护：单聊要求登录者是该消息的 from/to 之一；群聊要求登录者是群成员，
+   * 否则抛 BizException（消息 id 自增可枚举，不能裸查）。
+   */
+  public Message getMessageById(Long id, UserType type) {
+    if (id == null) {
+      return null;
+    }
+    Long selfId = SecurityContext.getUserId();
+    List<MessageModel> messageList;
+    if (type == UserType.GROUP) {
+      GroupMessageParameter parameter = new GroupMessageParameter();
+      parameter.setId(id);
+      parameter.setLimit(1);
+      // 已读状态按登录用户的已读游标计算
+      parameter.setSelfId(selfId);
+      messageList = groupMessageMapper.getMessageList(parameter);
+      if (messageList.isEmpty()) {
+        return null;
+      }
+      MessageModel m = messageList.get(0);
+      UserGroupRepositoryParam ugParam = new UserGroupRepositoryParam();
+      ugParam.setGroupId(m.getToId());
+      boolean member = userGroupRepository.getUserGroupList(ugParam).stream()
+          .anyMatch(ug -> ug.getUserId() != null && ug.getUserId().equals(selfId));
+      if (!member) {
+        return BizException.throwException("无权查看该消息");
+      }
+      Message message = Message.of(m);
+      enrichReactionSummary(List.of(message), type, selfId);
+      return message;
+    } else {
+      UserMessageParameter parameter = new UserMessageParameter();
+      parameter.setId(id);
+      parameter.setLimit(1);
+      messageList = userMessageMapper.getMessageList(parameter);
+      if (messageList.isEmpty()) {
+        return null;
+      }
+      MessageModel m = messageList.get(0);
+      if (!selfId.equals(m.getFromId()) && !selfId.equals(m.getToId())) {
+        return BizException.throwException("无权查看该消息");
+      }
+      Message message = Message.of(m);
+      // to = 消息列中的会话对方（非登录者）：登录者即接收者时指向发送者本人。
+      // 消息列页发送回复以 root.to 为路由目标，必须指向对方而不能是登录者自己。
+      if (selfId.equals(m.getToId())) {
+        message.setTo(message.getFrom());
+      }
+      enrichReactionSummary(List.of(message), type, selfId);
+      return message;
+    }
+  }
+
+  /**
+   * 跨会话按关键词搜索当前用户参与的消息（单聊 + 群聊，包含消息列回复）。
+   *
+   * <p>
+   * 结果复用 {@link Message} DTO：{@code from}=发送者、{@code to}=会话（单聊为对方、
+   * 群聊为群），前端据此展示与跳转。命中消息列回复时携带 threadId，供前端打开消息列定位。
+   */
+  public List<Message> searchMessages(MessageSearchRequest request) {
+    String keyword = request.getKeyword();
+    if (keyword == null || keyword.trim().isEmpty()) {
       return FWList.create();
     }
-    GroupModel group = new GroupModel();
-    BeanUtils.copyProperties(groupList.get(0), group);
-
-    MessageParameter parameter = new MessageParameter();
-    parameter.setTo(group.getId());
-    parameter.setForward(request.isForward());
-    parameter.setAnchorId(request.getAnchorId());
-    parameter.setLimit(request.getLimit() > 0 ? request.getLimit() : DEFAULT_LIMIT);
-    parameter.setRootId(request.getRootId());
-    // 群聊无 c_read 列，已读状态由登录用户的已读游标实时计算
-    parameter.setLoginUserId(SecurityContext.getUserId());
-    List<MessageModel> messageList = groupMessageMapper.getMessageList(parameter);
-
-    List<Message> messages = toGroupMessages(messageList, group);
-    enrichThreadSummary(messages, true);
-    return messages;
-  }
-
-  /**
-   * 加载单聊消息
-   */
-  private List<Message> loadUserMessages(MessageRequest request) {
-    UserRepositoryModel user = userRepository.getUserByUid(request.getUid());
-    if (user == null) {
-      return BizException.throwException("指定用户不存在:{}", request.getUid());
+    keyword = keyword.replaceAll("[\\p{Cntrl}]", "");
+    if (keyword.isBlank()) {
+      return FWList.create();
     }
-    UserModel other = new UserModel();
-    BeanUtils.copyProperties(user, other);
+    keyword = escapeLike(keyword.trim());
+    Long loginUserId = SecurityContext.getUserId();
 
-    MessageParameter parameter = new MessageParameter();
-    parameter.setFrom(SecurityContext.getUserId());
-    parameter.setTo(other.getId());
-    parameter.setForward(request.isForward());
-    parameter.setAnchorId(request.getAnchorId());
-    parameter.setLimit(request.getLimit() > 0 ? request.getLimit() : DEFAULT_LIMIT);
-    parameter.setRootId(request.getRootId());
-    List<MessageModel> messageList = userMessageMapper.getMessageList(parameter);
+    Long fromId = null;
+    if (request.getFromUid() != null && !request.getFromUid().trim().isEmpty()) {
+      UserRepositoryModel sender = userRepository.getUserByUid(request.getFromUid());
+      if (sender == null) {
+        return FWList.create();
+      }
+      fromId = sender.getId();
+    }
 
-    List<Message> messages = toUserMessages(messageList, other);
-    enrichThreadSummary(messages, false);
-    return messages;
+    int limit = request.getLimit() > 0 ? request.getLimit() : 20;
+
+    List<MessageModel> userRows = userMessageMapper.searchByKeyword(keyword, loginUserId, fromId, limit);
+    List<MessageModel> groupRows = groupMessageMapper.searchByKeyword(keyword, loginUserId, fromId, limit);
+
+    // 搜索结果也附带表情反应（按会话类型分别批量补，避免 USER/GROUP 消息 id 冲突）
+    List<Message> userResults = toUserSearchResults(userRows, loginUserId);
+    enrichReactionSummary(userResults, UserType.USER, loginUserId);
+    List<Message> groupResults = toGroupSearchResults(groupRows);
+    enrichReactionSummary(groupResults, UserType.GROUP, loginUserId);
+
+    List<Message> results = new ArrayList<>();
+    results.addAll(userResults);
+    results.addAll(groupResults);
+    results.sort(Comparator.comparing(Message::getTimestamp,
+        Comparator.nullsLast(Comparator.reverseOrder())));
+    return results.size() > limit ? results.subList(0, limit) : results;
   }
 
   /**
-   * 将群聊消息映射为 Message 列表（批量补齐发送者信息）
+   * 将群聊消息映射为 Message 列表
    */
   private List<Message> toGroupMessages(List<MessageModel> messageList, GroupModel group) {
     // 批量查询所有发送者，避免 N+1
@@ -198,171 +332,6 @@ public class MessageService {
   }
 
   /**
-   * 加载消息列回复：会话上下文（单聊对端/群）由根消息自身推导，请求里的 uid 不使用
-   */
-  private List<Message> loadThreadReplies(MessageRequest request) {
-    Message root = getMessageById(request.getRootId(), request.getType());
-    if (root == null) {
-      return BizException.throwException("消息列根消息不存在:{}", request.getRootId());
-    }
-    MessageParameter parameter = new MessageParameter();
-    parameter.setRootId(request.getRootId());
-    parameter.setForward(request.isForward());
-    parameter.setAnchorId(request.getAnchorId());
-    parameter.setLimit(request.getLimit() > 0 ? request.getLimit() : DEFAULT_LIMIT);
-
-    if (request.getType() == UserType.GROUP) {
-      parameter.setTo(root.getTo().getId());
-      parameter.setLoginUserId(SecurityContext.getUserId());
-      GroupRepositoryParam groupParam = new GroupRepositoryParam();
-      groupParam.setId(root.getTo().getId());
-      List<GroupRepositoryModel> groupList = groupRepository.getGroupList(groupParam);
-      if (FWList.isEmpty(groupList)) {
-        return BizException.throwException("消息列群组不存在:{}", root.getTo().getId());
-      }
-      GroupModel group = new GroupModel();
-      BeanUtils.copyProperties(groupList.get(0), group);
-      return toGroupMessages(groupMessageMapper.getMessageList(parameter), group);
-    }
-
-    Long loginUserId = SecurityContext.getUserId();
-    Long peerId = root.getFrom().getId().equals(loginUserId)
-        ? root.getTo().getId()
-        : root.getFrom().getId();
-    parameter.setFrom(loginUserId);
-    parameter.setTo(peerId);
-    List<UserRepositoryModel> users = userRepository.getUserListByIds(List.of(peerId));
-    if (FWList.isEmpty(users)) {
-      return BizException.throwException("消息列对方用户不存在:{}", peerId);
-    }
-    UserModel other = new UserModel();
-    BeanUtils.copyProperties(users.get(0), other);
-    return toUserMessages(userMessageMapper.getMessageList(parameter), other);
-  }
-
-  /**
-   * 按 id 取单条消息（消息列根消息懒校验；不存在返回 null）
-   *
-   * <p>
-   * 越权防护：单聊要求登录者是该消息的 from/to 之一；群聊要求登录者是群成员，
-   * 否则抛 BizException（消息 id 自增可枚举，不能裸查）。
-   */
-  public Message getMessageById(Long id, UserType type) {
-    if (id == null) {
-      return null;
-    }
-    Long loginUserId = SecurityContext.getUserId();
-    if (type == UserType.GROUP) {
-      MessageRepositoryModel m = groupMessageRepository.getMessageById(id);
-      if (m == null) {
-        return null;
-      }
-      GroupRepositoryParam groupParam = new GroupRepositoryParam();
-      groupParam.setId(m.getToId());
-      List<GroupRepositoryModel> groupList = groupRepository.getGroupList(groupParam);
-      if (FWList.isEmpty(groupList)) {
-        return null;
-      }
-      GroupModel group = new GroupModel();
-      BeanUtils.copyProperties(groupList.get(0), group);
-      boolean member = userGroupRepository.getUserGroupList(group.getId()).stream()
-          .anyMatch(ug -> ug.getUserId() != null && ug.getUserId().equals(loginUserId));
-      if (!member) {
-        return BizException.throwException("无权查看该消息");
-      }
-      Message message = new Message();
-      message.setId(m.getId());
-      message.setTo(MessageUserRef.of(User.from(group)));
-      message.setContent(m.getContent());
-      message.setThreadId(m.getThreadId());
-      message.setStatus(m.getStatus());
-      message.setTimestamp(FWDate.toEpochMs(m.getTimestamp()));
-      List<UserRepositoryModel> senders = userRepository.getUserListByIds(List.of(m.getFromId()));
-      if (!FWList.isEmpty(senders)) {
-        UserModel dto = new UserModel();
-        BeanUtils.copyProperties(senders.get(0), dto);
-        message.setFrom(MessageUserRef.of(User.from(dto)));
-      }
-      return message;
-    }
-    MessageRepositoryModel m = userMessageRepository.getMessageById(id);
-    if (m == null) {
-      return null;
-    }
-    if (!loginUserId.equals(m.getFromId()) && !loginUserId.equals(m.getToId())) {
-      return BizException.throwException("无权查看该消息");
-    }
-    List<UserRepositoryModel> users = userRepository
-        .getUserListByIds(List.of(m.getFromId(), m.getToId()));
-    Map<Long, UserRepositoryModel> userMap = users.stream()
-        .collect(Collectors.toMap(UserRepositoryModel::getId, Function.identity()));
-    Message message = new Message();
-    message.setId(m.getId());
-    message.setContent(m.getContent());
-    message.setThreadId(m.getThreadId());
-    message.setStatus(m.getStatus());
-    message.setRead(m.getRead());
-    message.setTimestamp(FWDate.toEpochMs(m.getTimestamp()));
-    UserRepositoryModel from = userMap.get(m.getFromId());
-    if (from != null) {
-      UserModel dto = new UserModel();
-      BeanUtils.copyProperties(from, dto);
-      message.setFrom(MessageUserRef.of(User.from(dto)));
-    }
-    // to = 消息列中的会话对方（非登录者）：登录者即根作者时 to 为原接收者，否则 to 为根作者本人。
-    // 消息列页发送回复以 root.to 为路由目标，必须指向对方而不能是登录者自己。
-    Long peerId = loginUserId.equals(m.getFromId()) ? m.getToId() : m.getFromId();
-    UserRepositoryModel to = userMap.get(peerId);
-    if (to != null) {
-      UserModel dto = new UserModel();
-      BeanUtils.copyProperties(to, dto);
-      message.setTo(MessageUserRef.of(User.from(dto)));
-    }
-    return message;
-  }
-
-  /**
-   * 跨会话按关键词搜索当前用户参与的消息（单聊 + 群聊，包含消息列回复）。
-   *
-   * <p>
-   * 结果复用 {@link Message} DTO：{@code from}=发送者、{@code to}=会话（单聊为对方、
-   * 群聊为群），前端据此展示与跳转。命中消息列回复时携带 threadId，供前端打开消息列定位。
-   */
-  public List<Message> searchMessages(MessageSearchRequest request) {
-    String keyword = request.getKeyword();
-    if (keyword == null || keyword.trim().isEmpty()) {
-      return FWList.create();
-    }
-    keyword = keyword.replaceAll("[\\p{Cntrl}]", "");
-    if (keyword.isBlank()) {
-      return FWList.create();
-    }
-    keyword = escapeLike(keyword.trim());
-    Long loginUserId = SecurityContext.getUserId();
-
-    Long fromId = null;
-    if (request.getFromUid() != null && !request.getFromUid().trim().isEmpty()) {
-      UserRepositoryModel sender = userRepository.getUserByUid(request.getFromUid());
-      if (sender == null) {
-        return FWList.create();
-      }
-      fromId = sender.getId();
-    }
-
-    int limit = request.getLimit() > 0 ? request.getLimit() : 20;
-
-    List<MessageModel> userRows = userMessageMapper.searchByKeyword(keyword, loginUserId, fromId, limit);
-    List<MessageModel> groupRows = groupMessageMapper.searchByKeyword(keyword, loginUserId, fromId, limit);
-
-    List<Message> results = new ArrayList<>();
-    results.addAll(toUserSearchResults(userRows, loginUserId));
-    results.addAll(toGroupSearchResults(groupRows));
-    results.sort(Comparator.comparing(Message::getTimestamp,
-        Comparator.nullsLast(Comparator.reverseOrder())));
-    return results.size() > limit ? results.subList(0, limit) : results;
-  }
-
-  /**
    * 取以某消息 id 为中心的一段消息窗口（升序，含目标消息自身），用于搜索结果跳转定位。
    * 权限校验与 {@link #getMessageById(Long, UserType)} 一致。
    */
@@ -388,23 +357,28 @@ public class MessageService {
       if (FWList.isEmpty(groupList)) {
         return FWList.create();
       }
-      boolean member = userGroupRepository.getUserGroupList(m.getToId()).stream()
+      UserGroupRepositoryParam ugParam = new UserGroupRepositoryParam();
+      ugParam.setGroupId(m.getToId());
+      boolean member = userGroupRepository.getUserGroupList(ugParam).stream()
           .anyMatch(ug -> ug.getUserId() != null && ug.getUserId().equals(loginUserId));
       if (!member) {
         return BizException.throwException("无权查看该消息");
       }
       GroupModel group = new GroupModel();
       BeanUtils.copyProperties(groupList.get(0), group);
+      List<Message> contextMessages;
       if (m.getThreadId() != null) {
-        return toGroupMessages(
+        contextMessages = toGroupMessages(
             groupMessageMapper.getThreadContextWindow(
                 m.getToId(), loginUserId, m.getThreadId(), id, before, afterLimit),
             group);
+      } else {
+        contextMessages = toGroupMessages(
+            groupMessageMapper.getContextWindow(m.getToId(), loginUserId, id, before, afterLimit),
+            group);
+        enrichThreadSummary(contextMessages, true);
       }
-      List<Message> contextMessages = toGroupMessages(
-          groupMessageMapper.getContextWindow(m.getToId(), loginUserId, id, before, afterLimit),
-          group);
-      enrichThreadSummary(contextMessages, true);
+      enrichReactionSummary(contextMessages, type, loginUserId);
       return contextMessages;
     }
 
@@ -422,16 +396,19 @@ public class MessageService {
     }
     UserModel other = new UserModel();
     BeanUtils.copyProperties(users.get(0), other);
+    List<Message> contextMessages;
     if (m.getThreadId() != null) {
-      return toUserMessages(
+      contextMessages = toUserMessages(
           userMessageMapper.getThreadContextWindow(
               loginUserId, m.getThreadId(), id, before, afterLimit),
           other);
+    } else {
+      contextMessages = toUserMessages(
+          userMessageMapper.getContextWindow(loginUserId, peerId, id, before, afterLimit),
+          other);
+      enrichThreadSummary(contextMessages, false);
     }
-    List<Message> contextMessages = toUserMessages(
-        userMessageMapper.getContextWindow(loginUserId, peerId, id, before, afterLimit),
-        other);
-    enrichThreadSummary(contextMessages, false);
+    enrichReactionSummary(contextMessages, type, loginUserId);
     return contextMessages;
   }
 
@@ -517,10 +494,10 @@ public class MessageService {
     if (rootIds.isEmpty()) {
       return;
     }
-    Long loginUserId = SecurityContext.getUserId();
+    Long selfId = SecurityContext.getUserId();
     List<ReplyCountModel> replyCounts = group
-        ? groupMessageRepository.getReplyCounts(rootIds, loginUserId)
-        : userMessageRepository.getReplyCounts(rootIds, loginUserId);
+        ? groupMessageRepository.getReplyCounts(rootIds, selfId)
+        : userMessageRepository.getReplyCounts(rootIds, selfId);
     Map<Long, Integer> countMap = replyCounts.stream()
         .collect(Collectors.toMap(ReplyCountModel::getRootId, ReplyCountModel::getReplyCount));
     Map<Long, Boolean> unreadMap = replyCounts.stream()
@@ -546,6 +523,133 @@ public class MessageService {
             .collect(Collectors.toList()));
       }
     }
+  }
+
+  /**
+   * 主会话/消息列消息批量附带表情反应摘要（reactions，含 mine），避免 N+1
+   */
+  void enrichReactionSummary(List<Message> messages, UserType chatType, Long userId) {
+    if (FWList.isEmpty(messages)) {
+      return;
+    }
+    List<Long> messageIds = messages.stream()
+        .map(Message::getId)
+        .filter(java.util.Objects::nonNull)
+        .collect(Collectors.toList());
+    if (messageIds.isEmpty()) {
+      return;
+    }
+    MessageReactionRepositoryParameter param = new MessageReactionRepositoryParameter();
+    param.setMessageIds(messageIds);
+    param.setChatType(chatType);
+    param.setUserId(userId);
+    List<MessageReactionModel> rows = messageReactionRepository.getReactions(param);
+    Map<Long, List<MessageReactionModel>> rowMap = rows.stream()
+        .collect(Collectors.groupingBy(MessageReactionModel::getMessageId));
+    for (Message message : messages) {
+      List<MessageReactionModel> list = rowMap.getOrDefault(message.getId(), Collections.emptyList());
+      message.setReactions(list.stream()
+          .map(r -> new MessageReaction()
+              .setReaction(r.getReaction())
+              .setCount(r.getCount())
+              .setMine(r.getMyCount() != null && r.getMyCount() > 0))
+          .collect(Collectors.toList()));
+    }
+  }
+
+  /**
+   * 给消息添加表情反应：校验表情在配置集内 + 越权校验，插入后广播最新状态
+   *
+   * @return 更新后的消息（含 reactions）
+   */
+  public Message addReaction(Long messageId, UserType type, String reaction) {
+    List<String> allowed = systemConfigRepository.getValue(SystemConfigKey.MESSAGE_REACTIONS.getKey(), List.of());
+    if (!allowed.contains(reaction)) {
+      return BizException.throwException("无效的表情反应");
+    }
+    Message root = getMessageById(messageId, type);
+    if (root == null) {
+      return BizException.throwException("消息不存在");
+    }
+    Long selfId = SecurityContext.getUserId();
+    MessageReactionModel model = new MessageReactionModel();
+    model.setUserId(selfId);
+    model.setChatType(type);
+    model.setMessageId(messageId);
+    model.setReaction(reaction);
+    model.setCreatedUserId(selfId);
+    model.setUpdatedUserId(selfId);
+    messageReactionRepository.add(model);
+    Message state = buildReactionState(messageId, type, selfId);
+    broadcastReaction(type, root, reaction, state, true);
+    return state;
+  }
+
+  /**
+   * 移除登录用户对消息的表情反应：校验表情在配置集内 + 越权校验，删除后广播最新状态
+   *
+   * @return 更新后的消息（含 reactions）
+   */
+  public Message removeReaction(Long messageId, UserType type, String reaction) {
+    List<String> allowed = systemConfigRepository.getValue(SystemConfigKey.MESSAGE_REACTIONS.getKey(), List.of());
+    if (!allowed.contains(reaction)) {
+      return BizException.throwException("无效的表情反应");
+    }
+    Message root = getMessageById(messageId, type);
+    if (root == null) {
+      return BizException.throwException("消息不存在");
+    }
+    Long selfId = SecurityContext.getUserId();
+    messageReactionRepository.delete(selfId, type, messageId, reaction);
+    Message state = buildReactionState(messageId, type, selfId);
+    broadcastReaction(type, root, reaction, state, false);
+    return state;
+  }
+
+  /** 计算单条消息的最新反应状态（reactions，含 mine） */
+  private Message buildReactionState(Long messageId, UserType chatType, Long selfId) {
+    Message message = new Message();
+    message.setId(messageId);
+    enrichReactionSummary(List.of(message), chatType, selfId);
+    return message;
+  }
+
+  /** 广播表情反应变更给会话参与者（单聊双方 / 群全体成员） */
+  private void broadcastReaction(UserType type, Message root, String reaction, Message state, boolean added) {
+    List<String> uids = getReactionRecipientUids(type, root);
+    if (FWList.isEmpty(uids)) {
+      return;
+    }
+    Map<String, Object> payload = new HashMap<>();
+    payload.put("eventType", UserEventType.MESSAGE_REACTION.name());
+    payload.put("messageId", state.getId());
+    payload.put("chatType", type.name());
+    payload.put("reaction", reaction);
+    payload.put("reactions", state.getReactions());
+    payload.put("actorUid", SecurityContext.getUserUid());
+    payload.put("added", added);
+    wsMessageSender.sendUserEvent(uids, payload);
+  }
+
+  /** 取表情反应广播的接收者 uid 列表（单聊双方 / 群全体成员） */
+  private List<String> getReactionRecipientUids(UserType type, Message root) {
+    if (type == UserType.GROUP) {
+      Long groupId = root.getTo().getId();
+      UserGroupRepositoryParam ugParam = new UserGroupRepositoryParam();
+      ugParam.setGroupId(groupId);
+      return userGroupRepository.getUserGroupList(ugParam).stream()
+          .map(UserGroupRepositoryModel::getUserUid)
+          .filter(java.util.Objects::nonNull)
+          .toList();
+    }
+    List<String> uids = new ArrayList<>();
+    if (root.getFrom() != null && root.getFrom().getUid() != null) {
+      uids.add(root.getFrom().getUid());
+    }
+    if (root.getTo() != null && root.getTo().getUid() != null) {
+      uids.add(root.getTo().getUid());
+    }
+    return uids;
   }
 
   /** Escape LIKE wildcards while keeping ordinary text searchable. */

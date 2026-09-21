@@ -1,0 +1,24 @@
+package com.hallo.api.common.enums;
+
+/**
+ * WebSocket 事件类型枚举
+ */
+public enum UserEventType {
+  FRIEND_REMOVED,
+  FRIEND_ADDED,
+  RECALL_FAILED,
+  USER_ONLINE,
+  USER_OFFLINE,
+  ANNOUNCEMENT_CREATED,
+  ANNOUNCEMENT_UPDATED,
+  ANNOUNCEMENT_DELETED,
+  ANNOUNCEMENT_PINNED,
+  ANNOUNCEMENT_READ,
+  GROUP_UPDATED,
+  GROUP_USER_CHANGED,
+  GROUP_ROLE_CHANGED,
+  AI_STREAM_START, // ha-bot的流式开始
+  AI_STREAM_PART, // ha-bot的流式中...
+  AI_STREAM_END, // ha-bot的流式结束
+  MESSAGE_REACTION// 消息的表情点赞
+}

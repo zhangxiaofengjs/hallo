@@ -6,14 +6,14 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
 import com.hallo.api.message.mapper.model.MessageModel;
-import com.hallo.api.message.mapper.parameter.MessageParameter;
+import com.hallo.api.message.mapper.parameter.UserMessageParameter;
 
 /**
  * @author zhouzhichao
  */
 @Mapper
 public interface UserMessageMapper {
-  List<MessageModel> getMessageList(MessageParameter parameter);
+  List<MessageModel> getMessageList(UserMessageParameter parameter);
 
   /**
    * 按关键词搜索当前用户参与的单聊消息（包含消息列回复）

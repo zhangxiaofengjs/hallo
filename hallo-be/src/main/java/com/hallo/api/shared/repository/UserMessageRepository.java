@@ -9,7 +9,7 @@ import com.hallo.api.message.mapper.model.ReplyCountModel;
 import com.hallo.api.message.mapper.model.ThreadParticipantModel;
 import com.hallo.api.shared.mapper.UserMessageRepositoryMapper;
 import com.hallo.api.shared.mapper.model.MessageRepositoryModel;
-import com.hallo.api.shared.mapper.parameter.MessageRepositoryParam;
+import com.hallo.api.shared.mapper.parameter.UserMessageRepositoryParam;
 
 import lombok.RequiredArgsConstructor;
 
@@ -36,8 +36,27 @@ public class UserMessageRepository {
    * @param parameter
    * @return
    */
-  public int update(MessageRepositoryParam parameter) {
-    return userMessageRepositoryMapper.update(parameter);
+  /**
+   * 更新单条消息状态（撤回等）
+   *
+   * @param id     消息ID
+   * @param status 目标状态
+   * @return 受影响行数
+   */
+  public int updateStatus(Long id, Integer status) {
+    return userMessageRepositoryMapper.updateStatus(id, status);
+  }
+
+  /**
+   * 标记某会话消息已读（仅更新当前未读的消息）
+   *
+   * @param fromId 发送者ID
+   * @param toId   接收者ID
+   * @param read   目标已读状态
+   * @return 受影响行数
+   */
+  public int updateRead(Long fromId, Long toId, Integer read) {
+    return userMessageRepositoryMapper.updateRead(fromId, toId, read);
   }
 
   /**
@@ -47,7 +66,11 @@ public class UserMessageRepository {
    * @return
    */
   public MessageRepositoryModel getMessageById(Long id) {
-    return userMessageRepositoryMapper.getMessageById(id);
+    UserMessageRepositoryParam parameter = new UserMessageRepositoryParam();
+    parameter.setId(id);
+    parameter.setLimit(1);
+    List<MessageRepositoryModel> list = userMessageRepositoryMapper.getMessageList(parameter);
+    return list.size() != 1 ? null : list.get(0);
   }
 
   /**
@@ -56,7 +79,7 @@ public class UserMessageRepository {
    * @param parameter
    * @return
    */
-  public List<MessageRepositoryModel> getMessageList(MessageRepositoryParam parameter) {
+  public List<MessageRepositoryModel> getMessageList(UserMessageRepositoryParam parameter) {
     return userMessageRepositoryMapper.getMessageList(parameter);
   }
 

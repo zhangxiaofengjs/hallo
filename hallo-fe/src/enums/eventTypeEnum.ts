@@ -1,7 +1,7 @@
 /**
  * WebSocket 事件类型枚举（与后端 EventType 对应）
  */
-export enum EventTypeEnum {
+export enum UserEventTypeEnum {
   FRIEND_REMOVED = 'FRIEND_REMOVED',
   FRIEND_ADDED = 'FRIEND_ADDED',
   RECALL_FAILED = 'RECALL_FAILED',
@@ -18,4 +18,5 @@ export enum EventTypeEnum {
   AI_STREAM_START = 'AI_STREAM_START',
   AI_STREAM_PART = 'AI_STREAM_PART',
   AI_STREAM_END = 'AI_STREAM_END',
+  MESSAGE_REACTION = 'MESSAGE_REACTION',
 }

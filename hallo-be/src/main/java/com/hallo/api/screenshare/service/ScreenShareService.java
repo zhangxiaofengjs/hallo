@@ -403,7 +403,7 @@ public class ScreenShareService {
     if (uid == null) {
       return;
     }
-    wsMessageSender.sendShareToUser(uid, event);
+    wsMessageSender.sendScreenShareEvent(uid, event);
   }
 
   private ShareSignalEvent cancelEvent(String shareUid) {
@@ -413,7 +413,8 @@ public class ScreenShareService {
   /**
    * 分享结束落一条单聊系统通知（screen-share 的 missed/rejected/cancelled），镜像语音通话。
    *
-   * <p>c_read=UNREAD(0) 使其参与未读数计算（仅对 c_to_id=观看方 计未读，分享方不因自己“发送”计未读）；
+   * <p>
+   * c_read=UNREAD(0) 使其参与未读数计算（仅对 c_to_id=观看方 计未读，分享方不因自己“发送”计未读）；
    * c_status=NORMAL 使其随历史正常加载、会话时间上浮。落库后向双方各推同一条消息，
    * 展示文案由发布方在此生成（双端同一行文案）。
    */
@@ -452,8 +453,8 @@ public class ScreenShareService {
     message.setRead(MessageReadStatus.UNREAD.getValue());
     message.setTimestamp(System.currentTimeMillis());
 
-    wsMessageSender.sendMessageToUser(sharer.getUid(), message);
-    wsMessageSender.sendMessageToUser(viewer.getUid(), message);
+    wsMessageSender.sendMessageEvent(sharer.getUid(), message);
+    wsMessageSender.sendMessageEvent(viewer.getUid(), message);
   }
 
   private String generateShareToken() {

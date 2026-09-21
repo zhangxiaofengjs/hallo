@@ -6,4 +6,5 @@ import lombok.Data;
 public class UserGroupRepositoryParam {
   private Long groupId;
   private Long userId;
+  private String groupUid;
 }

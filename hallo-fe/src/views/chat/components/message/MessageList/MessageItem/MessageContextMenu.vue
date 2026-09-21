@@ -14,7 +14,7 @@
     >
       <div class="recall-context-menu">
         <div
-          v-if="canReplyMessage(message)"
+          v-if="canReplyMessage(current?.message ?? null)"
           class="recall-menu-item"
           @click="handleContextReply"
         >
@@ -22,7 +22,7 @@
           <span class="recall-menu-label">回复</span>
         </div>
         <div
-          v-if="canForwardMessage(message)"
+          v-if="canForwardMessage(current?.message ?? null)"
           class="recall-menu-item"
           @click="handleContextForward"
         >
@@ -30,7 +30,7 @@
           <span class="recall-menu-label">转发</span>
         </div>
         <div
-          v-if="recallCapable"
+          v-if="current?.recallCapable"
           class="recall-menu-item"
           @click="handleContextRecall"
         >
@@ -49,17 +49,6 @@ import { MessageStatus, SendStatus } from '@/enums/messageEnum';
 import type { Message } from '@/types/message';
 import { nextTick, onUnmounted, ref, watch } from 'vue';
 
-  const props = withDefaults(
-    defineProps<{
-      message: Message
-      /** 右键菜单「撤回」是否可用（面板用 useMessageRecall.canRecall 计算） */
-      recallCapable?: boolean
-    }>(),
-    {
-      recallCapable: false,
-    }
-  )
-
   const emit = defineEmits<{
     reply: [message: Message]
     forward: [message: Message]
@@ -70,6 +59,9 @@ import { nextTick, onUnmounted, ref, watch } from 'vue';
 
   // ========== 右键菜单 ==========
   const contextMenu = ref<{ show: boolean; x: number; y: number }>({ show: false, x: 0, y: 0 })
+
+  /** 当前菜单绑定的消息 + 撤回可用性（open() 时写入；菜单为列表级别单实例） */
+  const current = ref<{ message: Message; recallCapable: boolean } | null>(null)
 
   /** 未落库或已撤回不可转发 */
   const canForwardMessage = (message: Message | null) => {
@@ -87,18 +79,18 @@ import { nextTick, onUnmounted, ref, watch } from 'vue';
   }
 
   /** 父级气泡 @contextmenu 触发：发送中/失败时不弹空菜单，其余情况定位并打开 */
-  const open = (event: MouseEvent) => {
+  const open = (message: Message, event: MouseEvent, recallCapable: boolean) => {
     // 发送中/失败未落库等：三项操作都不可用时不弹出空菜单（否则只剩一条白框）
-    const hasAnyAction =
-      canReplyMessage(props.message) || canForwardMessage(props.message) || props.recallCapable
+    const hasAnyAction = canReplyMessage(message) || canForwardMessage(message) || recallCapable
     if (!hasAnyAction) {
-      if (props.message.sendStatus === SendStatus.SENDING) {
+      if (message.sendStatus === SendStatus.SENDING) {
         toast.info('消息发送中，请稍后再试')
-      } else if (props.message.sendStatus === SendStatus.SEND_FAIL) {
+      } else if (message.sendStatus === SendStatus.SEND_FAIL) {
         toast.info('消息发送失败，无法操作')
       }
       return
     }
+    current.value = { message, recallCapable }
     contextMenu.value = { show: false, x: event.clientX, y: event.clientY }
     // 先关掉再打开，确保菜单锚点坐标更新后重新定位
     nextTick(() => {
@@ -110,23 +102,23 @@ import { nextTick, onUnmounted, ref, watch } from 'vue';
 
   const handleContextReply = () => {
     contextMenu.value.show = false
-    if (!canReplyMessage(props.message)) return
-    emit('reply', props.message)
+    if (!canReplyMessage(current.value?.message ?? null)) return
+    if (current.value) emit('reply', current.value.message)
   }
 
   const handleContextForward = () => {
     contextMenu.value.show = false
-    if (!canForwardMessage(props.message)) {
+    if (!canForwardMessage(current.value?.message ?? null)) {
       toast.info('该消息暂不可转发')
       return
     }
-    emit('forward', props.message)
+    if (current.value) emit('forward', current.value.message)
   }
 
   const handleContextRecall = () => {
     contextMenu.value.show = false
-    if (props.recallCapable) {
-      emit('recall', props.message)
+    if (current.value?.recallCapable) {
+      emit('recall', current.value.message)
     }
   }
 
@@ -142,7 +134,7 @@ import { nextTick, onUnmounted, ref, watch } from 'vue';
       return
     }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
-      if (!props.recallCapable) return
+      if (!current.value?.recallCapable) return
       e.preventDefault()
       handleContextRecall()
     }
@@ -164,7 +156,7 @@ import { nextTick, onUnmounted, ref, watch } from 'vue';
 
   // 消息被撤回（对方撤回 / 自己撤回落地）：关掉可能正打开的右键菜单，防止遗留白色浮层
   watch(
-    () => props.message.status,
+    () => current.value?.message.status,
     (status) => {
       if (status === MessageStatus.RECALLED) {
         contextMenu.value.show = false

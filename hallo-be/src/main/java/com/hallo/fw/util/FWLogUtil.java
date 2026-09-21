@@ -23,9 +23,10 @@ public class FWLogUtil {
     FWLogUtil.error(err);
   }
 
-  public static void error(String err) {
-    System.err.println("error:" + err);
-    log.error(err);
+  public static void error(String err, Object... params) {
+    String message = String.format(err, params);
+    System.out.println("error:" + message);
+    log.error(message);
   }
 
   public static void warn(String wrn, Object... params) {

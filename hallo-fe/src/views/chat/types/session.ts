@@ -71,6 +71,8 @@ export interface MessageFeed {
   isGroup: boolean
   /** 群成员 uid → 昵称 映射（渲染 @ 时把历史消息的 uid 解析回昵称） */
   memberNameMap: Record<string, string>
+  /** 可配置的表情反应集合（系统配置，管理后台可改；渲染反应选择器用） */
+  reactions: string[]
 }
 
 /** MessageList「paging」组：分页/滚动状态 + 置顶根消息 + 向两个方向加载的动作 */
@@ -89,7 +91,7 @@ export interface MessagePaging {
   /** 顶部「到底了」文案（chat「消息已到顶部」/ thread「消息列开始」） */
   topDoneText: string
   /** 隐藏回复数行（消息列面板的根/回复不渲染回复数行） */
-  hideThreadCount: boolean
+  showThreadInfo: boolean
   loadOlderMessages: () => Promise<void>
   loadNewerMessages: () => Promise<void>
 }
@@ -97,7 +99,6 @@ export interface MessagePaging {
 /** MessageList「messageActions」组：单条消息的可用性与操作（撤回/重编/回复/转发/灯箱/公告） */
 export interface MessageActions {
   canRecall: (message: Message) => boolean
-  canReEdit: (message: Message) => boolean
   recallMessage: (message: Message) => Promise<void>
   reEditMessage: (message: Message) => Promise<void>
   handleItemReply: (message: Message) => void
@@ -107,6 +108,8 @@ export interface MessageActions {
   openLightboxBySegment: (message: Message, imageKey: string) => void
   /** 公告卡片点击（thread 无公告，走空操作） */
   handleAnnouncementClick: (announcementId: number) => void
+  /** 切换表情反应（已点→取消，未点→添加） */
+  toggleReaction: (message: Message, reaction: string) => Promise<void>
 }
 
 /** ChatInputArea 输入态：会话类型 + 可 @ 成员 + 上传态 + 占位（v-model 内容在壳侧另行绑定） */

@@ -3,7 +3,10 @@ package com.hallo.api.common.dto;
 import java.util.List;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.hallo.api.common.enums.UserType;
 import com.hallo.api.common.vo.MessageSegment;
+import com.hallo.api.message.mapper.model.MessageModel;
+import com.hallo.fw.util.FWDate;
 
 import lombok.Data;
 
@@ -56,4 +59,26 @@ public class Message {
 
   /** 根消息最近回复的参与者（最多 3 个，按最近回复倒序；仅主会话消息查询附带） */
   private List<MessageUserRef> threadParticipants;
+  /** 该消息的表情反应（每种表情一条，含当前登录用户是否点过 mine；消息查询附带，无反应时为空列表） */
+  private List<MessageReaction> reactions;
+
+  /**
+   * 由消息模型构建：from 恒为用户，to 类型取模型 chatType（群聊=GROUP，单聊=USER）
+   */
+  public static Message of(MessageModel m) {
+    Message message = new Message();
+    message.setId(m.getId());
+    message.setFrom(new MessageUserRef()
+        .setId(m.getFromId()).setUid(m.getFromUid()).setNickname(m.getFromNickname())
+        .setAvatar(m.getFromAvatar()).setType(UserType.USER));
+    message.setTo(new MessageUserRef()
+        .setId(m.getToId()).setUid(m.getToUid()).setNickname(m.getToNickname())
+        .setAvatar(m.getToAvatar()).setType(m.getChatType()));
+    message.setContent(m.getContent());
+    message.setThreadId(m.getThreadId());
+    message.setStatus(m.getStatus());
+    message.setRead(m.getRead());
+    message.setTimestamp(FWDate.toEpochMs(m.getTimestamp()));
+    return message;
+  }
 }

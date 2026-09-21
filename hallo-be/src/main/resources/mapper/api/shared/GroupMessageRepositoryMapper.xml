@@ -12,30 +12,10 @@
     <result column="c_created_time" property="timestamp" />
   </resultMap>
 
-  <update id="update">
+  <update id="updateStatus">
     UPDATE t_group_message
-    <set>
-      <if test="status != null">
-        c_status = #{status},
-      </if>
-      <if test="read != null">
-        c_read = #{read},
-      </if>
-    </set>
-    <where>
-      <if test="id != null">
-        AND c_id = #{id}
-      </if>
-      <if test="from != null">
-        AND c_from_id = #{from}
-      </if>
-      <if test="to != null">
-        AND c_to_id = #{to}
-      </if>
-      <if test="read != null">
-        AND c_read = 0
-      </if>
-    </where>
+    SET c_status = #{status}
+    WHERE c_id = #{id}
   </update>
 
   <insert id="add" parameterType="com.hallo.api.shared.mapper.model.MessageRepositoryModel" useGeneratedKeys="true"
@@ -100,21 +80,6 @@
     LIMIT 1
   </select>
 
-  <select id="getMessageById" resultMap="messageResultMap">
-    SELECT
-      c_id,
-      c_from_id,
-      c_to_id,
-      c_content,
-      c_search_text,
-      c_thread_id,
-      c_status,
-      c_created_time
-    FROM
-      t_group_message
-    WHERE c_id = #{id}
-  </select>
-
   <select id="getMessageList" resultMap="messageResultMap">
     SELECT
       gm.c_id,
@@ -124,61 +89,36 @@
       gm.c_search_text,
       gm.c_thread_id,
       gm.c_status,
-      gm.c_created_time,
-      CASE
-        WHEN gm.c_id <![CDATA[ <= ]]> COALESCE(gmr.c_last_read_message_id, 0) THEN 1
-        ELSE 0
-      END AS read
+      gm.c_created_time
     FROM
       t_group_message gm
-    LEFT JOIN t_group_message_read gmr
-      ON gm.c_to_id = gmr.c_group_id AND gmr.c_user_id = #{loginUserId}
     <where>
-      <if test="to != null">
-        AND gm.c_to_id = #{to}
+      <if test="id != null">
+        AND gm.c_id = #{id}
       </if>
-      <if test="rootId != null">
-        AND gm.c_thread_id = #{rootId}
+      <if test="toId != null">
+        AND gm.c_to_id = #{toId}
       </if>
-      <if test="rootId == null">
+      <if test="id == null">
         AND gm.c_thread_id IS NULL
       </if>
       <if test="botId != null and mentionUserUid != null">
         AND (
-          gm.c_from_id = #{from}
+          gm.c_from_id = #{fromId}
           OR (
             gm.c_from_id = #{botId}
             AND gm.c_content @> CAST('[{"type":"mention","userUid":"' || #{mentionUserUid} || '"}]' AS jsonb)
           )
         )
       </if>
-      <if test="botId == null and from != null">
-        AND gm.c_from_id = #{from}
+      <if test="botId == null and fromId != null">
+        AND gm.c_from_id = #{fromId}
       </if>
       <if test="status != null">
         AND gm.c_status = #{status}
       </if>
-      <choose>
-        <when test="forward">
-          <if test="anchorId != null">
-            AND gm.c_id <![CDATA[>]]> #{anchorId}
-          </if>
-        </when>
-        <otherwise>
-          <if test="anchorId != null">
-            AND gm.c_id <![CDATA[<]]> #{anchorId}
-          </if>
-        </otherwise>
-      </choose>
     </where>
-    <choose>
-      <when test="forward">
-        ORDER BY gm.c_id ASC
-      </when>
-      <otherwise>
-        ORDER BY gm.c_id DESC
-      </otherwise>
-    </choose>
+    ORDER BY gm.c_id DESC
     LIMIT #{limit}
   </select>
 

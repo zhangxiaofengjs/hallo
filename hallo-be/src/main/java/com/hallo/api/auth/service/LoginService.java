@@ -2,12 +2,10 @@ package com.hallo.api.auth.service;
 
 import java.util.List;
 
-import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
 
 import com.hallo.api.auth.dto.request.UserLoginRequest;
 import com.hallo.api.auth.dto.response.UserLogin;
-import com.hallo.api.user.mapper.model.UserModel;
 import com.hallo.fw.config.JwtUtil;
 import com.hallo.fw.config.PasswordEncoder;
 import com.hallo.fw.exception.BizException;
@@ -50,10 +48,8 @@ public class LoginService {
         if (user.getStatus() == UserStatus.CANCELED) {
           return BizException.throwException("该账号已注销，无法登录");
         }
-        UserModel dto = new UserModel();
-        BeanUtils.copyProperties(user, dto);
         String token = jwtUtil.createToken(uid);
-        return new UserLogin().setToken(token).setUser(User.from(dto));
+        return new UserLogin().setToken(token).setUser(User.from(user));
       } catch (Exception e) {
         return BizException.throwException("登录信息已过期，请重新登录");
       }
@@ -65,20 +61,18 @@ public class LoginService {
         return BizException.throwException("账号或密码不正确");
       }
       UserRepositoryModel user = userList.get(0);
-      UserModel dto = new UserModel();
-      BeanUtils.copyProperties(user, dto);
-      if (dto.getStatus() == UserStatus.CANCELED) {
+      if (user.getStatus() == UserStatus.CANCELED) {
         return BizException.throwException("该账号已注销，无法登录");
       }
 
-      if (!passwordEncoder.matches(request.getPassword(), dto.getPassword())) {
+      if (!passwordEncoder.matches(request.getPassword(), user.getPassword())) {
         return BizException.throwException("账号或密码不正确");
       }
 
       // 发行新的token
       String token = jwtUtil.createToken(user.getUid());
 
-      return new UserLogin().setToken(token).setUser(User.from(dto));
+      return new UserLogin().setToken(token).setUser(User.from(user));
     } else {
       return BizException.throwException("登录信息已过期，请重新登录");
     }

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hallo.api.shared.mapper.MessageReactionRepositoryMapper">
+  <insert id="add">
+    INSERT INTO t_message_reaction
+      (c_user_id, c_chat_type, c_message_id, c_reaction, c_created_user_id, c_updated_user_id)
+    VALUES
+      (#{userId}, #{chatType}, #{messageId}, #{reaction}, #{createdUserId}, #{updatedUserId})
+    ON CONFLICT (c_user_id, c_chat_type, c_message_id, c_reaction) DO NOTHING
+  </insert>
+
+  <delete id="delete">
+    DELETE FROM t_message_reaction
+    WHERE c_user_id = #{userId}
+      AND c_chat_type = #{chatType}
+      AND c_message_id = #{messageId}
+      AND c_reaction = #{reaction}
+  </delete>
+
+  <select id="getReactions" resultType="com.hallo.api.message.mapper.model.MessageReactionModel">
+    SELECT
+      c_message_id AS messageId,
+      c_reaction AS reaction,
+      COUNT(*) AS count,
+      MAX(CASE WHEN c_user_id = #{userId} THEN 1 ELSE 0 END) AS myCount
+    FROM t_message_reaction
+    WHERE c_chat_type = #{chatType}
+      AND c_message_id IN
+      <foreach collection="messageIds" item="messageId" open="(" separator="," close=")">
+        #{messageId}
+      </foreach>
+    GROUP BY c_message_id, c_reaction
+    ORDER BY MIN(c_created_time), MIN(c_id)
+  </select>
+</mapper>

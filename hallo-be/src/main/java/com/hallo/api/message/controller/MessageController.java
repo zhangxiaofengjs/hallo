@@ -10,6 +10,7 @@ import com.hallo.api.common.dto.Message;
 import com.hallo.api.common.dto.response.HttpResponse;
 import com.hallo.api.message.dto.request.MessageByIdRequest;
 import com.hallo.api.message.dto.request.MessageContextRequest;
+import com.hallo.api.message.dto.request.MessageReactionRequest;
 import com.hallo.api.message.dto.request.MessageRequest;
 import com.hallo.api.message.dto.request.MessageSearchRequest;
 import com.hallo.api.message.service.MessageService;
@@ -56,6 +57,26 @@ public class MessageController {
   @RequestMapping("message-by-id")
   public HttpResponse messageById(@RequestBody MessageByIdRequest request) {
     Message message = messageService.getMessageById(request.getId(), request.getType());
+    return HttpResponse.success(message);
+  }
+
+  /**
+   * 给消息添加表情反应
+   */
+  @RequestMapping("add-reaction")
+  public HttpResponse addReaction(@RequestBody MessageReactionRequest request) {
+    Message message = messageService.addReaction(request.getMessageId(), request.getType(),
+        request.getReaction());
+    return HttpResponse.success(message);
+  }
+
+  /**
+   * 移除登录用户对消息的表情反应
+   */
+  @RequestMapping("remove-reaction")
+  public HttpResponse removeReaction(@RequestBody MessageReactionRequest request) {
+    Message message = messageService.removeReaction(request.getMessageId(), request.getType(),
+        request.getReaction());
     return HttpResponse.success(message);
   }
 

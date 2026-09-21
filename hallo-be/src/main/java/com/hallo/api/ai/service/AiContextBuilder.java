@@ -17,7 +17,8 @@ import com.hallo.api.common.enums.UserType;
 import com.hallo.api.common.vo.MarkdownSegment;
 import com.hallo.api.common.vo.MessageSegment;
 import com.hallo.api.shared.mapper.model.MessageRepositoryModel;
-import com.hallo.api.shared.mapper.parameter.MessageRepositoryParam;
+import com.hallo.api.shared.mapper.parameter.GroupMessageRepositoryParam;
+import com.hallo.api.shared.mapper.parameter.UserMessageRepositoryParam;
 import com.hallo.api.shared.repository.GroupMessageRepository;
 import com.hallo.api.shared.repository.UserMessageRepository;
 
@@ -90,23 +91,24 @@ public class AiContextBuilder {
    */
   private List<MessageRepositoryModel> loadRecent(UserType chatType, Long peerId, Long botId, Long speakerId,
       String speakerUid, int maxMessages) {
-    MessageRepositoryParam parameter = new MessageRepositoryParam();
-    parameter.setForward(false);
-    parameter.setLimit(maxMessages == 0 ? 1 : maxMessages);
-    parameter.setRootId(null);
-    parameter.setStatus(MessageStatus.NORMAL.getValue());
+    List<MessageRepositoryModel> models;
     if (chatType == UserType.GROUP) {
-      parameter.setTo(peerId);
-      parameter.setFrom(speakerId);
+      GroupMessageRepositoryParam parameter = new GroupMessageRepositoryParam();
+      parameter.setLimit(maxMessages == 0 ? 1 : maxMessages);
+      parameter.setStatus(MessageStatus.NORMAL.getValue());
+      parameter.setToId(peerId);
+      parameter.setFromId(speakerId);
       parameter.setBotId(botId);
       parameter.setMentionUserUid(speakerUid);
+      models = groupMessageRepository.getMessageList(parameter);
     } else {
-      parameter.setFrom(peerId);
-      parameter.setTo(botId);
+      UserMessageRepositoryParam parameter = new UserMessageRepositoryParam();
+      parameter.setLimit(maxMessages == 0 ? 1 : maxMessages);
+      parameter.setStatus(MessageStatus.NORMAL.getValue());
+      parameter.setPeerId1(peerId);
+      parameter.setPeerId2(botId);
+      models = userMessageRepository.getMessageList(parameter);
     }
-    List<MessageRepositoryModel> models = new ArrayList<>(chatType == UserType.GROUP
-        ? groupMessageRepository.getMessageList(parameter)
-        : userMessageRepository.getMessageList(parameter));
     Collections.reverse(models);
     return models;
   }

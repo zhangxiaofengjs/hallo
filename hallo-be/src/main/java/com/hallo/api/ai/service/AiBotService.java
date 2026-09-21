@@ -19,21 +19,19 @@ import com.hallo.api.ai.tool.AiToolCallback;
 import com.hallo.api.common.dto.Message;
 import com.hallo.api.common.dto.MessageUserRef;
 import com.hallo.api.common.dto.User;
-import com.hallo.api.common.enums.EventType;
 import com.hallo.api.common.enums.MessageReadStatus;
 import com.hallo.api.common.enums.MessageStatus;
+import com.hallo.api.common.enums.UserEventType;
 import com.hallo.api.common.enums.UserType;
 import com.hallo.api.common.vo.MarkdownSegment;
 import com.hallo.api.common.vo.MentionSegment;
 import com.hallo.api.common.vo.MessageSegment;
 import com.hallo.api.components.ws.WsMessageSender;
-import com.hallo.api.shared.mapper.model.GroupRepositoryModel;
 import com.hallo.api.shared.mapper.model.MessageRepositoryModel;
 import com.hallo.api.shared.mapper.model.UserGroupRepositoryModel;
 import com.hallo.api.shared.mapper.model.UserRepositoryModel;
-import com.hallo.api.shared.mapper.parameter.GroupRepositoryParam;
+import com.hallo.api.shared.mapper.parameter.UserGroupRepositoryParam;
 import com.hallo.api.shared.repository.GroupMessageRepository;
-import com.hallo.api.shared.repository.GroupRepository;
 import com.hallo.api.shared.repository.UserGroupRepository;
 import com.hallo.api.shared.repository.UserMessageRepository;
 import com.hallo.api.shared.repository.UserRepository;
@@ -55,7 +53,6 @@ public class AiBotService {
   private final AiChatClientFactory aiChatClientFactory;
   private final AiContextBuilder aiContextBuilder;
   private final UserRepository userRepository;
-  private final GroupRepository groupRepository;
   private final UserGroupRepository userGroupRepository;
   private final UserMessageRepository userMessageRepository;
   private final GroupMessageRepository groupMessageRepository;
@@ -99,24 +96,18 @@ public class AiBotService {
       User bot = userCache.getHalloBot();
       UserType chatType;
       Long peerId;
-      GroupRepositoryModel group = null;
       List<Long> memberUserIds = null;
       String conversationKey;
       if (message.getTo().getType() == UserType.GROUP) {
-        GroupRepositoryParam groupParam = new GroupRepositoryParam();
-        groupParam.setUid(message.getTo().getUid());
-        List<GroupRepositoryModel> groupList = groupRepository.getGroupList(groupParam);
-        if (groupList.isEmpty()) {
-          return;
-        }
-        group = groupList.get(0);
-        memberUserIds = userGroupRepository.getUserGroupList(group.getId()).stream()
+        peerId = message.getTo().getId();
+        UserGroupRepositoryParam ugParam = new UserGroupRepositoryParam();
+        ugParam.setGroupId(peerId);
+        memberUserIds = userGroupRepository.getUserGroupList(ugParam).stream()
             .map(UserGroupRepositoryModel::getUserId).collect(Collectors.toList());
         if (!memberUserIds.contains(bot.getId())) {
           return;
         }
         chatType = UserType.GROUP;
-        peerId = group.getId();
         conversationKey = "group:" + peerId;
       } else {
         chatType = UserType.USER;
@@ -126,7 +117,7 @@ public class AiBotService {
 
       Object lock = conversationLocks.computeIfAbsent(conversationKey, k -> new Object());
       synchronized (lock) {
-        doReply(chatType, peerId, group, memberUserIds, bot, message);
+        doReply(chatType, peerId, memberUserIds, bot, message);
       }
     } catch (Exception e) {
       FWLogUtil.warn("AI 机器人回复异常，已跳过");
@@ -134,7 +125,7 @@ public class AiBotService {
     }
   }
 
-  private void doReply(UserType chatType, Long peerId, GroupRepositoryModel group,
+  private void doReply(UserType chatType, Long peerId,
       List<Long> memberUserIds, User bot, Message trigger) {
     ChatClient client = aiChatClientFactory.getChatClient();
     if (client == null) {
@@ -167,7 +158,7 @@ public class AiBotService {
     Message reply = new Message();
     reply.setFrom(MessageUserRef.of(bot));
     reply.setTo(chatType == UserType.GROUP
-        ? MessageUserRef.of(group)
+        ? trigger.getTo()
         : MessageUserRef.of(userRepository.getUserById(peerId)));
     reply.setContent(segments);
     reply.setThreadId(null);
@@ -184,12 +175,12 @@ public class AiBotService {
           : userRepository.getUserListByIds(memberUserIds).stream()
               .filter(u -> !bot.getUid().equals(u.getUid()))
               .map(UserRepositoryModel::getUid).collect(Collectors.toList());
-      wsMessageSender.sendMessageToUsers(memberUids, reply);
+      wsMessageSender.sendMessageEvent(memberUids, reply);
     } else {
       userMessageRepository.add(model);
       reply.setId(model.getId());
       reply.setTimestamp(FWDate.toEpochMs(model.getTimestamp()));
-      wsMessageSender.sendMessageToUser(trigger.getFrom().getUid(), reply);
+      wsMessageSender.sendMessageEvent(trigger.getFrom().getUid(), reply);
     }
   }
 
@@ -224,7 +215,7 @@ public class AiBotService {
     String streamId = UUID.randomUUID().toString();
     String recipientUid = trigger.getFrom().getUid();
     // START：携带会话信息供前端定位当前气泡
-    wsMessageSender.sendEventToUser(recipientUid, buildStreamStart(streamId, chatType, trigger, bot));
+    wsMessageSender.sendUserEvent(recipientUid, buildStreamStart(streamId, chatType, trigger, bot));
 
     StringBuilder sb = new StringBuilder();
     try {
@@ -235,7 +226,7 @@ public class AiBotService {
       flux.doOnNext(chunk -> {
         if (chunk != null && !chunk.isEmpty()) {
           sb.append(chunk);
-          wsMessageSender.sendEventToUser(recipientUid,
+          wsMessageSender.sendUserEvent(recipientUid,
               buildStreamPart(streamId, sb.toString()));
         }
       }).blockLast();
@@ -255,13 +246,13 @@ public class AiBotService {
       segments.add(new MentionSegment(trigger.getFrom().getUid(), trigger.getFrom().getNickname()));
     }
 
-    wsMessageSender.sendEventToUser(recipientUid, buildStreamEnd(streamId));
+    wsMessageSender.sendUserEvent(recipientUid, buildStreamEnd(streamId));
     return segments;
   }
 
   private Map<String, Object> buildStreamStart(String streamId, UserType chatType, Message trigger, User bot) {
     Map<String, Object> payload = new LinkedHashMap<>();
-    payload.put("eventType", EventType.AI_STREAM_START.name());
+    payload.put("eventType", UserEventType.AI_STREAM_START.name());
     payload.put("streamId", streamId);
     payload.put("to", Map.of(
         "uid", trigger.getTo().getUid(),
@@ -276,7 +267,7 @@ public class AiBotService {
 
   private Map<String, Object> buildStreamPart(String streamId, String content) {
     Map<String, Object> payload = new LinkedHashMap<>();
-    payload.put("eventType", EventType.AI_STREAM_PART.name());
+    payload.put("eventType", UserEventType.AI_STREAM_PART.name());
     payload.put("streamId", streamId);
     payload.put("content", content);
     return payload;
@@ -284,7 +275,7 @@ public class AiBotService {
 
   private Map<String, Object> buildStreamEnd(String streamId) {
     Map<String, Object> payload = new LinkedHashMap<>();
-    payload.put("eventType", EventType.AI_STREAM_END.name());
+    payload.put("eventType", UserEventType.AI_STREAM_END.name());
     payload.put("streamId", streamId);
     return payload;
   }

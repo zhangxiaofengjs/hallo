@@ -1,6 +1,7 @@
 package com.hallo.api.shared.repository;
 
 import java.util.List;
+import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Repository;
 
@@ -19,13 +20,25 @@ public class UserGroupRepository {
   /**
    * 获取群成员关系列表
    *
-   * @param groupId
+   * @param param
    * @return
    */
-  public List<UserGroupRepositoryModel> getUserGroupList(Long groupId) {
-    UserGroupRepositoryParam param = new UserGroupRepositoryParam();
-    param.setGroupId(groupId);
+  public List<UserGroupRepositoryModel> getUserGroupList(UserGroupRepositoryParam param) {
     return userGroupRepositoryMapper.getUserGroupList(param);
+  }
+
+  /**
+   * 根据群 uid 获取群内所有成员的 uid 列表
+   *
+   * @param groupUid
+   * @return
+   */
+  public List<String> getGroupUserUids(String groupUid) {
+    UserGroupRepositoryParam param = new UserGroupRepositoryParam();
+    param.setGroupUid(groupUid);
+    return getUserGroupList(param).stream()
+        .map(UserGroupRepositoryModel::getUserUid)
+        .collect(Collectors.toList());
   }
 
   /**
@@ -55,14 +68,10 @@ public class UserGroupRepository {
    * @param userId
    */
   public void delete(Long groupId, Long userId) {
+    if (groupId == null && userId == null) {
+      return;
+    }
     userGroupRepositoryMapper.delete(groupId, userId);
-  }
-
-  /**
-   * 查询与指定用户同群的所有其他成员的 UID（去重，排除自己）
-   */
-  public List<String> getGroupMemberUids(Long userId) {
-    return userGroupRepositoryMapper.getGroupMemberUids(userId);
   }
 
   /**
@@ -75,12 +84,11 @@ public class UserGroupRepository {
   public GroupRoleType getRole(Long groupId, Long userId) {
     UserGroupRepositoryParam param = new UserGroupRepositoryParam();
     param.setGroupId(groupId);
-    param.setUserId(userId);
-    List<UserGroupRepositoryModel> userGroups = userGroupRepositoryMapper.getUserGroupList(param);
-    if (userGroups.size() == 1) {
-      return userGroups.get(0).getRole();
-    }
-    return null;
+    return getUserGroupList(param).stream()
+        .filter(m -> userId.equals(m.getUserId()))
+        .map(UserGroupRepositoryModel::getRole)
+        .findFirst()
+        .orElse(null);
   }
 
   /**
@@ -92,7 +100,7 @@ public class UserGroupRepository {
   public Long getEarliestAdminUserId(Long groupId) {
     UserGroupRepositoryParam param = new UserGroupRepositoryParam();
     param.setGroupId(groupId);
-    return userGroupRepositoryMapper.getUserGroupList(param).stream()
+    return getUserGroupList(param).stream()
         .filter(m -> GroupRoleType.ADMIN.equals(m.getRole()))
         .map(UserGroupRepositoryModel::getUserId)
         .findFirst()
@@ -108,11 +116,10 @@ public class UserGroupRepository {
   public Long getEarliestMemberUserId(Long groupId) {
     UserGroupRepositoryParam param = new UserGroupRepositoryParam();
     param.setGroupId(groupId);
-    return userGroupRepositoryMapper.getUserGroupList(param).stream()
+    return getUserGroupList(param).stream()
         .filter(m -> GroupRoleType.MEMBER.equals(m.getRole()))
         .map(UserGroupRepositoryModel::getUserId)
         .findFirst()
         .orElse(null);
   }
-
 }

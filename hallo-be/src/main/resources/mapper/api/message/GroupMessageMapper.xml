@@ -3,6 +3,7 @@
 <mapper namespace="com.hallo.api.message.mapper.GroupMessageMapper">
   <resultMap id="messageResultMap" type="com.hallo.api.message.mapper.model.MessageModel">
     <id column="c_id" property="id" />
+    <result column="chat_type" property="chatType" />
     <result column="c_from_id" property="fromId" />
     <result column="c_to_id" property="toId" />
     <result column="c_content" property="content" />
@@ -11,11 +12,18 @@
     <result column="c_status" property="status" />
     <result column="read" property="read" />
     <result column="c_created_time" property="timestamp" />
+    <result column="from_uid" property="fromUid" />
+    <result column="from_nickname" property="fromNickname" />
+    <result column="from_avatar" property="fromAvatar" />
+    <result column="to_uid" property="toUid" />
+    <result column="to_nickname" property="toNickname" />
+    <result column="to_avatar" property="toAvatar" />
   </resultMap>
 
   <select id="getMessageList" resultMap="messageResultMap">
     SELECT
       gm.c_id,
+      'GROUP' AS chat_type,
       gm.c_from_id,
       gm.c_to_id,
       gm.c_content,
@@ -23,29 +31,39 @@
       gm.c_thread_id,
       gm.c_status,
       gm.c_created_time,
+      fu.c_uid AS from_uid,
+      fu.c_nickname AS from_nickname,
+      fu.c_avatar AS from_avatar,
+      g.c_uid AS to_uid,
+      g.c_name AS to_nickname,
+      g.c_avatar AS to_avatar,
       CASE
         WHEN gm.c_id <![CDATA[ <= ]]> COALESCE(gmr.c_last_read_message_id, 0) THEN 1
         ELSE 0
       END AS read
     FROM
       t_group_message gm
+    INNER JOIN t_user fu
+      ON fu.c_id = gm.c_from_id
+    INNER JOIN t_group g
+      ON g.c_id = gm.c_to_id
     LEFT JOIN t_group_message_read gmr
-      ON gm.c_to_id = gmr.c_group_id AND gmr.c_user_id = #{loginUserId}
+      ON gm.c_to_id = gmr.c_group_id AND gmr.c_user_id = #{selfId}
     <where>
-      <if test="to != null">
-        AND gm.c_to_id = #{to}
+      <if test="id != null">
+        AND gm.c_id = #{id}
       </if>
-      <if test="rootId != null">
-        AND gm.c_thread_id = #{rootId}
+      <if test="toId != null">
+        AND gm.c_to_id = #{toId}
       </if>
-      <if test="rootId == null">
+      <if test="toUid != null">
+        AND g.c_uid = #{toUid}
+      </if>
+      <if test="threadId != null">
+        AND gm.c_thread_id = #{threadId}
+      </if>
+      <if test="threadId == null and id == null">
         AND gm.c_thread_id IS NULL
-      </if>
-      <if test="from != null">
-        AND gm.c_from_id = #{from}
-      </if>
-      <if test="status != null">
-        AND gm.c_status = #{status}
       </if>
       <choose>
         <when test="forward">

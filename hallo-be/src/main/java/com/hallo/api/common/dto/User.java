@@ -5,6 +5,7 @@ import com.hallo.api.common.HalloConstants;
 import com.hallo.api.common.enums.UserRoleType;
 import com.hallo.api.common.enums.UserStatus;
 import com.hallo.api.common.enums.UserType;
+import com.hallo.api.shared.mapper.model.GroupRepositoryModel;
 import com.hallo.api.shared.mapper.model.UserRepositoryModel;
 import com.hallo.api.user.mapper.model.GroupModel;
 import com.hallo.api.user.mapper.model.UserModel;
@@ -48,36 +49,22 @@ public class User {
   private Long lastMessageTime;
 
   public static User from(UserModel user) {
-    String nickname = user.getNickname();
-    String initial = user.getNicknameInitial();
-    String key = user.getNicknameKey();
-    if (initial == null || initial.isBlank()) {
-      initial = FWPinyinUtil.getNicknameInitial(nickname);
-    }
-    if (key == null || key.isBlank()) {
-      key = FWPinyinUtil.getNicknameKey(nickname);
-    }
-    return new User()
-        .setId(user.getId())
-        .setUid(user.getUid())
-        .setAccount(user.getAccount())
-        .setNickname(nickname)
-        .setAvatar(user.getAvatar())
-        .setType(UserType.USER)
-        .setMail(user.getMail())
-        .setStatus(user.getStatus())
-        .setRole(user.getRole())
-        .setIsBot(HalloConstants.SYSTEM_BOT_ACCOUNT.equals(user.getAccount()))
-        .setPersonalSignature(user.getPersonalSignature())
-        .setPersonalStatus(user.getPersonalStatus())
-        .setNicknameInitial(initial)
-        .setNicknameKey(key);
+    return fromUser(user.getId(), user.getUid(), user.getAccount(), user.getNickname(), user.getAvatar(),
+        user.getMail(), user.getStatus(), user.getRole(), user.getPersonalSignature(),
+        user.getPersonalStatus(), user.getNicknameInitial(), user.getNicknameKey());
   }
 
   public static User from(UserRepositoryModel user) {
-    String nickname = user.getNickname();
-    String initial = user.getNicknameInitial();
-    String key = user.getNicknameKey();
+    return fromUser(user.getId(), user.getUid(), user.getAccount(), user.getNickname(), user.getAvatar(),
+        user.getMail(), user.getStatus(), user.getRole(), user.getPersonalSignature(),
+        user.getPersonalStatus(), user.getNicknameInitial(), user.getNicknameKey());
+  }
+
+  private static User fromUser(Long id, String uid, String account, String nickname, String avatar,
+      String mail, UserStatus status, UserRoleType role, String personalSignature, String personalStatus,
+      String nicknameInitial, String nicknameKey) {
+    String initial = nicknameInitial;
+    String key = nicknameKey;
     if (initial == null || initial.isBlank()) {
       initial = FWPinyinUtil.getNicknameInitial(nickname);
     }
@@ -85,30 +72,37 @@ public class User {
       key = FWPinyinUtil.getNicknameKey(nickname);
     }
     return new User()
-        .setId(user.getId())
-        .setUid(user.getUid())
-        .setAccount(user.getAccount())
+        .setId(id)
+        .setUid(uid)
+        .setAccount(account)
         .setNickname(nickname)
-        .setAvatar(user.getAvatar())
+        .setAvatar(avatar)
         .setType(UserType.USER)
-        .setMail(user.getMail())
-        .setStatus(user.getStatus())
-        .setRole(user.getRole())
-        .setIsBot(HalloConstants.SYSTEM_BOT_ACCOUNT.equals(user.getAccount()))
-        .setPersonalSignature(user.getPersonalSignature())
-        .setPersonalStatus(user.getPersonalStatus())
+        .setMail(mail)
+        .setStatus(status)
+        .setRole(role)
+        .setIsBot(HalloConstants.SYSTEM_BOT_ACCOUNT.equals(account))
+        .setPersonalSignature(personalSignature)
+        .setPersonalStatus(personalStatus)
         .setNicknameInitial(initial)
         .setNicknameKey(key);
   }
 
   public static User from(GroupModel g) {
-    String name = g.getName();
+    return fromGroup(g.getId(), g.getUid(), g.getName(), g.getAvatar());
+  }
+
+  public static User from(GroupRepositoryModel g) {
+    return fromGroup(g.getId(), g.getUid(), g.getName(), g.getAvatar());
+  }
+
+  public static User fromGroup(Long id, String uid, String name, String avatar) {
     return new User()
-        .setId(g.getId())
-        .setUid(g.getUid())
-        .setAccount(g.getUid())
+        .setId(id)
+        .setUid(uid)
+        .setAccount(uid)
         .setNickname(name)
-        .setAvatar(g.getAvatar())
+        .setAvatar(avatar)
         .setType(UserType.GROUP)
         .setMail("")
         .setStatus(UserStatus.ONLINE)

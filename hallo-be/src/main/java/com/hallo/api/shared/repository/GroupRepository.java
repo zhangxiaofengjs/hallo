@@ -27,6 +27,19 @@ public class GroupRepository {
   }
 
   /**
+   * 根据ID查询群组
+   *
+   * @param id 群组ID
+   * @return 群组，不存在返回 null
+   */
+  public GroupRepositoryModel getGroup(Long id) {
+    GroupRepositoryParam param = new GroupRepositoryParam();
+    param.setId(id);
+    List<GroupRepositoryModel> groups = groupRepositoryMapper.getGroupList(param);
+    return groups.size() != 1 ? null : groups.get(0);
+  }
+
+  /**
    * 添加群组
    *
    * @param group

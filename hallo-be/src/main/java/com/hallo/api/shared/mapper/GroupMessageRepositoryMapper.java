@@ -9,7 +9,7 @@ import com.hallo.api.common.vo.MessageSegment;
 import com.hallo.api.message.mapper.model.ReplyCountModel;
 import com.hallo.api.message.mapper.model.ThreadParticipantModel;
 import com.hallo.api.shared.mapper.model.MessageRepositoryModel;
-import com.hallo.api.shared.mapper.parameter.MessageRepositoryParam;
+import com.hallo.api.shared.mapper.parameter.GroupMessageRepositoryParam;
 
 /**
  * @author zhouzhichao
@@ -23,23 +23,16 @@ public interface GroupMessageRepositoryMapper {
 
   Long getMaxMessageId(@Param("groupId") Long groupId);
 
-  /**
-   * 动态更新群聊消息
-   */
-  int update(MessageRepositoryParam parameter);
+  /** 更新单条群消息状态（撤回等） */
+  int updateStatus(@Param("id") Long id, @Param("status") Integer status);
 
   /**
    * 查询群内某条公告对应的公告消息ID
    */
   Long getAnnouncementMessageId(@Param("groupId") Long groupId, @Param("announcementId") Long announcementId);
 
-  /**
-   * 按 ID 查询单条群消息
-   */
-  MessageRepositoryModel getMessageById(@Param("id") Long id);
-
   /** 按群分页查询消息列表（forward=false 时从最新端倒序取） */
-  List<MessageRepositoryModel> getMessageList(MessageRepositoryParam parameter);
+  List<MessageRepositoryModel> getMessageList(GroupMessageRepositoryParam parameter);
 
   /**
    * 更新单条群消息的 content

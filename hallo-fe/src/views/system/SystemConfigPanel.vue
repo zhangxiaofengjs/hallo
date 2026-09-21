@@ -156,6 +156,7 @@
     general: 'mdi-cog-outline',
     storage: 'mdi-database-outline',
     voice: 'mdi-phone-outline',
+    ai: 'mdi-robot-outline',
   }
 
   const tabData = ref<{ tabKey: string; tabTitle: string; cards: CardWithItems[] }[]>([])

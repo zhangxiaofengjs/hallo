@@ -25,5 +25,6 @@ INSERT INTO t_system_config (c_key, c_value, c_comment, c_created_user_id, c_upd
   ('ai.system-prompt',    '你是一个友好的聊天助手，请用简洁的中文回复。',       '系统提示词', 0, 0),
   ('ai.max-context-messages', '20',                                           '携带历史消息条数', 0, 0),
   ('ai.timeout-seconds',  '60',                                               '请求超时秒数', 0, 0),
+  ('message.reactions', '👍,❤️,😂,😮,😢', '消息可配置的表情反应集合(逗号分隔)', 0, 0),
   ('ai.tools', '[{"name":"query_attendance","description":"根据日期查询出勤记录工具","url":"http://localhost:8000/hsys/pub/api/attendance/access","method":"POST","headers":{"hsys-api-user":"hallo-pub","hsys-api-token":"hIsdI*2&32398972"},"parameters":[{"name":"date","type":"string","description":"日期，格式 YYYY-MM-DD，可空，空的时候为今天","required":false}],"requestBody":{"email":"${__CURRENT_USER_MAIL__}","date":"${date}"},"resultFields":["name","date","start","end"]},{"name":"query_tel","description":"根据指定姓名，场所等信息查询系统内分机号码。当没有指定条件时可以提醒用户指定姓名或者场所（如:9F)","url":"http://localhost:8000/hsys/pub/api/tel","method":"POST","headers":{"hsys-api-user":"hallo-pub","hsys-api-token":"hIsdI*2&32398972"},"parameters":[{"name":"keyword","type":"string","description":"姓名或者场所关键字, 可空，空的时候返回所有的分机号码","required":false}],"requestBody":{"keyword":"${keyword}"},"resultFields":["number","userName","place","comment"]}]', 'AI 工具定义(JSON数组)', 0, 0)
 ON CONFLICT (c_key) DO NOTHING;

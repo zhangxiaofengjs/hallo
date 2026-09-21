@@ -1,5 +1,5 @@
 <template>
-  <div>
+  <div class="announcement-card" :class="{ 'announcement-card--clickable': isClickable }" @click="handleClick">
     <!-- 标题栏：喇叭图标 + 群公告 -->
     <div class="d-flex align-center">
       <v-icon icon="mdi-bullhorn" size="20" class="mr-1" :color="isDeleted ? 'grey' : 'primary'" />
@@ -35,9 +35,28 @@
   })
 
   const isDeleted = computed(() => segment.value?.deleted === 1)
+
+  /** 是否可点击查看公告详情：未删除且有公告 id */
+  const isClickable = computed(() => !!segment.value?.announcementId && !isDeleted.value)
+
+  const emit = defineEmits<{
+    /** 点击未删除的公告 → 请求打开公告详情 */
+    'announcement-click': [announcementId: number]
+  }>()
+
+  /** 点击公告卡片：已删除或无 id 不发事件 */
+  const handleClick = () => {
+    const seg = segment.value
+    if (!seg || seg.deleted === 1 || !seg.announcementId) return
+    emit('announcement-click', seg.announcementId)
+  }
 </script>
 
 <style scoped>
+  .announcement-card--clickable {
+    cursor: pointer;
+  }
+
   .announcement-title {
     font-size: 15px !important;
     white-space: pre-wrap;

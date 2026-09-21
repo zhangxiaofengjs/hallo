@@ -19,9 +19,9 @@ import com.hallo.api.shared.mapper.model.GroupRepositoryModel;
 import com.hallo.api.shared.mapper.model.MessageRepositoryModel;
 import com.hallo.api.shared.mapper.model.UserGroupRepositoryModel;
 import com.hallo.api.shared.mapper.model.UserRepositoryModel;
+import com.hallo.api.shared.mapper.parameter.UserGroupRepositoryParam;
 import com.hallo.api.shared.repository.GroupMessageRepository;
 import com.hallo.api.shared.repository.UserGroupRepository;
-import com.hallo.api.shared.repository.UserRepository;
 import com.hallo.api.webhook.dto.WebhookEvent;
 import com.hallo.api.webhook.handler.WebhookEventHandler;
 import com.hallo.fw.context.UserCache;
@@ -42,7 +42,6 @@ public class MsgSendWebhookHandler implements WebhookEventHandler {
   private final MsgSendPayloadParser msgSendPayloadParser;
   private final GroupMessageRepository groupMessageRepository;
   private final UserGroupRepository userGroupRepository;
-  private final UserRepository userRepository;
   private final WsMessageSender wsMessageSender;
   private final UserCache userCache;
 
@@ -85,12 +84,12 @@ public class MsgSendWebhookHandler implements WebhookEventHandler {
     message.setTimestamp(FWDate.toEpochMs(messageModel.getTimestamp()));
 
     // 广播给所有群成员
-    List<Long> userIds = userGroupRepository.getUserGroupList(group.getId()).stream()
-        .map(UserGroupRepositoryModel::getUserId)
+    UserGroupRepositoryParam ugParam = new UserGroupRepositoryParam();
+    ugParam.setGroupId(group.getId());
+    List<String> uids = userGroupRepository.getUserGroupList(ugParam).stream()
+        .map(UserGroupRepositoryModel::getUserUid)
         .collect(Collectors.toList());
-    List<UserRepositoryModel> users = userRepository.getUserListByIds(userIds);
-    wsMessageSender.sendMessageToUsers(
-        users.stream().map(UserRepositoryModel::getUid).collect(Collectors.toList()), message);
+    wsMessageSender.sendMessageEvent(uids, message);
     FWLogUtil.info(String.format("webhook 消息已转发到群组 groupUid=%s sender=%s messageId=%s", group.getUid(),
         payload.getSenderAccount(), messageModel.getId()));
   }

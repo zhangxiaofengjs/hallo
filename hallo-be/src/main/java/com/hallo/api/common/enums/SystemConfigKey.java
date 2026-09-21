@@ -20,7 +20,8 @@ public enum SystemConfigKey {
   AI_SYSTEM_PROMPT("ai.system-prompt", "系统提示词", SystemConfigKey.EDIT_TYPE_TEXT),
   AI_MAX_CONTEXT_MESSAGES("ai.max-context-messages", "携带历史消息条数(默认20)", SystemConfigKey.EDIT_TYPE_INTEGER),
   AI_TIMEOUT_SECONDS("ai.timeout-seconds", "请求超时秒数(默认60)", SystemConfigKey.EDIT_TYPE_NUMBER),
-  AI_TOOLS("ai.tools", "AI 工具 API 定义", SystemConfigKey.EDIT_TYPE_LONG_TEXT);
+  AI_TOOLS("ai.tools", "AI 工具 API 定义", SystemConfigKey.EDIT_TYPE_LONG_TEXT),
+  MESSAGE_REACTIONS("message.reactions", "消息可配置的表情反应集合(逗号分隔)", SystemConfigKey.EDIT_TYPE_TEXT);
 
   public static final String EDIT_TYPE_BOOLEAN = "boolean";
   public static final String EDIT_TYPE_INTEGER = "integer";

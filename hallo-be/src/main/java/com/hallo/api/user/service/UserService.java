@@ -8,12 +8,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
 
 import com.hallo.api.common.dto.User;
 import com.hallo.api.common.dto.request.UserRequest;
-import com.hallo.api.common.enums.EventType;
+import com.hallo.api.common.enums.UserEventType;
 import com.hallo.api.common.enums.UserGroupType;
 import com.hallo.api.common.enums.UserStatus;
 import com.hallo.api.common.enums.UserType;
@@ -173,10 +172,7 @@ public class UserService {
     if (user == null) {
       BizException.throwException("指定用户不存在:{}", SecurityContext.getUserId());
     }
-    UserModel dto = new UserModel();
-    BeanUtils.copyProperties(user, dto);
-
-    return User.from(dto);
+    return User.from(user);
   }
 
   /**
@@ -192,13 +188,11 @@ public class UserService {
       if (user == null) {
         BizException.throwException("指定用户不存在:{}", request.getUid());
       }
-      UserModel dto = new UserModel();
-      BeanUtils.copyProperties(user, dto);
-      User u = User.from(dto);
+      User u = User.from(user);
       // JVM 缓存覆写在线状态（已注销用户保留注销状态）
-      u.setStatus(dto.getStatus() == UserStatus.CANCELED
+      u.setStatus(user.getStatus() == UserStatus.CANCELED
           ? UserStatus.CANCELED
-          : userCache.getStatus(dto.getUid()));
+          : userCache.getStatus(user.getUid()));
       return u;
     } else if (request.getType() == UserType.GROUP) {
       GroupRepositoryParam groupParameter = new GroupRepositoryParam();
@@ -207,9 +201,7 @@ public class UserService {
       if (groupList.size() == 0) {
         BizException.throwException("指定群组不存在:{}", request.getUid());
       }
-      GroupModel group = new GroupModel();
-      BeanUtils.copyProperties(groupList.get(0), group);
-      return User.from(group);
+      return User.from(groupList.get(0));
     } else {
       return BizException.throwException("指定类型不存在:{}", request.getType());
     }
@@ -262,9 +254,9 @@ public class UserService {
       userFriendRepository.add(friendUser.getId(), loginUserId);
 
       // Notify both parties
-      Map<String, String> payload = Map.of("eventType", EventType.FRIEND_ADDED.name());
-      wsMessageSender.sendEventToUser(loginUserUid, payload);
-      wsMessageSender.sendEventToUser(friendUid, payload);
+      Map<String, String> payload = Map.of("eventType", UserEventType.FRIEND_ADDED.name());
+      wsMessageSender.sendUserEvent(loginUserUid, payload);
+      wsMessageSender.sendUserEvent(friendUid, payload);
     }
   }
 
@@ -285,11 +277,12 @@ public class UserService {
     userFriendRepository.delete(friendUser.getId(), loginUserId);
 
     // Notify both parties via point-to-point WebSocket
-    Map<String, String> payloadToSelf = Map.of("eventType", EventType.FRIEND_REMOVED.name(), "friendUid", friendUid);
-    Map<String, String> payloadToFriend = Map.of("eventType", EventType.FRIEND_REMOVED.name(), "friendUid",
+    Map<String, String> payloadToSelf = Map.of("eventType", UserEventType.FRIEND_REMOVED.name(), "friendUid",
+        friendUid);
+    Map<String, String> payloadToFriend = Map.of("eventType", UserEventType.FRIEND_REMOVED.name(), "friendUid",
         loginUserUid);
-    wsMessageSender.sendEventToUser(loginUserUid, payloadToSelf);
-    wsMessageSender.sendEventToUser(friendUid, payloadToFriend);
+    wsMessageSender.sendUserEvent(loginUserUid, payloadToSelf);
+    wsMessageSender.sendUserEvent(friendUid, payloadToFriend);
   }
 
   /**

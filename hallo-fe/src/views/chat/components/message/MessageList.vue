@@ -25,15 +25,13 @@
             :message="paging.rootMessage"
             :is-group="feed.isGroup"
             :member-name-map="feed.memberNameMap"
-            :recall-capable="messageActions.canRecall(paging.rootMessage)"
-            :re-edit-capable="messageActions.canReEdit(paging.rootMessage)"
-            :hide-thread-count="paging.hideThreadCount"
-            @forward="messageActions.handleForward"
-            @recall="messageActions.recallMessage"
+            :show-thread-info="paging.showThreadInfo"
             @re-edit="messageActions.reEditMessage"
-            @reply="messageActions.handleItemReply"
             @lightbox="messageActions.openLightboxBySegment"
             @announcement-click="messageActions.handleAnnouncementClick"
+            @toggle-reaction="messageActions.toggleReaction"
+            @open-reaction-picker="openReactionPicker"
+            @open-context-menu="openContextMenu"
             @image-loaded="handleImageLoaded"
           />
           <v-divider class="my-2"></v-divider>
@@ -54,15 +52,13 @@
               :message="item.message"
               :is-group="feed.isGroup"
               :member-name-map="feed.memberNameMap"
-              :recall-capable="messageActions.canRecall(item.message)"
-              :re-edit-capable="messageActions.canReEdit(item.message)"
-              :hide-thread-count="paging.hideThreadCount"
-              @forward="messageActions.handleForward"
-              @recall="messageActions.recallMessage"
+              :show-thread-info="paging.showThreadInfo"
               @re-edit="messageActions.reEditMessage"
-              @reply="messageActions.handleItemReply"
               @lightbox="messageActions.openLightboxBySegment"
               @announcement-click="messageActions.handleAnnouncementClick"
+              @toggle-reaction="messageActions.toggleReaction"
+              @open-reaction-picker="openReactionPicker"
+              @open-context-menu="openContextMenu"
               @image-loaded="handleImageLoaded"
             />
           </v-list-item>
@@ -73,12 +69,27 @@
     <div v-if="paging.enableNewer && paging.isLoadingNewer" class="d-flex justify-center py-4">
       <span class="loading-indicator-text">消息加载中...</span>
     </div>
+    <!-- 共享表情选择器：整条列表只挂一个实例，由各消息的表情添加按钮触发打开 -->
+    <MessageReactionPicker
+      ref="reactionPickerRef"
+      :reactions="feed.reactions"
+      @toggle-reaction="messageActions.toggleReaction"
+    />
+    <!-- 共享右键菜单：整条列表只挂一个实例，由各消息气泡 @contextmenu 触发打开 -->
+    <MessageContextMenu
+      ref="contextMenuRef"
+      @reply="messageActions.handleItemReply"
+      @forward="messageActions.handleForward"
+      @recall="messageActions.recallMessage"
+    />
   </v-card-text>
 </template>
 <script lang="ts" setup>
   import { MessageSegmentType } from '@/enums/messageEnum'
   import type { Message } from '@/types/message'
   import MessageItem from '@/views/chat/components/message/MessageList/MessageItem.vue'
+  import MessageContextMenu from '@/views/chat/components/message/MessageList/MessageItem/MessageContextMenu.vue'
+  import MessageReactionPicker from '@/views/chat/components/message/MessageList/MessageItem/MessageReactionPicker.vue'
   import type {
     MessageActions,
     MessageFeed,
@@ -104,6 +115,18 @@
       !props.paging.isLoadingOlder &&
       (props.paging.doneImmediate || props.paging.hasTriedLoadOlder)
   )
+
+  // 共享表情选择器（单实例）：各消息气泡的表情添加按钮在此统一打开/切换
+  const reactionPickerRef = ref<InstanceType<typeof MessageReactionPicker> | null>(null)
+  const openReactionPicker = (message: Message, anchorEl: HTMLElement) => {
+    reactionPickerRef.value?.open(message, anchorEl)
+  }
+
+  // 共享右键菜单（单实例）：各气泡 @contextmenu 在此统一打开，撤回可用性就地计算
+  const contextMenuRef = ref<InstanceType<typeof MessageContextMenu> | null>(null)
+  const openContextMenu = (message: Message, event: MouseEvent) => {
+    contextMenuRef.value?.open(message, event, props.messageActions.canRecall(message))
+  }
 
   // 是否为系统通知消息（是则返回居中展示文案，否则返回空串）
   const getNoticeContent = (message: Message): string => {

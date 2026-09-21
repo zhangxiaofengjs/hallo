@@ -8,7 +8,7 @@ import org.apache.ibatis.annotations.Param;
 import com.hallo.api.message.mapper.model.ReplyCountModel;
 import com.hallo.api.message.mapper.model.ThreadParticipantModel;
 import com.hallo.api.shared.mapper.model.MessageRepositoryModel;
-import com.hallo.api.shared.mapper.parameter.MessageRepositoryParam;
+import com.hallo.api.shared.mapper.parameter.UserMessageRepositoryParam;
 
 /**
  * @author zhouzhichao
@@ -17,13 +17,14 @@ import com.hallo.api.shared.mapper.parameter.MessageRepositoryParam;
 public interface UserMessageRepositoryMapper {
   void add(MessageRepositoryModel m);
 
-  int update(MessageRepositoryParam parameter);
+  /** 更新单条消息状态（撤回等） */
+  int updateStatus(@Param("id") Long id, @Param("status") Integer status);
+
+  /** 标记某会话消息已读（仅更新当前未读的消息） */
+  int updateRead(@Param("fromId") Long fromId, @Param("toId") Long toId, @Param("read") Integer read);
 
   /** 按会话分页查询消息列表（forward=false 时从最新端倒序取） */
-  List<MessageRepositoryModel> getMessageList(MessageRepositoryParam parameter);
-
-  /** 按 id 取单条消息（不过滤状态，撤回消息同样可取） */
-  MessageRepositoryModel getMessageById(@Param("id") Long id);
+  List<MessageRepositoryModel> getMessageList(UserMessageRepositoryParam parameter);
 
   /** 批量统计根消息回复数（c_status=0，撤回的回复不计入）；userId 用于计算未读（关注者 + 比已读游标更新的他人回复） */
   List<ReplyCountModel> getReplyCounts(@Param("rootIds") List<Long> rootIds,

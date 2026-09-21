@@ -4,6 +4,7 @@
   <resultMap id="userGroupResultMap" type="com.hallo.api.shared.mapper.model.UserGroupRepositoryModel">
     <id column="c_id" property="id" />
     <result column="c_user_id" property="userId" />
+    <result column="user_uid" property="userUid" />
     <result column="c_group_id" property="groupId" />
     <result column="c_role" property="role" />
     <result column="c_created_user_id" property="createdUserId" />
@@ -12,22 +13,28 @@
 
   <select id="getUserGroupList" resultMap="userGroupResultMap">
     SELECT
-      c_id,
-      c_user_id,
-      c_group_id,
-      c_role,
-      c_created_user_id,
-      c_updated_user_id
-    FROM t_user_group
+      ug.c_id,
+      ug.c_user_id,
+      u.c_uid AS user_uid,
+      ug.c_group_id,
+      ug.c_role,
+      ug.c_created_user_id,
+      ug.c_updated_user_id
+    FROM t_user_group ug
+    INNER JOIN t_user u ON u.c_id = ug.c_user_id
+    INNER JOIN t_group g ON g.c_id = ug.c_group_id
     <where>
       <if test="groupId != null">
-        c_group_id = #{groupId}
+        ug.c_group_id = #{groupId}
+      </if>
+      <if test="groupUid != null">
+        AND g.c_uid = #{groupUid}
       </if>
       <if test="userId != null">
-        AND c_user_id = #{userId}
+        AND ug.c_group_id IN (SELECT c_group_id FROM t_user_group WHERE c_user_id = #{userId})
       </if>
     </where>
-    ORDER BY c_id ASC
+    ORDER BY ug.c_id ASC
   </select>
 
   <insert id="add" parameterType="com.hallo.api.shared.mapper.model.UserGroupRepositoryModel" useGeneratedKeys="true" keyProperty="id">
@@ -78,13 +85,4 @@
     </where>
   </delete>
 
-  <select id="getGroupMemberUids" resultType="string">
-    SELECT DISTINCT u.c_uid
-    FROM t_user_group ug
-    INNER JOIN t_user u ON u.c_id = ug.c_user_id
-    WHERE ug.c_group_id IN (
-      SELECT c_group_id FROM t_user_group WHERE c_user_id = #{userId}
-    )
-    AND ug.c_user_id != #{userId}
-  </select>
 </mapper>

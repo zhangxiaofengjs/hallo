@@ -47,4 +47,12 @@ public class SystemConfigController {
   public HttpResponse iceConfig() {
     return HttpResponse.success(systemConfigService.getIceServers());
   }
+
+  /**
+   * 获取可配置的消息表情反应集合（逗号分隔，管理后台可改）
+   */
+  @GetMapping("/reactions")
+  public HttpResponse reactions() {
+    return HttpResponse.success(systemConfigService.getReactions());
+  }
 }

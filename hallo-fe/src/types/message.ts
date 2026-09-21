@@ -102,6 +102,14 @@ export type MessageSegment =
 
 // ── 后端交互返回值定义 ──────────────────────────────────
 
+/** 消息表情反应计数（每种表情一条） */
+export interface MessageReaction {
+  reaction: string
+  count: number
+  /** 当前登录用户是否点过该表情 */
+  mine?: boolean
+}
+
 export type MessageResponse = HttpResponse<Message[]>
 
 // 消息请求参数
@@ -121,9 +129,7 @@ export interface MessageRequest {
 // 消息撤回请求
 export interface MessageRecallRequest {
   messageId: number
-  fromUid: string
   type: string
-  peerUid: string
 }
 
 // ── Message ────────────────────────────────────────────────
@@ -154,4 +160,6 @@ export interface Message {
   threadUnread?: boolean
   /** 根消息最近回复的参与者（最多 3 个） */
   threadParticipants?: User[]
+  /** 该消息的表情反应（每种表情一条，含 mine；消息查询附带，无反应时为空数组） */
+  reactions?: MessageReaction[]
 }

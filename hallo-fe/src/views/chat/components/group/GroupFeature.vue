@@ -37,7 +37,7 @@
 
 <script lang="ts" setup>
   import { useToast } from '@/composables/useToast'
-  import { EventTypeEnum } from '@/enums/eventTypeEnum'
+  import { UserEventTypeEnum } from '@/enums/eventTypeEnum'
   import { UserEnum } from '@/enums/userEnum'
   import { useLoginUserStore } from '@/stores/loginUserStore'
   import { useWebSocketStore } from '@/stores/websocketStore'
@@ -100,10 +100,10 @@
   const handleGroupEvent = (event: any) => {
     // 上下线：更新在线统计（事件无 groupUid，是否本群成员由 handleStatusEvent 校验）
     if (
-      event.eventType === EventTypeEnum.USER_ONLINE ||
-      event.eventType === EventTypeEnum.USER_OFFLINE
+      event.eventType === UserEventTypeEnum.USER_ONLINE ||
+      event.eventType === UserEventTypeEnum.USER_OFFLINE
     ) {
-      handleStatusEvent(event.userUid!, event.eventType === EventTypeEnum.USER_ONLINE)
+      handleStatusEvent(event.userUid!, event.eventType === UserEventTypeEnum.USER_ONLINE)
       return
     }
     // 仅处理当前群的事件
@@ -111,21 +111,21 @@
     // 公告事件交给 AnnouncementCenter
     announcementCenterRef.value?.handleEvent(event)
     // 公告编辑 → 通知父级置灰旧卡片
-    if (event.eventType === EventTypeEnum.ANNOUNCEMENT_UPDATED && event.oldMessageId) {
+    if (event.eventType === UserEventTypeEnum.ANNOUNCEMENT_UPDATED && event.oldMessageId) {
       emit('announcement-updated', event.oldMessageId)
     }
     // 公告删除 → 通知父级置灰对应卡片
-    if (event.eventType === EventTypeEnum.ANNOUNCEMENT_DELETED) {
+    if (event.eventType === UserEventTypeEnum.ANNOUNCEMENT_DELETED) {
       emit('announcement-deleted', event.announcementId)
     }
     // 群信息变更 → 同步头部/会话列表/群管理
-    if (event.eventType === EventTypeEnum.GROUP_UPDATED) {
+    if (event.eventType === UserEventTypeEnum.GROUP_UPDATED) {
       handleGroupInfoUpdated({ name: event.name, avatar: event.avatar })
     }
     // 群成员/角色变更 → 刷新成员数据
     if (
-      event.eventType === EventTypeEnum.GROUP_USER_CHANGED ||
-      event.eventType === EventTypeEnum.GROUP_ROLE_CHANGED
+      event.eventType === UserEventTypeEnum.GROUP_USER_CHANGED ||
+      event.eventType === UserEventTypeEnum.GROUP_ROLE_CHANGED
     ) {
       loadUserStatus()
     }
@@ -205,5 +205,4 @@
     line-height: 1;
     white-space: nowrap;
   }
-
 </style>

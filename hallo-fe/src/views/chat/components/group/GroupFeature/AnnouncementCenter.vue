@@ -38,10 +38,10 @@
 </template>
 
 <script lang="ts" setup>
-  import { EventTypeEnum } from '@/enums/eventTypeEnum'
+  import { useToast } from '@/composables/useToast'
+  import { UserEventTypeEnum } from '@/enums/eventTypeEnum'
   import groupService from '@/services/groupService'
   import type { Announcement } from '@/types/announcement'
-  import { useToast } from '@/composables/useToast'
   import AnnouncementBanner from '@/views/chat/components/group/GroupFeature/AnnouncementCenter/AnnouncementBanner.vue'
   import AnnouncementCreateDialog from '@/views/chat/components/group/GroupFeature/AnnouncementCenter/AnnouncementCreateDialog.vue'
   import AnnouncementDetailDialog from '@/views/chat/components/group/GroupFeature/AnnouncementCenter/AnnouncementDetailDialog.vue'
@@ -281,18 +281,18 @@
    */
   async function handleAnnouncementEvent(event: any) {
     switch (event.eventType) {
-      case EventTypeEnum.ANNOUNCEMENT_CREATED:
+      case UserEventTypeEnum.ANNOUNCEMENT_CREATED:
         // 刷新横幅/列表
         refreshAnnouncements()
         break
-      case EventTypeEnum.ANNOUNCEMENT_UPDATED:
-      case EventTypeEnum.ANNOUNCEMENT_PINNED:
+      case UserEventTypeEnum.ANNOUNCEMENT_UPDATED:
+      case UserEventTypeEnum.ANNOUNCEMENT_PINNED:
         // 先刷新横幅/列表
         await refreshAnnouncements()
         // 再将新数据同步到详情
         syncSelectedAnnouncement(event.announcementId)
         break
-      case EventTypeEnum.ANNOUNCEMENT_DELETED:
+      case UserEventTypeEnum.ANNOUNCEMENT_DELETED:
         // 刷新横幅/列表
         refreshAnnouncements()
         // 判断当前详情弹窗展示的是不是被删除的那条公告
@@ -301,7 +301,7 @@
           showAnnouncementDetailDialog.value = false
         }
         break
-      case EventTypeEnum.ANNOUNCEMENT_READ: {
+      case UserEventTypeEnum.ANNOUNCEMENT_READ: {
         // 群成员已读某公告 → 仅更新该公告已读人数，无需整表重拉
         const target = announcements.value.find((a) => a.id === event.announcementId)
         if (target) {

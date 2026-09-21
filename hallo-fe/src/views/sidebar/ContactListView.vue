@@ -85,7 +85,9 @@
                   location="bottom"
                 >
                   <template v-slot:activator="{ props }">
-                    <span v-bind="props" class="contact-emoji-status">{{ user.personalStatus }}</span>
+                    <span v-bind="props" class="contact-emoji-status">
+                      {{ user.personalStatus }}
+                    </span>
                   </template>
                 </v-tooltip>
                 <!-- 仅文字、无表情：显示默认图标 -->
@@ -188,7 +190,7 @@
   import { useDialogController } from '@/composables/useDialogController'
   import { useToast } from '@/composables/useToast'
   import { USER_GROUP_TYPE_MAP } from '@/constants/userConstant'
-  import { EventTypeEnum } from '@/enums/eventTypeEnum'
+  import { UserEventTypeEnum } from '@/enums/eventTypeEnum'
   import { MessageStatus } from '@/enums/messageEnum'
   import { UserEnum, UserGroupEnum, UserStatusEnum } from '@/enums/userEnum'
   import groupService from '@/services/groupService'
@@ -252,13 +254,13 @@
   // 接收到 WebSocket 事件时更新联系人列表（好友增删、上下线等）
   const handleEventMessage = (message: any) => {
     if (
-      message.eventType === EventTypeEnum.FRIEND_REMOVED ||
-      message.eventType === EventTypeEnum.FRIEND_ADDED
+      message.eventType === UserEventTypeEnum.FRIEND_REMOVED ||
+      message.eventType === UserEventTypeEnum.FRIEND_ADDED
     ) {
       loadContacts()
       // 如果正在与被删联系人聊天，关闭右侧聊天界面
       if (
-        message.eventType === EventTypeEnum.FRIEND_REMOVED &&
+        message.eventType === UserEventTypeEnum.FRIEND_REMOVED &&
         activeChatUid.value === message.friendUid
       ) {
         router.push('/')
@@ -266,11 +268,11 @@
     }
     // 好友在线状态变更
     if (
-      message.eventType === EventTypeEnum.USER_ONLINE ||
-      message.eventType === EventTypeEnum.USER_OFFLINE
+      message.eventType === UserEventTypeEnum.USER_ONLINE ||
+      message.eventType === UserEventTypeEnum.USER_OFFLINE
     ) {
       const status =
-        message.eventType === EventTypeEnum.USER_ONLINE
+        message.eventType === UserEventTypeEnum.USER_ONLINE
           ? UserStatusEnum.ONLINE
           : UserStatusEnum.OFFLINE
       for (const group of userGroups.value) {
@@ -282,7 +284,7 @@
       }
     }
     // 群信息变更（名称/头像）
-    if (message.eventType === EventTypeEnum.GROUP_UPDATED) {
+    if (message.eventType === UserEventTypeEnum.GROUP_UPDATED) {
       for (const group of userGroups.value) {
         if (group.type === UserGroupEnum.GROUP) {
           const g = group.users.find((u) => u.uid === message.groupUid)
@@ -296,9 +298,9 @@
     }
     // 群公告创建/编辑/删除
     if (
-      message.eventType === EventTypeEnum.ANNOUNCEMENT_CREATED ||
-      message.eventType === EventTypeEnum.ANNOUNCEMENT_UPDATED ||
-      message.eventType === EventTypeEnum.ANNOUNCEMENT_DELETED
+      message.eventType === UserEventTypeEnum.ANNOUNCEMENT_CREATED ||
+      message.eventType === UserEventTypeEnum.ANNOUNCEMENT_UPDATED ||
+      message.eventType === UserEventTypeEnum.ANNOUNCEMENT_DELETED
     ) {
       for (const group of userGroups.value) {
         if (group.type === UserGroupEnum.GROUP) {

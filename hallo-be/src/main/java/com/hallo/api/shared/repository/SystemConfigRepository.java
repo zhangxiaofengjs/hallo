@@ -1,6 +1,7 @@
 package com.hallo.api.shared.repository;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -112,6 +113,20 @@ public class SystemConfigRepository {
 
   public Long getValue(String key, Long defaultValue) {
     return parseValue(key, defaultValue, Long::parseLong);
+  }
+
+  /**
+   * 按配置键查询逗号分隔的列表配置值
+   *
+   * @param key 配置键
+   * @param defaultValue 默认值
+   * @return 配置值列表或默认值
+   */
+  public List<String> getValue(String key, List<String> defaultValue) {
+    return parseValue(key, defaultValue, v -> Arrays.stream(v.split(","))
+        .map(String::trim)
+        .filter(s -> !s.isEmpty())
+        .toList());
   }
 
   private <T> T parseValue(String key, T defaultValue, Function<String, T> parser) {

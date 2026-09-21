@@ -6,14 +6,14 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
 import com.hallo.api.message.mapper.model.MessageModel;
-import com.hallo.api.message.mapper.parameter.MessageParameter;
+import com.hallo.api.message.mapper.parameter.GroupMessageParameter;
 
 /**
  * @author zhouzhichao
  */
 @Mapper
 public interface GroupMessageMapper {
-  List<MessageModel> getMessageList(MessageParameter parameter);
+  List<MessageModel> getMessageList(GroupMessageParameter parameter);
 
   /**
    * 查询某用户在某群组的最后已读消息ID

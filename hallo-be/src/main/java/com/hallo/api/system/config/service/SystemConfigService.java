@@ -161,6 +161,15 @@ public class SystemConfigService {
   }
 
   /**
+   * 获取可配置的消息表情反应集合（逗号分隔，管理后台可改）
+   *
+   * @return 表情列表（如 ["👍","❤️"]），未配置或空白时返回空列表
+   */
+  public List<String> getReactions() {
+    return systemConfigRepository.getValue(SystemConfigKey.MESSAGE_REACTIONS.getKey(), List.of());
+  }
+
+  /**
    * 按键读取系统配置值（未配置或空白时返回 null，保证 IceServerConfig 空字段序列化省略）
    *
    * @param key

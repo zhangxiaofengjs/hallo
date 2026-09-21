@@ -124,7 +124,7 @@
   import { useShowYesNoDialog } from '@/composables/useComDialog'
   import { useToast } from '@/composables/useToast'
   import { USER_ROLE_MAP, USER_STATUS_MAP } from '@/constants/userConstant.ts'
-  import { EventTypeEnum } from '@/enums/eventTypeEnum'
+  import { UserEventTypeEnum } from '@/enums/eventTypeEnum'
   import { UserRoleEnum, UserStatusEnum } from '@/enums/userEnum'
   import userService from '@/services/userService'
   import { useWebSocketStore } from '@/stores/websocketStore'
@@ -273,13 +273,13 @@
 
   const handleStatusEvent = (event: any) => {
     if (
-      event.eventType === EventTypeEnum.USER_ONLINE ||
-      event.eventType === EventTypeEnum.USER_OFFLINE
+      event.eventType === UserEventTypeEnum.USER_ONLINE ||
+      event.eventType === UserEventTypeEnum.USER_OFFLINE
     ) {
       const target = users.value.find((u) => u.uid === event.userUid)
       if (target && target.status !== UserStatusEnum.CANCELED) {
         target.status =
-          event.eventType === EventTypeEnum.USER_ONLINE
+          event.eventType === UserEventTypeEnum.USER_ONLINE
             ? UserStatusEnum.ONLINE
             : UserStatusEnum.OFFLINE
       }

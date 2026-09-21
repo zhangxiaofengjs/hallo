@@ -8,7 +8,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -17,8 +16,8 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import com.hallo.api.common.dto.Message;
 import com.hallo.api.common.dto.MessageUserRef;
 import com.hallo.api.common.dto.User;
-import com.hallo.api.common.enums.EventType;
 import com.hallo.api.common.enums.GroupRoleType;
+import com.hallo.api.common.enums.UserEventType;
 import com.hallo.api.common.enums.UserStatus;
 import com.hallo.api.common.enums.UserType;
 import com.hallo.api.common.vo.AnnouncementSegment;
@@ -51,7 +50,6 @@ import com.hallo.api.shared.repository.UserGroupRepository;
 import com.hallo.api.shared.repository.UserRepository;
 import com.hallo.api.user.dto.GroupMessageInfo;
 import com.hallo.api.user.mapper.GroupMessageInfoMapper;
-import com.hallo.api.user.mapper.model.GroupModel;
 import com.hallo.fw.context.SecurityContext;
 import com.hallo.fw.context.UserCache;
 import com.hallo.fw.exception.BizException;
@@ -288,7 +286,7 @@ public class GroupService {
 
     // 广播群组更新事件
     Map<String, Object> payload = new HashMap<>();
-    payload.put("eventType", EventType.GROUP_UPDATED.name());
+    payload.put("eventType", UserEventType.GROUP_UPDATED.name());
     payload.put("groupUid", groupUid);
     payload.put("name", name != null ? name : group.getName());
     payload.put("avatar", request.getAvatar() != null ? request.getAvatar() : group.getAvatar());
@@ -403,7 +401,7 @@ public class GroupService {
    */
   private void broadcastGroupUserChanged(GroupRepositoryModel group) {
     Map<String, Object> payload = new HashMap<>();
-    payload.put("eventType", EventType.GROUP_USER_CHANGED.name());
+    payload.put("eventType", UserEventType.GROUP_USER_CHANGED.name());
     payload.put("groupUid", group.getUid());
     broadcastGroupEvent(payload, group.getId());
   }
@@ -415,7 +413,7 @@ public class GroupService {
    */
   private void broadcastGroupRoleChanged(GroupRepositoryModel group) {
     Map<String, Object> payload = new HashMap<>();
-    payload.put("eventType", EventType.GROUP_ROLE_CHANGED.name());
+    payload.put("eventType", UserEventType.GROUP_ROLE_CHANGED.name());
     payload.put("groupUid", group.getUid());
     broadcastGroupEvent(payload, group.getId());
   }
@@ -430,7 +428,7 @@ public class GroupService {
     List<GroupUserModel> users = groupUserMapper.getUsersByGroupId(groupId);
     runAfterCommit(() -> {
       for (GroupUserModel user : users) {
-        wsMessageSender.sendEventToUser(user.getUid(), payload);
+        wsMessageSender.sendUserEvent(user.getUid(), payload);
       }
     });
   }
@@ -503,7 +501,7 @@ public class GroupService {
 
     // 推送群公告创建事件给群内其他成员
     Map<String, Object> payload = new HashMap<>();
-    payload.put("eventType", EventType.ANNOUNCEMENT_CREATED.name());
+    payload.put("eventType", UserEventType.ANNOUNCEMENT_CREATED.name());
     payload.put("groupUid", group.getUid());
     payload.put("announcementId", model.getId());
     broadcastAnnouncementEvent(payload, group.getId(), SecurityContext.getUserId());
@@ -557,7 +555,7 @@ public class GroupService {
 
     // 推送群公告更新事件给所有群成员
     Map<String, Object> payload = new HashMap<>();
-    payload.put("eventType", EventType.ANNOUNCEMENT_UPDATED.name());
+    payload.put("eventType", UserEventType.ANNOUNCEMENT_UPDATED.name());
     payload.put("groupUid", group.getUid());
     payload.put("announcementId", announcementModel.getId());
     if (oldMessageId != null) {
@@ -598,7 +596,7 @@ public class GroupService {
 
     // 推送群公告删除事件给所有群成员
     Map<String, Object> payload = new HashMap<>();
-    payload.put("eventType", EventType.ANNOUNCEMENT_DELETED.name());
+    payload.put("eventType", UserEventType.ANNOUNCEMENT_DELETED.name());
     payload.put("groupUid", group.getUid());
     payload.put("announcementId", announcementId);
     broadcastAnnouncementEvent(payload, group.getId(), null);
@@ -729,7 +727,7 @@ public class GroupService {
 
     // 推送群公告置顶事件给群内其他成员
     Map<String, Object> payload = new HashMap<>();
-    payload.put("eventType", EventType.ANNOUNCEMENT_PINNED.name());
+    payload.put("eventType", UserEventType.ANNOUNCEMENT_PINNED.name());
     payload.put("groupUid", groupUid);
     payload.put("announcementId", announcementModel.getId());
     payload.put("pinned", announcementModel.getPinned());
@@ -855,9 +853,7 @@ public class GroupService {
         .setType(UserType.USER);
 
     // 群组
-    GroupModel groupModel = new GroupModel();
-    BeanUtils.copyProperties(group, groupModel);
-    User groupUser = User.from(groupModel);
+    User groupUser = User.from(group);
 
     // 公告内容
     AnnouncementSegment segment = new AnnouncementSegment();
@@ -892,7 +888,7 @@ public class GroupService {
     List<GroupUserModel> users = groupUserMapper.getUsersByGroupId(group.getId());
     runAfterCommit(() -> {
       for (GroupUserModel user : users) {
-        wsMessageSender.sendMessageToUser(user.getUid(), message);
+        wsMessageSender.sendMessageEvent(user.getUid(), message);
       }
     });
   }
@@ -918,7 +914,7 @@ public class GroupService {
         userPayload.put("unread", info != null && info.getUnread() != null ? info.getUnread() : 0);
         userPayload.put("announcementUnread",
             info != null && info.getAnnouncementUnread() != null ? info.getAnnouncementUnread() : 0);
-        wsMessageSender.sendEventToUser(user.getUid(), userPayload);
+        wsMessageSender.sendUserEvent(user.getUid(), userPayload);
       }
     });
   }
@@ -931,11 +927,11 @@ public class GroupService {
    */
   private void sendAnnouncementReadEvent(String groupUid, GroupAnnouncementModel model) {
     Map<String, Object> payload = new HashMap<>();
-    payload.put("eventType", EventType.ANNOUNCEMENT_READ.name());
+    payload.put("eventType", UserEventType.ANNOUNCEMENT_READ.name());
     payload.put("groupUid", groupUid);
     payload.put("announcementId", model.getId());
     payload.put("readCount", model.getReadCount());
     payload.put("userCount", model.getUserCount());
-    wsMessageSender.sendEventToUser(model.getCreatedUserUid(), payload);
+    wsMessageSender.sendUserEvent(model.getCreatedUserUid(), payload);
   }
 }

@@ -11,7 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.hallo.api.common.constants.PasswordPolicy;
 import com.hallo.api.common.dto.request.UserRequest;
-import com.hallo.api.common.enums.EventType;
+import com.hallo.api.common.enums.UserEventType;
 import com.hallo.api.common.enums.UserStatus;
 import com.hallo.api.components.ws.WsMessageSender;
 import com.hallo.api.shared.mapper.model.UserRepositoryModel;
@@ -218,8 +218,8 @@ public class SystemUserService {
     userFriendRepository.deleteAllByUser(targetUserId);
     // 通知每个好友：好友已被移除
     for (String friendUid : friendUids) {
-      Map<String, String> payload = Map.of("eventType", EventType.FRIEND_REMOVED.name(), "friendUid", user.getUid());
-      wsMessageSender.sendEventToUser(friendUid, payload);
+      Map<String, String> payload = Map.of("eventType", UserEventType.FRIEND_REMOVED.name(), "friendUid", user.getUid());
+      wsMessageSender.sendUserEvent(friendUid, payload);
     }
   }
 

@@ -4,7 +4,9 @@ import java.util.List;
 
 public enum SystemConfigCategory {
 
-  GENERAL("通用设置", SystemConfigKey.REGISTER_ALLOW),
+  GENERAL("通用设置",
+      SystemConfigKey.REGISTER_ALLOW,
+      SystemConfigKey.MESSAGE_REACTIONS),
 
   STORAGE("存储设置",
       SystemConfigKey.FILE_UPLOAD_DIR,

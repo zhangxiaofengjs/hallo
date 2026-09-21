@@ -10,7 +10,7 @@ import com.hallo.api.message.mapper.model.ReplyCountModel;
 import com.hallo.api.message.mapper.model.ThreadParticipantModel;
 import com.hallo.api.shared.mapper.GroupMessageRepositoryMapper;
 import com.hallo.api.shared.mapper.model.MessageRepositoryModel;
-import com.hallo.api.shared.mapper.parameter.MessageRepositoryParam;
+import com.hallo.api.shared.mapper.parameter.GroupMessageRepositoryParam;
 
 import lombok.RequiredArgsConstructor;
 
@@ -54,13 +54,14 @@ public class GroupMessageRepository {
   }
 
   /**
-   * 动态更新群聊消息（撤回/已读）
+   * 更新单条群消息状态（撤回等）
    *
-   * @param parameter
-   * @return
+   * @param id     消息ID
+   * @param status 目标状态
+   * @return 受影响行数
    */
-  public int update(MessageRepositoryParam parameter) {
-    return groupMessageRepositoryMapper.update(parameter);
+  public int updateStatus(Long id, Integer status) {
+    return groupMessageRepositoryMapper.updateStatus(id, status);
   }
 
   /**
@@ -81,7 +82,11 @@ public class GroupMessageRepository {
    * @return
    */
   public MessageRepositoryModel getMessageById(Long id) {
-    return groupMessageRepositoryMapper.getMessageById(id);
+    GroupMessageRepositoryParam parameter = new GroupMessageRepositoryParam();
+    parameter.setId(id);
+    parameter.setLimit(1);
+    List<MessageRepositoryModel> list = groupMessageRepositoryMapper.getMessageList(parameter);
+    return list.size() != 1 ? null : list.get(0);
   }
 
   /**
@@ -90,7 +95,7 @@ public class GroupMessageRepository {
    * @param parameter
    * @return
    */
-  public List<MessageRepositoryModel> getMessageList(MessageRepositoryParam parameter) {
+  public List<MessageRepositoryModel> getMessageList(GroupMessageRepositoryParam parameter) {
     return groupMessageRepositoryMapper.getMessageList(parameter);
   }
 

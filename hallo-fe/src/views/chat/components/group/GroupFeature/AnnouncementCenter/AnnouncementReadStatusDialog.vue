@@ -82,7 +82,7 @@
 
 <script lang="ts" setup>
   import { useDialogController } from '@/composables/useDialogController'
-  import { EventTypeEnum } from '@/enums/eventTypeEnum'
+  import { UserEventTypeEnum } from '@/enums/eventTypeEnum'
   import { useWebSocketStore } from '@/stores/websocketStore'
   import type { AnnouncementReadStatus } from '@/types/announcement'
   import { resolveAvatarUrl } from '@/utils/avatarUtil'
@@ -152,7 +152,7 @@
   const handleEvent = (event: any) => {
     if (
       visible.value &&
-      event.eventType === EventTypeEnum.ANNOUNCEMENT_READ &&
+      event.eventType === UserEventTypeEnum.ANNOUNCEMENT_READ &&
       event.groupUid === props.groupUid &&
       event.announcementId === props.announcementId
     ) {

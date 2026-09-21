@@ -1,5 +1,6 @@
 package com.hallo.api.chat.service;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.HashSet;
@@ -21,10 +22,10 @@ import com.hallo.api.common.dto.Message;
 import com.hallo.api.common.dto.MessageUserRef;
 import com.hallo.api.common.dto.User;
 import com.hallo.api.common.enums.ChatEventType;
-import com.hallo.api.common.enums.EventType;
 import com.hallo.api.common.enums.MessageReadStatus;
 import com.hallo.api.common.enums.MessageSegmentType;
 import com.hallo.api.common.enums.MessageStatus;
+import com.hallo.api.common.enums.UserEventType;
 import com.hallo.api.common.enums.UserType;
 import com.hallo.api.common.util.MessageSearchText;
 import com.hallo.api.common.vo.MentionSegment;
@@ -35,7 +36,7 @@ import com.hallo.api.shared.mapper.model.MessageRepositoryModel;
 import com.hallo.api.shared.mapper.model.UserGroupRepositoryModel;
 import com.hallo.api.shared.mapper.model.UserRepositoryModel;
 import com.hallo.api.shared.mapper.parameter.GroupRepositoryParam;
-import com.hallo.api.shared.mapper.parameter.MessageRepositoryParam;
+import com.hallo.api.shared.mapper.parameter.UserGroupRepositoryParam;
 import com.hallo.api.shared.repository.GroupMessageRepository;
 import com.hallo.api.shared.repository.GroupRepository;
 import com.hallo.api.shared.repository.UserFriendRepository;
@@ -86,7 +87,18 @@ public class ChatService {
    */
   public void sendMessage(Message message) {
     // 发送端只上送 id/uid/type，昵称/头像由后端按缓存/DB 补齐（不信任前端值）
-    enrichFromTo(message);
+    if (message.getFrom() != null) {
+      User sender = userCache.getUser(message.getFrom().getUid());
+      if (sender != null) {
+        message.setFrom(MessageUserRef.of(sender));
+      }
+    }
+    if (message.getTo() != null && message.getTo().getType() == UserType.GROUP) {
+      GroupRepositoryModel group = groupRepository.getGroup(message.getTo().getId());
+      if (group != null) {
+        message.setTo(MessageUserRef.of(group));
+      }
+    }
 
     // 保存消息到数据库
     save(message);
@@ -98,7 +110,7 @@ public class ChatService {
     }
 
     // 发送给自己（更新消息ID，更新状态）
-    wsMessageSender.sendMessageToUser(message.getFrom().getUid(), message);
+    wsMessageSender.sendMessageEvent(message.getFrom().getUid(), message);
 
     // 消息列回复（非广播）：推送给会话全体成员（群聊全群 / 单聊对端，排除发送者）。
     // 会话内每个人都需要收到回复以更新主消息上的回复数；是否弹通知/亮红点由接收端
@@ -112,16 +124,16 @@ public class ChatService {
     // 根消息 / 广播回复：发送给整个会话（群聊全群成员 / 单聊对端）
     if (message.getTo().getType() == UserType.GROUP) {
       String groupUid = message.getTo().getUid();
-      List<String> userUids = getGroupUserUids(groupUid);
+      List<String> userUids = userGroupRepository.getGroupUserUids(groupUid);
       for (String userUid : userUids) {
         // 不重复发给自己
         if (!userUid.equals(message.getFrom().getUid())) {
-          wsMessageSender.sendMessageToUser(userUid, message);
+          wsMessageSender.sendMessageEvent(userUid, message);
         }
       }
     } else {
       // 单聊：发送给对方
-      wsMessageSender.sendMessageToUser(message.getTo().getUid(), message);
+      wsMessageSender.sendMessageEvent(message.getTo().getUid(), message);
     }
   }
 
@@ -140,26 +152,24 @@ public class ChatService {
       }
       Message copy = copyMessage(message);
       copy.setFollow(followerIds.contains(user.getId()));
-      wsMessageSender.sendMessageToUser(user.getUid(), copy);
+      wsMessageSender.sendMessageEvent(user.getUid(), copy);
     }
   }
 
   /** 会话成员（群聊全群成员 / 单聊对端），用于回复推送受众 */
   private List<UserRepositoryModel> collectConversationMembers(Message message) {
     if (message.getTo().getType() == UserType.GROUP) {
-      GroupRepositoryParam groupParam = new GroupRepositoryParam();
-      groupParam.setUid(message.getTo().getUid());
-      List<GroupRepositoryModel> groupList = groupRepository.getGroupList(groupParam);
-      if (FWList.isEmpty(groupList)) {
-        return Collections.emptyList();
-      }
-      List<Long> userIds = userGroupRepository.getUserGroupList(groupList.get(0).getId()).stream()
-          .map(UserGroupRepositoryModel::getUserId)
+      // 调用方只使用 id/uid，直接由成员关系模型构造，省去一次用户表查询
+      UserGroupRepositoryParam ugParam = new UserGroupRepositoryParam();
+      ugParam.setGroupId(message.getTo().getId());
+      return userGroupRepository.getUserGroupList(ugParam).stream()
+          .map(m -> {
+            UserRepositoryModel member = new UserRepositoryModel();
+            member.setId(m.getUserId());
+            member.setUid(m.getUserUid());
+            return member;
+          })
           .collect(Collectors.toList());
-      if (FWList.isEmpty(userIds)) {
-        return Collections.emptyList();
-      }
-      return userRepository.getUserListByIds(userIds);
     }
     UserRepositoryModel peer = userRepository.getUserByUid(message.getTo().getUid());
     return peer != null ? List.of(peer) : Collections.emptyList();
@@ -184,31 +194,6 @@ public class ChatService {
   }
 
   /**
-   * 补齐 from/to 的展示字段（发送与撤回路径共用）：
-   * <ul>
-   * <li>from：发送者昵称+头像（聊天气泡/通知图标/通知正文用），走用户缓存</li>
-   * <li>to（群聊）：群名（群通知标题用），查一次群表</li>
-   * <li>to（单聊）：前端只读 uid/type，无需补齐</li>
-   * </ul>
-   */
-  private void enrichFromTo(Message message) {
-    if (message.getFrom() != null) {
-      User sender = userCache.getUser(message.getFrom().getUid());
-      if (sender != null) {
-        message.setFrom(MessageUserRef.of(sender));
-      }
-    }
-    if (message.getTo() != null && message.getTo().getType() == UserType.GROUP) {
-      GroupRepositoryParam groupParam = new GroupRepositoryParam();
-      groupParam.setUid(message.getTo().getUid());
-      List<GroupRepositoryModel> groupList = groupRepository.getGroupList(groupParam);
-      if (!FWList.isEmpty(groupList)) {
-        message.getTo().setNickname(groupList.get(0).getName());
-      }
-    }
-  }
-
-  /**
    * 处理消息已读通知
    *
    * @param chatMessage
@@ -229,6 +214,30 @@ public class ChatService {
         markGroupMessageAsRead(chatMessage.getFromId(), chatMessage.getToId());
       }
     }
+  }
+
+  // ==================== 进出通知 ====================
+
+  /**
+   * 处理用户加入通知：广播上线提示
+   *
+   * @param chatMessage
+   */
+  public void join(ChatMessage chatMessage) {
+    chatMessage.setType(ChatEventType.JOIN);
+    chatMessage.setContent(chatMessage.getFromId() + " 已上线");
+    wsMessageSender.broadcast(chatMessage);
+  }
+
+  /**
+   * 处理用户离开通知：广播离线提示
+   *
+   * @param chatMessage
+   */
+  public void leave(ChatMessage chatMessage) {
+    chatMessage.setType(ChatEventType.LEAVE);
+    chatMessage.setContent(chatMessage.getFromId() + " 已离线");
+    wsMessageSender.broadcast(chatMessage);
   }
 
   // ==================== 消息保存 ====================
@@ -310,34 +319,6 @@ public class ChatService {
     message.setTimestamp(FWDate.toEpochMs(m.getTimestamp()));
   }
 
-  // ==================== 群成员查询 ====================
-
-  /**
-   * 获取群成员uid列表
-   *
-   * @param groupUid
-   * @return
-   */
-  public List<String> getGroupUserUids(String groupUid) {
-    GroupRepositoryParam groupParam = new GroupRepositoryParam();
-    groupParam.setUid(groupUid);
-    List<GroupRepositoryModel> groupList = groupRepository.getGroupList(groupParam);
-    if (FWList.isEmpty(groupList)) {
-      return BizException.throwException("指定群组不存在:{}", groupUid);
-    }
-
-    Long groupId = groupList.get(0).getId();
-    List<Long> userIds = userGroupRepository.getUserGroupList(groupId).stream()
-        .map(UserGroupRepositoryModel::getUserId)
-        .collect(Collectors.toList());
-    if (FWList.isEmpty(userIds)) {
-      return Collections.emptyList();
-    }
-    return userRepository.getUserListByIds(userIds).stream()
-        .map(UserRepositoryModel::getUid)
-        .collect(Collectors.toList());
-  }
-
   // ==================== 已读标记 ====================
 
   /**
@@ -361,11 +342,7 @@ public class ChatService {
       BizException.throwException("指定用户不存在:{}", toUid);
     }
 
-    MessageRepositoryParam param = new MessageRepositoryParam();
-    param.setFrom(fromUser.getId());
-    param.setTo(toUser.getId());
-    param.setRead(MessageReadStatus.READ.getValue());
-    userMessageRepository.update(param);
+    userMessageRepository.updateRead(fromUser.getId(), toUser.getId(), MessageReadStatus.READ.getValue());
   }
 
   /**
@@ -420,58 +397,109 @@ public class ChatService {
   }
 
   /**
-   * 撤回消息（仅发送者本人可撤回）
+   * 撤回消息（仅发送者本人可撤回）并推送撤回通知：
+   * 发送者回显、群聊推送全群成员（排除发送者）、单聊推送对方；
+   * 撤回失败时向操作者推送 RECALL_FAILED 事件
    *
-   * @param request 撤回请求
-   * @return 撤回后的消息（status=RECALLED），用于 WebSocket 广播
+   * @param request          撤回请求
+   * @param authenticatedUid JWT 认证用户 uid
    */
-  public Message recallMessage(ChatMessageRecallRequest request) {
-    UserRepositoryModel fromUser = userRepository.getUserByUid(request.getFromUid());
-    if (fromUser == null) {
-      BizException.throwException("发送者不存在:{}", request.getFromUid());
-    }
-    Long currentUserId = fromUser.getId();
+  public void recallMessage(ChatMessageRecallRequest request, String authenticatedUid) {
+    try {
+      // 按 messageId + type 反查原始消息（用户/群消息表各自独立自增 id 会碰撞，必须带 type 区分）
+      MessageRepositoryModel origin = request.getType() == UserType.GROUP
+          ? groupMessageRepository.getMessageById(request.getMessageId())
+          : userMessageRepository.getMessageById(request.getMessageId());
+      if (origin == null) {
+        BizException.throwException("消息不存在:{}", request.getMessageId());
+      }
 
-    MessageRepositoryParam param = new MessageRepositoryParam();
-    param.setId(request.getMessageId());
-    param.setFrom(currentUserId);
-    param.setStatus(MessageStatus.RECALLED.getValue());
-    // 撤回消息列回复时，通知消息带上 threadId（消息列上下文）；撤回不改动未读，
-    // 也不实时调整前台回复数（刷新后由服务端计数 c_status=0 口径校准）
-    MessageRepositoryModel origin = request.getType() == UserType.GROUP
-        ? groupMessageRepository.getMessageById(request.getMessageId())
-        : userMessageRepository.getMessageById(request.getMessageId());
-    int affected;
-    if (request.getType() == UserType.GROUP) {
-      affected = groupMessageRepository.update(param);
-    } else {
-      affected = userMessageRepository.update(param);
-    }
-    if (affected == 0) {
-      BizException.throwException("撤回失败：消息不存在或非本人发送");
-    }
+      // 撤回时间窗口：仅允许撤回 1 小时内发送的消息（与前端 RECALL_WINDOW_MS 一致）
+      if (Duration.between(origin.getTimestamp(), LocalDateTime.now())
+          .compareTo(Duration.ofHours(1)) >= 0) {
+        BizException.throwException("消息已超过撤回时间窗口");
+      }
 
-    // 构造通知消息，用于 WebSocket 推送给双方
-    Message recalled = new Message();
-    recalled.setId(request.getMessageId());
-    recalled.setStatus(MessageStatus.RECALLED.getValue());
-    recalled.setFrom(new MessageUserRef()
-        .setId(fromUser.getId())
-        .setUid(fromUser.getUid())
-        .setNickname(fromUser.getNickname())
-        .setAvatar(fromUser.getAvatar())
-        .setType(UserType.USER));
-    // 填充 to.uid 用于 WebSocket 路由
-    MessageUserRef to = new MessageUserRef();
-    to.setUid(request.getPeerUid());
-    to.setType(request.getType());
-    recalled.setTo(to);
-    if (origin != null && origin.getThreadId() != null) {
-      recalled.setThreadId(origin.getThreadId());
+      // 反查发送者，并校验请求者（JWT 认证用户）就是发送者本人
+      UserRepositoryModel sender = userRepository.getUserById(origin.getFromId());
+      if (sender == null) {
+        BizException.throwException("发送者不存在:{}", origin.getFromId());
+      }
+      if (!sender.getUid().equals(authenticatedUid)) {
+        BizException.throwException("无权撤回该消息");
+      }
+
+      // 撤回消息列回复时，通知消息带上 threadId（消息列上下文）；撤回不改动未读，
+      // 也不实时调整前台回复数（刷新后由服务端计数 c_status=0 口径校准）
+      int affected = request.getType() == UserType.GROUP
+          ? groupMessageRepository.updateStatus(request.getMessageId(), MessageStatus.RECALLED.getValue())
+          : userMessageRepository.updateStatus(request.getMessageId(), MessageStatus.RECALLED.getValue());
+      if (affected == 0) {
+        BizException.throwException("撤回失败：消息不存在或非本人发送");
+      }
+
+      // 反查对方（单聊为对方用户，群聊为群）
+      String peerUid;
+      String peerNickname = null;
+      String avastar = null;
+      if (request.getType() == UserType.GROUP) {
+        GroupRepositoryModel group = groupRepository.getGroup(origin.getToId());
+        if (group == null) {
+          BizException.throwException("群组不存在:{}", origin.getToId());
+        }
+        peerUid = group.getUid();
+        peerNickname = group.getName();
+        avastar = group.getAvatar();
+      } else {
+        UserRepositoryModel peer = userRepository.getUserById(origin.getToId());
+        if (peer == null) {
+          BizException.throwException("接收者不存在:{}", origin.getToId());
+        }
+        peerUid = peer.getUid();
+        peerNickname = peer.getNickname();
+        avastar = peer.getAvatar();
+      }
+
+      // 构造通知消息，用于 WebSocket 推送给双方
+      Message recalled = new Message();
+      recalled.setId(request.getMessageId());
+      recalled.setStatus(MessageStatus.RECALLED.getValue());
+      recalled.setFrom(new MessageUserRef()
+          .setId(sender.getId())
+          .setUid(sender.getUid())
+          .setNickname(sender.getNickname())
+          .setAvatar(sender.getAvatar())
+          .setType(UserType.USER));
+      recalled.setTo(new MessageUserRef()
+          .setUid(peerUid)
+          .setType(request.getType())
+          .setNickname(peerNickname)
+          .setAvatar(avastar));
+      if (origin.getThreadId() != null) {
+        recalled.setThreadId(origin.getThreadId());
+      }
+
+      // 推送撤回通知给发送者
+      wsMessageSender.sendMessageEvent(recalled.getFrom().getUid(), recalled);
+
+      // 群聊：推送给所有群成员
+      if (request.getType() == UserType.GROUP) {
+        List<String> userUids = userGroupRepository.getGroupUserUids(recalled.getTo().getUid());
+        for (String userUid : userUids) {
+          if (!userUid.equals(recalled.getFrom().getUid())) {
+            wsMessageSender.sendMessageEvent(userUid, recalled);
+          }
+        }
+      } else {
+        // 单聊：推送给对方
+        wsMessageSender.sendMessageEvent(recalled.getTo().getUid(), recalled);
+      }
+    } catch (Exception e) {
+      FWLogUtil.error("撤回消息失败: messageId=%s", request.getMessageId());
+      FWLogUtil.error(e);
+      wsMessageSender.sendUserEvent(authenticatedUid,
+          Map.of("eventType", UserEventType.RECALL_FAILED, "messageId", request.getMessageId()));
     }
-    // 与发送路径一致：补齐 to（群聊补群名），撤回通知标题才显示真实群名而非"群聊"
-    enrichFromTo(recalled);
-    return recalled;
   }
 
   // ==================== 上下线管理 ====================
@@ -489,7 +517,7 @@ public class ChatService {
     userCache.setOnline(userUid);
 
     // 广播上线事件给所有好友和群成员
-    broadcastStatusChange(userUid, EventType.USER_ONLINE);
+    broadcastStatusChange(userUid, UserEventType.USER_ONLINE);
   }
 
   /**
@@ -512,13 +540,13 @@ public class ChatService {
     userCache.setOffline(userUid);
 
     // 广播离线事件给所有好友和群成员
-    broadcastStatusChange(userUid, EventType.USER_OFFLINE);
+    broadcastStatusChange(userUid, UserEventType.USER_OFFLINE);
   }
 
   /**
    * 广播用户状态变更事件给所有好友和群成员
    */
-  private void broadcastStatusChange(String userUid, EventType eventType) {
+  private void broadcastStatusChange(String userUid, UserEventType eventType) {
     var user = userRepository.getUserByUid(userUid);
     if (user == null)
       return;
@@ -532,11 +560,13 @@ public class ChatService {
       recipientUids.addAll(friendUids);
     }
 
-    // 同群成员
-    List<String> groupMemberUids = userGroupRepository.getGroupMemberUids(user.getId());
-    if (groupMemberUids != null) {
-      recipientUids.addAll(groupMemberUids);
-    }
+    // 同群成员：一次查出该用户所在群的全部成员（排除自己，Set 自动去重）
+    UserGroupRepositoryParam membershipParam = new UserGroupRepositoryParam();
+    membershipParam.setUserId(user.getId());
+    userGroupRepository.getUserGroupList(membershipParam).stream()
+        .filter(member -> !member.getUserId().equals(user.getId()))
+        .map(UserGroupRepositoryModel::getUserUid)
+        .forEach(recipientUids::add);
 
     if (recipientUids.isEmpty()) {
       return;
@@ -548,7 +578,7 @@ public class ChatService {
 
     for (String recipientUid : recipientUids) {
       try {
-        wsMessageSender.sendEventToUser(recipientUid, payload);
+        wsMessageSender.sendUserEvent(recipientUid, payload);
       } catch (Exception e) {
         FWLogUtil.warn("广播状态变更失败: userUid=%s, recipientUid=%s", userUid, recipientUid, e);
       }

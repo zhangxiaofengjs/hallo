@@ -48,6 +48,16 @@ class SystemConfigService {
     if (!response.success) return BizError.error(response.message)
     return response.data
   }
+
+  /**
+   * 获取可配置的消息表情反应集合（后端根据 SystemConfig 的 message.reactions 键解析，
+   * 管理后台改完即时生效，无需重建前端）
+   */
+  getReactions = async (): Promise<string[]> => {
+    const response = await httpService.get<HttpResponse<string[]>>('/system/config/reactions')
+    if (!response.success) return BizError.error(response.message)
+    return response.data
+  }
 }
 
 export default new SystemConfigService()
