@@ -13,8 +13,8 @@
       <TopBarNotification />
 
       <!-- 用户卡片：头像 + 昵称 + 心情 -->
-      <div class="topbar-user" @click="emit('open-signature')" title="设置心情配方">
-        <div class="topbar-avatar-wrap" @click.stop="emit('open-avatar')" title="修改头像">
+      <div class="topbar-user" @click="emit('open-profile')" title="个人档案">
+        <div class="topbar-avatar-wrap" @click.stop="emit('open-profile')" title="个人档案">
           <v-badge
             dot
             :color="selfStatusColor"
@@ -33,7 +33,11 @@
         </div>
         <div class="topbar-user-meta">
           <div class="topbar-user-name">{{ loginUser?.nickname }}</div>
-          <div class="topbar-user-status">
+          <div
+            class="topbar-user-status"
+            title="设置心情"
+            @click.stop="emit('open-mood')"
+          >
             <span v-if="loginUser?.personalStatus" class="topbar-user-status-emoji">
               {{ loginUser.personalStatus }}
             </span>
@@ -112,8 +116,8 @@ import { storeToRefs } from 'pinia'
   import TopBarNotification from '@/views/layout/components/TopBarNotification.vue'
 
   const emit = defineEmits<{
-    'open-avatar': []
-    'open-signature': []
+    'open-profile': []
+    'open-mood': []
     'open-theme': []
     'open-password': []
   }>()
@@ -311,6 +315,13 @@ import { storeToRefs } from 'pinia'
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    cursor: pointer;
+    border-radius: 4px;
+    transition: background-color 0.15s;
+  }
+
+  .topbar-user-status:hover {
+    background-color: rgba(var(--v-theme-primary), 0.1);
   }
 
   .topbar-user-status-emoji {

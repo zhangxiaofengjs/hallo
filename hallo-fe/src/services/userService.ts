@@ -135,6 +135,28 @@ class UserService {
   }
 
   /**
+   * 更新当前用户昵称
+   */
+  updateNickname = async (nickname: string): Promise<User> => {
+    const response = await httpService.post<UserResponse>(`/user/nickname`, { nickname })
+    if (!response.success) {
+      return BizError.error(response.message)
+    }
+    return response.data
+  }
+
+  /**
+   * 更新当前用户账号
+   */
+  updateAccount = async (account: string): Promise<User> => {
+    const response = await httpService.post<UserResponse>(`/user/account`, { account })
+    if (!response.success) {
+      return BizError.error(response.message)
+    }
+    return response.data
+  }
+
+  /**
    * 修改密码
    */
   changePassword = async (oldPassword: string, newPassword: string): Promise<void> => {

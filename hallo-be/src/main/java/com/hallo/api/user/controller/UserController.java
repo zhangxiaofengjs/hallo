@@ -15,7 +15,9 @@ import com.hallo.api.common.dto.request.UserRequest;
 import com.hallo.api.common.dto.response.HttpResponse;
 import com.hallo.api.user.dto.request.AddFriendRequest;
 import com.hallo.api.user.dto.request.ChangePasswordRequest;
+import com.hallo.api.user.dto.request.UpdateAccountRequest;
 import com.hallo.api.user.dto.request.UpdateAvatarRequest;
+import com.hallo.api.user.dto.request.UpdateNicknameRequest;
 import com.hallo.api.user.dto.request.UpdateSignatureRequest;
 import com.hallo.api.user.models.UserGroup;
 import com.hallo.api.user.service.UserService;
@@ -116,6 +118,24 @@ public class UserController {
   @PostMapping("/signature")
   public HttpResponse updateSignature(@RequestBody UpdateSignatureRequest request) {
     User user = userService.updatePersonalSignature(request.getPersonalSignature(), request.getPersonalStatus());
+    return HttpResponse.success(user);
+  }
+
+  /**
+   * 更新当前用户昵称
+   */
+  @PostMapping("/nickname")
+  public HttpResponse updateNickname(@RequestBody UpdateNicknameRequest request) {
+    User user = userService.updateNickname(request.getNickname());
+    return HttpResponse.success(user);
+  }
+
+  /**
+   * 更新当前用户账号
+   */
+  @PostMapping("/account")
+  public HttpResponse updateAccount(@RequestBody UpdateAccountRequest request) {
+    User user = userService.updateAccount(request.getAccount());
     return HttpResponse.success(user);
   }
 

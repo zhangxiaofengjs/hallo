@@ -1,7 +1,11 @@
 <template>
   <v-dialog v-model="visible" max-width="390" persistent>
     <v-card :ref="setDialogCardRef">
-      <v-card-title :ref="setTitleRef" class="text-subtitle-1 font-weight-bold d-flex align-center justify-space-between" style="cursor: move; user-select: none;">
+      <v-card-title
+        :ref="setTitleRef"
+        class="text-subtitle-1 font-weight-bold d-flex align-center justify-space-between"
+        style="cursor: move; user-select: none"
+      >
         选择头像
         <v-btn icon="mdi-close" variant="text" size="small" @click="visible = false" />
       </v-card-title>
@@ -10,13 +14,12 @@
       <v-card-text>
         <div class="avatar-grid">
           <v-avatar
-            v-for="avatar in defaultAvatars"
+            v-for="avatar in defaultAvatarFiles"
             :key="avatar"
             size="56"
             :image="resolveAvatarUrl(avatar)"
             :class="[
               'avatar-option',
-              'avatar-clickable',
               { 'avatar-option--selected': selectedAvatar === avatar },
             ]"
             @click="handleSelectDefault(avatar)"
@@ -52,13 +55,7 @@
         <v-btn color="grey" variant="flat" size="small" @click="visible = false">
           取消
         </v-btn>
-        <v-btn
-          color="primary"
-          variant="flat"
-          size="small"
-          :disabled="!canSubmit"
-          @click="handleConfirm"
-        >
+        <v-btn color="primary" variant="flat" size="small" @click="handleConfirm">
           确定
         </v-btn>
       </v-card-actions>
@@ -83,24 +80,27 @@
     select: [selection: string | File]
   }>()
 
-  const defaultAvatars = defaultAvatarFiles
-  const selectedAvatar = ref<string>()
-  const previewUrl = ref<string>()
-  const uploadFile = ref<File>()
-  const fileInputRef = ref<HTMLInputElement>()
-
   const visible = computed({
     get: () => props.modelValue,
     set: (val: boolean) => emit('update:modelValue', val),
   })
 
-  const canSubmit = computed(() => !!selectedAvatar.value || !!uploadFile.value)
-
   // 可拖拽对话框
   const dialogCardRef = ref<HTMLElement | null>(null)
   const titleRef = ref<HTMLElement | null>(null)
-  function setDialogCardRef(el: any) { dialogCardRef.value = el instanceof HTMLElement ? el : el?.$el || null }
-  function setTitleRef(el: any) { titleRef.value = el instanceof HTMLElement ? el : el?.$el || null }
+  function setDialogCardRef(el: any) {
+    dialogCardRef.value = el instanceof HTMLElement ? el : el?.$el || null
+  }
+  function setTitleRef(el: any) {
+    titleRef.value = el instanceof HTMLElement ? el : el?.$el || null
+  }
+
+  // ---- 头像选择逻辑 ----
+  const selectedAvatar = ref<string>()
+  const previewUrl = ref<string>()
+  const uploadFile = ref<File>()
+  const fileInputRef = ref<HTMLInputElement>()
+
   const resetState = () => {
     if (previewUrl.value) {
       URL.revokeObjectURL(previewUrl.value)
@@ -114,40 +114,29 @@
   }
 
   const loadDefaultAvatars = () => {
-    // 当前头像如果是纯文件名（如 avatar02.png），匹配默认头像
-    if (props.currentAvatar && !props.currentAvatar.includes('/')) {
-      const matchedDefault = defaultAvatars.find((f) => f === props.currentAvatar)
+    const avatar = props.currentAvatar
+    if (!avatar) return
+
+    // 纯文件名（如 avatar02.png）：优先匹配默认头像列表
+    if (!avatar.includes('/')) {
+      const matchedDefault = defaultAvatarFiles.find((f) => f === avatar)
       if (matchedDefault) {
         selectedAvatar.value = matchedDefault
         return
       }
 
-      // 纯文件名的非 png 默认头像（如 hallobot.jpg）不在可选列表里，
+      // 非 png 默认头像（如 hallobot.jpg）不在可选列表里，
       // 解析成真实 URL 放到自定义上传方块中占位显示
-      const resolved = resolveAvatarUrl(props.currentAvatar)
+      const resolved = resolveAvatarUrl(avatar)
       if (resolved) {
         previewUrl.value = resolved
         return
       }
     }
 
-    if (props.currentAvatar) {
-      // 自定义上传的头像（URL），显示预览
-      previewUrl.value = props.currentAvatar
-      return
-    }
-
-    if (defaultAvatars.length > 0) {
-      selectedAvatar.value = defaultAvatars[0]
-    }
+    // 自定义上传（/file/...）或外部 URL：直接预览
+    previewUrl.value = avatar
   }
-
-  watch(visible, (currentVisible) => {
-    if (currentVisible) {
-      resetState()
-      loadDefaultAvatars()
-    }
-  })
 
   const handleSelectDefault = (avatar: string) => {
     // 切换默认头像时，保留上传方块中的预览图不变
@@ -183,11 +172,18 @@
     previewUrl.value = URL.createObjectURL(file)
   }
 
+  // 每次打开时按当前头像重置选择
+  watch(visible, (currentVisible) => {
+    if (currentVisible) {
+      resetState()
+      loadDefaultAvatars()
+    }
+  })
+
   const handleConfirm = () => {
-    if (uploadFile.value) {
-      emit('select', uploadFile.value)
-    } else if (selectedAvatar.value) {
-      emit('select', selectedAvatar.value)
+    const selection = uploadFile.value || selectedAvatar.value
+    if (selection) {
+      emit('select', selection)
     }
     visible.value = false
   }
@@ -195,9 +191,10 @@
   useDialogController({
     dialogRef: dialogCardRef,
     dragHandleRef: titleRef,
-    onClose: () => { visible.value = false },
+    onClose: () => {
+      visible.value = false
+    },
     onConfirm: handleConfirm,
-    confirmDisabled: computed(() => !canSubmit.value),
   })
 </script>
 

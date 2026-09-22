@@ -3,8 +3,8 @@
     <NotificationBanner />
     <!-- ===== 全宽顶部栏 ===== -->
     <GlobalTopBar
-      @open-avatar="avatarDialogVisible = true"
-      @open-signature="signatureDialogVisible = true"
+      @open-profile="profileDialogVisible = true"
+      @open-mood="signatureDialogVisible = true"
       @open-theme="themeDialogVisible = true"
       @open-password="passwordDialogVisible = true"
     />
@@ -55,19 +55,15 @@
       </v-main>
     </v-layout>
 
-    <!-- 头像选择 -->
-    <AvatarPickerDialog
-      v-model="avatarDialogVisible"
-      :current-avatar="loginUser?.avatar"
-      @select="handleAvatarSelect"
-    />
+    <!-- 个人档案（头像 / 昵称 / 账号；昵称与账号就地编辑，头像子对话框内嵌） -->
+    <PersonalProfileDialog v-model="profileDialogVisible" />
 
-    <!-- 编辑心情 / 个性签名 -->
+    <!-- 心情 / 个性签名编辑 -->
     <SignatureDialog
       v-model="signatureDialogVisible"
       :current-signature="loginUser?.personalSignature"
       :current-personal-status="loginUser?.personalStatus"
-      @success="handleSignatureUpdated"
+      @success="handleProfileUpdated"
     />
 
     <!-- 主题（白天/黑天 + 主题色） -->
@@ -86,7 +82,6 @@
 
 <script lang="ts" setup>
   import { useToast } from '@/composables/useToast'
-  import userService from '@/services/userService'
   import { useLoginUserStore } from '@/stores/loginUserStore'
   import { useSecondaryPanelStore } from '@/stores/secondaryPanelStore'
   import type { User } from '@/types/user'
@@ -94,15 +89,18 @@
   import NotificationBanner from '@/views/layout/components/NotificationBanner.vue'
   import SecondaryPanelView from '@/views/layout/components/SecondaryPanelView.vue'
   import ThemeDialog from '@/views/layout/components/ThemeDialog.vue'
-  import AvatarPickerDialog from '@/components/AvatarPickerDialog.vue'
-  import SignatureDialog from '@/views/user/components/SignatureDialog.vue'
   import ChangePasswordDialog from '@/views/user/components/ChangePasswordDialog.vue'
+  import PersonalProfileDialog from '@/views/user/components/PersonalProfileDialog.vue'
+  import SignatureDialog from '@/views/user/components/SignatureDialog.vue'
   import VoiceCallDialog from '@/views/layout/components/VoiceCallDialog.vue'
   import ScreenShareDialog from '@/views/layout/components/ScreenShareDialog.vue'
   import { storeToRefs } from 'pinia'
   import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 
   const secondaryPanelStore = useSecondaryPanelStore()
+  const loginUserStore = useLoginUserStore()
+  const { user: loginUser } = storeToRefs(loginUserStore)
+  const toast = useToast()
 
   const PANEL_MIN_WIDTH = 280
 
@@ -264,14 +262,17 @@
     clampPanelWidth()
   }
 
-  const loginUserStore = useLoginUserStore()
-  const { user: loginUser } = storeToRefs(loginUserStore)
-  const toast = useToast()
-
-  const avatarDialogVisible = ref(false)
-  const signatureDialogVisible = ref(false)
+  const profileDialogVisible = ref(false)
   const themeDialogVisible = ref(false)
   const passwordDialogVisible = ref(false)
+  const signatureDialogVisible = ref(false)
+
+  // ===== 个人档案保存处理 =====
+  // 心情保存成功后刷新 store
+  const handleProfileUpdated = (user: User) => {
+    loginUserStore.setUser(user)
+    toast.success('已保存')
+  }
 
   let isResizing = false
 
@@ -297,31 +298,6 @@
     document.removeEventListener('mouseup', stopResize)
     document.body.style.cursor = ''
     document.body.style.userSelect = ''
-  }
-
-  // ===== 用户操作 =====
-  const handleAvatarSelect = async (selection: string | File) => {
-    try {
-      const updatedUser =
-        selection instanceof File
-          ? await userService.uploadAvatar(selection, loginUserStore.user?.avatar)
-          : await userService.updateAvatar(selection)
-      if (loginUserStore.user) {
-        loginUserStore.setUser({ ...loginUserStore.user, avatar: updatedUser.avatar })
-      }
-    } catch (error: any) {
-      toast.error(error?.message || '头像更新失败')
-    }
-  }
-
-  const handleSignatureUpdated = (updatedUser: User) => {
-    if (loginUserStore.user) {
-      loginUserStore.setUser({
-        ...loginUserStore.user,
-        personalSignature: updatedUser.personalSignature,
-        personalStatus: updatedUser.personalStatus,
-      })
-    }
   }
 
   // 后台预加载 ChatView，首次点击进入聊天时无需等待网络请求

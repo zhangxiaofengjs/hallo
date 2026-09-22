@@ -40,6 +40,7 @@ import com.hallo.fw.context.SecurityContext;
 import com.hallo.fw.context.UserCache;
 import com.hallo.fw.exception.BizException;
 import com.hallo.fw.util.FWList;
+import com.hallo.fw.util.FWPinyinUtil;
 import com.hallo.fw.util.FWString;
 
 import lombok.RequiredArgsConstructor;
@@ -312,6 +313,62 @@ public class UserService {
     user.setPersonalSignature(personalSignature);
     user.setPersonalStatus(personalStatus);
     user.setUpdatedUserId(SecurityContext.getUserId());
+    userRepository.update(user);
+    userCache.clearUserCache(uid);
+    return getLoginUser();
+  }
+
+  /**
+   * 更新当前用户昵称
+   */
+  public User updateNickname(String nickname) {
+    if (nickname == null || nickname.trim().isEmpty()) {
+      BizException.throwException("昵称不能为空");
+    }
+    String newNickname = nickname.trim();
+    if (newNickname.length() > 50) {
+      BizException.throwException("昵称最多50个字符");
+    }
+
+    Long userId = SecurityContext.getUserId();
+    String uid = SecurityContext.getUserUid();
+
+    UserRepositoryModel user = new UserRepositoryModel();
+    user.setId(userId);
+    user.setNickname(newNickname);
+    user.setNicknameInitial(FWPinyinUtil.getNicknameInitial(newNickname));
+    user.setNicknameKey(FWPinyinUtil.getNicknameKey(newNickname));
+    user.setUpdatedUserId(userId);
+    userRepository.update(user);
+    userCache.clearUserCache(uid);
+    return getLoginUser();
+  }
+
+  /**
+   * 更新当前用户账号（登录账号，需唯一）
+   */
+  public User updateAccount(String account) {
+    if (account == null || account.trim().isEmpty()) {
+      BizException.throwException("账号不能为空");
+    }
+    String newAccount = account.trim();
+    if (newAccount.length() > 50) {
+      BizException.throwException("账号最多50个字符");
+    }
+
+    Long userId = SecurityContext.getUserId();
+    String uid = SecurityContext.getUserUid();
+
+    UserRepositoryModel current = userRepository.getUserById(userId);
+    if (current != null && !newAccount.equals(current.getAccount())
+        && userRepository.getUserByAccount(newAccount) != null) {
+      BizException.throwException("账号已存在");
+    }
+
+    UserRepositoryModel user = new UserRepositoryModel();
+    user.setId(userId);
+    user.setAccount(newAccount);
+    user.setUpdatedUserId(userId);
     userRepository.update(user);
     userCache.clearUserCache(uid);
     return getLoginUser();

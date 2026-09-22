@@ -32,7 +32,7 @@ public class SecurityConfig {
     http
         .csrf(AbstractHttpConfigurer::disable) // 禁用CSRF保护
         .authorizeHttpRequests(authz -> authz
-            .requestMatchers("/api/**", "/ws/**", "/file/**").permitAll()
+            .requestMatchers("/api/**", "/ws/**", "/file/**", "/error").permitAll()
             .anyRequest().authenticated() // 其他请求需要认证
         )
         .cors(cors -> cors.configurationSource(corsConfigurationSource())) // 配置CORS
