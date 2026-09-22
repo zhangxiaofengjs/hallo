@@ -64,26 +64,6 @@
                 autofocus
                 @keydown.enter.prevent="saveNickname"
               />
-              <div class="profile-edit-actions">
-                <v-btn
-                  variant="flat"
-                  color="grey"
-                  size="small"
-                  :disabled="submitting"
-                  @click="editingField = null"
-                >
-                  取消
-                </v-btn>
-                <v-btn
-                  variant="flat"
-                  color="primary"
-                  size="small"
-                  :loading="submitting"
-                  @click="saveNickname"
-                >
-                  保存
-                </v-btn>
-              </div>
             </div>
 
             <!-- 邮箱（只读）+ 账号（展示 / 就地编辑） -->
@@ -118,31 +98,37 @@
                   autofocus
                   @keydown.enter.prevent="saveAccount"
                 />
-                <div class="profile-edit-actions">
-                  <v-btn
-                    variant="flat"
-                    color="grey"
-                    size="small"
-                    :disabled="submitting"
-                    @click="editingField = null"
-                  >
-                    取消
-                  </v-btn>
-                  <v-btn
-                    variant="flat"
-                    color="primary"
-                    size="small"
-                    :loading="submitting"
-                    @click="saveAccount"
-                  >
-                    保存
-                  </v-btn>
-                </div>
               </div>
             </div>
           </div>
         </div>
       </v-card-text>
+
+      <!-- 就地编辑的取消/保存统一放到底部操作区：昵称与账号编辑时按钮位置一致 -->
+      <template v-if="editingField">
+        <v-divider />
+        <v-card-actions class="pa-3">
+          <v-spacer />
+          <v-btn
+            variant="flat"
+            color="grey"
+            size="small"
+            :disabled="submitting"
+            @click="editingField = null"
+          >
+            取消
+          </v-btn>
+          <v-btn
+            variant="flat"
+            color="primary"
+            size="small"
+            :loading="submitting"
+            @click="saveCurrent"
+          >
+            保存
+          </v-btn>
+        </v-card-actions>
+      </template>
     </v-card>
   </v-dialog>
 
@@ -287,6 +273,12 @@
     }
   }
 
+  // 底部操作区「保存」根据当前编辑字段分发
+  const saveCurrent = () => {
+    if (editingField.value === 'nickname') saveNickname()
+    else if (editingField.value === 'account') saveAccount()
+  }
+
   // 关闭时退出编辑态，避免下次打开残留编辑草稿
   watch(visible, (val) => {
     if (!val) {
@@ -310,6 +302,8 @@
     onClose: () => {
       visible.value = false
     },
+    onConfirm: saveCurrent,
+    confirmDisabled: submitting,
   })
 </script>
 
@@ -483,17 +477,11 @@
     text-align: left;
   }
 
-  // ---- 就地编辑（昵称 / 账号）：输入框 + 取消/保存 ----
+  // ---- 就地编辑（昵称 / 账号）：仅输入框；取消/保存统一在底部操作区 ----
   .profile-edit {
     display: flex;
     flex-direction: column;
     gap: 8px;
     padding: 2px 0;
-  }
-
-  .profile-edit-actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: 8px;
   }
 </style>

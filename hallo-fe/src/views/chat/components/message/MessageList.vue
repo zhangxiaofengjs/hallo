@@ -87,6 +87,16 @@
       @forward="messageActions.handleForward"
       @recall="messageActions.recallMessage"
     />
+    <!-- 回到底部浮层：向上翻看历史时来了新消息，点一下回到最新 -->
+    <div
+      v-show="newMessageCount > 0"
+      class="jump-to-bottom"
+      role="button"
+      @click="handleJumpToBottom"
+    >
+      <v-icon icon="mdi-arrow-down" size="14" />
+      <span>{{ newMessageCount }} 条新消息</span>
+    </div>
   </v-card-text>
 </template>
 <script lang="ts" setup>
@@ -95,7 +105,12 @@
   import MessageItem from '@/views/chat/components/message/MessageList/MessageItem.vue'
   import MessageContextMenu from '@/views/chat/components/message/MessageList/MessageItem/MessageContextMenu.vue'
   import MessageReactionPicker from '@/views/chat/components/message/MessageList/MessageItem/MessageReactionPicker.vue'
-  import type { MessageActions, MessageFeed, MessagePaging } from '@/views/chat/types/session'
+  import type {
+    MessageActions,
+    MessageFeed,
+    MessagePaging,
+  } from '@/views/chat/types/session'
+  import type { DisplayItem } from '@/views/chat/composables/message/useMessageDisplay'
   import '@styles/common.less'
   import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
   import type { VCardText } from 'vuetify/components'
@@ -148,6 +163,8 @@
   let highlightTimer: ReturnType<typeof setTimeout> | null = null
   let highlightedEl: HTMLElement | null = null
   const nearBottom = ref(true)
+  // 「回到底部」浮层：向上翻看历史期间新到达的消息条数（用户回到底部后归零）
+  const newMessageCount = ref(0)
 
   const handleScroll = () => {
     // 同步更新底部状态：防抖窗口（350ms）内保持最新值，
@@ -156,6 +173,7 @@
     if (container) {
       nearBottom.value =
         container.scrollTop + container.clientHeight >= container.scrollHeight - SCROLL_THRESHOLD
+      if (nearBottom.value) newMessageCount.value = 0
       captureScroll()
     }
     if (scrollTimer) return
@@ -177,6 +195,7 @@
   // 滚动到底部（同步置贴底标记；父级在发送/加载后调用）
   const scrollToBottom = (animate: boolean = true) => {
     nearBottom.value = true
+    newMessageCount.value = 0
     nextTick(() => {
       const scrollContainer = getScrollContainer()
       if (scrollContainer) {
@@ -224,6 +243,47 @@
       }, 2000)
     })
   }
+
+  /** 列表中最后一条消息的 key（跳过时间分割线等非消息项） */
+  const lastMessageKey = (items: readonly DisplayItem[]): string | null => {
+    for (let i = items.length - 1; i >= 0; i--) {
+      if (items[i].type === 'message') return items[i].key
+    }
+    return null
+  }
+
+  /** 点击浮层回到最新消息（scrollToBottom 内部已同步置贴底标记并清零计数） */
+  const handleJumpToBottom = () => {
+    scrollToBottom()
+  }
+
+  // 监听消息流尾部变化：仅「尾部追加」且用户不在底部时累加「新消息」计数；
+  // 全量替换（切换会话）或尾部移除（AI 流结束移除临时气泡）时归零，避免误提示。
+  // 注意 watch 为异步触发，回调读取的是同步流程结束后的 nearBottom，天然排除了
+  // 「自己发送/切会话」这类随后立刻 scrollToBottom 的路径。
+  watch(
+    () => props.feed.items,
+    (items, prevItems) => {
+      const tail = lastMessageKey(items)
+      if (!tail) {
+        newMessageCount.value = 0
+        return
+      }
+      const prevTail = prevItems ? lastMessageKey(prevItems) : null
+      // 尾部未变：加载更早历史（头部 prepend）或原地更新，不产生「新消息」提示
+      if (tail === prevTail) return
+      // 尾部变化但旧尾部仍在列表内 → 尾部追加；否则是整表替换 / 移除，归零
+      const isTailAppend = prevTail != null && items.some((item) => item.key === prevTail)
+      if (!isTailAppend) {
+        newMessageCount.value = 0
+        return
+      }
+      // 用户不在底部时新消息不再自动贴底，累加提示；在底部时父级会自动滚动到底
+      if (!nearBottom.value) {
+        newMessageCount.value += 1
+      }
+    }
+  )
 
   /** 加载更早消息前保存滚动位置，返回恢复函数（父级在头部插入数据后调用） */
   const preserveScrollOnPrepend = (): (() => void) => {
@@ -372,7 +432,6 @@
     font-size: 12px;
     user-select: none;
   }
-
   /* 搜索结果跳转：目标消息临时高亮闪烁 */
   .highlight-flash {
     animation: highlight-flash-anim 2s ease-out;
@@ -385,6 +444,29 @@
     100% {
       background-color: transparent;
     }
+  }
+
+  .jump-to-bottom {
+    position: sticky;
+    bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    width: fit-content;
+    margin: 0 auto 12px;
+    padding: 6px 14px;
+    border-radius: 16px;
+    background: rgb(var(--v-theme-primary));
+    color: rgb(var(--v-theme-on-primary));
+    font-size: 12px;
+    line-height: 1;
+    cursor: pointer;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+    user-select: none;
+    z-index: 10;
+  }
+  .jump-to-bottom:hover {
+    filter: brightness(1.05);
   }
   :deep(.v-list-item__content) {
     overflow: visible;
