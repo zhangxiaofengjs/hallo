@@ -42,9 +42,14 @@
             <span class="date-separator-text">{{ item.time }}</span>
           </div>
           <!-- 消息项 -->
-        <v-list-item v-else :data-message-id="item.message.id" class="pl-2 pr-2 pt-1 pb-1">
+        <v-list-item
+          v-else
+          :data-message-id="item.message.id"
+          class="pl-2 pr-2"
+          :class="getNoticeContent(item.message) ? 'notice-list-item py-0' : 'pt-1 pb-1'"
+        >
             <!-- 系统通知 -->
-            <div v-if="getNoticeContent(item.message)" class="d-flex justify-center py-2">
+            <div v-if="getNoticeContent(item.message)" class="d-flex justify-center py-1">
               <span class="notice-text">{{ getNoticeContent(item.message) }}</span>
             </div>
             <MessageItem
@@ -361,6 +366,9 @@
     color: #999;
     padding: 2px 0;
     user-select: none;
+  }
+  .notice-list-item {
+    min-height: 28px;
   }
   .loading-indicator-text {
     font-style: italic;

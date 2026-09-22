@@ -4,7 +4,6 @@ import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import com.hallo.api.common.enums.MessageSegmentType;
 import com.hallo.api.common.vo.AnnouncementSegment;
 import com.hallo.api.common.vo.MarkdownSegment;
 import com.hallo.api.common.vo.MentionAllSegment;
@@ -14,7 +13,8 @@ import com.hallo.api.common.vo.NoticeSegment;
 
 /**
  * Canonical search text used only for message indexing.
- * Different semantic parts are separated by US so an accidental concatenation never matches.
+ * Different semantic parts are separated by US so an accidental concatenation
+ * never matches.
  */
 public final class MessageSearchText {
   static final char PART_SEPARATOR = 0x1F;

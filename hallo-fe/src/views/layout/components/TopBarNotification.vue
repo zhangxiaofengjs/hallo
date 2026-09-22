@@ -33,28 +33,26 @@
     <div class="notification-panel-host">
       <div class="notification-panel">
         <div class="notification-panel-content">
-          <template v-if="tab === 'unread'">
-            <div
-              v-for="notification in unreadNotifications"
-              :key="notification.id"
-              class="notification-panel-item"
-              :class="{ 'notification-panel-item--actionable': notification.actionMode === 'row' }"
-              @click="handleNotificationClick(notification)"
-            >
-              <v-icon :icon="notification.icon" size="15" class="notification-panel-item-marker" />
-              <span class="notification-panel-item-text">
-                {{ notification.content }}
-                <button
-                  v-if="notification.actionMode === 'link'"
-                  type="button"
-                  class="notification-panel-item-link"
-                  @click="notification.action?.()"
-                >
-                  <u>{{ notification.actionLabel }}</u>
-                </button>
-              </span>
-            </div>
-          </template>
+          <div
+            v-for="notification in displayedNotifications"
+            :key="notification.id"
+            class="notification-panel-item"
+            :class="{ 'notification-panel-item--actionable': notification.actionMode === 'row' }"
+            @click="handleNotificationClick(notification)"
+          >
+            <v-icon :icon="notification.icon" size="15" class="notification-panel-item-marker" />
+            <span class="notification-panel-item-text">
+              {{ notification.content }}
+              <button
+                v-if="notification.actionMode === 'link'"
+                type="button"
+                class="notification-panel-item-link"
+                @click="notification.action?.()"
+              >
+                <u>{{ notification.actionLabel }}</u>
+              </button>
+            </span>
+          </div>
           <div v-if="showEmpty" class="notification-panel-empty">暂无通知</div>
         </div>
 
@@ -82,6 +80,7 @@
 </template>
 
 <script setup lang="ts">
+  import { useNotificationStore, type AppNotification } from '@/stores/notificationStore'
   import { useSecondaryPanelStore } from '@/stores/secondaryPanelStore'
   import { computed, ref, watch } from 'vue'
 
@@ -97,6 +96,7 @@
   }
 
   const secondaryPanelStore = useSecondaryPanelStore()
+  const notificationStore = useNotificationStore()
   const menuVisible = ref(false)
   const tab = ref<'unread' | 'all'>('unread')
 
@@ -111,24 +111,41 @@
     menuVisible.value = false
   }
 
-  /** 当前动态未读通知只有 Thread 未读；只有这一条把动作限定在「点击查看」，未来其他通知自行选择交互 */
-  const unreadNotifications = computed<NotificationItem[]>(() => {
-    if (secondaryPanelStore.unreadMenuItems.length === 0) return []
-    return [
-      {
-        type: 'thread',
-        id: 'thread-unread',
-        icon: 'mdi-message-reply-text-outline',
-        content: '有未读的消息列，',
-        actionLabel: '点击查看',
-        actionMode: 'link',
-        action: handleViewUnreadThreads,
-      },
-    ]
+  const threadNotification = computed<NotificationItem | null>(() => {
+    if (secondaryPanelStore.unreadMenuItems.length === 0) return null
+    return {
+      type: 'thread',
+      id: 'thread-unread',
+      icon: 'mdi-message-reply-text-outline',
+      content: '有未读的消息列，',
+      actionLabel: '点击查看',
+      actionMode: 'link',
+      action: handleViewUnreadThreads,
+    }
   })
+
+  const toNotificationItem = (notification: AppNotification): NotificationItem => ({
+    type: notification.type,
+    id: notification.id,
+    icon: notification.icon,
+    content: notification.content,
+    actionMode: 'row',
+    action: () => notificationStore.markRead(notification.id),
+  })
+
+  const unreadNotifications = computed(() => [
+    ...(threadNotification.value ? [threadNotification.value] : []),
+    ...notificationStore.unreadItems.map(toNotificationItem),
+  ])
+  const allNotifications = computed(() => [
+    ...(threadNotification.value ? [threadNotification.value] : []),
+    ...notificationStore.items.map(toNotificationItem),
+  ])
+  const displayedNotifications = computed(() =>
+    tab.value === 'unread' ? unreadNotifications.value : allNotifications.value
+  )
   const hasUnreadNotification = computed(() => unreadNotifications.value.length > 0)
-  /** 未读页空列表和当前恒为空的「全部」页都展示空状态 */
-  const showEmpty = computed(() => tab.value === 'all' || unreadNotifications.value.length === 0)
+  const showEmpty = computed(() => displayedNotifications.value.length === 0)
 
   /** 链接动作只由链接按钮触发；整行动作是其他类型通知可选的另一种行为 */
   const handleNotificationClick = (notification: NotificationItem) => {

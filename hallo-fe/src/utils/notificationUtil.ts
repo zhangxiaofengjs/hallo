@@ -19,6 +19,8 @@ class NotificationUtil {
   private flashTimer: ReturnType<typeof setInterval> | null = null
   private badgedFavicon: string = ''
   private blankFavicon: string = ''
+  /** 取消尚未完成的 applyUnread（异步生成 favicon 期间用户切回前台） */
+  private flashGeneration = 0
 
   constructor() {
     this.supported = 'Notification' in window
@@ -37,6 +39,11 @@ class NotificationUtil {
     this.originalFavicon = el.href
 
     document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') {
+        this.restore()
+      }
+    })
+    window.addEventListener('focus', () => {
       if (document.visibilityState === 'visible') {
         this.restore()
       }
@@ -61,8 +68,8 @@ class NotificationUtil {
 
   /** 弹出桌面通知 */
   async show(sender: User, message: Message): Promise<void> {
-    // 不在主页时触发闪烁
-    if (document.visibilityState !== 'visible' && router.currentRoute.value.name !== 'system') {
+    // 标签页在后台时触发闪烁（普通聊天消息）
+    if (this.isTabInBackground()) {
       this.applyUnread('新消息 - Hallo!')
     }
 
@@ -111,13 +118,49 @@ class NotificationUtil {
     }
   }
 
-  /** 不在主页时：标题固定 + 整个图标闪烁（红点+底图 ↔ 空白） */
+  /**
+   * 系统事件类桌面通知（群成员变动等，不走消息体）
+   * 仅弹系统通知，不闪标签页图标（避免移出/拉群后图标一直闪）
+   */
+  async showEvent(
+    title: string,
+    body: string,
+    onClick?: () => void
+  ): Promise<void> {
+    const pageHidden = document.visibilityState !== 'visible' || !document.hasFocus()
+
+    // 前台只靠 Toast 即可，避免与 Toast 叠两层
+    if (!pageHidden) return
+
+    if (!this.supported || Notification.permission !== 'granted') return
+
+    let notification: Notification
+    try {
+      notification = new Notification(title, { body })
+    } catch {
+      return
+    }
+
+    notification.onclick = () => {
+      window.focus()
+      onClick?.()
+      notification.close()
+    }
+  }
+
+  /** 标签页在后台时：标题固定 + 图标闪烁（仅普通新消息，不含系统事件） */
   private async applyUnread(title: string): Promise<void> {
-    // 生成红点 favicon 和空白 favicon
+    if (!this.isTabInBackground()) {
+      return
+    }
+
+    const gen = ++this.flashGeneration
     this.badgedFavicon = await this.badgeFavicon()
+    if (gen !== this.flashGeneration || !this.isTabInBackground()) {
+      return
+    }
     this.blankFavicon = this.generateBlankFavicon()
 
-    // 标题固定，整个图标闪烁（红点+底图 ↔ 空白）
     if (this.flashTimer !== null) {
       clearInterval(this.flashTimer)
     }
@@ -129,12 +172,16 @@ class NotificationUtil {
     }, 800)
   }
 
-  /** 在主页时：清除闪烁定时器、还原标题和 favicon */
+  private isTabInBackground(): boolean {
+    return document.visibilityState !== 'visible' && router.currentRoute.value.name !== 'system'
+  }
+
+  /** 回到前台：清除闪烁定时器、还原标题和 favicon */
   private restore(): void {
+    this.flashGeneration++
     if (this.flashTimer !== null) {
       clearInterval(this.flashTimer)
       this.flashTimer = null
-      // 恢复为当前路由对应的标题，而不是固定值，避免覆盖后台管理等页面标题
       document.title = (router.currentRoute.value.meta.title as string) || 'Hallo!'
       this.restoreFavicon()
     }

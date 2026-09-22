@@ -69,6 +69,10 @@ export function useUsers(options: UseGroupUsersOptions) {
     if (member) {
       member.status = targetStatus
     }
+    // 同步侧栏联系人列表（群成员面板与好友列表在线状态一致）
+    window.dispatchEvent(
+      new CustomEvent('user-status-changed', { detail: { userUid, isOnline } })
+    )
   }
 
   // 群成员 uid → 昵称 映射（渲染 @ 时把 uid 解析回昵称）

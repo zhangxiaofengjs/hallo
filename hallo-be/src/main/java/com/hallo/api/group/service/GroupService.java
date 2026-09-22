@@ -4,10 +4,12 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -16,12 +18,15 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import com.hallo.api.common.dto.Message;
 import com.hallo.api.common.dto.MessageUserRef;
 import com.hallo.api.common.dto.User;
+import com.hallo.api.common.enums.EventType;
 import com.hallo.api.common.enums.GroupRoleType;
+import com.hallo.api.common.enums.MessageStatus;
 import com.hallo.api.common.enums.UserEventType;
 import com.hallo.api.common.enums.UserStatus;
 import com.hallo.api.common.enums.UserType;
 import com.hallo.api.common.vo.AnnouncementSegment;
 import com.hallo.api.common.vo.MessageSegment;
+import com.hallo.api.common.vo.NoticeSegment;
 import com.hallo.api.components.ws.WsMessageSender;
 import com.hallo.api.group.dto.request.AddUsersToGroupRequest;
 import com.hallo.api.group.dto.request.CreateGroupAnnouncementRequest;
@@ -50,6 +55,7 @@ import com.hallo.api.shared.repository.UserGroupRepository;
 import com.hallo.api.shared.repository.UserRepository;
 import com.hallo.api.user.dto.GroupMessageInfo;
 import com.hallo.api.user.mapper.GroupMessageInfoMapper;
+import com.hallo.api.user.mapper.model.GroupModel;
 import com.hallo.fw.context.SecurityContext;
 import com.hallo.fw.context.UserCache;
 import com.hallo.fw.exception.BizException;
@@ -134,6 +140,11 @@ public class GroupService {
       BizException.throwException("无权添加群成员");
     }
 
+    // 添加前的成员（用于通知）
+    List<GroupUserModel> existingMembers = groupUserMapper.getUsersByGroupId(group.getId());
+    List<String> addedUids = new ArrayList<>();
+    List<String> addedNicknames = new ArrayList<>();
+
     // 逐个添加用户
     for (String userUid : request.getUserUids()) {
       UserRepositoryModel user = userRepository.getUserByUid(userUid);
@@ -153,12 +164,37 @@ public class GroupService {
       userGroup.setUpdatedUserId(SecurityContext.getUserId());
       userGroupRepository.add(userGroup);
 
-      // 将自己创建的公告自动标记已读
-      announcementMapper.addReadBatchForOwnAnnouncements(group.getId(), user.getId());
+      initNewMemberReadState(group.getId(), user.getId());
+
+      addedUids.add(user.getUid());
+      addedNicknames.add(user.getNickname());
     }
 
-    // 广播群成员变更事件
+    // 通知原成员 + 新成员
+    Set<String> notifyUids = new LinkedHashSet<>();
+    for (GroupUserModel member : existingMembers) {
+      if (member.getUid() != null) {
+        notifyUids.add(member.getUid());
+      }
+    }
+    notifyUids.addAll(addedUids);
+
+    Map<String, Object> payload = new HashMap<>();
+    payload.put("eventType", EventType.GROUP_MEMBER_ADDED.name());
+    payload.put("groupUid", groupUid);
+    payload.put("groupName", group.getName());
+    payload.put("operatorUid", SecurityContext.getUserUid());
+    payload.put("operatorNickname", SecurityContext.getUser().getNickname());
+    payload.put("memberUids", addedUids);
+    payload.put("memberNicknames", addedNicknames);
+    sendEventToUsers(notifyUids, payload);
+
+    // 广播群成员变更事件（刷新成员列表/角色）
     broadcastGroupUserChanged(group);
+
+    String names = String.join("、", addedNicknames);
+    String text = SecurityContext.getUser().getNickname() + " 将 " + names + " 加入了群聊";
+    broadcastMemberChangeNotice(group, SecurityContext.getUser(), text);
   }
 
   /**
@@ -213,6 +249,9 @@ public class GroupService {
       }
     }
 
+    // 移除前的成员（含被移除者，用于通知）
+    List<GroupUserModel> membersBefore = groupUserMapper.getUsersByGroupId(group.getId());
+
     // 删除该用户在群内所有公告的已读记录
     announcementMapper.deleteReadByUserInGroup(group.getId(), user.getId());
 
@@ -240,18 +279,103 @@ public class GroupService {
 
     // 无成员时删除群组
     List<GroupUserModel> remaining = groupUserMapper.getUsersByGroupId(group.getId());
+    boolean groupDeleted = false;
     if (FWList.isEmpty(remaining)) {
       groupRepository.deleteGroup(group.getId());
-      return true;
+      groupDeleted = true;
     }
 
-    // 广播群成员变更事件
-    broadcastGroupUserChanged(group);
-    if (newOwnerUserId != null) {
-      // 广播群成员角色变更事件
-      broadcastGroupRoleChanged(group);
+    Set<String> notifyUids = new LinkedHashSet<>();
+    for (GroupUserModel member : membersBefore) {
+      if (member.getUid() != null) {
+        notifyUids.add(member.getUid());
+      }
     }
-    return false;
+
+    Map<String, Object> payload = new HashMap<>();
+    payload.put("eventType", EventType.GROUP_MEMBER_REMOVED.name());
+    payload.put("groupUid", groupUid);
+    payload.put("groupName", group.getName());
+    payload.put("operatorUid", SecurityContext.getUserUid());
+    payload.put("operatorNickname", SecurityContext.getUser().getNickname());
+    payload.put("memberUid", user.getUid());
+    payload.put("memberNickname", user.getNickname());
+    payload.put("groupDeleted", groupDeleted);
+    sendEventToUsers(notifyUids, payload);
+
+    if (!groupDeleted) {
+      broadcastGroupUserChanged(group);
+      if (newOwnerUserId != null) {
+        broadcastGroupRoleChanged(group);
+      }
+
+      User actor = SecurityContext.getUser();
+      String text = actor.getUid().equals(user.getUid())
+          ? user.getNickname() + " 离开了群聊"
+          : actor.getNickname() + " 将 " + user.getNickname() + " 移出了群聊";
+      broadcastMemberChangeNotice(group, actor, text);
+    }
+
+    return groupDeleted;
+  }
+
+  /**
+   * 向指定用户推送 WebSocket 事件
+   */
+  private void sendEventToUsers(Set<String> userUids, Map<String, Object> payload) {
+    runAfterCommit(() -> {
+      for (String uid : userUids) {
+        wsMessageSender.sendUserEvent(uid, payload);
+      }
+    });
+  }
+
+  /**
+   * 新成员入群：历史主会话消息与群公告视为已读；入群后的普通消息正常计未读，系统 notice 不计未读。
+   */
+  private void initNewMemberReadState(Long groupId, Long userId) {
+    announcementMapper.addReadBatch(groupId, userId);
+    Long maxMessageId = groupMessageRepository.getMaxMessageId(groupId);
+    if (maxMessageId != null && maxMessageId > 0) {
+      groupMessageRepository.addLastRead(groupId, userId, maxMessageId);
+    }
+  }
+
+  /**
+   * 群成员变动：落库一条 notice 消息进群消息流并广播给所有群成员
+   */
+  private void broadcastMemberChangeNotice(GroupRepositoryModel group, User fromUser, String text) {
+    GroupModel groupModel = new GroupModel();
+    BeanUtils.copyProperties(group, groupModel);
+    User groupUser = User.from(groupModel);
+
+    List<MessageSegment> content = List.of(new NoticeSegment(text));
+
+    MessageRepositoryModel messageModel = new MessageRepositoryModel()
+        .setFromId(fromUser.getId())
+        .setToId(group.getId())
+        .setContent(content)
+        .setStatus(MessageStatus.NORMAL.getValue())
+        .setRead(0)
+        .setTimestamp(LocalDateTime.now())
+        .setCreatedUserId(fromUser.getId())
+        .setUpdatedUserId(fromUser.getId());
+    groupMessageRepository.add(messageModel);
+
+    // 操作者触发的系统 notice 视为已读，避免邀请/移出后自己侧栏多出未读
+    groupMessageRepository.addLastRead(group.getId(), fromUser.getId(), messageModel.getId());
+
+    Message message = new Message();
+    message.setId(messageModel.getId());
+    message.setFrom(MessageUserRef.of(fromUser));
+    message.setTo(MessageUserRef.of(groupUser));
+    message.setContent(content);
+    message.setStatus(MessageStatus.NORMAL.getValue());
+    message.setTimestamp(FWDate.toEpochMs(messageModel.getTimestamp()));
+
+    List<GroupUserModel> users = groupUserMapper.getUsersByGroupId(group.getId());
+    List<String> uids = users.stream().map(GroupUserModel::getUid).toList();
+    runAfterCommit(() -> wsMessageSender.sendMessageEvent(uids, message));
   }
 
   /**

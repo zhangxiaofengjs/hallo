@@ -177,13 +177,15 @@
 
 <script lang="ts" setup>
 import { UserEnum, UserGroupEnum, UserStatusEnum } from '@/enums/userEnum'
+import { UserEventTypeEnum } from '@/enums/eventTypeEnum'
 import userService from '@/services/userService'
+import { useWebSocketStore } from '@/stores/websocketStore'
 import type { User } from '@/types/user'
 import { useDialogController } from '@/composables/useDialogController'
 import { resolveAvatarUrl } from '@/utils/avatarUtil'
 import { USER_STATUS_MAP } from '@/constants/userConstant'
 import toolService from '@/utils/toolUtil'
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 
 
 interface Props {
@@ -196,6 +198,36 @@ const props = withDefaults(defineProps<Props>(), {
   mode: 'addFriend',
   excludeUids: () => [],
 })
+
+const websocketStore = useWebSocketStore()
+let unsubscribeStatusEvent: (() => void) | null = null
+
+function subscribeStatusEvents() {
+  unsubscribeStatusEvent?.()
+  unsubscribeStatusEvent = websocketStore.subscribe((type, data) => {
+    if (type !== 'event') return
+    const event = data
+    if (
+      event.eventType !== UserEventTypeEnum.USER_ONLINE &&
+      event.eventType !== UserEventTypeEnum.USER_OFFLINE
+    ) {
+      return
+    }
+    const target = allUsers.value.find((u) => u.uid === event.userUid)
+    if (!target) return
+    target.status =
+      event.eventType === UserEventTypeEnum.USER_ONLINE
+        ? UserStatusEnum.ONLINE
+        : UserStatusEnum.OFFLINE
+  })
+}
+
+function unsubscribeStatusEvents() {
+  unsubscribeStatusEvent?.()
+  unsubscribeStatusEvent = null
+}
+
+onUnmounted(() => unsubscribeStatusEvents())
 
 const emit = defineEmits<{
   'update:modelValue': [value: boolean]
@@ -297,6 +329,16 @@ async function loadData() {
       return
     }
 
+    if (props.mode === 'addToGroup') {
+      const groups = await userService.getLoginUserGroups()
+      const friendGroup = groups.find((g) => g.type === UserGroupEnum.FRIEND)
+      const friends = friendGroup?.users ? [...friendGroup.users] : []
+      friendUidSet.value = new Set(friends.map((u) => u.uid))
+      selectedUids.value = new Set(alreadyAddedUids.value)
+      allUsers.value = friends
+      return
+    }
+
     const [users, groups] = await Promise.all([
       userService.getAllUsers(),
       userService.getLoginUserGroups(),
@@ -315,13 +357,9 @@ async function loadData() {
     // 数据加载完成后，补设已添加用户为选中状态
     selectedUids.value = new Set(alreadyAddedUids.value)
 
-    // addFriend 模式：永久排除 excludeUids；addToGroup 模式：交给 checkbox 控制
-    if (props.mode === 'addToGroup') {
-      allUsers.value = users
-    } else {
-      const excludeSet = new Set(props.excludeUids)
-      allUsers.value = users.filter((u) => !excludeSet.has(u.uid))
-    }
+    // addFriend 模式：永久排除 excludeUids
+    const excludeSet = new Set(props.excludeUids)
+    allUsers.value = users.filter((u) => !excludeSet.has(u.uid))
   } catch (error: any) {
     console.error('加载联系人失败', error)
   }
@@ -339,6 +377,9 @@ watch(
       showOnlineOnly.value = props.mode !== 'forward'
       selectedUids.value = props.mode === 'forward' ? new Set() : new Set(alreadyAddedUids.value)
       loadData()
+      subscribeStatusEvents()
+    } else {
+      unsubscribeStatusEvents()
     }
   }
 )

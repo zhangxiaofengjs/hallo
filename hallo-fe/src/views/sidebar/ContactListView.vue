@@ -146,7 +146,6 @@
           </div>
         </template>
       </template>
-
     </div>
 
     <contact-overview-dialog
@@ -196,6 +195,7 @@
   import groupService from '@/services/groupService'
   import userService from '@/services/userService'
   import { useLoginUserStore } from '@/stores/loginUserStore'
+  import { useNotificationStore } from '@/stores/notificationStore'
   import { useWebSocketStore } from '@/stores/websocketStore'
   import type { Message } from '@/types/message'
   import type { User, UserGroup } from '@/types/user'
@@ -210,6 +210,7 @@
   const router = useRouter()
   const route = useRoute()
   const loginUserStore = useLoginUserStore()
+  const notificationStore = useNotificationStore()
   const { user: loginUser } = storeToRefs(loginUserStore)
   const websocketStore = useWebSocketStore()
 
@@ -251,7 +252,7 @@
     }
   }
 
-  // 接收到 WebSocket 事件时更新联系人列表（好友增删、上下线等）
+  // 接收到 WebSocket 事件时更新联系人列表（好友增删、群成员变动、上下线等）
   const handleEventMessage = (message: any) => {
     if (
       message.eventType === UserEventTypeEnum.FRIEND_REMOVED ||
@@ -265,6 +266,38 @@
       ) {
         router.push('/')
       }
+      return
+    }
+
+    if (message.eventType === UserEventTypeEnum.GROUP_MEMBER_ADDED) {
+      const myUid = loginUser.value?.uid
+      const memberUids: string[] = Array.isArray(message.memberUids) ? message.memberUids : []
+      if (myUid && memberUids.includes(myUid) && message.operatorUid !== myUid) {
+        notificationStore.add({
+          type: 'group-added',
+          icon: 'mdi-account-multiple-plus-outline',
+          content: `${message.operatorNickname || '有人'} 将你加入了「${message.groupName || '群聊'}」`,
+        })
+      }
+      loadContacts()
+      return
+    }
+
+    if (message.eventType === UserEventTypeEnum.GROUP_MEMBER_REMOVED) {
+      const myUid = loginUser.value?.uid
+      if (myUid && message.memberUid === myUid) {
+        if (activeChatUid.value === message.groupUid) {
+          router.push('/')
+        }
+        if (message.operatorUid !== myUid) {
+          notificationStore.add({
+            type: 'group-removed',
+            icon: 'mdi-account-remove-outline',
+            content: `你已被移出群组「${message.groupName || '群聊'}」`,
+          })
+        }
+      }
+      loadContacts()
     }
     // 好友在线状态变更
     if (
@@ -359,7 +392,8 @@
           if (g) {
             if (!isSelfSent && !isActiveChat) {
               const isAnnouncement = message.content?.some((s) => s.type === 'announcement')
-              if (!isAnnouncement) {
+              const isNotice = message.content?.some((s) => s.type === 'notice')
+              if (!isAnnouncement && !isNotice) {
                 g.unread = (g.unread || 0) + 1
               }
               if (isMentioningMe(message.content, loginUser.value?.uid)) {
@@ -375,11 +409,25 @@
     }
   }
 
+  function onUserStatusChanged(e: Event) {
+    const detail = (e as CustomEvent<{ userUid: string; isOnline: boolean }>).detail
+    if (!detail?.userUid) return
+    const status = detail.isOnline ? UserStatusEnum.ONLINE : UserStatusEnum.OFFLINE
+    for (const group of userGroups.value) {
+      const contact = group.users.find((u) => u.uid === detail.userUid)
+      if (contact) {
+        contact.status = status
+        break
+      }
+    }
+  }
+
   let unsubscribeWs: (() => void) | null = null
 
   onMounted(() => {
     loadContacts()
     window.addEventListener('refresh-contacts', loadContacts)
+    window.addEventListener('user-status-changed', onUserStatusChanged)
     unsubscribeWs = websocketStore.subscribe((type, data) => {
       if (type === 'message') handleIncomingMessage(data)
       if (type === 'event') handleEventMessage(data)
@@ -388,6 +436,7 @@
 
   onUnmounted(() => {
     window.removeEventListener('refresh-contacts', loadContacts)
+    window.removeEventListener('user-status-changed', onUserStatusChanged)
     if (unsubscribeWs) {
       unsubscribeWs()
       unsubscribeWs = null

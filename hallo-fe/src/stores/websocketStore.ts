@@ -1,4 +1,5 @@
 import { ConnectionStatus } from '@/enums/websocketEnum'
+import { MessageSegmentType } from '@/enums/messageEnum'
 import webSocketClient from '@/services/webSocketClient'
 import { useLoginUserStore } from '@/stores/loginUserStore'
 import type { Message, MessageRecallRequest } from '@/types/message'
@@ -51,8 +52,9 @@ export const useWebSocketStore = defineStore('websocket', () => {
     // 群聊时比较的是群 uid，单聊时比较的是发送者 uid
     const chatUid = message.to.type === 'group' ? message.to.uid : message.from.uid
     const isViewingChat = currentViewingUid.value === chatUid
+    const isNoticeMessage = message.content?.some((s) => s.type === MessageSegmentType.NOTICE)
 
-    if (!isSelf) {
+    if (!isSelf && !isNoticeMessage) {
       // 消息列回复（非广播）：仅关注者（后端按人标记 follow）且不在看该消息列时弹；
       // 未关注一律不弹（回复数/红点同步不依赖通知）
       if (message.threadId != null && !message.broadcast) {
