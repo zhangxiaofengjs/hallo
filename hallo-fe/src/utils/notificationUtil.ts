@@ -1,4 +1,4 @@
-import { MessageSegmentType } from '@/enums/messageEnum'
+import { MessageSegmentType, MessageStatus } from '@/enums/messageEnum'
 import { UserEnum } from '@/enums/userEnum'
 import router from '@/router'
 import { useLoginUserStore } from '@/stores/loginUserStore'
@@ -68,8 +68,9 @@ class NotificationUtil {
 
   /** 弹出桌面通知 */
   async show(sender: User, message: Message): Promise<void> {
-    // 标签页在后台时触发闪烁（普通聊天消息）
-    if (this.isTabInBackground()) {
+    const isRecalled = message.status === MessageStatus.RECALLED
+    // 标签页在后台时触发闪烁（撤回不增加未读，不触发）
+    if (!isRecalled && this.isTabInBackground()) {
       this.applyUnread('新消息 - Hallo!')
     }
 
@@ -77,9 +78,11 @@ class NotificationUtil {
 
     const isGroup = message.to.type === UserEnum.GROUP
     const title = isGroup ? message.to.nickname || '群聊' : sender.nickname || '新消息'
-    const body = isGroup
-      ? `${sender.nickname || '未知'}：${this.formatBody(message)}`
-      : this.formatBody(message)
+    const body = isRecalled
+      ? `${sender.nickname || '未知用户'} 撤回了一条消息`
+      : isGroup
+        ? `${sender.nickname || '未知'}：${this.formatBody(message)}`
+        : this.formatBody(message)
     // 被 @ 的消息加上明显前缀
     const myUid = useLoginUserStore().user?.uid
     const isMentioned = (message.content ?? []).some((seg) => {
@@ -90,7 +93,13 @@ class NotificationUtil {
     const isAnnouncement = (message.content ?? []).some(
       (s) => s.type === MessageSegmentType.ANNOUNCEMENT
     )
-    const finalBody = isAnnouncement ? `【公告】${body}` : isMentioned ? `【提到你】${body}` : body
+    const finalBody = isRecalled
+      ? body
+      : isAnnouncement
+        ? `【公告】${body}`
+        : isMentioned
+          ? `【提到你】${body}`
+          : body
     const icon = await this.generateIcon(sender)
 
     let notification: Notification

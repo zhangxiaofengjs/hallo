@@ -355,13 +355,15 @@
 
   // 接收到消息时更新未读数和排序
   const handleIncomingMessage = (message: Message) => {
-    // 撤回消息不影响未读数
-    if (message.status === MessageStatus.RECALLED) return
+    const isSelfSent = message.from.uid === loginUser.value?.uid
+    // 撤回不增加未读；若撤回的是他人消息，重新取后端未读数以回退原消息贡献
+    if (message.status === MessageStatus.RECALLED) {
+      if (!isSelfSent) loadContacts()
+      return
+    }
     // 消息列回复（非广播）不进入主会话流：不动未读数/最后消息时间/置顶排序
     // （回复数 +1 由消息气泡维护，红点由副面板 Tab 维护）
     if (message.threadId != null && !message.broadcast) return
-
-    const isSelfSent = message.from.uid === loginUser.value?.uid
 
     // 单聊
     if (message.to.type === UserEnum.USER) {

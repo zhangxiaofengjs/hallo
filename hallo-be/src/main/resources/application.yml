@@ -17,6 +17,12 @@ spring:
     # 设置时区为上海
     time-zone: Asia/Shanghai
 
+# JWT 签名密钥
+# 生产环境务必用环境变量 HALLO_JWT_SECRET 注入固定密钥
+hallo:
+  jwt:
+    secret: ${HALLO_JWT_SECRET:dev-only-hallo-secret-0123456789abcdef0123}
+
 # 日志配置
 logging:
   level:
