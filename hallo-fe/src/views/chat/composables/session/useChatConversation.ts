@@ -63,6 +63,7 @@ export function useChatConversation(deps: ChatDeps): ChatSessionCtx {
   const scrollIfNearBottom = (animate = true) => {
     if (isNearBottom()) scrollBottom(animate)
   }
+  const focusInput = () => nextTick(() => chatInputAreaRef.value?.focusInput())
 
   // ============ 会话属性 ============
   const isGroup = computed(() => props.user?.type === UserEnum.GROUP)
@@ -472,6 +473,14 @@ export function useChatConversation(deps: ChatDeps): ChatSessionCtx {
   // ============ 会话级 watch（chat） ============
   // 会话加载序号：切换会话时丢弃过期的异步响应
   let loadSessionSeq = 0
+
+  watch(
+    () => [props.user?.uid, props.user?.type],
+    ([uid]) => {
+      if (uid) focusInput()
+    },
+    { immediate: true }
+  )
 
   // 监听当前交谈对象变化：切换会话重载
   watch(

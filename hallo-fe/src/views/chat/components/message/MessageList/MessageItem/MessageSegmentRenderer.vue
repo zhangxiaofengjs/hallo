@@ -453,9 +453,14 @@
     font-family: 'Cascadia Code', Consolas, 'Courier New', monospace;
     font-size: 0.92em;
   }
+  .message-markdown :deep(.markdown-table-wrap) {
+    max-width: 100%;
+    margin: 8px 0;
+    overflow-x: auto;
+  }
   .message-markdown :deep(table) {
     border-collapse: collapse;
-    margin: 8px 0;
+    margin: 0;
     font-size: 14px;
     white-space: nowrap;
     word-break: normal;

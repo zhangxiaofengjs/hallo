@@ -81,7 +81,7 @@
             'tab-item-unread': tab.unreadDot,
             'tab-item-search': tab.kind === 'search',
           }"
-          @click="panelStore.activate(tab.key)"
+          @click="handleTabClick(tab)"
           @auxclick.middle="onTabMiddleClick($event, tab)"
           @mousedown.middle.prevent
         >
@@ -167,6 +167,13 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import SearchPanelView from '@/views/layout/components/SecondaryPanelView/SearchPanelView.vue'
 
   const panelStore = useSecondaryPanelStore()
+
+  const handleTabClick = (tab: PanelTab) => {
+    panelStore.activate(tab.key)
+    if (tab.kind === 'thread') {
+      panelStore.requestFocusInput(tab.key)
+    }
+  }
 
   // 「新回复」下拉菜单显隐（悬停控制，移出即隐藏）
   const unreadHover = ref(false)

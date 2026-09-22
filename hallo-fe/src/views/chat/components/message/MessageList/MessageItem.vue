@@ -270,7 +270,7 @@
     font-size: 15px;
     border-radius: 12px;
     max-height: 550px;
-    overflow-y: auto;
+    overflow: auto;
   }
   .message-sent {
     /* 自己的气泡：浅主题色底（随主题色联动），文字继承 on-surface 深色 */

@@ -143,6 +143,18 @@ function sanitizeHtml(html: string): string {
   return DOMPurify.sanitize(html, { ADD_TAGS: ['u'], ADD_ATTR: ['target', 'tabindex'] })
 }
 
+function wrapTables(html: string): string {
+  const template = document.createElement('template')
+  template.innerHTML = html
+  template.content.querySelectorAll('table').forEach((table) => {
+    const wrapper = document.createElement('div')
+    wrapper.className = 'markdown-table-wrap h-scrollbar'
+    table.before(wrapper)
+    wrapper.appendChild(table)
+  })
+  return template.innerHTML
+}
+
 /**
  * 把源码里“会渲染成文件卡”的 /file/ 链接折叠为占位文本（跳过代码围栏与行内代码）。
  * 文件卡片渲染不再经 markdown 输出（气泡在显示层拆段渲染 MessageFileCard，见
@@ -168,7 +180,7 @@ function foldSystemFileLinks(source: string, replacement: string): string {
 export function renderMarkdown(source: string): string {
   ensureLanguagesReady()
   const html = marked.parse(convertUnderlineSyntax(source), { async: false }) as string
-  return sanitizeHtml(html)
+  return wrapTables(sanitizeHtml(html))
 }
 
 export interface MarkdownRenderInfo {
