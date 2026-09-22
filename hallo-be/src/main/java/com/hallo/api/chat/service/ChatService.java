@@ -3,6 +3,7 @@ package com.hallo.api.chat.service;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -86,6 +87,32 @@ public class ChatService {
    * @param message
    */
   public void sendMessage(Message message) {
+    try {
+      doSendMessage(message);
+    } catch (Exception e) {
+      String errorMessage = e instanceof BizException ? e.getMessage() : "消息发送失败";
+      if (e instanceof BizException) {
+        FWLogUtil.warn("消息发送失败: %s", errorMessage);
+      } else {
+        FWLogUtil.error("消息发送失败", e);
+      }
+      String userUid = message != null && message.getFrom() != null
+          ? message.getFrom().getUid()
+          : null;
+      if (userUid == null || userUid.isBlank()) {
+        return;
+      }
+      Map<String, Object> payload = new HashMap<>();
+      payload.put("eventType", UserEventType.SEND_FAILED.name());
+      payload.put("message", errorMessage);
+      if (message.getUid() != null) {
+        payload.put("uid", message.getUid());
+      }
+      wsMessageSender.sendUserEvent(userUid, payload);
+    }
+  }
+
+  private void doSendMessage(Message message) {
     // 发送端只上送 id/uid/type，昵称/头像由后端按缓存/DB 补齐（不信任前端值）
     if (message.getFrom() != null) {
       User sender = userCache.getUser(message.getFrom().getUid());
@@ -199,20 +226,24 @@ public class ChatService {
    * @param chatMessage
    */
   public void markAsRead(ChatMessage chatMessage) {
-    if (chatMessage.getType() != ChatEventType.READ) {
-      return;
-    }
-    if (UserType.USER.getValue().equals(chatMessage.getTargetType())) {
-      // 单聊
-      markUserMessageAsRead(chatMessage.getFromId(), chatMessage.getToId());
-    } else {
-      // 群聊
-      if (chatMessage.getLastReadMessageId() != null && chatMessage.getLastReadMessageId() > 0) {
-        markGroupMessageAsRead(chatMessage.getFromId(), chatMessage.getToId(),
-            chatMessage.getLastReadMessageId());
-      } else {
-        markGroupMessageAsRead(chatMessage.getFromId(), chatMessage.getToId());
+    try {
+      if (chatMessage.getType() != ChatEventType.READ) {
+        return;
       }
+      if (UserType.USER.getValue().equals(chatMessage.getTargetType())) {
+        // 单聊
+        markUserMessageAsRead(chatMessage.getFromId(), chatMessage.getToId());
+      } else {
+        // 群聊
+        if (chatMessage.getLastReadMessageId() != null && chatMessage.getLastReadMessageId() > 0) {
+          markGroupMessageAsRead(chatMessage.getFromId(), chatMessage.getToId(),
+              chatMessage.getLastReadMessageId());
+        } else {
+          markGroupMessageAsRead(chatMessage.getFromId(), chatMessage.getToId());
+        }
+      }
+    } catch (Exception e) {
+      FWLogUtil.error("已读回执处理失败", e);
     }
   }
 
@@ -224,9 +255,13 @@ public class ChatService {
    * @param chatMessage
    */
   public void join(ChatMessage chatMessage) {
-    chatMessage.setType(ChatEventType.JOIN);
-    chatMessage.setContent(chatMessage.getFromId() + " 已上线");
-    wsMessageSender.broadcast(chatMessage);
+    try {
+      chatMessage.setType(ChatEventType.JOIN);
+      chatMessage.setContent(chatMessage.getFromId() + " 已上线");
+      wsMessageSender.broadcast(chatMessage);
+    } catch (Exception e) {
+      FWLogUtil.error("用户加入通知处理失败", e);
+    }
   }
 
   /**
@@ -235,9 +270,13 @@ public class ChatService {
    * @param chatMessage
    */
   public void leave(ChatMessage chatMessage) {
-    chatMessage.setType(ChatEventType.LEAVE);
-    chatMessage.setContent(chatMessage.getFromId() + " 已离线");
-    wsMessageSender.broadcast(chatMessage);
+    try {
+      chatMessage.setType(ChatEventType.LEAVE);
+      chatMessage.setContent(chatMessage.getFromId() + " 已离线");
+      wsMessageSender.broadcast(chatMessage);
+    } catch (Exception e) {
+      FWLogUtil.error("用户离开通知处理失败", e);
+    }
   }
 
   // ==================== 消息保存 ====================
@@ -495,10 +534,19 @@ public class ChatService {
         wsMessageSender.sendMessageEvent(recalled.getTo().getUid(), recalled);
       }
     } catch (Exception e) {
-      FWLogUtil.error("撤回消息失败: messageId=%s", request.getMessageId());
-      FWLogUtil.error(e);
-      wsMessageSender.sendUserEvent(authenticatedUid,
-          Map.of("eventType", UserEventType.RECALL_FAILED, "messageId", request.getMessageId()));
+      String errorMessage = e instanceof BizException ? e.getMessage() : "撤回失败";
+      if (e instanceof BizException) {
+        FWLogUtil.warn("撤回消息失败: %s", errorMessage);
+      } else {
+        FWLogUtil.error("撤回消息失败", e);
+      }
+      Map<String, Object> payload = new HashMap<>();
+      payload.put("eventType", UserEventType.RECALL_FAILED.name());
+      payload.put("message", errorMessage);
+      if (request != null && request.getMessageId() != null) {
+        payload.put("messageId", request.getMessageId());
+      }
+      wsMessageSender.sendUserEvent(authenticatedUid, payload);
     }
   }
 
@@ -508,16 +556,20 @@ public class ChatService {
    * 上线处理：记录 session、设置在线、广播状态
    */
   public void online(String userUid, String sessionId) {
-    // 记录 sessionId → userUid 映射
-    if (sessionId != null) {
-      sessionUserMap.put(sessionId, userUid);
+    try {
+      // 记录 sessionId → userUid 映射
+      if (sessionId != null) {
+        sessionUserMap.put(sessionId, userUid);
+      }
+
+      // 设置 JVM 在线状态
+      userCache.setOnline(userUid);
+
+      // 广播上线事件给所有好友和群成员
+      broadcastStatusChange(userUid, UserEventType.USER_ONLINE);
+    } catch (Exception e) {
+      FWLogUtil.error(String.format("用户上线处理失败 userUid=%s", userUid), e);
     }
-
-    // 设置 JVM 在线状态
-    userCache.setOnline(userUid);
-
-    // 广播上线事件给所有好友和群成员
-    broadcastStatusChange(userUid, UserEventType.USER_ONLINE);
   }
 
   /**
@@ -526,21 +578,25 @@ public class ChatService {
   @EventListener
   public void handleDisconnect(SessionDisconnectEvent event) {
     String sessionId = event.getSessionId();
-    String userUid = sessionUserMap.remove(sessionId);
-    if (userUid == null) {
-      return;
+    try {
+      String userUid = sessionUserMap.remove(sessionId);
+      if (userUid == null) {
+        return;
+      }
+
+      // 检查该用户是否还有其他活跃 session
+      if (sessionUserMap.containsValue(userUid)) {
+        return; // 多端登录，不设离线
+      }
+
+      // 设置 JVM 离线状态
+      userCache.setOffline(userUid);
+
+      // 广播离线事件给所有好友和群成员
+      broadcastStatusChange(userUid, UserEventType.USER_OFFLINE);
+    } catch (Exception e) {
+      FWLogUtil.error(String.format("WebSocket 断线处理失败 sessionId=%s", sessionId), e);
     }
-
-    // 检查该用户是否还有其他活跃 session
-    if (sessionUserMap.containsValue(userUid)) {
-      return; // 多端登录，不设离线
-    }
-
-    // 设置 JVM 离线状态
-    userCache.setOffline(userUid);
-
-    // 广播离线事件给所有好友和群成员
-    broadcastStatusChange(userUid, UserEventType.USER_OFFLINE);
   }
 
   /**

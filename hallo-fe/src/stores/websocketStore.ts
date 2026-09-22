@@ -1,5 +1,7 @@
-import { ConnectionStatus } from '@/enums/websocketEnum'
+import { useToast } from '@/composables/useToast'
+import { UserEventTypeEnum } from '@/enums/eventTypeEnum'
 import { MessageSegmentType } from '@/enums/messageEnum'
+import { ConnectionStatus } from '@/enums/websocketEnum'
 import webSocketClient from '@/services/webSocketClient'
 import { useLoginUserStore } from '@/stores/loginUserStore'
 import type { Message, MessageRecallRequest } from '@/types/message'
@@ -77,6 +79,10 @@ export const useWebSocketStore = defineStore('websocket', () => {
 
   const eventHandler = (event: any) => {
     logService.log('收到 WebSocket 事件:', event)
+    // 语音/屏幕分享等 WS 操作的通用失败提示（聊天页 SEND_FAILED/RECALL_FAILED 仍由各页面处理）
+    if (event?.eventType === UserEventTypeEnum.WS_ERROR) {
+      useToast().error(event.message || '操作失败')
+    }
     notifySubscribers('event', event)
   }
 
@@ -250,4 +256,3 @@ export const useWebSocketStore = defineStore('websocket', () => {
     sendShare,
   }
 })
-

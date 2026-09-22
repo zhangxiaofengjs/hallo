@@ -52,6 +52,17 @@ public class MsgSendWebhookHandler implements WebhookEventHandler {
 
   @Override
   public void handle(WebhookEvent event) {
+    try {
+      doHandle(event);
+    } catch (Exception e) {
+      FWLogUtil.error(
+          String.format("webhook MSG_SEND 处理失败 eventId=%s", event != null ? event.getEventId() : null),
+          e);
+      throw e instanceof RuntimeException re ? re : new RuntimeException(e);
+    }
+  }
+
+  private void doHandle(WebhookEvent event) {
     MsgSendPayload payload = msgSendPayloadParser.parse(event);
     GroupRepositoryModel group = payload.getGroup();
     User habot = userCache.getHalloBot();

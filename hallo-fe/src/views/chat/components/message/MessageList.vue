@@ -17,10 +17,7 @@
       </div>
       <v-list class="pa-0">
         <!-- 置顶根消息（消息列面板）：hasMoreOlder 翻尽后才展示在回复上方；chat 恒 null 则不渲染 -->
-        <v-list-item
-          v-if="paging.rootMessage && !paging.hasMoreOlder"
-          class="pl-2 pr-2 pt-2 pb-1"
-        >
+        <v-list-item v-if="paging.rootMessage && !paging.hasMoreOlder" class="pl-2 pr-2 pt-2 pb-1">
           <MessageItem
             :message="paging.rootMessage"
             :is-group="feed.isGroup"
@@ -38,16 +35,19 @@
         </v-list-item>
         <template v-for="item in feed.items" :key="item.key">
           <!-- 时间分割线 -->
-          <div v-if="item.type === 'time-separator'" class="d-flex align-center justify-center py-2">
+          <div
+            v-if="item.type === 'time-separator'"
+            class="d-flex align-center justify-center py-2"
+          >
             <span class="date-separator-text">{{ item.time }}</span>
           </div>
           <!-- 消息项 -->
-        <v-list-item
-          v-else
-          :data-message-id="item.message.id"
-          class="pl-2 pr-2"
-          :class="getNoticeContent(item.message) ? 'notice-list-item py-0' : 'pt-1 pb-1'"
-        >
+          <v-list-item
+            v-else
+            :data-message-id="item.message.id"
+            class="pl-2 pr-2"
+            :class="getNoticeContent(item.message) ? 'notice-list-item py-0' : 'pt-1 pb-1'"
+          >
             <!-- 系统通知 -->
             <div v-if="getNoticeContent(item.message)" class="d-flex justify-center py-1">
               <span class="notice-text">{{ getNoticeContent(item.message) }}</span>
@@ -95,11 +95,7 @@
   import MessageItem from '@/views/chat/components/message/MessageList/MessageItem.vue'
   import MessageContextMenu from '@/views/chat/components/message/MessageList/MessageItem/MessageContextMenu.vue'
   import MessageReactionPicker from '@/views/chat/components/message/MessageList/MessageItem/MessageReactionPicker.vue'
-  import type {
-    MessageActions,
-    MessageFeed,
-    MessagePaging,
-  } from '@/views/chat/types/session'
+  import type { MessageActions, MessageFeed, MessagePaging } from '@/views/chat/types/session'
   import '@styles/common.less'
   import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
   import type { VCardText } from 'vuetify/components'

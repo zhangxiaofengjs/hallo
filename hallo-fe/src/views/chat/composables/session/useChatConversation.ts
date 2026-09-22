@@ -454,6 +454,15 @@ export function useChatConversation(deps: ChatDeps): ChatSessionCtx {
   const handleEventMessage = (event: any) => {
     if (event.eventType === UserEventTypeEnum.RECALL_FAILED) {
       toast.error('撤回失败')
+    } else if (event.eventType === UserEventTypeEnum.SEND_FAILED) {
+      const pending = list.value.find(
+        (message) => message.uid === event.uid && message.sendStatus === SendStatus.SENDING
+      )
+      if (pending) {
+        pending.sendStatus = SendStatus.SEND_FAIL
+        updateMessage(pending)
+        toast.error(event.message || '消息发送失败')
+      }
     } else if (event.eventType === UserEventTypeEnum.MESSAGE_REACTION) {
       applyReactionEvent(event)
     } else if (

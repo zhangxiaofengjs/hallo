@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration>
+  <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
+  <include resource="org/springframework/boot/logging/logback/console-appender.xml"/>
+
+  <!-- 与 application.yml 中的 logging.level 保持一致 -->
+  <springProperty name="LOG_LEVEL_HALLO" source="logging.level.com.hallo" defaultValue="DEBUG"/>
+  <springProperty name="LOG_LEVEL_SPRING" source="logging.level.org.springframework" defaultValue="ERROR"/>
+  <springProperty name="LOG_LEVEL_MYBATIS" source="logging.level.org.mybatis" defaultValue="ERROR"/>
+
+  <property name="LOG_PATH" value="${LOG_PATH:-logs}"/>
+  <property name="LOG_FILE" value="${LOG_FILE:-hallo}"/>
+
+  <!-- 当前写入 logs/hallo.log；按天滚动为 logs/hallo-2026-08-28.0.log -->
+  <appender name="FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
+    <file>${LOG_PATH}/${LOG_FILE}.log</file>
+    <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+      <fileNamePattern>${LOG_PATH}/${LOG_FILE}-%d{yyyy-MM-dd}.%i.log</fileNamePattern>
+      <maxFileSize>50MB</maxFileSize>
+      <maxHistory>30</maxHistory>
+      <totalSizeCap>1GB</totalSizeCap>
+    </rollingPolicy>
+    <encoder>
+      <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n</pattern>
+      <charset>UTF-8</charset>
+    </encoder>
+  </appender>
+
+  <logger name="com.hallo" level="${LOG_LEVEL_HALLO}"/>
+  <logger name="org.springframework" level="${LOG_LEVEL_SPRING}"/>
+  <logger name="org.mybatis" level="${LOG_LEVEL_MYBATIS}"/>
+
+  <root level="INFO">
+    <appender-ref ref="CONSOLE"/>
+    <appender-ref ref="FILE"/>
+  </root>
+</configuration>

@@ -21,9 +21,9 @@ import com.hallo.fw.util.FWLogUtil;
  * WebhookTokenController。
  *
  * <p>
- * 必须 {@code @Order(HIGHEST_PRECEDENCE)}：GlobalExceptionHandler 未指定优先级
- * （默认 LOWEST_PRECEDENCE），若不声明更高优先级，WebhookSignatureException /
- * WebhookFormatException 会先被其 {@code Exception.class} 兜底处理成 500。
+ * 必须 {@code @Order(HIGHEST_PRECEDENCE)}：{@link GlobalExceptionHandler} 为
+ * {@code LOWEST_PRECEDENCE}；若不声明更高优先级，WebhookSignatureException /
+ * WebhookFormatException 会先被其 {@code Exception.class} 兜底处理成通用错误响应。
  *
  * @author zhangxiaofeng
  */

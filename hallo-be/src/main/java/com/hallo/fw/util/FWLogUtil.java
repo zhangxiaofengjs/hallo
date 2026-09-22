@@ -12,15 +12,16 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class FWLogUtil {
   public static void error(Exception e) {
+    error((Throwable) e);
+  }
+
+  public static void error(Throwable t) {
     StringWriter sw = new StringWriter();
     PrintWriter pw = new PrintWriter(sw);
-    e.printStackTrace(pw);
-
+    t.printStackTrace(pw);
     pw.flush();
     sw.flush();
-
-    String err = sw.toString();
-    FWLogUtil.error(err);
+    error(sw.toString());
   }
 
   public static void error(String err, Object... params) {
@@ -29,10 +30,28 @@ public class FWLogUtil {
     log.error(message);
   }
 
+  /** 带堆栈的 error：先打摘要，再打完整堆栈 */
+  public static void error(String message, Throwable t) {
+    System.err.println("error:" + message);
+    log.error(message, t);
+  }
+
   public static void warn(String wrn, Object... params) {
-    String message = String.format(wrn, params);
+    Object[] formatArgs = params;
+    Throwable cause = null;
+    // 末尾若是 Throwable，不参与 String.format，单独附带堆栈
+    if (params != null && params.length > 0 && params[params.length - 1] instanceof Throwable) {
+      cause = (Throwable) params[params.length - 1];
+      formatArgs = new Object[params.length - 1];
+      System.arraycopy(params, 0, formatArgs, 0, params.length - 1);
+    }
+    String message = formatArgs.length == 0 ? wrn : String.format(wrn, formatArgs);
     System.out.println("warn:" + message);
-    log.warn(message);
+    if (cause != null) {
+      log.warn(message, cause);
+    } else {
+      log.warn(message);
+    }
   }
 
   public static void info(String info) {

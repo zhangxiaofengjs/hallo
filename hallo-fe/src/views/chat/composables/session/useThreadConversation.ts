@@ -588,6 +588,15 @@ export function useThreadConversation(deps: ThreadDeps): ThreadSessionCtx {
         if (data.eventType === UserEventTypeEnum.MESSAGE_REACTION) {
           /** WS 事件：表情反应（消息列回复/根消息的反应变更） */
           applyReactionEvent(data)
+        } else if (data.eventType === UserEventTypeEnum.SEND_FAILED) {
+          const pending = list.value.find(
+            (message) => message.uid === data.uid && message.sendStatus === SendStatus.SENDING
+          )
+          if (pending) {
+            pending.sendStatus = SendStatus.SEND_FAIL
+            updateMessage(pending)
+            toast.error(data.message || '消息发送失败')
+          }
         }
       }
     })

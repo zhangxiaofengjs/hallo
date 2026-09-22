@@ -18,7 +18,6 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import com.hallo.api.common.dto.Message;
 import com.hallo.api.common.dto.MessageUserRef;
 import com.hallo.api.common.dto.User;
-import com.hallo.api.common.enums.EventType;
 import com.hallo.api.common.enums.GroupRoleType;
 import com.hallo.api.common.enums.MessageStatus;
 import com.hallo.api.common.enums.UserEventType;
@@ -180,7 +179,7 @@ public class GroupService {
     notifyUids.addAll(addedUids);
 
     Map<String, Object> payload = new HashMap<>();
-    payload.put("eventType", EventType.GROUP_MEMBER_ADDED.name());
+    payload.put("eventType", UserEventType.GROUP_MEMBER_ADDED.name());
     payload.put("groupUid", groupUid);
     payload.put("groupName", group.getName());
     payload.put("operatorUid", SecurityContext.getUserUid());
@@ -293,7 +292,7 @@ public class GroupService {
     }
 
     Map<String, Object> payload = new HashMap<>();
-    payload.put("eventType", EventType.GROUP_MEMBER_REMOVED.name());
+    payload.put("eventType", UserEventType.GROUP_MEMBER_REMOVED.name());
     payload.put("groupUid", groupUid);
     payload.put("groupName", group.getName());
     payload.put("operatorUid", SecurityContext.getUserUid());

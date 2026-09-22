@@ -43,7 +43,7 @@ public class ChatController {
    */
   @MessageMapping("/online")
   public void online(@Payload OnlineEvent onlineEvent, SimpMessageHeaderAccessor headerAccessor) {
-    String userUid = onlineEvent.getUserUid();
+    String userUid = onlineEvent != null ? onlineEvent.getUserUid() : null;
     if (userUid == null || userUid.isEmpty()) {
       return;
     }
@@ -85,5 +85,4 @@ public class ChatController {
     }
     chatService.recallMessage(request, principal.getName());
   }
-
 }

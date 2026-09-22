@@ -37,11 +37,11 @@ public class SafeResponseAspect {
 
       return result;
     } catch (BizException e) {
-      // 处理自定义异常
-      FWLogUtil.error(String.format("业务异常: %s - %s - %s", requestURI, method, e.getMessage()));
+      // 预期内业务失败：与 GlobalExceptionHandler 一致记 warn（本切面会吞掉异常，Advice 收不到）
+      FWLogUtil.warn("业务异常: %s - %s - %s", requestURI, method, e.getMessage());
       return HttpResponse.error(e.getMessage());
     } catch (Exception e) {
-      // 处理其他异常
+      // 未预期系统错误：记 error + 堆栈
       FWLogUtil.error(String.format("系统异常: %s - %s - %s", requestURI, method, e.getMessage()));
       FWLogUtil.error(e);
       return HttpResponse.error("系统异常，请联系管理员");
