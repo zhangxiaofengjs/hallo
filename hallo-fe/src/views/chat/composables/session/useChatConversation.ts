@@ -450,6 +450,17 @@ export function useChatConversation(deps: ChatDeps): ChatSessionCtx {
       handleAiStream(event.streamId, 'end')
     }
   }
+  /** 用户头像变更（如机器人头像）：就地更新会话内该用户的全部消息头像 */
+  const applyUserAvatarUpdate = (userUid: string, avatar: string) => {
+    let changed: Message | null = null
+    for (const m of list.value) {
+      if (m.from.uid === userUid && m.from.avatar !== avatar) {
+        m.from.avatar = avatar
+        changed = m
+      }
+    }
+    if (changed) notifyChange(changed)
+  }
   /** WS 事件：撤回失败 / AI 流式 / 表情反应 */
   const handleEventMessage = (event: any) => {
     if (event.eventType === UserEventTypeEnum.RECALL_FAILED) {
@@ -465,6 +476,8 @@ export function useChatConversation(deps: ChatDeps): ChatSessionCtx {
       }
     } else if (event.eventType === UserEventTypeEnum.MESSAGE_REACTION) {
       applyReactionEvent(event)
+    } else if (event.eventType === UserEventTypeEnum.USER_AVATAR_UPDATED) {
+      applyUserAvatarUpdate(event.userUid, event.avatar)
     } else if (
       event.eventType === UserEventTypeEnum.AI_STREAM_START ||
       event.eventType === UserEventTypeEnum.AI_STREAM_PART ||

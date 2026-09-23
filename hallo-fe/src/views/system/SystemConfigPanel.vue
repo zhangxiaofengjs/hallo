@@ -26,6 +26,27 @@
                 <h3 class="config-card__title">{{ card.title }}</h3>
               </div>
               <div class="config-card__rows-grid">
+                <!-- 机器人头像：随 AI 设置卡片共用「编辑/保存」，编辑态才能点头像选图，保存才提交 -->
+                <div v-if="tab.tabKey === 'ai'" class="config-card__row--full bot-avatar-field">
+                  <span class="config-setting-name">机器人头像：</span>
+                  <div
+                    class="bot-avatar-wrap"
+                    :class="{ 'bot-avatar-wrap--editable': cardStateMap[card.title]?.editing }"
+                    :title="cardStateMap[card.title]?.editing ? '选择头像' : undefined"
+                    @click="cardStateMap[card.title]?.editing && (botAvatarDialogVisible = true)"
+                  >
+                    <v-avatar
+                      size="48"
+                      :color="previewAvatarUrl ? undefined : 'primary'"
+                      :image="previewAvatarUrl"
+                      :text="previewAvatarUrl ? undefined : '🤖'"
+                      class="bot-avatar"
+                    />
+                    <div class="bot-avatar-overlay">
+                      <v-icon icon="mdi-camera" size="18" color="white" />
+                    </div>
+                  </div>
+                </div>
                 <div
                   v-for="item in card.items"
                   :key="item.id"
@@ -125,17 +146,27 @@
         </template>
       </div>
     </div>
+
+    <!-- 机器人头像选择（子对话框） -->
+    <AvatarPickerDialog
+      v-model="botAvatarDialogVisible"
+      :current-avatar="botAvatarDraft || botAvatar"
+      @select="handleBotAvatarSelect"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
+  import AvatarPickerDialog from '@/components/AvatarPickerDialog.vue'
   import { useToast } from '@/composables/useToast'
+  import fileService from '@/services/fileService'
   import systemConfigService, {
     type ConfigCard,
     type SystemConfigItem,
   } from '@/services/systemConfigService'
+  import { resolveAvatarUrl } from '@/utils/avatarUtil'
   import '@styles/common.less'
-  import { onMounted, ref } from 'vue'
+  import { computed, onMounted, ref } from 'vue'
 
   interface EditRow extends SystemConfigItem {
     originalValue: string
@@ -167,6 +198,32 @@
 
   const toast = useToast()
 
+  // ---- 机器人头像（AI 设置 tab 专属，随卡片共用「编辑/保存」）----
+  const botAvatar = ref('')
+  const botAvatarDraft = ref('')
+  const botAvatarDialogVisible = ref(false)
+  const previewAvatarUrl = computed(() => resolveAvatarUrl(botAvatarDraft.value || botAvatar.value))
+
+  const loadBotAvatar = async () => {
+    try {
+      botAvatar.value = await systemConfigService.getBotAvatar()
+    } catch {
+      // 拉取失败保持空，头像区显示占位
+    }
+  }
+
+  // 选中的头像先落到草稿，仅更新预览，随卡片「保存」一并提交
+  const handleBotAvatarSelect = async (selection: string | File) => {
+    try {
+      botAvatarDraft.value =
+        selection instanceof File
+          ? await fileService.uploadAvatar(selection, botAvatarDraft.value || botAvatar.value)
+          : selection
+    } catch (error: any) {
+      toast.error(error?.message || '头像上传失败')
+    }
+  }
+
   const isMaxSizeConfig = (key: string): boolean => key === 'file.max-size'
 
   const formatForDisplay = (key: string, rawValue: string): string => {
@@ -195,6 +252,7 @@
 
   onMounted(async () => {
     await loadData()
+    await loadBotAvatar()
   })
 
   const loadData = async () => {
@@ -256,6 +314,8 @@
 
   const startEdit = (cardTitle: string) => {
     cardStateMap.value[cardTitle] = { editing: true, saving: false }
+    // AI 设置卡片进入编辑时，机器人头像草稿同步为当前值（编辑中选图才覆盖草稿）
+    if (activeTab.value === 'ai') botAvatarDraft.value = botAvatar.value
   }
 
   const cancelEdit = (cardTitle: string) => {
@@ -263,6 +323,7 @@
       item.newValue = item.originalValue
     })
     cardStateMap.value[cardTitle] = { editing: false, saving: false }
+    if (activeTab.value === 'ai') botAvatarDraft.value = ''
   }
 
   const handleSave = async (cardTitle: string) => {
@@ -285,15 +346,26 @@
     cardStateMap.value[cardTitle] = { ...cardStateMap.value[cardTitle], saving: true }
     try {
       const changed = items.filter((row) => row.newValue !== row.originalValue)
+      // 机器人头像是否随本卡片一起变更（仅在编辑期间改过草稿才算）
+      const botAvatarChanged =
+        activeTab.value === 'ai' &&
+        !!botAvatarDraft.value &&
+        botAvatarDraft.value !== botAvatar.value
       // 一次批量请求保存本 tab 所有变更项，避免逐条保存出现部分成功/失败
       await systemConfigService.updateBatch(
         changed.map((row) => ({ id: row.id, value: toStorageValue(row.key, row.newValue) }))
       )
+      // 机器人头像随同 AI 设置卡片一起保存
+      if (botAvatarChanged) {
+        await systemConfigService.updateBotAvatar(botAvatarDraft.value)
+        botAvatar.value = botAvatarDraft.value
+      }
+      botAvatarDraft.value = ''
       items.forEach((item) => {
         item.originalValue = item.newValue
       })
       cardStateMap.value[cardTitle] = { editing: false, saving: false }
-      toast.success(`保存成功（${changed.length} 项）`)
+      toast.success(`保存成功（${changed.length + (botAvatarChanged ? 1 : 0)} 项）`)
     } catch (e: any) {
       toast.error(e.message || '保存失败')
     } finally {
@@ -461,5 +533,52 @@
   .config-long-text-input:deep(.v-field--disabled),
   .config-long-text-input:deep(.v-field--readonly) {
     opacity: 1;
+  }
+
+  // ---- 机器人头像（AI 设置卡片内联行）----
+  .bot-avatar-field {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+
+    .config-setting-name {
+      color: #6b7280;
+      font-size: 0.875rem;
+    }
+  }
+
+  .bot-avatar-wrap {
+    position: relative;
+    flex-shrink: 0;
+    border-radius: 12px;
+    line-height: 0;
+
+    &--editable {
+      cursor: pointer;
+      outline: 2px solid rgb(var(--v-theme-primary));
+      outline-offset: 2px;
+
+      &:hover .bot-avatar-overlay {
+        opacity: 1;
+      }
+    }
+  }
+
+  .bot-avatar {
+    border-radius: 12px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
+  }
+
+  .bot-avatar-overlay {
+    position: absolute;
+    inset: 0;
+    border-radius: 12px;
+    background: rgba(0, 0, 0, 0.4);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    transition: opacity 0.18s;
+    pointer-events: none;
   }
 </style>

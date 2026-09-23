@@ -21,6 +21,7 @@ public enum UserEventType {
   GROUP_UPDATED,
   GROUP_USER_CHANGED,
   GROUP_ROLE_CHANGED,
+  USER_AVATAR_UPDATED, // 用户头像更新（如机器人头像）
   AI_STREAM_START, // ha-bot的流式开始
   AI_STREAM_PART, // ha-bot的流式中...
   AI_STREAM_END, // ha-bot的流式结束

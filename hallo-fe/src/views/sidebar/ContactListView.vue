@@ -334,6 +334,16 @@
         }
       }
     }
+    // 用户头像变更（如机器人头像）：就地更新联系人列表，无需重新拉取
+    if (message.eventType === UserEventTypeEnum.USER_AVATAR_UPDATED) {
+      for (const group of userGroups.value) {
+        const contact = group.users.find((u) => u.uid === message.userUid)
+        if (contact) {
+          contact.avatar = message.avatar
+          break
+        }
+      }
+    }
     // 群公告创建/编辑/删除
     if (
       message.eventType === UserEventTypeEnum.ANNOUNCEMENT_CREATED ||

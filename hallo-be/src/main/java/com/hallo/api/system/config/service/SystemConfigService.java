@@ -11,10 +11,16 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.hallo.api.ai.client.AiChatClientFactory;
+import com.hallo.api.common.HalloConstants;
 import com.hallo.api.common.enums.SystemConfigCategory;
 import com.hallo.api.common.enums.SystemConfigKey;
+import com.hallo.api.common.enums.UserEventType;
+import com.hallo.api.components.ws.WsMessageSender;
 import com.hallo.api.shared.mapper.model.SystemConfigRepositoryModel;
+import com.hallo.api.shared.mapper.model.UserRepositoryModel;
 import com.hallo.api.shared.repository.SystemConfigRepository;
+import com.hallo.api.shared.repository.UserFriendRepository;
+import com.hallo.api.shared.repository.UserRepository;
 import com.hallo.api.system.config.dto.request.SystemConfigRequest;
 import com.hallo.api.system.config.dto.response.IceServerConfig;
 import com.hallo.fw.context.SecurityContext;
@@ -38,6 +44,9 @@ public class SystemConfigService {
   private final SystemConfigRepository systemConfigRepository;
   private final AiChatClientFactory aiChatClientFactory;
   private final UserCache userCache;
+  private final UserRepository userRepository;
+  private final UserFriendRepository userFriendRepository;
+  private final WsMessageSender wsMessageSender;
 
   /**
    * 获取按分类分组的配置项列表
@@ -167,6 +176,44 @@ public class SystemConfigService {
    */
   public List<String> getReactions() {
     return systemConfigRepository.getValue(SystemConfigKey.MESSAGE_REACTIONS.getKey(), List.of());
+  }
+
+  /**
+   * 获取系统机器人当前头像（未初始化返回空串）
+   */
+  public String getBotAvatar() {
+    UserRepositoryModel bot = userRepository.getUserByAccount(HalloConstants.SYSTEM_BOT_ACCOUNT);
+    return bot == null ? "" : bot.getAvatar();
+  }
+
+  /**
+   * 更新系统机器人头像（默认头像文件名或自定义上传的 URL），改完清缓存并广播好友即时生效
+   */
+  public void updateBotAvatar(String avatar) {
+    if (avatar == null || avatar.trim().isEmpty()) {
+      BizException.throwException("头像不能为空");
+    }
+
+    UserRepositoryModel bot = userRepository.getUserByAccount(HalloConstants.SYSTEM_BOT_ACCOUNT);
+    if (bot == null) {
+      BizException.throwException("聊天机器人未初始化");
+    }
+
+    String newAvatar = avatar.trim();
+    userRepository.updateAvatarById(bot.getId(), newAvatar);
+    userCache.clearHalloBot();
+
+    // 广播头像变更事件给所有好友，联系人列表实时刷新（无需重新拉取）
+    List<String> friendUids = userFriendRepository.getFriendUids(bot.getId());
+    if (friendUids != null && !friendUids.isEmpty()) {
+      Map<String, String> payload = Map.of(
+          "eventType", UserEventType.USER_AVATAR_UPDATED.name(),
+          "userUid", bot.getUid(),
+          "avatar", newAvatar);
+      for (String uid : friendUids) {
+        wsMessageSender.sendUserEvent(uid, payload);
+      }
+    }
   }
 
   /**

@@ -478,6 +478,21 @@ export function useThreadConversation(deps: ThreadDeps): ThreadSessionCtx {
     scrollBottom()
   }
 
+  /** 用户头像变更（如机器人头像）：就地更新消息列内该用户的全部消息/根消息头像 */
+  const applyUserAvatarUpdate = (userUid: string, avatar: string) => {
+    if (root.value && root.value.from.uid === userUid && root.value.from.avatar !== avatar) {
+      root.value.from.avatar = avatar
+    }
+    let changedReply: Message | null = null
+    for (const m of list.value) {
+      if (m.from.uid === userUid && m.from.avatar !== avatar) {
+        m.from.avatar = avatar
+        changedReply = m
+      }
+    }
+    if (changedReply) notifyChange(changedReply)
+  }
+
   // ============ WebSocket（只处理本消息列的回复） ============
   const handleThreadMessage = (type: string, message: Message) => {
     if (type !== 'message') return
@@ -588,6 +603,8 @@ export function useThreadConversation(deps: ThreadDeps): ThreadSessionCtx {
         if (data.eventType === UserEventTypeEnum.MESSAGE_REACTION) {
           /** WS 事件：表情反应（消息列回复/根消息的反应变更） */
           applyReactionEvent(data)
+        } else if (data.eventType === UserEventTypeEnum.USER_AVATAR_UPDATED) {
+          applyUserAvatarUpdate(data.userUid, data.avatar)
         } else if (data.eventType === UserEventTypeEnum.SEND_FAILED) {
           const pending = list.value.find(
             (message) => message.uid === data.uid && message.sendStatus === SendStatus.SENDING

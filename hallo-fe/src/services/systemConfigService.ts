@@ -58,6 +58,21 @@ class SystemConfigService {
     if (!response.success) return BizError.error(response.message)
     return response.data
   }
+
+  /** 获取系统机器人当前头像 */
+  getBotAvatar = async (): Promise<string> => {
+    const response = await httpService.get<HttpResponse<string>>('/system/config/bot-avatar')
+    if (!response.success) return BizError.error(response.message)
+    return response.data
+  }
+
+  /** 更新系统机器人头像（默认头像文件名或自定义上传的 URL） */
+  updateBotAvatar = async (avatar: string): Promise<void> => {
+    const response = await httpService.post<HttpResponse<null>>('/system/config/bot-avatar', {
+      avatar,
+    })
+    if (!response.success) return BizError.error(response.message)
+  }
 }
 
 export default new SystemConfigService()

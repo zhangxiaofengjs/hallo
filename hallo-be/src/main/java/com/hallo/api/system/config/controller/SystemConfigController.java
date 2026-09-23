@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.hallo.api.common.dto.response.HttpResponse;
+import com.hallo.api.system.config.dto.request.BotAvatarRequest;
 import com.hallo.api.system.config.dto.request.SystemConfigRequest;
 import com.hallo.api.system.config.service.SystemConfigService;
 import com.hallo.fw.annotation.SafeResponse;
@@ -54,5 +55,22 @@ public class SystemConfigController {
   @GetMapping("/reactions")
   public HttpResponse reactions() {
     return HttpResponse.success(systemConfigService.getReactions());
+  }
+
+  /**
+   * 获取系统机器人当前头像
+   */
+  @GetMapping("/bot-avatar")
+  public HttpResponse botAvatar() {
+    return HttpResponse.success(systemConfigService.getBotAvatar());
+  }
+
+  /**
+   * 更新系统机器人头像（默认头像文件名或自定义上传的 URL）
+   */
+  @PostMapping("/bot-avatar")
+  public HttpResponse updateBotAvatar(@RequestBody BotAvatarRequest request) {
+    systemConfigService.updateBotAvatar(request.getAvatar());
+    return HttpResponse.success(null);
   }
 }
