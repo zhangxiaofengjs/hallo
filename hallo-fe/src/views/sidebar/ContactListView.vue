@@ -43,7 +43,7 @@
             @click="handleContactClick(user)"
           >
             <!-- 头像 + 在线状态点 -->
-            <div class="side-item__avatar">
+            <div class="side-item__avatar" @click="handleAvatarClick(user, $event)">
               <v-badge
                 dot
                 :color="colorService.getStatusColor(user)"
@@ -196,6 +196,7 @@
   import userService from '@/services/userService'
   import { useLoginUserStore } from '@/stores/loginUserStore'
   import { useNotificationStore } from '@/stores/notificationStore'
+  import { useUserCardStore } from '@/stores/userCardStore'
   import { useWebSocketStore } from '@/stores/websocketStore'
   import type { Message } from '@/types/message'
   import type { User, UserGroup } from '@/types/user'
@@ -213,6 +214,7 @@
   const notificationStore = useNotificationStore()
   const { user: loginUser } = storeToRefs(loginUserStore)
   const websocketStore = useWebSocketStore()
+  const userCardStore = useUserCardStore()
 
   // 当前正在聊天的联系人
   const activeChatUid = computed(() => route.params.uid as string | undefined)
@@ -243,6 +245,9 @@
       // 同步有效会话 uid 到 store（用于导航守卫）
       const uids = userGroups.value.flatMap((g) => g.users.map((u) => u.uid))
       loginUserStore.setSessionUids(uids)
+      // 同步好友 uid 集合（仅好友，供个人档案判断群成员是否已是好友）
+      const friendGroup = userGroups.value.find((g) => g.type === UserGroupEnum.FRIEND)
+      loginUserStore.setFriendUids(friendGroup?.users.map((u) => u.uid) ?? [])
       // 刷新后守卫因 sessionUids=null 放行的场景：当前活跃聊天已失效则跳回首页
       if (activeChatUid.value && !loginUserStore.sessionUids?.has(activeChatUid.value)) {
         router.push({ path: '/', replace: true })
@@ -492,6 +497,15 @@
     router.push({
       path: `/chat/${user.type}/${user.uid}`,
     })
+  }
+
+  /**
+   * 点击联系人头像：好友 → 弹出只读名片；群组 → 不拦截，继续冒泡进入群聊
+   */
+  const handleAvatarClick = (user: User, event: MouseEvent) => {
+    if (user.type !== UserEnum.USER) return
+    event.stopPropagation()
+    userCardStore.open(user, 'contact')
   }
 
   /**

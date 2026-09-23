@@ -13,6 +13,8 @@ export const useLoginUserStore = defineStore('login-user', () => {
   // 当前所有有效会话 uid 集合（好友 + 群组，用于导航守卫校验）
   // null = 首次登录尚未加载；localStorage 有缓存则刷新后立即可用，消除闪白
   const sessionUids = ref<Set<string> | null>(null)
+  // 好友 uid 集合（仅好友，不含群组），用于个人档案判断群成员是否已是好友
+  const friendUids = ref<Set<string>>(new Set())
   // 从联系人列表点击进入聊天时缓存的 User 对象，ChatView 优先使用以避免多余的 getUser API 调用
   const currentChatUser = ref<User | null>(null)
 
@@ -59,6 +61,10 @@ export const useLoginUserStore = defineStore('login-user', () => {
     persistSessionUids()
   }
 
+  const setFriendUids = (uids: string[]) => {
+    friendUids.value = new Set(uids)
+  }
+
   // 从本地存储恢复用户信息和会话列表
   const restoreUser = () => {
     loginToken.value = localStorage.getItem(KEY_LOGIN_TOKEN) || ''
@@ -92,6 +98,7 @@ export const useLoginUserStore = defineStore('login-user', () => {
     user,
     loginToken,
     sessionUids,
+    friendUids,
     currentChatUser,
     // 方法
     setUser,
@@ -100,6 +107,7 @@ export const useLoginUserStore = defineStore('login-user', () => {
     logout,
     restoreUser,
     setSessionUids,
+    setFriendUids,
     setCurrentChatUser,
   }
 })

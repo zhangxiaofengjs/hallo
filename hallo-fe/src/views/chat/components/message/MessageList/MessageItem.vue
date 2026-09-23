@@ -82,7 +82,8 @@
           :text="message.from.nickname?.substring(0, 1) || ''"
           :image="resolveAvatarUrl(loginUser?.avatar)"
           size="33"
-          class="text-h6"
+          class="text-h6 message-avatar"
+          @click="userCardStore.open(message.from)"
         ></v-avatar>
       </div>
     </div>
@@ -99,7 +100,8 @@
           :text="message.from.nickname?.substring(0, 1) || ''"
           :image="resolveAvatarUrl(message.from.avatar)"
           size="33"
-          class="text-h6"
+          class="text-h6 message-avatar"
+          @click="userCardStore.open(message.from, props.isGroup ? 'group' : 'dm')"
         ></v-avatar>
       </div>
       <div class="d-flex flex-column align-start flex-grow-1 message-col">
@@ -153,6 +155,7 @@
 <script lang="ts" setup>
   import { MessageStatus, SendStatus } from '@/enums/messageEnum'
   import { useLoginUserStore } from '@/stores/loginUserStore'
+  import { useUserCardStore } from '@/stores/userCardStore'
   import type { Message } from '@/types/message'
   import { announcementCardClass, getAnnouncementSystemSegment } from '@/utils/announcementUtil'
   import { resolveAvatarUrl } from '@/utils/avatarUtil'
@@ -199,6 +202,7 @@
 
   const loginUserStore = useLoginUserStore()
   const { user: loginUser } = storeToRefs(loginUserStore)
+  const userCardStore = useUserCardStore()
 
   // 公告消息片段（决定气泡是否走可点击的公告样式）
   const announcementSegment = computed(() => getAnnouncementSystemSegment(props.message))
@@ -242,6 +246,16 @@
   .message-col {
     min-width: 0;
     position: relative;
+  }
+
+  /* 消息头像：可点击弹名片（自己→个人档案，他人→只读名片） */
+  .message-avatar {
+    cursor: pointer;
+    transition: opacity 0.15s;
+  }
+
+  .message-avatar:hover {
+    opacity: 0.85;
   }
 
   /* 气泡行：气泡 + 表情添加按钮（自己消息按钮在左，对方消息按钮在右） */

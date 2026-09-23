@@ -4,7 +4,7 @@
     <WebSocketStatusBanner />
     <!-- ===== 全宽顶部栏 ===== -->
     <GlobalTopBar
-      @open-profile="profileDialogVisible = true"
+      @open-profile="openProfile"
       @open-mood="signatureDialogVisible = true"
       @open-theme="themeDialogVisible = true"
       @open-password="passwordDialogVisible = true"
@@ -56,8 +56,9 @@
       </v-main>
     </v-layout>
 
-    <!-- 个人档案（头像 / 昵称 / 账号；昵称与账号就地编辑，头像子对话框内嵌） -->
-    <PersonalProfileDialog v-model="profileDialogVisible" />
+    <!-- 个人档案：自己 → 可编辑 PersonalProfileDialog；别人 → 只读 UserCardDialog -->
+    <PersonalProfileDialog v-if="isSelfCard" v-model="cardVisible" />
+    <UserCardDialog v-else v-model="cardVisible" :user="cardUser" :source="cardSource" />
 
     <!-- 心情 / 个性签名编辑 -->
     <SignatureDialog
@@ -85,6 +86,7 @@
   import { useToast } from '@/composables/useToast'
   import { useLoginUserStore } from '@/stores/loginUserStore'
   import { useSecondaryPanelStore } from '@/stores/secondaryPanelStore'
+  import { useUserCardStore } from '@/stores/userCardStore'
   import type { User } from '@/types/user'
   import GlobalTopBar from '@/views/layout/components/GlobalTopBar.vue'
   import NotificationBanner from '@/views/layout/components/NotificationBanner.vue'
@@ -93,16 +95,27 @@
   import ThemeDialog from '@/views/layout/components/ThemeDialog.vue'
   import ChangePasswordDialog from '@/views/user/components/ChangePasswordDialog.vue'
   import PersonalProfileDialog from '@/views/user/components/PersonalProfileDialog.vue'
+  import UserCardDialog from '@/views/user/components/UserCardDialog.vue'
   import SignatureDialog from '@/views/user/components/SignatureDialog.vue'
   import VoiceCallDialog from '@/views/layout/components/VoiceCallDialog.vue'
   import ScreenShareDialog from '@/views/layout/components/ScreenShareDialog.vue'
   import { storeToRefs } from 'pinia'
-  import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+  import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 
   const secondaryPanelStore = useSecondaryPanelStore()
   const loginUserStore = useLoginUserStore()
   const { user: loginUser } = storeToRefs(loginUserStore)
+  const userCardStore = useUserCardStore()
+  const { cardVisible, cardUser, cardSource } = storeToRefs(userCardStore)
   const toast = useToast()
+
+  // 点击的是否是自己：cardUser 是当前登录用户 → 可编辑档案；否则只读名片
+  const isSelfCard = computed(() => cardUser.value?.uid === loginUser.value?.uid)
+
+  // 顶部栏打开个人档案：把自己作为名片打开
+  const openProfile = () => {
+    if (loginUser.value) userCardStore.open(loginUser.value)
+  }
 
   const PANEL_MIN_WIDTH = 280
 
@@ -264,7 +277,6 @@
     clampPanelWidth()
   }
 
-  const profileDialogVisible = ref(false)
   const themeDialogVisible = ref(false)
   const passwordDialogVisible = ref(false)
   const signatureDialogVisible = ref(false)
