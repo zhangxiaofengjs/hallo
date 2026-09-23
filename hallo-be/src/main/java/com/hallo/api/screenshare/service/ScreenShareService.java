@@ -60,7 +60,7 @@ public class ScreenShareService {
   private final ScreenShareMapper screenShareMapper;
   private final UserRepository userRepository;
   private final UserCache userCache;
-  private final TaskScheduler voiceCallTaskScheduler;
+  private final TaskScheduler screenshareTaskScheduler;
   private final WsMessageSender wsMessageSender;
   private final UserMessageRepository userMessageRepository;
 
@@ -116,7 +116,7 @@ public class ScreenShareService {
         .setUpdatedUserId(sharerId);
     screenShareMapper.add(inviting);
 
-    voiceCallTaskScheduler.schedule(() -> safelySettle("邀请超时", () -> settleInviteTimeout(shareUid)),
+    screenshareTaskScheduler.schedule(() -> safelySettle("邀请超时", () -> settleInviteTimeout(shareUid)),
         Instant.now().plusSeconds(INVITING_TIMEOUT_SECONDS));
 
     return new InitiateScreenShareResponse(shareUid, shareToken, false);
@@ -356,7 +356,7 @@ public class ScreenShareService {
   }
 
   private void scheduleSharingTimeout(String shareUid) {
-    voiceCallTaskScheduler.schedule(() -> safelySettle("共享超时", () -> settleSharingTimeout(shareUid)),
+    screenshareTaskScheduler.schedule(() -> safelySettle("共享超时", () -> settleSharingTimeout(shareUid)),
         Instant.now().plus(Duration.ofMinutes(SHARING_TIMEOUT_MINUTES)));
   }
 

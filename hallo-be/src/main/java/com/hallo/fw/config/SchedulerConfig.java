@@ -20,4 +20,21 @@ public class SchedulerConfig {
     scheduler.setThreadNamePrefix("voice-call-sched-");
     return scheduler;
   }
+
+  @Bean
+  public ThreadPoolTaskScheduler screenshareTaskScheduler() {
+    ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler();
+    scheduler.setPoolSize(1);
+    scheduler.setThreadNamePrefix("screenshare-sched-");
+    return scheduler;
+  }
+
+  @Bean
+  public ThreadPoolTaskScheduler webSocketHeartbeatTaskScheduler() {
+    ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler();
+    scheduler.setPoolSize(1);
+    scheduler.setThreadNamePrefix("ws-heartbeat-");
+    scheduler.setRemoveOnCancelPolicy(true);
+    return scheduler;
+  }
 }

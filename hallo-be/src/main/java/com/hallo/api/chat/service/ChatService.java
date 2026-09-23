@@ -5,16 +5,12 @@ import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
-import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
-import org.springframework.web.socket.messaging.SessionDisconnectEvent;
 
 import com.hallo.api.ai.service.AiBotService;
 import com.hallo.api.chat.dto.request.ChatMessage;
@@ -40,7 +36,6 @@ import com.hallo.api.shared.mapper.parameter.GroupRepositoryParam;
 import com.hallo.api.shared.mapper.parameter.UserGroupRepositoryParam;
 import com.hallo.api.shared.repository.GroupMessageRepository;
 import com.hallo.api.shared.repository.GroupRepository;
-import com.hallo.api.shared.repository.UserFriendRepository;
 import com.hallo.api.shared.repository.UserGroupRepository;
 import com.hallo.api.shared.repository.UserMessageRepository;
 import com.hallo.api.shared.repository.UserRepository;
@@ -71,15 +66,11 @@ public class ChatService {
 
   private final GroupRepository groupRepository;
   private final UserGroupRepository userGroupRepository;
-  private final UserFriendRepository userFriendRepository;
   private final UserRepository userRepository;
 
   private final ThreadFollowService threadFollowService;
 
   private final AiBotService aiBotService;
-
-  // STOMP sessionId → userUid 映射（用于断线时识别用户）
-  private final ConcurrentHashMap<String, String> sessionUserMap = new ConcurrentHashMap<>();
 
   /**
    * 发送消息
@@ -244,38 +235,6 @@ public class ChatService {
       }
     } catch (Exception e) {
       FWLogUtil.error("已读回执处理失败", e);
-    }
-  }
-
-  // ==================== 进出通知 ====================
-
-  /**
-   * 处理用户加入通知：广播上线提示
-   *
-   * @param chatMessage
-   */
-  public void join(ChatMessage chatMessage) {
-    try {
-      chatMessage.setType(ChatEventType.JOIN);
-      chatMessage.setContent(chatMessage.getFromId() + " 已上线");
-      wsMessageSender.broadcast(chatMessage);
-    } catch (Exception e) {
-      FWLogUtil.error("用户加入通知处理失败", e);
-    }
-  }
-
-  /**
-   * 处理用户离开通知：广播离线提示
-   *
-   * @param chatMessage
-   */
-  public void leave(ChatMessage chatMessage) {
-    try {
-      chatMessage.setType(ChatEventType.LEAVE);
-      chatMessage.setContent(chatMessage.getFromId() + " 已离线");
-      wsMessageSender.broadcast(chatMessage);
-    } catch (Exception e) {
-      FWLogUtil.error("用户离开通知处理失败", e);
     }
   }
 
@@ -547,97 +506,6 @@ public class ChatService {
         payload.put("messageId", request.getMessageId());
       }
       wsMessageSender.sendUserEvent(authenticatedUid, payload);
-    }
-  }
-
-  // ==================== 上下线管理 ====================
-
-  /**
-   * 上线处理：记录 session、设置在线、广播状态
-   */
-  public void online(String userUid, String sessionId) {
-    try {
-      // 记录 sessionId → userUid 映射
-      if (sessionId != null) {
-        sessionUserMap.put(sessionId, userUid);
-      }
-
-      // 设置 JVM 在线状态
-      userCache.setOnline(userUid);
-
-      // 广播上线事件给所有好友和群成员
-      broadcastStatusChange(userUid, UserEventType.USER_ONLINE);
-    } catch (Exception e) {
-      FWLogUtil.error(String.format("用户上线处理失败 userUid=%s", userUid), e);
-    }
-  }
-
-  /**
-   * 监听 WebSocket 断线事件，自动设置离线状态并广播
-   */
-  @EventListener
-  public void handleDisconnect(SessionDisconnectEvent event) {
-    String sessionId = event.getSessionId();
-    try {
-      String userUid = sessionUserMap.remove(sessionId);
-      if (userUid == null) {
-        return;
-      }
-
-      // 检查该用户是否还有其他活跃 session
-      if (sessionUserMap.containsValue(userUid)) {
-        return; // 多端登录，不设离线
-      }
-
-      // 设置 JVM 离线状态
-      userCache.setOffline(userUid);
-
-      // 广播离线事件给所有好友和群成员
-      broadcastStatusChange(userUid, UserEventType.USER_OFFLINE);
-    } catch (Exception e) {
-      FWLogUtil.error(String.format("WebSocket 断线处理失败 sessionId=%s", sessionId), e);
-    }
-  }
-
-  /**
-   * 广播用户状态变更事件给所有好友和群成员
-   */
-  private void broadcastStatusChange(String userUid, UserEventType eventType) {
-    var user = userRepository.getUserByUid(userUid);
-    if (user == null)
-      return;
-
-    // 收集所有需要通知的 UID（好友 + 群成员）
-    Set<String> recipientUids = new LinkedHashSet<>();
-
-    // 好友
-    List<String> friendUids = userFriendRepository.getFriendUids(user.getId());
-    if (friendUids != null) {
-      recipientUids.addAll(friendUids);
-    }
-
-    // 同群成员：一次查出该用户所在群的全部成员（排除自己，Set 自动去重）
-    UserGroupRepositoryParam membershipParam = new UserGroupRepositoryParam();
-    membershipParam.setUserId(user.getId());
-    userGroupRepository.getUserGroupList(membershipParam).stream()
-        .filter(member -> !member.getUserId().equals(user.getId()))
-        .map(UserGroupRepositoryModel::getUserUid)
-        .forEach(recipientUids::add);
-
-    if (recipientUids.isEmpty()) {
-      return;
-    }
-
-    Map<String, String> payload = Map.of(
-        "eventType", eventType.name(),
-        "userUid", userUid);
-
-    for (String recipientUid : recipientUids) {
-      try {
-        wsMessageSender.sendUserEvent(recipientUid, payload);
-      } catch (Exception e) {
-        FWLogUtil.warn("广播状态变更失败: userUid=%s, recipientUid=%s", userUid, recipientUid, e);
-      }
     }
   }
 

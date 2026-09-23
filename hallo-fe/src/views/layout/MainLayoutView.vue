@@ -1,6 +1,7 @@
 <template>
   <div class="h-100 d-flex flex-column">
     <NotificationBanner />
+    <WebSocketStatusBanner />
     <!-- ===== 全宽顶部栏 ===== -->
     <GlobalTopBar
       @open-profile="profileDialogVisible = true"
@@ -87,6 +88,7 @@
   import type { User } from '@/types/user'
   import GlobalTopBar from '@/views/layout/components/GlobalTopBar.vue'
   import NotificationBanner from '@/views/layout/components/NotificationBanner.vue'
+  import WebSocketStatusBanner from '@/views/layout/components/WebSocketStatusBanner.vue'
   import SecondaryPanelView from '@/views/layout/components/SecondaryPanelView.vue'
   import ThemeDialog from '@/views/layout/components/ThemeDialog.vue'
   import ChangePasswordDialog from '@/views/user/components/ChangePasswordDialog.vue'
