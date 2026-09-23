@@ -42,13 +42,36 @@ export function useMessageReaction(deps: ReactionDeps) {
   const applyLocal = (message: Message, reaction: string, added: boolean) => {
     const list: MessageReaction[] = message.reactions ? [...message.reactions] : []
     const idx = list.findIndex((r) => r.reaction === reaction)
+    const currentName = loginUser.value?.nickname?.trim()
     if (added) {
-      if (idx >= 0) list[idx] = { ...list[idx], count: list[idx].count + 1, mine: true }
-      else list.push({ reaction, count: 1, mine: true })
+      if (idx >= 0) {
+        const userNames = list[idx].userNames ?? []
+        list[idx] = {
+          ...list[idx],
+          count: list[idx].count + 1,
+          mine: true,
+          userNames:
+            currentName && !userNames.includes(currentName)
+              ? [...userNames, currentName]
+              : userNames,
+        }
+      } else {
+        list.push({ reaction, count: 1, mine: true, userNames: currentName ? [currentName] : [] })
+      }
     } else if (idx >= 0) {
       const count = list[idx].count - 1
       if (count <= 0) list.splice(idx, 1)
-      else list[idx] = { ...list[idx], count, mine: false }
+      else {
+        const userNames = [...(list[idx].userNames ?? [])]
+        const selfIndex = currentName ? userNames.indexOf(currentName) : -1
+        if (selfIndex >= 0) userNames.splice(selfIndex, 1)
+        list[idx] = {
+          ...list[idx],
+          count,
+          mine: false,
+          userNames,
+        }
+      }
     }
     message.reactions = list
   }

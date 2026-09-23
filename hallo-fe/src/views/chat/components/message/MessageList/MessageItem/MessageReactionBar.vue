@@ -1,20 +1,30 @@
 <template>
   <!-- 表情反应徽标行：跟随父级 message-col 的左右对齐；点击徽标切换自己的反应；无反应时不渲染 -->
   <div v-if="(message.reactions ?? []).length > 0" class="reaction-badges">
-    <span
+    <v-tooltip
       v-for="r in message.reactions"
       :key="r.reaction"
-      class="reaction-badge"
-      :class="{ 'reaction-badge--mine': r.mine }"
-      @click="emit('toggle-reaction', message, r.reaction)"
+      :text="reactionTooltip(r)"
+      :max-width="320"
+      :open-delay="300"
+      location="top"
     >
-      {{ r.reaction }}<span class="reaction-badge-count">{{ r.count }}</span>
-    </span>
+      <template #activator="{ props }">
+        <span
+          v-bind="props"
+          class="reaction-badge"
+          :class="{ 'reaction-badge--mine': r.mine }"
+          @click="emit('toggle-reaction', message, r.reaction)"
+        >
+          {{ r.reaction }}<span class="reaction-badge-count">{{ r.count }}</span>
+        </span>
+      </template>
+    </v-tooltip>
   </div>
 </template>
 
 <script lang="ts" setup>
-  import type { Message } from '@/types/message'
+  import type { Message, MessageReaction } from '@/types/message'
 
   defineProps<{
     message: Message
@@ -24,6 +34,11 @@
     /** 点击徽标：切换当前登录用户的该表情反应 */
     'toggle-reaction': [message: Message, reaction: string]
   }>()
+
+  const reactionTooltip = (reaction: MessageReaction) => {
+    const names = reaction.userNames ?? []
+    return names.length ? names.join('、') : `共 ${reaction.count} 人`
+  }
 </script>
 
 <style scoped>

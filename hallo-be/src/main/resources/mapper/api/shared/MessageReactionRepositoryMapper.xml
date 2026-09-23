@@ -17,19 +17,4 @@
       AND c_reaction = #{reaction}
   </delete>
 
-  <select id="getReactions" resultType="com.hallo.api.message.mapper.model.MessageReactionModel">
-    SELECT
-      c_message_id AS messageId,
-      c_reaction AS reaction,
-      COUNT(*) AS count,
-      MAX(CASE WHEN c_user_id = #{userId} THEN 1 ELSE 0 END) AS myCount
-    FROM t_message_reaction
-    WHERE c_chat_type = #{chatType}
-      AND c_message_id IN
-      <foreach collection="messageIds" item="messageId" open="(" separator="," close=")">
-        #{messageId}
-      </foreach>
-    GROUP BY c_message_id, c_reaction
-    ORDER BY MIN(c_created_time), MIN(c_id)
-  </select>
 </mapper>

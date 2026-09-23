@@ -108,6 +108,7 @@ export interface MessageReaction {
   count: number
   /** 当前登录用户是否点过该表情 */
   mine?: boolean
+  userNames?: string[]
 }
 
 export type MessageResponse = HttpResponse<Message[]>

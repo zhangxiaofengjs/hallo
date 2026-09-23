@@ -1,5 +1,7 @@
 package com.hallo.api.common.dto;
 
+import java.util.List;
+
 import com.fasterxml.jackson.annotation.JsonInclude;
 
 import lombok.Data;
@@ -20,4 +22,6 @@ public class MessageReaction {
   private Integer count;
   /** 当前登录用户是否点过该表情 */
   private Boolean mine;
+  /** 标记该表情的用户 */
+  private List<String> userNames;
 }

@@ -13,9 +13,7 @@ public class MessageReactionModel {
   private UserType chatType;
   private Long messageId;
   private String reaction;
-  private Integer count;
-  /** 当前登录用户是否点过该表情（0/1，聚合查询时填充） */
-  private Integer myCount;
+  private String nickname;
   private Long createdUserId;
   private Long updatedUserId;
 }

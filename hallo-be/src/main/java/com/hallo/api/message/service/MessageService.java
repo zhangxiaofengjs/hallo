@@ -5,6 +5,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -26,6 +27,7 @@ import com.hallo.api.message.dto.request.MessageContextRequest;
 import com.hallo.api.message.dto.request.MessageRequest;
 import com.hallo.api.message.dto.request.MessageSearchRequest;
 import com.hallo.api.message.mapper.GroupMessageMapper;
+import com.hallo.api.message.mapper.MessageReactionMapper;
 import com.hallo.api.message.mapper.UserMessageMapper;
 import com.hallo.api.message.mapper.model.MessageModel;
 import com.hallo.api.message.mapper.model.MessageReactionModel;
@@ -38,7 +40,6 @@ import com.hallo.api.shared.mapper.model.MessageRepositoryModel;
 import com.hallo.api.shared.mapper.model.UserGroupRepositoryModel;
 import com.hallo.api.shared.mapper.model.UserRepositoryModel;
 import com.hallo.api.shared.mapper.parameter.GroupRepositoryParam;
-import com.hallo.api.shared.mapper.parameter.MessageReactionRepositoryParameter;
 import com.hallo.api.shared.mapper.parameter.UserGroupRepositoryParam;
 import com.hallo.api.shared.repository.GroupMessageRepository;
 import com.hallo.api.shared.repository.GroupRepository;
@@ -75,6 +76,8 @@ public class MessageService {
   private final UserMessageRepository userMessageRepository;
 
   private final MessageReactionRepository messageReactionRepository;
+
+  private final MessageReactionMapper messageReactionMapper;
 
   private final SystemConfigRepository systemConfigRepository;
 
@@ -526,7 +529,7 @@ public class MessageService {
   }
 
   /**
-   * 主会话/消息列消息批量附带表情反应摘要（reactions，含 mine），避免 N+1
+   * 主会话/消息列消息批量附带表情反应摘要（reactions，含 mine 与标记用户），避免 N+1
    */
   void enrichReactionSummary(List<Message> messages, UserType chatType, Long userId) {
     if (FWList.isEmpty(messages)) {
@@ -539,20 +542,30 @@ public class MessageService {
     if (messageIds.isEmpty()) {
       return;
     }
-    MessageReactionRepositoryParameter param = new MessageReactionRepositoryParameter();
-    param.setMessageIds(messageIds);
-    param.setChatType(chatType);
-    param.setUserId(userId);
-    List<MessageReactionModel> rows = messageReactionRepository.getReactions(param);
-    Map<Long, List<MessageReactionModel>> rowMap = rows.stream()
-        .collect(Collectors.groupingBy(MessageReactionModel::getMessageId));
+    List<MessageReactionModel> rows = messageReactionMapper.getReactions(messageIds, chatType);
+    Map<Long, Map<String, List<MessageReactionModel>>> rowMap = rows.stream()
+        .collect(Collectors.groupingBy(
+            MessageReactionModel::getMessageId,
+            LinkedHashMap::new,
+            Collectors.groupingBy(
+                MessageReactionModel::getReaction,
+                LinkedHashMap::new,
+                Collectors.toList())));
     for (Message message : messages) {
-      List<MessageReactionModel> list = rowMap.getOrDefault(message.getId(), Collections.emptyList());
-      message.setReactions(list.stream()
-          .map(r -> new MessageReaction()
-              .setReaction(r.getReaction())
-              .setCount(r.getCount())
-              .setMine(r.getMyCount() != null && r.getMyCount() > 0))
+      Map<String, List<MessageReactionModel>> reactions = rowMap.getOrDefault(
+          message.getId(), Collections.emptyMap());
+      message.setReactions(reactions.entrySet().stream()
+          .map(entry -> {
+            List<MessageReactionModel> list = entry.getValue();
+            return new MessageReaction()
+                .setReaction(entry.getKey())
+                .setCount(list.size())
+                .setMine(list.stream().anyMatch(r -> userId != null && userId.equals(r.getUserId())))
+                .setUserNames(list.stream()
+                    .map(MessageReactionModel::getNickname)
+                    .filter(nickname -> nickname != null && !nickname.isBlank())
+                    .collect(Collectors.toList()));
+          })
           .collect(Collectors.toList()));
     }
   }

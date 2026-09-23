@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hallo.api.message.mapper.MessageReactionMapper">
+  <select id="getReactions" resultType="com.hallo.api.message.mapper.model.MessageReactionModel">
+    SELECT
+      r.c_message_id AS messageId,
+      r.c_reaction AS reaction,
+      r.c_user_id AS userId,
+      u.c_nickname AS nickname
+    FROM t_message_reaction r
+    LEFT JOIN t_user u ON u.c_id = r.c_user_id
+    WHERE r.c_chat_type = #{chatType}
+      AND r.c_message_id IN
+      <foreach collection="messageIds" item="messageId" open="(" separator="," close=")">
+        #{messageId}
+      </foreach>
+    ORDER BY r.c_created_time, r.c_id
+  </select>
+</mapper>
