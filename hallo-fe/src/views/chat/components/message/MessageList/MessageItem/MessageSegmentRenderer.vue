@@ -66,6 +66,7 @@
     MentionSegment,
     MessageSegment,
   } from '@/types/message'
+  import { writeClipboardText } from '@/utils/copyUtil'
   import { expandDisplaySegments } from '@/utils/markdownMediaUtil'
   import { renderMarkdownInfo } from '@/utils/markdownRenderer'
   import MessageFileCard from '@/views/chat/components/message/MessageList/MessageItem/MessageSegmentRenderer/MessageFileCard.vue'
@@ -93,30 +94,6 @@
   /** Markdown 段渲染信息（renderMarkdownInfo 内部按 content 缓存解析结果） */
   const markdownInfo = (seg: MarkdownSegment) => renderMarkdownInfo(seg.content)
   const displaySegments = computed(() => expandDisplaySegments(props.segments))
-
-  /** 复制文本到剪贴板（非安全上下文回退 execCommand） */
-  const writeClipboard = (text: string): Promise<void> => {
-    if (navigator.clipboard?.writeText) {
-      return navigator.clipboard.writeText(text)
-    }
-    return new Promise((resolve) => {
-      const textarea = document.createElement('textarea')
-      textarea.value = text
-      textarea.setAttribute('readonly', '')
-      textarea.style.position = 'fixed'
-      textarea.style.left = '-9999px'
-      textarea.style.top = '-9999px'
-      document.body.appendChild(textarea)
-      textarea.select()
-      try {
-        document.execCommand('copy')
-      } catch {
-        /* 复制失败不打扰用户 */
-      }
-      textarea.remove()
-      resolve()
-    })
-  }
 
   /** markdown 内嵌图加载成功：高度变化时转发 imageLoaded 供父级重钉底部 */
   const onMarkdownMedia = () => {
@@ -166,7 +143,8 @@
     const codeEl = copyBtn.closest('.markdown-code-wrap')?.querySelector('pre code')
     const content = codeEl?.textContent ?? ''
     if (!content) return
-    writeClipboard(content).then(() => {
+    writeClipboardText(content).then((copied) => {
+      if (!copied) return
       copyBtn.textContent = '已复制'
       const slot = 'mdCopyTimer'
       if ((copyBtn as any)[slot]) window.clearTimeout((copyBtn as any)[slot])

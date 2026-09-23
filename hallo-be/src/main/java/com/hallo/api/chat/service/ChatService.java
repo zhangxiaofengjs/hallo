@@ -30,7 +30,6 @@ import com.hallo.api.common.vo.MessageSegment;
 import com.hallo.api.components.ws.WsMessageSender;
 import com.hallo.api.shared.mapper.model.GroupRepositoryModel;
 import com.hallo.api.shared.mapper.model.MessageRepositoryModel;
-import com.hallo.api.shared.mapper.model.UserGroupRepositoryModel;
 import com.hallo.api.shared.mapper.model.UserRepositoryModel;
 import com.hallo.api.shared.mapper.parameter.GroupRepositoryParam;
 import com.hallo.api.shared.mapper.parameter.UserGroupRepositoryParam;

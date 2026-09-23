@@ -14,6 +14,14 @@
     >
       <div class="recall-context-menu">
         <div
+          v-if="canCopyMessage(current?.message ?? null)"
+          class="recall-menu-item"
+          @click="handleContextCopy"
+        >
+          <v-icon icon="mdi-content-copy" size="15" class="recall-menu-icon" />
+          <span class="recall-menu-label">复制</span>
+        </div>
+        <div
           v-if="canReplyMessage(current?.message ?? null)"
           class="recall-menu-item"
           @click="handleContextReply"
@@ -44,10 +52,11 @@
 </template>
 
 <script lang="ts" setup>
-  import { useToast } from '@/composables/useToast';
-import { MessageStatus, SendStatus } from '@/enums/messageEnum';
-import type { Message } from '@/types/message';
-import { nextTick, onUnmounted, ref, watch } from 'vue';
+  import { useToast } from '@/composables/useToast'
+  import { MessageStatus, SendStatus } from '@/enums/messageEnum'
+  import type { Message } from '@/types/message'
+  import { canCopyMessage, copyMessageToClipboard } from '@/utils/copyUtil'
+  import { nextTick, onUnmounted, ref, watch } from 'vue'
 
   const emit = defineEmits<{
     reply: [message: Message]
@@ -81,7 +90,8 @@ import { nextTick, onUnmounted, ref, watch } from 'vue';
   /** 父级气泡 @contextmenu 触发：发送中/失败时不弹空菜单，其余情况定位并打开 */
   const open = (message: Message, event: MouseEvent, recallCapable: boolean) => {
     // 发送中/失败未落库等：三项操作都不可用时不弹出空菜单（否则只剩一条白框）
-    const hasAnyAction = canReplyMessage(message) || canForwardMessage(message) || recallCapable
+    const hasAnyAction =
+      canCopyMessage(message) || canReplyMessage(message) || canForwardMessage(message) || recallCapable
     if (!hasAnyAction) {
       if (message.sendStatus === SendStatus.SENDING) {
         toast.info('消息发送中，请稍后再试')
@@ -99,6 +109,23 @@ import { nextTick, onUnmounted, ref, watch } from 'vue';
   }
 
   defineExpose({ open })
+
+  const handleContextCopy = async () => {
+    contextMenu.value.show = false
+    const message = current.value?.message
+    if (!message || !canCopyMessage(message)) {
+      toast.info('暂无可复制内容')
+      return
+    }
+    const result = await copyMessageToClipboard(message)
+    if (result.copied) {
+      toast.success(result.hasUnsupportedFile ? '已复制，文件暂不支持复制' : '已复制')
+    } else if (result.hasUnsupportedFile) {
+      toast.info('文件暂不支持复制')
+    } else {
+      toast.error('复制失败，请手动复制')
+    }
+  }
 
   const handleContextReply = () => {
     contextMenu.value.show = false
