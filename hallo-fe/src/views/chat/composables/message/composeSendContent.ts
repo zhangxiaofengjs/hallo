@@ -12,6 +12,8 @@ import { toMarkdownSegments } from '@/views/chat/domain/segmentToMarkdown'
 import { MAX_FILES_PER_SEND, type FileUploadResult } from '@/types/file'
 import type { Ref } from 'vue'
 
+const isLocalMediaUrl = (url: string) => url.startsWith('blob:') || url.startsWith('data:')
+
 export interface ComposeSendContentParams {
   /** 从编辑器取出当前文档段（文档顺序：文本/@/行内 图片/文件 交错），发送前快照避免上传期间内容变化 */
   getSegments: () => MessageSegment[]
@@ -44,7 +46,7 @@ export async function composeSendContent(
   const hasMedia = mediaSegments.length > 0
   const markdownMediaRefs = inputSegments.flatMap((segment) =>
     segment.type === MessageSegmentType.MARKDOWN
-      ? extractMarkdownMedia(segment.content).filter((ref) => ref.url.startsWith('blob:'))
+      ? extractMarkdownMedia(segment.content).filter((ref) => isLocalMediaUrl(ref.url))
       : []
   )
   const hasMarkdownMedia = markdownMediaRefs.length > 0
@@ -91,7 +93,7 @@ export async function composeSendContent(
   }
 
   const uploadMarkdownMedia = async (seg: MarkdownSegment): Promise<MarkdownSegment | null> => {
-    const refs = extractMarkdownMedia(seg.content).filter((ref) => ref.url.startsWith('blob:'))
+    const refs = extractMarkdownMedia(seg.content).filter((ref) => isLocalMediaUrl(ref.url))
     let content = seg.content
 
     for (const ref of refs.reverse()) {
@@ -136,7 +138,7 @@ export async function composeSendContent(
         serializableSegments.push(uploaded)
       } else if (
         seg.type === MessageSegmentType.MARKDOWN &&
-        extractMarkdownMedia(seg.content).some((ref) => ref.url.startsWith('blob:'))
+        extractMarkdownMedia(seg.content).some((ref) => isLocalMediaUrl(ref.url))
       ) {
         uploadProgress.value = 0
         const uploaded = await uploadMarkdownMedia(seg)
