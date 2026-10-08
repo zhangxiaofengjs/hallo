@@ -25,5 +25,6 @@ public enum UserEventType {
   AI_STREAM_START, // ha-bot的流式开始
   AI_STREAM_PART, // ha-bot的流式中...
   AI_STREAM_END, // ha-bot的流式结束
-  MESSAGE_REACTION// 消息的表情点赞
+  MESSAGE_REACTION, // 消息的表情点赞
+  SPACE_UNREAD // 跨空间未读计数（{spaceUid, unread}，无内容）
 }

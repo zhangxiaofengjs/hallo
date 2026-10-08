@@ -18,7 +18,8 @@ public interface GroupMessageMapper {
   /**
    * 查询某用户在某群组的最后已读消息ID
    */
-  Long getLastReadMessageId(@Param("groupId") Long groupId, @Param("userId") Long userId);
+  Long getLastReadMessageId(@Param("groupId") Long groupId, @Param("userId") Long userId,
+      @Param("spaceId") Long spaceId);
 
   /**
    * 按关键词搜索当前用户加入的群消息（包含消息列回复）
@@ -26,7 +27,8 @@ public interface GroupMessageMapper {
   List<MessageModel> searchByKeyword(@Param("keyword") String keyword,
       @Param("loginUserId") Long loginUserId,
       @Param("fromId") Long fromId,
-      @Param("limit") int limit);
+      @Param("limit") int limit,
+      @Param("spaceId") Long spaceId);
 
   /**
    * 取群聊中以某根消息为中心的上下文窗口（升序，前后按实际消息条数截取）
@@ -35,7 +37,8 @@ public interface GroupMessageMapper {
       @Param("loginUserId") Long loginUserId,
       @Param("targetId") Long targetId,
       @Param("beforeLimit") int beforeLimit,
-      @Param("afterLimit") int afterLimit);
+      @Param("afterLimit") int afterLimit,
+      @Param("spaceId") Long spaceId);
 
   /**
    * 取群聊某消息列内以某回复为中心的上下文窗口（升序，前后按实际回复条数截取）
@@ -45,5 +48,6 @@ public interface GroupMessageMapper {
       @Param("rootId") Long rootId,
       @Param("targetId") Long targetId,
       @Param("beforeLimit") int beforeLimit,
-      @Param("afterLimit") int afterLimit);
+      @Param("afterLimit") int afterLimit,
+      @Param("spaceId") Long spaceId);
 }

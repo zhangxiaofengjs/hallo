@@ -18,9 +18,10 @@
       g.c_description AS group_description
     FROM 
       t_user_group ug
-    INNER JOIN t_group g ON ug.c_group_id = g.c_id
+    INNER JOIN t_group g ON ug.c_group_id = g.c_id AND g.c_space_id = #{spaceId}
     WHERE 
       ug.c_user_id = #{userId}
+      AND ug.c_space_id = #{spaceId}
     ORDER BY 
       g.c_name ASC
   </select>

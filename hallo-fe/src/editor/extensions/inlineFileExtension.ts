@@ -1,4 +1,4 @@
-import { isSystemFileUrl } from '@/utils/fileUtil'
+import { isFileUrl } from '@/utils/fileUtil'
 import { fileNameFromUrl, unescapeMarkdown } from '@/utils/markdownMediaUtil'
 import toolService from '@/utils/toolUtil'
 import { mergeAttributes, Node } from '@tiptap/core'
@@ -60,7 +60,7 @@ export const InlineFile = Node.create({
   markdownTokenName: 'link',
   parseMarkdown(token, h) {
     const href = token.href || ''
-    if (isSystemFileUrl(href)) {
+    if (isFileUrl(href)) {
       return h.createNode('inlineFile', {
         src: href,
         fileName: unescapeMarkdown(token.text || '') || fileNameFromUrl(href),

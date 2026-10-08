@@ -6,7 +6,7 @@
  */
 import { MessageSegmentType } from '@/enums/messageEnum'
 import type { FileSegment, ImageSegment, MarkdownSegment, MessageSegment } from '@/types/message'
-import { isSystemFileUrl } from '@/utils/fileUtil'
+import { isFileUrl } from '@/utils/fileUtil'
 
 export interface MarkdownMediaRef {
   image: boolean
@@ -49,7 +49,7 @@ function scanMediaInLine(line: string, lineStart: number, refs: MarkdownMediaRef
       const image = m[1] === '!'
       refs.push({
         image,
-        file: !image && isSystemFileUrl(url),
+        file: !image && isFileUrl(url),
         url,
         fileName: unescapeMarkdown(m[2]).trim() || fileNameFromUrl(url),
         start: abs,

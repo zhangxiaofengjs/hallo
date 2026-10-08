@@ -13,4 +13,6 @@ public class UserLoginRequest {
   private String userToken;
   private String account;
   private String password;
+  /** 前端记住的当前空间：仍是成员则登录后直接落回它，已被移出则回落到列表第一个 */
+  private String spaceUid;
 }

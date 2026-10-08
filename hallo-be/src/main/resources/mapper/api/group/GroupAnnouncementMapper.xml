@@ -35,13 +35,14 @@
       a.c_updated_time,
       CASE WHEN r.c_id IS NOT NULL THEN 1 ELSE 0 END AS has_read,
       CASE WHEN a.c_created_user_id = #{userId} THEN 1 ELSE 0 END AS is_editable,
-      (SELECT COUNT(*) FROM t_group_announcement_read r2 INNER JOIN t_user_group ug2 ON r2.c_user_id = ug2.c_user_id AND ug2.c_group_id = a.c_group_id WHERE r2.c_announcement_id = a.c_id) AS read_count,
-      (SELECT COUNT(*) FROM t_user_group ug WHERE ug.c_group_id = a.c_group_id) AS user_count
+      (SELECT COUNT(*) FROM t_group_announcement_read r2 INNER JOIN t_user_group ug2 ON r2.c_user_id = ug2.c_user_id AND ug2.c_group_id = a.c_group_id AND r2.c_space_id = #{spaceId} AND ug2.c_space_id = #{spaceId} WHERE r2.c_announcement_id = a.c_id) AS read_count,
+      (SELECT COUNT(*) FROM t_user_group ug WHERE ug.c_group_id = a.c_group_id AND ug.c_space_id = #{spaceId}) AS user_count
     FROM t_group_announcement a
-    INNER JOIN t_group g ON a.c_group_id = g.c_id
+    INNER JOIN t_group g ON a.c_group_id = g.c_id AND g.c_space_id = #{spaceId}
     LEFT JOIN t_user u ON a.c_created_user_id = u.c_id
-    LEFT JOIN t_group_announcement_read r ON r.c_announcement_id = a.c_id AND r.c_user_id = #{userId}
+    LEFT JOIN t_group_announcement_read r ON r.c_announcement_id = a.c_id AND r.c_user_id = #{userId} AND r.c_space_id = #{spaceId}
     WHERE a.c_group_id = #{groupId}
+      AND a.c_space_id = #{spaceId}
     ORDER BY a.c_pinned DESC, a.c_updated_time DESC
   </select>
 
@@ -60,14 +61,15 @@
       a.c_updated_time,
       0 AS has_read,
       CASE WHEN a.c_created_user_id = #{userId} THEN 1 ELSE 0 END AS is_editable,
-      (SELECT COUNT(*) FROM t_group_announcement_read r2 INNER JOIN t_user_group ug2 ON r2.c_user_id = ug2.c_user_id AND ug2.c_group_id = a.c_group_id WHERE r2.c_announcement_id = a.c_id) AS read_count,
-      (SELECT COUNT(*) FROM t_user_group ug WHERE ug.c_group_id = a.c_group_id) AS user_count
+      (SELECT COUNT(*) FROM t_group_announcement_read r2 INNER JOIN t_user_group ug2 ON r2.c_user_id = ug2.c_user_id AND ug2.c_group_id = a.c_group_id AND r2.c_space_id = #{spaceId} AND ug2.c_space_id = #{spaceId} WHERE r2.c_announcement_id = a.c_id) AS read_count,
+      (SELECT COUNT(*) FROM t_user_group ug WHERE ug.c_group_id = a.c_group_id AND ug.c_space_id = #{spaceId}) AS user_count
     FROM t_group_announcement a
-    INNER JOIN t_group g ON a.c_group_id = g.c_id
+    INNER JOIN t_group g ON a.c_group_id = g.c_id AND g.c_space_id = #{spaceId}
     LEFT JOIN t_user u ON a.c_created_user_id = u.c_id
     WHERE a.c_group_id = #{groupId}
+      AND a.c_space_id = #{spaceId}
       AND a.c_id NOT IN (
-        SELECT r.c_announcement_id FROM t_group_announcement_read r WHERE r.c_user_id = #{userId}
+        SELECT r.c_announcement_id FROM t_group_announcement_read r WHERE r.c_user_id = #{userId} AND r.c_space_id = #{spaceId}
       )
     ORDER BY a.c_pinned DESC, a.c_updated_time DESC
   </select>
@@ -87,13 +89,14 @@
       a.c_updated_time,
       CASE WHEN r.c_id IS NOT NULL THEN 1 ELSE 0 END AS has_read,
       CASE WHEN a.c_created_user_id = #{userId} THEN 1 ELSE 0 END AS is_editable,
-      (SELECT COUNT(*) FROM t_group_announcement_read r2 INNER JOIN t_user_group ug2 ON r2.c_user_id = ug2.c_user_id AND ug2.c_group_id = a.c_group_id WHERE r2.c_announcement_id = a.c_id) AS read_count,
-      (SELECT COUNT(*) FROM t_user_group ug WHERE ug.c_group_id = a.c_group_id) AS user_count
+      (SELECT COUNT(*) FROM t_group_announcement_read r2 INNER JOIN t_user_group ug2 ON r2.c_user_id = ug2.c_user_id AND ug2.c_group_id = a.c_group_id AND r2.c_space_id = #{spaceId} AND ug2.c_space_id = #{spaceId} WHERE r2.c_announcement_id = a.c_id) AS read_count,
+      (SELECT COUNT(*) FROM t_user_group ug WHERE ug.c_group_id = a.c_group_id AND ug.c_space_id = #{spaceId}) AS user_count
     FROM t_group_announcement a
-    INNER JOIN t_group g ON a.c_group_id = g.c_id
+    INNER JOIN t_group g ON a.c_group_id = g.c_id AND g.c_space_id = #{spaceId}
     LEFT JOIN t_user u ON a.c_created_user_id = u.c_id
-    LEFT JOIN t_group_announcement_read r ON r.c_announcement_id = a.c_id AND r.c_user_id = #{userId}
+    LEFT JOIN t_group_announcement_read r ON r.c_announcement_id = a.c_id AND r.c_user_id = #{userId} AND r.c_space_id = #{spaceId}
     WHERE a.c_id = #{id}
+      AND a.c_space_id = #{spaceId}
   </select>
 
   <insert id="add" useGeneratedKeys="true" keyProperty="id" parameterType="com.hallo.api.group.mapper.model.GroupAnnouncementModel">
@@ -102,13 +105,15 @@
       c_content,
       c_pinned,
       c_created_user_id,
-      c_updated_user_id
+      c_updated_user_id,
+      c_space_id
     ) VALUES (
       #{groupId},
       #{content},
       0,
       #{createdUserId},
-      #{updatedUserId}
+      #{updatedUserId},
+      #{spaceId}
     )
   </insert>
 
@@ -116,22 +121,26 @@
     UPDATE t_group_announcement
     SET c_content = #{content}, c_updated_user_id = #{updatedUserId}
     WHERE c_id = #{id}
+      AND c_space_id = #{spaceId}
   </update>
 
   <delete id="delete">
     DELETE FROM t_group_announcement WHERE c_id = #{id}
+      AND c_space_id = #{spaceId}
   </delete>
 
   <delete id="deleteReadByAnnouncementId">
     DELETE FROM t_group_announcement_read
     WHERE c_announcement_id = #{announcementId}
+      AND c_space_id = #{spaceId}
   </delete>
 
   <delete id="deleteReadByUserInGroup">
     DELETE FROM t_group_announcement_read
     WHERE c_user_id = #{userId}
+      AND c_space_id = #{spaceId}
       AND c_announcement_id IN (
-        SELECT a.c_id FROM t_group_announcement a WHERE a.c_group_id = #{groupId}
+        SELECT a.c_id FROM t_group_announcement a WHERE a.c_group_id = #{groupId} AND a.c_space_id = #{spaceId}
       )
   </delete>
 
@@ -139,6 +148,7 @@
     UPDATE t_group_announcement
     SET c_pinned = CASE WHEN c_pinned = 1 THEN 0 ELSE 1 END
     WHERE c_id = #{id}
+      AND c_space_id = #{spaceId}
   </update>
 
   <insert id="addRead">
@@ -146,17 +156,20 @@
       c_announcement_id,
       c_user_id,
       c_created_user_id,
-      c_updated_user_id
+      c_updated_user_id,
+      c_space_id
     ) VALUES (
       #{announcementId},
       #{userId},
       #{userId},
-      #{userId})
+      #{userId},
+      #{spaceId})
   </insert>
 
   <select id="hasRead" resultType="int">
     SELECT COUNT(*) FROM t_group_announcement_read
     WHERE c_announcement_id = #{announcementId} AND c_user_id = #{userId}
+      AND c_space_id = #{spaceId}
   </select>
 
   <insert id="addReadBatch">
@@ -164,17 +177,20 @@
       c_announcement_id,
       c_user_id,
       c_created_user_id,
-      c_updated_user_id )
+      c_updated_user_id,
+      c_space_id )
     SELECT
       a.c_id,
       #{userId},
       #{userId},
-      #{userId}
+      #{userId},
+      #{spaceId}
     FROM t_group_announcement a
     WHERE a.c_group_id = #{groupId}
+      AND a.c_space_id = #{spaceId}
       AND NOT EXISTS (
         SELECT 1 FROM t_group_announcement_read r
-        WHERE r.c_announcement_id = a.c_id AND r.c_user_id = #{userId}
+        WHERE r.c_announcement_id = a.c_id AND r.c_user_id = #{userId} AND r.c_space_id = #{spaceId}
       )
   </insert>
 
@@ -183,18 +199,21 @@
       c_announcement_id,
       c_user_id,
       c_created_user_id,
-      c_updated_user_id )
+      c_updated_user_id,
+      c_space_id )
     SELECT
       a.c_id,
       #{userId},
       #{userId},
-      #{userId}
+      #{userId},
+      #{spaceId}
     FROM t_group_announcement a
     WHERE a.c_group_id = #{groupId}
+      AND a.c_space_id = #{spaceId}
       AND a.c_created_user_id = #{userId}
       AND NOT EXISTS (
         SELECT 1 FROM t_group_announcement_read r
-        WHERE r.c_announcement_id = a.c_id AND r.c_user_id = #{userId}
+        WHERE r.c_announcement_id = a.c_id AND r.c_user_id = #{userId} AND r.c_space_id = #{spaceId}
       )
   </insert>
 
@@ -213,8 +232,9 @@
       r.c_created_time AS read_time
     FROM t_user_group ug
     INNER JOIN t_user u ON ug.c_user_id = u.c_id
-    LEFT JOIN t_group_announcement_read r ON r.c_announcement_id = #{announcementId} AND r.c_user_id = ug.c_user_id
+    LEFT JOIN t_group_announcement_read r ON r.c_announcement_id = #{announcementId} AND r.c_user_id = ug.c_user_id AND r.c_space_id = #{spaceId}
     WHERE ug.c_group_id = #{groupId}
+      AND ug.c_space_id = #{spaceId}
     ORDER BY r.c_created_time IS NOT NULL DESC, r.c_created_time ASC, u.c_id ASC
   </select>
 </mapper>

@@ -9,6 +9,7 @@ import com.hallo.api.common.enums.GroupRoleType;
 import com.hallo.api.shared.mapper.UserGroupRepositoryMapper;
 import com.hallo.api.shared.mapper.model.UserGroupRepositoryModel;
 import com.hallo.api.shared.mapper.parameter.UserGroupRepositoryParam;
+import com.hallo.fw.context.SpaceContext;
 
 import lombok.RequiredArgsConstructor;
 
@@ -24,6 +25,7 @@ public class UserGroupRepository {
    * @return
    */
   public List<UserGroupRepositoryModel> getUserGroupList(UserGroupRepositoryParam param) {
+    param.setSpaceId(SpaceContext.requireSpaceId());
     return userGroupRepositoryMapper.getUserGroupList(param);
   }
 
@@ -48,6 +50,7 @@ public class UserGroupRepository {
    * @return
    */
   public void add(UserGroupRepositoryModel userGroup) {
+    userGroup.setSpaceId(SpaceContext.requireSpaceId());
     userGroupRepositoryMapper.add(userGroup);
   }
 
@@ -58,6 +61,7 @@ public class UserGroupRepository {
    * @return
    */
   public int update(UserGroupRepositoryModel userGroup) {
+    userGroup.setSpaceId(SpaceContext.requireSpaceId());
     return userGroupRepositoryMapper.update(userGroup);
   }
 
@@ -71,7 +75,7 @@ public class UserGroupRepository {
     if (groupId == null && userId == null) {
       return;
     }
-    userGroupRepositoryMapper.delete(groupId, userId);
+    userGroupRepositoryMapper.delete(groupId, userId, SpaceContext.requireSpaceId());
   }
 
   /**

@@ -93,17 +93,16 @@
 </template>
 
 <script lang="ts" setup name="LoginView">
+  import { useLogin } from '@/composables/useLogin'
   import { useToast } from '@/composables/useToast'
-  import loginService from '@/services/loginService'
   import registerService from '@/services/registerService'
-  import { useLoginUserStore } from '@/stores/loginUserStore'
   import { useSecondaryPanelStore } from '@/stores/secondaryPanelStore'
   import { resolveError } from '@/utils/errorUtil'
   import { onMounted, ref } from 'vue'
   import { useRouter } from 'vue-router'
   import type { VForm } from 'vuetify/components'
 
-  const loginUserStore = useLoginUserStore()
+  const { login } = useLogin()
   const secondaryPanelStore = useSecondaryPanelStore()
   const router = useRouter()
   const toast = useToast()
@@ -175,10 +174,8 @@
 
     submitting.value = true
     try {
-      const response = await loginService.login(username.value, password.value)
-
-      loginUserStore.setLoginToken(response.token)
-      loginUserStore.setUser(response.user)
+      // 凭证校验与登录态装配（含 token 落地、取空间、setUser 的顺序）都在 useLogin 内统一维护
+      await login(username.value, password.value)
 
       // 手动登录：清空上次会话残留的面板状态（含 storage），仅加载消息列 Tab，不展开副面板
       secondaryPanelStore.clear()

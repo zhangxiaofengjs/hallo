@@ -5,6 +5,7 @@ import org.springframework.stereotype.Repository;
 import com.hallo.api.common.enums.UserType;
 import com.hallo.api.message.mapper.model.MessageReactionModel;
 import com.hallo.api.shared.mapper.MessageReactionRepositoryMapper;
+import com.hallo.fw.context.SpaceContext;
 
 import lombok.RequiredArgsConstructor;
 
@@ -25,6 +26,7 @@ public class MessageReactionRepository {
 
   /** 删除一条表情反应 */
   public int delete(Long userId, UserType chatType, Long messageId, String reaction) {
-    return messageReactionRepositoryMapper.delete(userId, chatType, messageId, reaction);
+    return messageReactionRepositoryMapper.delete(userId, chatType, messageId, reaction,
+        SpaceContext.requireSpaceId());
   }
 }

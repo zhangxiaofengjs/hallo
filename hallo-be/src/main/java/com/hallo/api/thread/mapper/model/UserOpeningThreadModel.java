@@ -22,4 +22,5 @@ public class UserOpeningThreadModel {
   private Long updatedUserId;
   private LocalDateTime createdTime;
   private LocalDateTime updatedTime;
+  private Long spaceId;
 }

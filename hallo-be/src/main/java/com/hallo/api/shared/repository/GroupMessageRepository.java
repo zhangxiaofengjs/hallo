@@ -11,6 +11,7 @@ import com.hallo.api.message.mapper.model.ThreadParticipantModel;
 import com.hallo.api.shared.mapper.GroupMessageRepositoryMapper;
 import com.hallo.api.shared.mapper.model.MessageRepositoryModel;
 import com.hallo.api.shared.mapper.parameter.GroupMessageRepositoryParam;
+import com.hallo.fw.context.SpaceContext;
 
 import lombok.RequiredArgsConstructor;
 
@@ -28,6 +29,7 @@ public class GroupMessageRepository {
     if (message.getSearchText() == null) {
       message.setSearchText(MessageSearchText.build(message.getContent()));
     }
+    message.setSpaceId(SpaceContext.requireSpaceId());
     groupMessageRepositoryMapper.add(message);
   }
 
@@ -40,7 +42,8 @@ public class GroupMessageRepository {
    * @return
    */
   public int addLastRead(Long groupId, Long userId, Long lastReadMessageId) {
-    return groupMessageRepositoryMapper.addLastRead(groupId, userId, lastReadMessageId);
+    return groupMessageRepositoryMapper.addLastRead(groupId, userId, lastReadMessageId,
+        SpaceContext.requireSpaceId());
   }
 
   /**
@@ -50,7 +53,23 @@ public class GroupMessageRepository {
    * @return
    */
   public Long getMaxMessageId(Long groupId) {
-    return groupMessageRepositoryMapper.getMaxMessageId(groupId);
+    return groupMessageRepositoryMapper.getMaxMessageId(groupId, SpaceContext.requireSpaceId());
+  }
+
+  /**
+   * 用户在群内的已读游标（无记录返回 null）。
+   */
+  public Long getLastReadMessageId(Long groupId, Long userId) {
+    return groupMessageRepositoryMapper.getLastReadMessageId(groupId, userId, SpaceContext.requireSpaceId());
+  }
+
+  /**
+   * 群内游标之后的未读数（口径与会话列表一致）。
+   */
+  public long countUnreadAfter(Long groupId, Long lastReadId) {
+    Long count = groupMessageRepositoryMapper.countUnreadAfter(groupId, lastReadId,
+        SpaceContext.requireSpaceId());
+    return count == null ? 0 : count;
   }
 
   /**
@@ -61,7 +80,7 @@ public class GroupMessageRepository {
    * @return 受影响行数
    */
   public int updateStatus(Long id, Integer status) {
-    return groupMessageRepositoryMapper.updateStatus(id, status);
+    return groupMessageRepositoryMapper.updateStatus(id, status, SpaceContext.requireSpaceId());
   }
 
   /**
@@ -72,7 +91,8 @@ public class GroupMessageRepository {
    * @return
    */
   public Long getAnnouncementMessageId(Long groupId, Long announcementId) {
-    return groupMessageRepositoryMapper.getAnnouncementMessageId(groupId, announcementId);
+    return groupMessageRepositoryMapper.getAnnouncementMessageId(groupId, announcementId,
+        SpaceContext.requireSpaceId());
   }
 
   /**
@@ -85,6 +105,7 @@ public class GroupMessageRepository {
     GroupMessageRepositoryParam parameter = new GroupMessageRepositoryParam();
     parameter.setId(id);
     parameter.setLimit(1);
+    parameter.setSpaceId(SpaceContext.requireSpaceId());
     List<MessageRepositoryModel> list = groupMessageRepositoryMapper.getMessageList(parameter);
     return list.size() != 1 ? null : list.get(0);
   }
@@ -96,6 +117,7 @@ public class GroupMessageRepository {
    * @return
    */
   public List<MessageRepositoryModel> getMessageList(GroupMessageRepositoryParam parameter) {
+    parameter.setSpaceId(SpaceContext.requireSpaceId());
     return groupMessageRepositoryMapper.getMessageList(parameter);
   }
 
@@ -109,7 +131,8 @@ public class GroupMessageRepository {
    */
   public int updateContent(Long id, List<MessageSegment> content, Long updatedUserId) {
     String searchText = MessageSearchText.build(content);
-    return groupMessageRepositoryMapper.updateContent(id, content, searchText, updatedUserId);
+    return groupMessageRepositoryMapper.updateContent(id, content, searchText, updatedUserId,
+        SpaceContext.requireSpaceId());
   }
 
   /**
@@ -119,7 +142,7 @@ public class GroupMessageRepository {
    * @return
    */
   public List<ReplyCountModel> getReplyCounts(List<Long> rootIds, Long userId) {
-    return groupMessageRepositoryMapper.getReplyCounts(rootIds, userId);
+    return groupMessageRepositoryMapper.getReplyCounts(rootIds, userId, SpaceContext.requireSpaceId());
   }
 
   public boolean hasActiveReplies(Long rootId) {
@@ -133,6 +156,6 @@ public class GroupMessageRepository {
    * @return
    */
   public List<ThreadParticipantModel> getThreadParticipants(List<Long> rootIds) {
-    return groupMessageRepositoryMapper.getThreadParticipants(rootIds);
+    return groupMessageRepositoryMapper.getThreadParticipants(rootIds, SpaceContext.requireSpaceId());
   }
 }

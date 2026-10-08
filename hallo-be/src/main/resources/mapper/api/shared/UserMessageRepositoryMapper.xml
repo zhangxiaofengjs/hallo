@@ -16,12 +16,14 @@
     UPDATE t_user_message
     SET c_status = #{status}
     WHERE c_id = #{id}
+      AND c_space_id = #{spaceId}
   </update>
 
   <update id="updateRead">
     UPDATE t_user_message
     SET c_read = #{read}
     WHERE c_from_id = #{fromId} AND c_to_id = #{toId} AND c_read = 0
+      AND c_space_id = #{spaceId}
   </update>
 
   <insert id="add" parameterType="com.hallo.api.shared.mapper.model.MessageRepositoryModel" useGeneratedKeys="true"
@@ -37,7 +39,8 @@
         c_status,
         c_read,
         c_created_user_id,
-        c_updated_user_id
+        c_updated_user_id,
+        c_space_id
       )
     VALUES
     (
@@ -49,7 +52,8 @@
       #{status},
       #{read},
       #{createdUserId},
-      #{updatedUserId}
+      #{updatedUserId},
+      #{spaceId}
     )
   </insert>
 
@@ -66,6 +70,7 @@
     FROM
       t_user_message
     <where>
+      c_space_id = #{spaceId}
       <if test="id != null">
         AND c_id = #{id}
       </if>
@@ -81,6 +86,16 @@
     LIMIT #{limit}
   </select>
 
+  <select id="countUnread" resultType="java.lang.Long">
+    SELECT COUNT(*)
+    FROM t_user_message
+    WHERE c_to_id = #{userId}
+      AND c_read = 0
+      AND c_status = 0
+      AND c_thread_id IS NULL
+      AND c_space_id = #{spaceId}
+  </select>
+
   <select id="getReplyCounts" resultType="com.hallo.api.message.mapper.model.ReplyCountModel">
     SELECT
       m.c_thread_id AS rootId,
@@ -92,6 +107,7 @@
       ON tf.c_user_id = #{userId}
      AND tf.c_chat_type = 'USER'
      AND tf.c_thread_id = m.c_thread_id
+     AND tf.c_space_id = #{spaceId}
     LEFT JOIN (
       SELECT rp.c_thread_id, MAX(rp.c_id) AS c_max_reply_id
       FROM t_user_message rp
@@ -101,6 +117,7 @@
         <foreach collection="rootIds" item="rootId" open="(" separator="," close=")">
           #{rootId}
         </foreach>
+        AND rp.c_space_id = #{spaceId}
       GROUP BY rp.c_thread_id
     ) t2 ON t2.c_thread_id = m.c_thread_id
     WHERE m.c_status = 0
@@ -108,6 +125,7 @@
       <foreach collection="rootIds" item="rootId" open="(" separator="," close=")">
         #{rootId}
       </foreach>
+      AND m.c_space_id = #{spaceId}
     GROUP BY m.c_thread_id, tf.c_id, tf.c_last_read_reply_id, t2.c_max_reply_id
   </select>
 
@@ -141,6 +159,7 @@
           <foreach collection="rootIds" item="rootId" open="(" separator="," close=")">
             #{rootId}
           </foreach>
+          AND r.c_space_id = #{spaceId}
         GROUP BY r.c_thread_id, r.c_from_id
       ) t2
     ) t3

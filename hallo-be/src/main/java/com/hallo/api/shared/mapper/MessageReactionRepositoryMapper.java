@@ -20,5 +20,6 @@ public interface MessageReactionRepositoryMapper {
   int delete(@Param("userId") Long userId,
       @Param("chatType") UserType chatType,
       @Param("messageId") Long messageId,
-      @Param("reaction") String reaction);
+      @Param("reaction") String reaction,
+      @Param("spaceId") Long spaceId);
 }

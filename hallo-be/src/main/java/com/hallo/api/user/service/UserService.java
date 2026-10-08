@@ -5,10 +5,13 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
 
 import com.hallo.api.common.dto.User;
 import com.hallo.api.common.dto.request.UserRequest;
@@ -16,16 +19,21 @@ import com.hallo.api.common.enums.UserEventType;
 import com.hallo.api.common.enums.UserGroupType;
 import com.hallo.api.common.enums.UserStatus;
 import com.hallo.api.common.enums.UserType;
+import com.hallo.api.components.file.LocalFileStorageService;
 import com.hallo.api.components.ws.WsMessageSender;
 import com.hallo.api.shared.mapper.model.GroupRepositoryModel;
 import com.hallo.api.shared.mapper.model.UserRepositoryModel;
+import com.hallo.api.shared.mapper.model.UserSpaceRepositoryModel;
 import com.hallo.api.shared.mapper.parameter.GroupRepositoryParam;
 import com.hallo.api.shared.mapper.parameter.UserRepositoryParam;
+import com.hallo.api.shared.mapper.parameter.UserSpaceRepositoryParam;
 import com.hallo.api.shared.repository.GroupRepository;
 import com.hallo.api.shared.repository.UserFriendRepository;
 import com.hallo.api.shared.repository.UserRepository;
+import com.hallo.api.shared.repository.UserSpaceRepository;
 import com.hallo.api.user.dto.GroupMessageInfo;
 import com.hallo.api.user.dto.UserMessageInfo;
+import com.hallo.api.user.dto.request.UpdateAvatarRequest;
 import com.hallo.api.user.mapper.GroupMessageInfoMapper;
 import com.hallo.api.user.mapper.UserFriendMapper;
 import com.hallo.api.user.mapper.UserGroupMapper;
@@ -36,10 +44,13 @@ import com.hallo.api.user.mapper.parameter.UserFriendParameter;
 import com.hallo.api.user.mapper.parameter.UserGroupParameter;
 import com.hallo.api.user.models.UserGroup;
 import com.hallo.fw.config.PasswordEncoder;
+import com.hallo.fw.config.system.FileConfig;
 import com.hallo.fw.context.SecurityContext;
+import com.hallo.fw.context.SpaceContext;
 import com.hallo.fw.context.UserCache;
 import com.hallo.fw.exception.BizException;
 import com.hallo.fw.util.FWList;
+import com.hallo.fw.util.FWPath;
 import com.hallo.fw.util.FWPinyinUtil;
 import com.hallo.fw.util.FWString;
 
@@ -48,9 +59,16 @@ import lombok.RequiredArgsConstructor;
 @Service
 @RequiredArgsConstructor
 public class UserService {
+  private static final Set<String> AVATAR_EXTENSIONS = Set.of(".jpg", ".jpeg", ".png", ".gif", ".webp");
+  private static final long AVATAR_MAX_SIZE = 5 * 1024 * 1024; // 5MB
+
   private final UserRepository userRepository;
 
   private final UserCache userCache;
+
+  private final LocalFileStorageService fileStorageService;
+
+  private final FileConfig fileConfig;
 
   private final PasswordEncoder passwordEncoder;
 
@@ -65,6 +83,7 @@ public class UserService {
   private final UserMessageInfoMapper userMessageInfoMapper;
   private final GroupMessageInfoMapper groupMessageInfoMapper;
   private final WsMessageSender wsMessageSender;
+  private final UserSpaceRepository userSpaceRepository;
 
   /**
    * 取得当前用户的群组和联系人
@@ -86,6 +105,7 @@ public class UserService {
     // 取得群组
     UserGroupParameter gp = new UserGroupParameter();
     gp.setUserId(userId);
+    gp.setSpaceId(SpaceContext.requireSpaceId());
     List<GroupModel> groups = userGroupMapper.getGroupList(gp);
 
     UserGroup userGroup = new UserGroup();
@@ -100,7 +120,7 @@ public class UserService {
     Map<Long, GroupMessageInfo> groupInfoMap = new HashMap<>();
     if (!groupIds.isEmpty()) {
       List<GroupMessageInfo> groupInfoList = groupMessageInfoMapper.getGroupMessageInfoList(userId, groupIds,
-          SecurityContext.getUserUid());
+          SecurityContext.getUserUid(), SpaceContext.requireSpaceId());
       if (groupInfoList != null) {
         for (GroupMessageInfo info : groupInfoList) {
           groupInfoMap.put(info.getGroupId(), info);
@@ -125,13 +145,15 @@ public class UserService {
     // 取得联系人
     UserFriendParameter parameter = new UserFriendParameter();
     parameter.setUserId(userId);
+    parameter.setSpaceId(SpaceContext.requireSpaceId());
     List<UserModel> users = userFriendMapper.getFriendList(parameter);
 
     // 批量查询联系人的未读数和最后消息时间
     List<Long> contactIds = users.stream().map(UserModel::getId).collect(Collectors.toList());
     Map<Long, UserMessageInfo> infoMap = new HashMap<>();
     if (!contactIds.isEmpty()) {
-      List<UserMessageInfo> infoList = userMessageInfoMapper.getUserMessageInfoList(userId, contactIds);
+      List<UserMessageInfo> infoList = userMessageInfoMapper.getUserMessageInfoList(userId, contactIds,
+          SpaceContext.requireSpaceId());
       if (infoList != null) {
         for (UserMessageInfo info : infoList) {
           infoMap.put(info.getContactId(), info);
@@ -160,6 +182,49 @@ public class UserService {
         .forEach(friendUserGroup.getUsers()::add);
 
     return result;
+  }
+
+  /**
+   * 汇总当前用户在当前空间内各会话的未读数（单聊 + 群聊主会话，不含消息列）
+   *
+   * <p>
+   * spaceId 取自 SpaceContext，须在空间上下文中调用
+   */
+  public int sumUnreadForUser(Long userId, String userUid) {
+    Long spaceId = SpaceContext.requireSpaceId();
+    int total = 0;
+
+    UserGroupParameter gp = new UserGroupParameter();
+    gp.setUserId(userId);
+    gp.setSpaceId(spaceId);
+    List<Long> groupIds = userGroupMapper.getGroupList(gp).stream()
+        .map(GroupModel::getId).collect(Collectors.toList());
+    if (!groupIds.isEmpty()) {
+      List<GroupMessageInfo> groupInfos = groupMessageInfoMapper.getGroupMessageInfoList(userId, groupIds,
+          userUid, spaceId);
+      if (groupInfos != null) {
+        for (GroupMessageInfo info : groupInfos) {
+          total += info.getUnread() == null ? 0 : info.getUnread();
+        }
+      }
+    }
+
+    UserFriendParameter fp = new UserFriendParameter();
+    fp.setUserId(userId);
+    fp.setSpaceId(spaceId);
+    List<Long> contactIds = userFriendMapper.getFriendList(fp).stream()
+        .map(UserModel::getId).collect(Collectors.toList());
+    if (!contactIds.isEmpty()) {
+      List<UserMessageInfo> userInfos = userMessageInfoMapper.getUserMessageInfoList(userId, contactIds,
+          spaceId);
+      if (userInfos != null) {
+        for (UserMessageInfo info : userInfos) {
+          total += info.getUnread() == null ? 0 : info.getUnread();
+        }
+      }
+    }
+
+    return total;
   }
 
   /**
@@ -209,12 +274,22 @@ public class UserService {
   }
 
   /**
-   * 取得所有用户（排除自身和已注销用户），支持关键词搜索
+   * 取得当前空间的所有用户（排除自身和已注销用户），支持关键词搜索
    */
   public List<User> getAllUsers(String keyword) {
     Long loginUserId = SecurityContext.getUserId();
 
+    // 空间成员（t_user_space 单表）→ 用户 ID 列表
+    List<Long> memberIds = userSpaceRepository
+        .getList(new UserSpaceRepositoryParam().setSpaceId(SpaceContext.requireSpaceId())).stream()
+        .map(UserSpaceRepositoryModel::getUserId)
+        .collect(Collectors.toList());
+    if (FWList.isEmpty(memberIds)) {
+      return FWList.create();
+    }
+
     UserRepositoryParam parameter = new UserRepositoryParam();
+    parameter.setIds(memberIds);
     parameter.setExcludeUserId(loginUserId);
     parameter.setExcludeStatus(UserStatus.CANCELED.getValue());
     if (keyword != null && !keyword.trim().isEmpty()) {
@@ -287,9 +362,17 @@ public class UserService {
   }
 
   /**
-   * 更新当前用户头像（选择系统默认头像或自定义头像 URL）
+   * 设置当前用户头像：内置头像走 {@code avatar}，自定义头像先落盘写表、再用拿到的地址。
+   *
+   * <p>
+   * 分支放在 service 判定，controller 只做转发。
    */
-  public User updateAvatar(String avatar) {
+  public User updateAvatar(UpdateAvatarRequest request) {
+    String avatar = request.getAvatar();
+    if (request.getFile() != null && !request.getFile().isEmpty()) {
+      avatar = saveAvatar(request.getFile());
+    }
+
     if (avatar == null || avatar.trim().isEmpty()) {
       BizException.throwException("头像地址不能为空");
     }
@@ -299,6 +382,29 @@ public class UserService {
     userRepository.updateAvatarById(userId, avatar);
     userCache.clearUserCache(uid);
     return getLoginUser();
+  }
+
+  /**
+   * 自定义头像：校验 → 固定路径落盘，同用户重传直接覆盖。
+   *
+   * <p>
+   * 用户跨空间共用一个头像，路径由 userUid + 扩展名决定，不需要文件表记录，也不带签名（公开资料）。
+   */
+  private String saveAvatar(MultipartFile file) {
+    if (file.getSize() > AVATAR_MAX_SIZE) {
+      BizException.throwException("头像文件大小不能超过5MB");
+    }
+    String originalFilename = file.getOriginalFilename();
+    String ext = "";
+    if (originalFilename != null && originalFilename.contains(".")) {
+      ext = originalFilename.substring(originalFilename.lastIndexOf(".")).toLowerCase(Locale.ROOT);
+    }
+    if (!AVATAR_EXTENSIONS.contains(ext)) {
+      BizException.throwException("仅支持 jpg、jpeg、png、gif、webp 格式的图片");
+    }
+
+    String relativePath = fileStorageService.storeAvatar(file, SecurityContext.getUserUid());
+    return FWPath.ensureTrailingSlash(fileConfig.getUrlPrefix()) + relativePath.replace("\\", "/");
   }
 
   /**

@@ -16,15 +16,14 @@ export function isImage(mimeType: string): boolean {
 }
 
 /**
- * 系统文件访问 URL 前缀：`/file/{userUid}/{uuid}.{ext}`（相对路径，无 scheme、无 context-path，
- * 见后端 LocalFileStorageService / FileConfig urlPrefix）。用户普通超链接带 scheme 或以其他路径开头，
+ * 系统文件访问 URL 前缀：`/file/{uid}`（相对路径，无 scheme、无 context-path，
+ * 见后端 FileProcessor / FileConfig urlPrefix）。用户普通超链接带 scheme 或以其他路径开头，
  * 用它把「文件链接」与普通链接可靠区分（气泡渲染/编辑器 md→doc 还原/摘要折叠共用）。
  */
-export const SYSTEM_FILE_URL_PREFIX = '/file/'
+const SYSTEM_FILE_URL_PREFIX = '/file/'
 
 /** url 是否为系统文件链接 */
-export const isSystemFileUrl = (url: string): boolean =>
-  url.startsWith(SYSTEM_FILE_URL_PREFIX)
+export const isFileUrl = (url: string): boolean => url.startsWith(SYSTEM_FILE_URL_PREFIX)
 
 /** 按扩展名粗分的文件图标映射（markdown 文件链接只有文件名/url，无 mime，按扩展名近似归类） */
 const EXT_FILE_ICONS: Record<string, string> = {
@@ -60,9 +59,9 @@ const EXT_FILE_ICONS: Record<string, string> = {
   mov: 'mdi-file-video',
 }
 
-/** 从系统文件 url（`/file/…/uuid.ext`）末段扩展名取文件图标；取不到扩展名回退通用文件图标 */
-export function fileIconFromUrl(url: string): string {
-  const last = url.split(/[?#]/)[0].split('/').pop() || ''
+/** 按扩展名取文件图标；首选文件名（url 现为 /file/{uid} 无扩展名，仅作兜底）；取不到扩展名回退通用文件图标 */
+export function fileIconFromName(nameOrUrl: string): string {
+  const last = nameOrUrl.split(/[?#]/)[0].split('/').pop() || ''
   const ext = last.includes('.') ? last.split('.').pop()!.toLowerCase() : ''
   return (ext && EXT_FILE_ICONS[ext]) || 'mdi-file'
 }

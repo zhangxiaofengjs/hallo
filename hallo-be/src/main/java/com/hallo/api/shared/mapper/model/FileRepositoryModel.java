@@ -25,4 +25,5 @@ public class FileRepositoryModel {
   private LocalDateTime updatedTime;
   private Long createdUserId;
   private Long updatedUserId;
+  private Long spaceId;
 }

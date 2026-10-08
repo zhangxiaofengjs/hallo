@@ -1,11 +1,11 @@
 import type { GroupRoleEnum, UserEnum, UserGroupEnum, UserRoleEnum, UserStatusEnum } from '@/enums/userEnum'
+import type { UserSpace } from './space'
 import type { HttpResponse } from '.'
 
 // 后端交互返回值定义
 export interface UserResponse extends HttpResponse<User> {}
 export interface UserGroupResponse extends HttpResponse<UserGroup[]> {}
 export interface UserListResponse extends HttpResponse<User[]> {}
-export interface UserAvatarResponse extends HttpResponse<UserAvatar> {}
 
 // 用户类型
 export interface User {
@@ -32,6 +32,8 @@ export interface User {
   nicknameInitial?: string
   nicknameKey?: string
   lastMessageTime?: number
+  /** 本人加入的空间列表，随用户一起持久化，刷新后无需再请求即可渲染切换器与请求头 */
+  spaces?: UserSpace[]
 }
 
 export interface UserForm {
@@ -46,8 +48,4 @@ export interface UserForm {
 export interface UserGroup {
   type: UserGroupEnum
   users: User[]
-}
-
-export interface UserAvatar {
-  url: string
 }

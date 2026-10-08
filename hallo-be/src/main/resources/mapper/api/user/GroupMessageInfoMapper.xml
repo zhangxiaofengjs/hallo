@@ -29,12 +29,13 @@
       MAX(gm.c_created_time) AS lastMessageTime
     FROM t_group_message gm
     LEFT JOIN t_group_message_read gmr
-      ON gm.c_to_id = gmr.c_group_id AND gmr.c_user_id = #{userId}
+      ON gm.c_to_id = gmr.c_group_id AND gmr.c_user_id = #{userId} AND gmr.c_space_id = #{spaceId}
     WHERE gm.c_to_id IN
     <foreach collection="groupIds" item="groupId" open="(" separator="," close=")">
       #{groupId}
     </foreach>
       AND gm.c_thread_id IS NULL
+      AND gm.c_space_id = #{spaceId}
     GROUP BY gm.c_to_id
   </select>
 

@@ -16,4 +16,5 @@ public class MessageReactionModel {
   private String nickname;
   private Long createdUserId;
   private Long updatedUserId;
+  private Long spaceId;
 }

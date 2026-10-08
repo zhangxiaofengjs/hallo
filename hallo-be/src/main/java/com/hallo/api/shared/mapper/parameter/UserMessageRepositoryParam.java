@@ -1,6 +1,7 @@
 package com.hallo.api.shared.mapper.parameter;
 
 import lombok.Data;
+import lombok.experimental.Accessors;
 
 /**
  * 用户消息查询参数
@@ -9,6 +10,7 @@ import lombok.Data;
  * @create 2025年9月28日 18:54:17
  */
 @Data
+@Accessors(chain = true)
 public class UserMessageRepositoryParam {
   private Long id;
   private Long peerId1;
@@ -23,4 +25,6 @@ public class UserMessageRepositoryParam {
    * 消息状态过滤（查询），null表示不过滤
    */
   private Integer status;
+
+  private Long spaceId;
 }

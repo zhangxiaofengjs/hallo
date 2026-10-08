@@ -59,8 +59,8 @@ const router = createRouter({
 // 导航守卫：阻止跳转到已不存在的会话（被删除的好友/群组等）
 // sessionUids 持久化到 localStorage，刷新后立即可用不闪白；首次登录为 null 则放行
 router.beforeEach((to, _from, next) => {
+  const loginUserStore = useLoginUserStore()
   if (to.name === 'chat') {
-    const loginUserStore = useLoginUserStore()
     const uid = to.params.uid as string | undefined
 
     if (uid && loginUserStore.sessionUids !== null && !loginUserStore.sessionUids.has(uid)) {

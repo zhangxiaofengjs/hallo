@@ -1,26 +1,35 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
+import type { UserSpace } from '@/types/space'
 import type { User } from '@/types/user'
 
 export const useLoginUserStore = defineStore('login-user', () => {
   const KEY_LOGIN_USER = 'login-user'
   const KEY_LOGIN_TOKEN = 'login-token'
-  const KEY_SESSION_UIDS = 'session-uids'
+  const KEY_ACTIVE_SPACE = 'login-active-space'
+  const KEY_SESSION_UIDS_PREFIX = 'session-uids:'
 
   // 状态
   const user = ref<User>()
   const loginToken = ref<string>()
+  // 当前激活空间的 uid：请求头 X-Space-Uid 与 WS 握手都取它（token 只承载身份）
+  const activeSpaceUid = ref<string>()
   // 当前所有有效会话 uid 集合（好友 + 群组，用于导航守卫校验）
-  // null = 首次登录尚未加载；localStorage 有缓存则刷新后立即可用，消除闪白
+  // null = 当前空间尚未加载；localStorage 有缓存则刷新后立即可用，消除闪白
   const sessionUids = ref<Set<string> | null>(null)
   // 好友 uid 集合（仅好友，不含群组），用于个人档案判断群成员是否已是好友
   const friendUids = ref<Set<string>>(new Set())
   // 从联系人列表点击进入聊天时缓存的 User 对象，ChatView 优先使用以避免多余的 getUser API 调用
   const currentChatUser = ref<User | null>(null)
 
+  // 会话列表按空间分键存储：各空间的好友/群组互不相同，串在一起会让路由守卫误判
+  const sessionUidsKey = (spaceUid?: string) =>
+    spaceUid ? `${KEY_SESSION_UIDS_PREFIX}${spaceUid}` : null
+
   const persistSessionUids = () => {
-    if (sessionUids.value) {
-      localStorage.setItem(KEY_SESSION_UIDS, JSON.stringify([...sessionUids.value]))
+    const key = sessionUidsKey(activeSpaceUid.value)
+    if (key && sessionUids.value) {
+      localStorage.setItem(key, JSON.stringify([...sessionUids.value]))
     }
   }
 
@@ -35,11 +44,70 @@ export const useLoginUserStore = defineStore('login-user', () => {
     localStorage.setItem(KEY_LOGIN_USER, JSON.stringify(u))
   }
 
+  /**
+   * 落地空间列表，并据此确定激活空间。优先级：显式指定的空间 → 仍在列表里的当前空间 → 列表第一个。
+   * 逐级兜底是因为没有激活空间就发不出带 X-Space-Uid 的请求，界面会整体不可用：
+   * - 显式指定（如切空间）的空间必须生效；
+   * - 登录/刷新时不传显式空间，则优先沿用 localStorage 记住的上次空间，无记忆才落到列表第一个；
+   * - 指定空间不存在于列表（被移出）时回落到列表第一个，不能激活一个无权访问的空间。
+   *
+   * 调用约定：必须在 setUser 之后**同步**调用。setUser 会触发 App.vue 的 watch 去建 WS 连接，
+   * 而 watch 默认在微任务里才执行，同步调用可保证建连时 activeSpaceUid 已经就绪。
+   */
+  const applySpaces = (spaces: UserSpace[], targetSpaceUid?: string) => {
+    if (user.value) {
+      user.value.spaces = spaces
+      localStorage.setItem(KEY_LOGIN_USER, JSON.stringify(user.value))
+    }
+    const current = activeSpaceUid.value
+    const kept = current && spaces.some((space) => space.spaceUid === current) ? current : undefined
+    const explicit =
+      targetSpaceUid && spaces.some((space) => space.spaceUid === targetSpaceUid)
+        ? targetSpaceUid
+        : undefined
+    setActiveSpaceUid(explicit ?? kept ?? spaces[0]?.spaceUid)
+  }
+
+  const readSessionUids = (spaceUid?: string): Set<string> | null => {
+    const key = sessionUidsKey(spaceUid)
+    const saved = key ? localStorage.getItem(key) : null
+    if (!saved) {
+      return null
+    }
+    try {
+      return new Set(JSON.parse(saved))
+    } catch (error) {
+      console.error('Failed to restore session uids from localStorage:', error)
+      return null
+    }
+  }
+
+  /**
+   * 切换当前空间。会话列表与好友关系都按空间隔离，因此换空间必须一并换成新空间的数据，
+   * 否则导航守卫会拿上一个空间的会话名单去校验新空间的路由，联系人关系也会串空间。
+   */
+  const setActiveSpaceUid = (spaceUid?: string) => {
+    if (activeSpaceUid.value === spaceUid) {
+      return
+    }
+    activeSpaceUid.value = spaceUid
+    if (spaceUid) {
+      localStorage.setItem(KEY_ACTIVE_SPACE, spaceUid)
+    } else {
+      localStorage.removeItem(KEY_ACTIVE_SPACE)
+    }
+    sessionUids.value = readSessionUids(spaceUid)
+    friendUids.value = new Set()
+  }
+
   const clearUser = () => {
     user.value = undefined
     // 登出时清除会话列表
     sessionUids.value = null
-    localStorage.removeItem(KEY_SESSION_UIDS)
+    const key = sessionUidsKey(activeSpaceUid.value)
+    if (key) {
+      localStorage.removeItem(key)
+    }
   }
 
   // 完整登出：清除用户、token 及所有持久化登录态
@@ -47,9 +115,14 @@ export const useLoginUserStore = defineStore('login-user', () => {
     user.value = undefined
     loginToken.value = undefined
     sessionUids.value = null
+    friendUids.value = new Set()
+    activeSpaceUid.value = undefined
     localStorage.removeItem(KEY_LOGIN_USER)
     localStorage.removeItem(KEY_LOGIN_TOKEN)
-    localStorage.removeItem(KEY_SESSION_UIDS)
+    localStorage.removeItem(KEY_ACTIVE_SPACE)
+    Object.keys(localStorage)
+      .filter((key) => key.startsWith(KEY_SESSION_UIDS_PREFIX))
+      .forEach((key) => localStorage.removeItem(key))
   }
 
   const setCurrentChatUser = (u: User | null) => {
@@ -79,15 +152,10 @@ export const useLoginUserStore = defineStore('login-user', () => {
       }
     }
 
-    // 恢复会话 uid 列表（有缓存则立即可用，无缓存保持 null 等 loadContacts 填充）
-    const savedSessionUids = localStorage.getItem(KEY_SESSION_UIDS)
-    if (savedSessionUids) {
-      try {
-        sessionUids.value = new Set(JSON.parse(savedSessionUids))
-      } catch (error) {
-        console.error('Failed to restore session uids from localStorage:', error)
-      }
-    }
+    // 先恢复当前空间，再按该空间取会话列表：分键存放，顺序反了会读到别的空间的名单
+    const savedSpaceUid = localStorage.getItem(KEY_ACTIVE_SPACE) || undefined
+    activeSpaceUid.value = savedSpaceUid
+    sessionUids.value = readSessionUids(savedSpaceUid)
   }
 
   // 初始化时恢复用户信息
@@ -97,15 +165,15 @@ export const useLoginUserStore = defineStore('login-user', () => {
     // 状态
     user,
     loginToken,
+    activeSpaceUid,
     sessionUids,
     friendUids,
     currentChatUser,
     // 方法
     setUser,
     setLoginToken,
-    clearUser,
+    applySpaces,
     logout,
-    restoreUser,
     setSessionUids,
     setFriendUids,
     setCurrentChatUser,

@@ -75,6 +75,13 @@ fw/
 - **认证流程**：JWT token 放在 `Authorization: Bearer <token>` 请求头中。`JwtInterceptor` 对所有路径（除 `/api/**`、`/ws/**`、`/static/**` 和头像路径外）进行 token 校验。
 - **WebSocket**：客户端通过 SockJS 连接 `/hallo/ws`，STOMP 消息路由到 `@MessageMapping` 处理方法。个人消息推送到 `/user/{uid}/message`，事件推送到 `/user/{uid}/events`，广播消息推送到 `/topic`。
 
+## 分层依赖规则（后端硬约束）
+
+- **禁止跨业务层直接引用**：`api/` 下各业务模块（auth/chat/group/user/space/message/…）之间不得直接依赖对方的类（service/mapper/dto），`components/` 下的类也不得引用 `api/` 各业务层的类。
+- **例外只有两处**：`api/common/`（DTO/枚举/常量等纯数据定义）与 `api/shared/`（核心实体仓储 repository + mapper）可被任意层引用；`fw/` 为框架基础设施，可被任意层引用。
+- **类放使用方那一层**：只被某业务层使用的帮助类，就放在该业务层下，不要放到 `components/`。例：只被 `chat` 调用的通知类放在 `api/chat/` 而非 `api/components/`。
+- 新增依赖时先自查 import：若引用了别的业务包，先停下来换成 shared 仓储或下沉到使用方层。
+
 ### 前端（`hallo-fe/`）—— Vue 3 + Vite + Vuetify 3 + Pinia
 
 ```

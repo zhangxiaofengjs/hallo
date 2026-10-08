@@ -1,11 +1,14 @@
 # 服务器配置
 server:
   port: 8080
+  shutdown: graceful
   servlet:
     context-path: /hallo
 
 # 数据库配置 - H2 内存数据库
 spring:
+  lifecycle:
+    timeout-per-shutdown-phase: 30s
   cache:
     type: simple
   datasource:
@@ -22,6 +25,8 @@ spring:
 hallo:
   jwt:
     secret: ${HALLO_JWT_SECRET:dev-only-hallo-secret-0123456789abcdef0123}
+    # token 有效期，默认 7 天；生产可用环境变量 HALLO_JWT_EXPIRATION 覆盖（7d / 168h / 3600s 写法）
+    expiration: ${HALLO_JWT_EXPIRATION:7d}
 
 # 日志配置
 logging:

@@ -1,6 +1,7 @@
 package com.hallo.api.shared.mapper.parameter;
 
 import lombok.Data;
+import lombok.experimental.Accessors;
 
 /**
  * 群消息查询参数
@@ -9,6 +10,7 @@ import lombok.Data;
  * @create 2025年9月28日 18:54:17
  */
 @Data
+@Accessors(chain = true)
 public class GroupMessageRepositoryParam {
   private Long id;
   private Long fromId;
@@ -35,4 +37,6 @@ public class GroupMessageRepositoryParam {
    * 群聊 AI 上下文过滤用：机器人在群里的回复要定位到具体被 @ 的说话人 uid。
    */
   private String mentionUserUid;
+
+  private Long spaceId;
 }

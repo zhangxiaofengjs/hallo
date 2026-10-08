@@ -28,4 +28,5 @@ public class MessageRepositoryModel {
   private LocalDateTime timestamp;
   private Long createdUserId;
   private Long updatedUserId;
+  private Long spaceId;
 }

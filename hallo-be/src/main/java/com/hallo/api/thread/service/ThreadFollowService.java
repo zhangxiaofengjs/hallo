@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 import com.hallo.api.thread.mapper.ThreadFollowMapper;
 import com.hallo.api.thread.mapper.model.FollowUnreadModel;
 import com.hallo.api.thread.mapper.model.ThreadFollowModel;
+import com.hallo.fw.context.SpaceContext;
 import com.hallo.fw.util.FWList;
 
 import lombok.RequiredArgsConstructor;
@@ -28,7 +29,8 @@ public class ThreadFollowService {
         .setChatType(chatType)
         .setThreadId(threadId)
         .setCreatedUserId(userId)
-        .setUpdatedUserId(userId));
+        .setUpdatedUserId(userId)
+        .setSpaceId(SpaceContext.requireSpaceId()));
   }
 
   /** 主动关注 */
@@ -38,7 +40,7 @@ public class ThreadFollowService {
 
   /** 取关（删行，连同游标） */
   public void unfollow(Long userId, String chatType, Long threadId) {
-    threadFollowMapper.deleteByUserAndThread(userId, chatType, threadId);
+    threadFollowMapper.deleteByUserAndThread(userId, chatType, threadId, SpaceContext.requireSpaceId());
   }
 
   public void deleteByThread(String chatType, Long threadId) {
@@ -46,12 +48,13 @@ public class ThreadFollowService {
   }
 
   public boolean isFollowed(Long userId, String chatType, Long threadId) {
-    return threadFollowMapper.getByUserAndThread(userId, chatType, threadId) != null;
+    return threadFollowMapper.getByUserAndThread(userId, chatType, threadId,
+        SpaceContext.requireSpaceId()) != null;
   }
 
   /** 消息列关注者集合（回复推送受众） */
   public List<Long> getFollowerUserIds(String chatType, Long threadId) {
-    List<Long> ids = threadFollowMapper.getFollowedUserIds(chatType, threadId);
+    List<Long> ids = threadFollowMapper.getFollowedUserIds(chatType, threadId, SpaceContext.requireSpaceId());
     return FWList.isEmpty(ids) ? Collections.emptyList() : ids;
   }
 
@@ -60,12 +63,14 @@ public class ThreadFollowService {
     if (lastReadReplyId == null) {
       return;
     }
-    threadFollowMapper.advanceReadCursor(userId, chatType, threadId, lastReadReplyId);
+    threadFollowMapper.advanceReadCursor(userId, chatType, threadId, lastReadReplyId,
+        SpaceContext.requireSpaceId());
   }
 
   /** 关注且有未读的消息列（含会话名标题；「新回复」悬停列表的未打开条目用） */
   public List<FollowUnreadModel> getUnreadFollowedThreads(Long userId) {
-    List<FollowUnreadModel> rows = threadFollowMapper.getUnreadFollowedThreads(userId);
+    List<FollowUnreadModel> rows = threadFollowMapper.getUnreadFollowedThreads(userId,
+        SpaceContext.requireSpaceId());
     return FWList.isEmpty(rows) ? Collections.emptyList() : rows;
   }
 }

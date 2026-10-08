@@ -13,5 +13,5 @@ import com.hallo.api.message.mapper.model.MessageReactionModel;
 public interface MessageReactionMapper {
   /** 批量查询消息表情及标记用户 */
   List<MessageReactionModel> getReactions(@Param("messageIds") List<Long> messageIds,
-      @Param("chatType") UserType chatType);
+      @Param("chatType") UserType chatType, @Param("spaceId") Long spaceId);
 }

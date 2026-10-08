@@ -21,4 +21,5 @@ public class ThreadFollowModel {
   private Long updatedUserId;
   private LocalDateTime createdTime;
   private LocalDateTime updatedTime;
+  private Long spaceId;
 }

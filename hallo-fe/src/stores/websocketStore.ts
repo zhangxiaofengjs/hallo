@@ -1,4 +1,4 @@
-import { useToast } from '@/composables/useToast'
+import { globalToast } from '@/composables/useToast'
 import { UserEventTypeEnum } from '@/enums/eventTypeEnum'
 import { MessageSegmentType } from '@/enums/messageEnum'
 import { ConnectionStatus } from '@/enums/websocketEnum'
@@ -11,7 +11,7 @@ import type { VoiceCallEvent, VoiceSignalRequest } from '@/types/voiceCall'
 import logService from '@/utils/logUtil'
 import notificationUtil from '@/utils/notificationUtil'
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import { useSecondaryPanelStore } from './secondaryPanelStore'
 
 // 事件类型
@@ -37,6 +37,8 @@ export const useWebSocketStore = defineStore('websocket', () => {
   const connectionStatus = ref<ConnectionStatus>(ConnectionStatus.DISCONNECTED)
   // 当前连接用户
   const user = ref<User | null>(null)
+  // 当前连接所绑定的空间：WS 连接在握手时锁定空间，换空间必须重连
+  const connectedSpaceUid = ref<string | null>(null)
   // 连接错误信息
   const connectionError = ref<string | null>(null)
   // 断线重连状态：reconnecting=自动重连中，failed=自动尝试耗尽
@@ -103,7 +105,7 @@ export const useWebSocketStore = defineStore('websocket', () => {
     logService.log('收到 WebSocket 事件:', event)
     // 语音/屏幕分享等 WS 操作的通用失败提示（聊天页 SEND_FAILED/RECALL_FAILED 仍由各页面处理）
     if (event?.eventType === UserEventTypeEnum.WS_ERROR) {
-      useToast().error(event.message || '操作失败')
+      globalToast.error(event.message || '操作失败')
     }
     notifySubscribers('event', event)
   }
@@ -183,9 +185,12 @@ export const useWebSocketStore = defineStore('websocket', () => {
       return
     }
 
-    reconnectTimer = setTimeout(() => {
-      void doReconnectAttempt(generation)
-    }, reconnectDelay(attempt + 1))
+    reconnectTimer = setTimeout(
+      () => {
+        void doReconnectAttempt(generation)
+      },
+      reconnectDelay(attempt + 1)
+    )
   }
 
   /**
@@ -291,9 +296,28 @@ export const useWebSocketStore = defineStore('websocket', () => {
   }
 
   const connect = async (u: User, scheduleRetry = true): Promise<boolean> => {
+    const loginUserStore = useLoginUserStore()
+    // 建连/断线自发重连一律读「当前」activeSpaceUid（不缓存旧值）：
+    // 切空间由后端 HTTP 端点翻转会话、不重连；连接若随后断开，自发重连会带着
+    // 已更新的 activeSpaceUid 重新握手，从而落到正确空间
+    const spaceUid = loginUserStore.activeSpaceUid
+    if (!spaceUid) {
+      const error = new Error('尚未选择空间，无法建立 WebSocket 连接')
+      logService.error(error, true, 'WebSocket 连接失败')
+      connectionError.value = error.message
+      connectionStatus.value = ConnectionStatus.DISCONNECTED
+      if (scheduleRetry && !serverShutdown) {
+        beginReconnectCycle()
+      } else {
+        reconnectState.value = 'failed'
+      }
+      return false
+    }
+
     if (
       connectionStatus.value === ConnectionStatus.CONNECTED &&
       user.value?.uid === u.uid &&
+      connectedSpaceUid.value === spaceUid &&
       webSocketClient.connected
     ) {
       logService.log('WebSocket 已连接，跳过重复初始化')
@@ -316,8 +340,7 @@ export const useWebSocketStore = defineStore('websocket', () => {
       user.value = u
       logService.log('初始化 WebSocket 连接:' + u.uid)
 
-      const loginUserStore = useLoginUserStore()
-      await webSocketClient.init(u.uid, loginUserStore.loginToken || '', {
+      await webSocketClient.init(u.uid, loginUserStore.loginToken || '', spaceUid, {
         connectedHandler,
         messageHandler,
         eventHandler,
@@ -332,14 +355,14 @@ export const useWebSocketStore = defineStore('websocket', () => {
       }
 
       connectionStatus.value = ConnectionStatus.CONNECTED
+      connectedSpaceUid.value = spaceUid
       reconnectAttempts.value = 0
       reconnectState.value = 'idle'
       logService.log('WebSocket 连接成功')
       return true
     } catch (error: any) {
       const attempt = reconnectAttempts.value
-      const attemptText =
-        attempt > 0 ? `（已尝试 ${attempt}/${MAX_RECONNECT_ATTEMPTS} 次）` : ''
+      const attemptText = attempt > 0 ? `（已尝试 ${attempt}/${MAX_RECONNECT_ATTEMPTS} 次）` : ''
       logService.error(error, true, `WebSocket 连接失败${attemptText}`)
       connectionError.value = error instanceof Error ? error.message : '连接失败'
       connectionStatus.value = ConnectionStatus.DISCONNECTED
@@ -367,6 +390,7 @@ export const useWebSocketStore = defineStore('websocket', () => {
       connectionStatus.value = ConnectionStatus.DISCONNECTED
       user.value = null
       connectionError.value = null
+      connectedSpaceUid.value = null
     }
   }
 
@@ -447,14 +471,25 @@ export const useWebSocketStore = defineStore('websocket', () => {
     currentViewingUid.value = uid
   }
 
+  // 「正在浏览的会话」是空间维度状态：切空间后旧会话 uid 在新空间无意义，
+  // 置空避免切空间与路由跳转之间的窗口期误判 isViewingChat
+  watch(
+    () => useLoginUserStore().activeSpaceUid,
+    (spaceUid, previous) => {
+      if (previous && spaceUid !== previous) currentViewingUid.value = null
+    }
+  )
+
   return {
     user,
+    connectedSpaceUid,
     connectionError,
     connectionStatus,
     reconnectState,
     reconnectAttempts,
     connect,
     reconnect,
+    clientSessionId: () => webSocketClient.clientSessionId,
     disconnect,
     setCurrentViewingUid,
     subscribe,

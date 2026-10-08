@@ -5,6 +5,7 @@ import java.util.List;
 import org.springframework.stereotype.Repository;
 
 import com.hallo.api.shared.mapper.UserFriendRepositoryMapper;
+import com.hallo.fw.context.SpaceContext;
 
 import lombok.RequiredArgsConstructor;
 
@@ -20,7 +21,7 @@ public class UserFriendRepository {
    * @param friendId
    */
   public void add(Long userId, Long friendId) {
-    userFriendRepositoryMapper.add(userId, friendId);
+    userFriendRepositoryMapper.add(userId, friendId, SpaceContext.requireSpaceId());
   }
 
   /**
@@ -30,7 +31,7 @@ public class UserFriendRepository {
    * @param friendId
    */
   public void delete(Long userId, Long friendId) {
-    userFriendRepositoryMapper.delete(userId, friendId);
+    userFriendRepositoryMapper.delete(userId, friendId, SpaceContext.requireSpaceId());
   }
 
   /**
@@ -39,7 +40,7 @@ public class UserFriendRepository {
    * @param userId
    */
   public void deleteAllByUser(Long userId) {
-    userFriendRepositoryMapper.deleteAllByUser(userId);
+    userFriendRepositoryMapper.deleteAllByUser(userId, SpaceContext.requireSpaceId());
   }
 
   /**
@@ -49,6 +50,6 @@ public class UserFriendRepository {
    * @return
    */
   public List<String> getFriendUids(Long userId) {
-    return userFriendRepositoryMapper.getFriendUids(userId);
+    return userFriendRepositoryMapper.getFriendUids(userId, SpaceContext.requireSpaceId());
   }
 }

@@ -14,5 +14,6 @@ import com.hallo.api.user.dto.GroupMessageInfo;
 public interface GroupMessageInfoMapper {
   List<GroupMessageInfo> getGroupMessageInfoList(@Param("userId") Long userId,
       @Param("groupIds") List<Long> groupIds,
-      @Param("userUid") String userUid);
+      @Param("userUid") String userUid,
+      @Param("spaceId") Long spaceId);
 }

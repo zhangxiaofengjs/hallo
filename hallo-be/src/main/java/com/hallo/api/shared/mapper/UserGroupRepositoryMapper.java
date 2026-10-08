@@ -16,5 +16,5 @@ public interface UserGroupRepositoryMapper {
 
   int update(UserGroupRepositoryModel userGroup);
 
-  int delete(@Param("groupId") Long groupId, @Param("userId") Long userId);
+  int delete(@Param("groupId") Long groupId, @Param("userId") Long userId, @Param("spaceId") Long spaceId);
 }

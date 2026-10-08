@@ -10,11 +10,13 @@ import org.apache.ibatis.annotations.Param;
  */
 @Mapper
 public interface UserFriendRepositoryMapper {
-  int add(@Param("userId") Long userId, @Param("friendId") Long friendId);
+  int add(@Param("userId") Long userId, @Param("friendId") Long friendId,
+      @Param("spaceId") Long spaceId);
 
-  int delete(@Param("userId") Long userId, @Param("friendId") Long friendId);
+  int delete(@Param("userId") Long userId, @Param("friendId") Long friendId,
+      @Param("spaceId") Long spaceId);
 
-  int deleteAllByUser(@Param("userId") Long userId);
+  int deleteAllByUser(@Param("userId") Long userId, @Param("spaceId") Long spaceId);
 
-  List<String> getFriendUids(@Param("userId") Long userId);
+  List<String> getFriendUids(@Param("userId") Long userId, @Param("spaceId") Long spaceId);
 }

@@ -46,10 +46,11 @@
     INNER JOIN t_user fu
       ON fu.c_id = gm.c_from_id
     INNER JOIN t_group g
-      ON g.c_id = gm.c_to_id
+      ON g.c_id = gm.c_to_id AND g.c_space_id = #{spaceId}
     LEFT JOIN t_group_message_read gmr
-      ON gm.c_to_id = gmr.c_group_id AND gmr.c_user_id = #{selfId}
+      ON gm.c_to_id = gmr.c_group_id AND gmr.c_user_id = #{selfId} AND gmr.c_space_id = #{spaceId}
     <where>
+      gm.c_space_id = #{spaceId}
       <if test="id != null">
         AND gm.c_id = #{id}
       </if>
@@ -94,6 +95,7 @@
     FROM t_group_message_read
     WHERE c_group_id = #{groupId}
       AND c_user_id = #{userId}
+      AND c_space_id = #{spaceId}
   </select>
 
   <select id="searchByKeyword" resultMap="messageResultMap">
@@ -109,7 +111,9 @@
     FROM
       t_group_message gm
     <where>
-      AND gm.c_to_id IN (SELECT c_group_id FROM t_user_group WHERE c_user_id = #{loginUserId})
+      gm.c_space_id = #{spaceId}
+      AND gm.c_to_id IN (SELECT c_group_id FROM t_user_group WHERE c_user_id = #{loginUserId}
+        AND c_space_id = #{spaceId})
       AND gm.c_status != 1
       AND gm.c_search_text ILIKE CONCAT('%', #{keyword}, '%')
       <if test="fromId != null">
@@ -139,15 +143,16 @@
           END AS read
         FROM
           t_group_message gm
-        LEFT JOIN t_group_message_read gmr
-          ON gm.c_to_id = gmr.c_group_id AND gmr.c_user_id = #{loginUserId}
-        <where>
-          AND gm.c_to_id = #{groupId}
-          AND gm.c_thread_id IS NULL
-          AND gm.c_id <![CDATA[ < ]]> #{targetId}
-        </where>
-        ORDER BY gm.c_id DESC
-        LIMIT #{beforeLimit}
+         LEFT JOIN t_group_message_read gmr
+           ON gm.c_to_id = gmr.c_group_id AND gmr.c_user_id = #{loginUserId} AND gmr.c_space_id = #{spaceId}
+         <where>
+           AND gm.c_to_id = #{groupId}
+           AND gm.c_thread_id IS NULL
+           AND gm.c_id <![CDATA[ < ]]> #{targetId}
+           AND gm.c_space_id = #{spaceId}
+         </where>
+         ORDER BY gm.c_id DESC
+         LIMIT #{beforeLimit}
       )
       UNION ALL
       (
@@ -166,15 +171,16 @@
           END AS read
         FROM
           t_group_message gm
-        LEFT JOIN t_group_message_read gmr
-          ON gm.c_to_id = gmr.c_group_id AND gmr.c_user_id = #{loginUserId}
-        <where>
-          AND gm.c_to_id = #{groupId}
-          AND gm.c_thread_id IS NULL
-          AND gm.c_id <![CDATA[ >= ]]> #{targetId}
-        </where>
-        ORDER BY gm.c_id ASC
-        LIMIT #{afterLimit}
+         LEFT JOIN t_group_message_read gmr
+           ON gm.c_to_id = gmr.c_group_id AND gmr.c_user_id = #{loginUserId} AND gmr.c_space_id = #{spaceId}
+         <where>
+           AND gm.c_to_id = #{groupId}
+           AND gm.c_thread_id IS NULL
+           AND gm.c_id <![CDATA[ >= ]]> #{targetId}
+           AND gm.c_space_id = #{spaceId}
+         </where>
+         ORDER BY gm.c_id ASC
+         LIMIT #{afterLimit}
       )
     ) window_rows
     ORDER BY window_rows.c_id ASC
@@ -195,13 +201,14 @@
           gm.c_created_time
         FROM
           t_group_message gm
-        <where>
-          AND gm.c_to_id = #{groupId}
-          AND gm.c_thread_id = #{rootId}
-          AND gm.c_id <![CDATA[ < ]]> #{targetId}
-        </where>
-        ORDER BY gm.c_id DESC
-        LIMIT #{beforeLimit}
+         <where>
+           AND gm.c_to_id = #{groupId}
+           AND gm.c_thread_id = #{rootId}
+           AND gm.c_id <![CDATA[ < ]]> #{targetId}
+           AND gm.c_space_id = #{spaceId}
+         </where>
+         ORDER BY gm.c_id DESC
+         LIMIT #{beforeLimit}
       )
       UNION ALL
       (
@@ -216,13 +223,14 @@
           gm.c_created_time
         FROM
           t_group_message gm
-        <where>
-          AND gm.c_to_id = #{groupId}
-          AND gm.c_thread_id = #{rootId}
-          AND gm.c_id <![CDATA[ >= ]]> #{targetId}
-        </where>
-        ORDER BY gm.c_id ASC
-        LIMIT #{afterLimit}
+         <where>
+           AND gm.c_to_id = #{groupId}
+           AND gm.c_thread_id = #{rootId}
+           AND gm.c_id <![CDATA[ >= ]]> #{targetId}
+           AND gm.c_space_id = #{spaceId}
+         </where>
+         ORDER BY gm.c_id ASC
+         LIMIT #{afterLimit}
       )
     ) window_rows
     ORDER BY window_rows.c_id ASC

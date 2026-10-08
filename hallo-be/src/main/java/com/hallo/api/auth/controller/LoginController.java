@@ -6,11 +6,14 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.hallo.api.auth.dto.request.UserLoginRequest;
-import com.hallo.api.auth.dto.response.UserLogin;
 import com.hallo.api.auth.service.LoginService;
 import com.hallo.api.common.dto.response.HttpResponse;
+import com.hallo.api.auth.dto.request.SwitchSpaceRequest;
 import com.hallo.fw.annotation.SafeResponse;
 
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
 /**
@@ -32,8 +35,13 @@ public class LoginController {
    * @return
    */
   @PostMapping("login")
-  public HttpResponse login(@RequestBody UserLoginRequest request) {
-    UserLogin res = loginService.login(request);
-    return HttpResponse.success(res);
+  public HttpResponse login(@RequestBody UserLoginRequest request,
+      HttpServletRequest httpRequest, HttpServletResponse response) {
+    return HttpResponse.success(loginService.login(request, httpRequest, response));
+  }
+
+  @PostMapping("login/switch-space")
+  public HttpResponse switchSpace(@Valid @RequestBody SwitchSpaceRequest request) {
+    return HttpResponse.success(loginService.switchSpace(request));
   }
 }

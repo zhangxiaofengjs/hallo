@@ -1,8 +1,10 @@
 <template>
   <!-- ===== 全宽顶部栏 ===== -->
   <div class="global-topbar">
-    <!-- 左侧占位：与右侧弹性区对称，保持中间搜索框居中 -->
-    <div class="topbar-side topbar-side--left"></div>
+    <!-- 左侧：空间切换（各空间的好友/群组/消息互不相同，切换即换数据源） -->
+    <div class="topbar-side topbar-side--left">
+      <SpaceSwitcher />
+    </div>
 
     <!-- 中间：全局搜索（输入即联想，下拉展示联系人 + 消息结果） -->
     <TopbarSearch />
@@ -111,6 +113,7 @@ import { resolveAvatarUrl } from '@/utils/avatarUtil'
 import colorService from '@/utils/toolUtil'
 import { storeToRefs } from 'pinia'
   import TopbarSearch from '@/views/layout/components/GlobalTopBar/TopbarSearch.vue'
+  import SpaceSwitcher from '@/components/SpaceSwitcher.vue'
   import { computed } from 'vue'
   import { useRouter } from 'vue-router'
   import TopBarNotification from '@/views/layout/components/TopBarNotification.vue'

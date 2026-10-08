@@ -1,6 +1,7 @@
 import type { Message } from '@/types/message'
 import type { ShareSignalEvent } from '@/types/screenShare'
 import type { VoiceCallEvent } from '@/types/voiceCall'
+import toolService from '@/utils/toolUtil'
 import { Client, TickerStrategy, type StompSubscription } from '@stomp/stompjs'
 import SockJS from 'sockjs-client'
 
@@ -38,6 +39,18 @@ type WsHandler = {
   connectionClosedHandler?: () => void
 }
 
+/**
+ * SockJS 构造参数。
+ * sockjs-client 运行时本就支持 `headers`（浏览器端全部走 XHR 传输，
+ * 见 lib/transport/browser/abstract-xhr.js 里对 opts.headers 的 setRequestHeader），
+ * 但 @types/sockjs-client 的 Options 只声明了 timeout，这里就地补齐。
+ * 以变量而非对象字面量传入，避开 TS 的多余属性检查。
+ */
+interface SockJSOptions {
+  timeout?: number
+  headers?: Record<string, string>
+}
+
 const CONNECTION_TIMEOUT_MS = 10000
 const HEARTBEAT_INTERVAL_MS = 15000
 
@@ -46,6 +59,13 @@ class WebSocketClient {
   private subscriptions = new Set<StompSubscription>()
   private userUid: string | null = null
   private token: string | null = null
+  /** 握手用的空间：仅用于建连 URL 的 spaceUid 参数；切空间由后端 HTTP 端点翻转会话 */
+  private spaceUid: string | null = null
+  /**
+   * 客户端自生成的会话 id：同一账号可开多个 WS 会话，HTTP 侧切空间要指明翻哪一个，
+   * 而 STOMP 会话 id 客户端无从得知，故握手时随 URL 带入，后端据此定位会话
+   */
+  private clientId: string | null = null
   private handler: WsHandler | null = null
   /** 连接代际：旧连接的回调不会覆盖新连接状态 */
   private generation = 0
@@ -64,10 +84,17 @@ class WebSocketClient {
     return this.stompClient?.connected === true
   }
 
-  public init(userUid: string, token: string, handler: WsHandler): Promise<void> {
+  /** 当前连接的客户端会话 id；未连接时为 null */
+  public get clientSessionId(): string | null {
+    return this.clientId
+  }
+
+  public init(userUid: string, token: string, spaceUid: string, handler: WsHandler): Promise<void> {
     const generation = ++this.generation
     this.userUid = userUid
     this.token = token
+    this.spaceUid = spaceUid
+    this.clientId = toolService.getUuid()
     this.handler = handler
     this.manualClose = false
 
@@ -89,12 +116,19 @@ class WebSocketClient {
       let closedNotified = false
       let connectTimer: ReturnType<typeof window.setTimeout> | null = null
 
+      const sockJsOptions: SockJSOptions = {
+        // sockjs-client 会把该值作为 Math.max 的下限，避免过早回退到 xhr_streaming。
+        timeout: 5000,
+      }
+
+      // 连接时不会读取到header，因此把token、spaceUid和clientSessionId作为参数传递过去握手
       const client = new Client({
         webSocketFactory: () =>
-          new SockJS(`/hallo/ws?token=${encodeURIComponent(this.token || '')}`, null, {
-            // sockjs-client 会把该值作为 Math.max 的下限，避免过早回退到 xhr_streaming。
-            timeout: 5000,
-          }),
+          new SockJS(
+            `/hallo/ws?token=${encodeURIComponent(this.token || '')}&spaceUid=${encodeURIComponent(this.spaceUid || '')}&clientSessionId=${encodeURIComponent(this.clientId || '')}`,
+            null,
+            sockJsOptions
+          ),
         debug: (str) => console.log(str),
         // 内置自动重连关闭，由 websocketStore 统一控制次数和手动重连
         reconnectDelay: 0,
@@ -244,6 +278,7 @@ class WebSocketClient {
     this.generation++
     this.manualClose = true
     this.clearSubscriptions()
+    this.clientId = null
 
     const client = this.stompClient
     this.stompClient = null

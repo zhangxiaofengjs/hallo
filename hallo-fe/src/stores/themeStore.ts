@@ -180,7 +180,7 @@ export const useThemeStore = defineStore('theme', () => {
   const setThemeMode = (mode: 'light' | 'dark') => {
     themeMode.value = mode
     localStorage.setItem(MODE_KEY, mode)
-    vuetifyTheme.global.name.value = mode
+    vuetifyTheme.change(mode)
     // body 在 <v-app> 之外，.v-theme--dark 不会覆盖到它，需在 <html> 上打类让 global.less 里的 body 背景/滚动条联动
     document.documentElement.classList.toggle('theme-dark', mode === 'dark')
     // 明暗切换后鲜艳面板文字色随之改变（黑天恒为白字）
@@ -205,7 +205,7 @@ export const useThemeStore = defineStore('theme', () => {
         ? localStorage.getItem(MIX_KEY) === 'true'
         : DEFAULT_MIX
     applyColor(primaryColor.value)
-    vuetifyTheme.global.name.value = themeMode.value
+    vuetifyTheme.change(themeMode.value)
     document.documentElement.classList.toggle('theme-dark', themeMode.value === 'dark')
     syncThemeVivid()
   }

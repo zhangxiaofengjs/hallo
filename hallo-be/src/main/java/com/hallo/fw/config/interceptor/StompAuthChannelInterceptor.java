@@ -4,25 +4,29 @@ import java.security.Principal;
 
 import org.springframework.messaging.Message;
 import org.springframework.messaging.MessageChannel;
+import org.springframework.messaging.MessageHandler;
 import org.springframework.messaging.simp.stomp.StompHeaderAccessor;
-import org.springframework.messaging.support.ChannelInterceptor;
+import org.springframework.messaging.support.ExecutorChannelInterceptor;
 import org.springframework.messaging.support.MessageHeaderAccessor;
 import org.springframework.stereotype.Component;
 
 import com.hallo.api.common.dto.User;
+import com.hallo.fw.context.SpaceContext;
+import com.hallo.fw.context.SpaceScope;
+import com.hallo.fw.util.FWLogUtil;
 
 /**
- * STOMP Channel 拦截器：从 WebSocket session attributes 中取出已认证用户，
- * 设置为 STOMP Message 的 User（CONNECT 时必须设置，会话才会被注册进
- * {@link org.springframework.messaging.simp.user.SimpUserRegistry}，
- * /user/{uid}/... 用户目的地路由（消息回显/接收、事件、语音信令）才能送达；
- * SEND 上设置则供 @MessageMapping 处理方法通过 Principal 获取）。
+ * STOMP Channel 拦截器：从 session attributes 取已认证用户补 Principal
+ * （/user/{uid}/... 路由与 @MessageMapping 取身份都靠它），取空间进 SpaceContext。
+ * <p>
+ * SpaceContext 必须在 {@link #beforeHandle} 里设：preSend 与 handler 跑在不同线程，
+ * preSend 里 set 的 ThreadLocal 对 handler 不可见。
  *
  * @author zhangxiaofeng
  * @create 2026年08月26日
  */
 @Component
-public class StompAuthChannelInterceptor implements ChannelInterceptor {
+public class StompAuthChannelInterceptor implements ExecutorChannelInterceptor {
 
   @Override
   public Message<?> preSend(Message<?> message, MessageChannel channel) {
@@ -40,5 +44,31 @@ public class StompAuthChannelInterceptor implements ChannelInterceptor {
       }
     }
     return message;
+  }
+
+  @Override
+  public Message<?> beforeHandle(Message<?> message, MessageChannel channel, MessageHandler handler) {
+    StompHeaderAccessor accessor = MessageHeaderAccessor.getAccessor(message, StompHeaderAccessor.class);
+    Object rawScope = accessor == null || accessor.getSessionAttributes() == null ? null
+        : accessor.getSessionAttributes().get(JwtHandshakeInterceptor.SESSION_KEY_SPACE_SCOPE);
+    SpaceScope scope = rawScope instanceof SpaceScope resolved ? resolved : null;
+    if (scope != null) {
+      SpaceContext.set(scope);
+    } else {
+      FWLogUtil.warn("STOMP 消息缺少 SPACE_SCOPE: destination=%s", message.getHeaders().get("destination"));
+      SpaceContext.clear();
+    }
+    return message;
+  }
+
+  @Override
+  public void afterMessageHandled(Message<?> message, MessageChannel channel, MessageHandler handler,
+      Exception ex) {
+    SpaceContext.clear();
+  }
+
+  @Override
+  public void afterSendCompletion(Message<?> message, MessageChannel channel, boolean received, Exception ex) {
+    SpaceContext.clear();
   }
 }

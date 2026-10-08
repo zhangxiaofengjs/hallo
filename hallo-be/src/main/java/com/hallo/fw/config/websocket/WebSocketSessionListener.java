@@ -1,12 +1,9 @@
 package com.hallo.fw.config.websocket;
 
-import java.security.Principal;
-
 import org.springframework.context.event.EventListener;
 import org.springframework.messaging.simp.SimpMessageHeaderAccessor;
 import org.springframework.stereotype.Component;
-import org.springframework.web.socket.messaging.AbstractSubProtocolEvent;
-import org.springframework.web.socket.messaging.SessionConnectedEvent;
+import org.springframework.web.socket.messaging.SessionConnectEvent;
 import org.springframework.web.socket.messaging.SessionDisconnectEvent;
 
 import com.hallo.fw.util.FWLogUtil;
@@ -19,18 +16,15 @@ import lombok.RequiredArgsConstructor;
  * <p>
  * 只处理框架自己发布的两种事件：
  * <ul>
- *   <li>{@link SessionConnectedEvent}——会话建立；</li>
- *   <li>{@link SessionDisconnectEvent}——传输层上报了关闭。</li>
+ * <li>{@link SessionConnectEvent}——收到客户端的 CONNECT 帧，会话建立；</li>
+ * <li>{@link SessionDisconnectEvent}——传输层上报了关闭。</li>
  * </ul>
- * 第三类信号——客户端主动发来的 STOMP DISCONNECT 帧——不经由本类：框架对这类帧不发任何
- * 会话事件，由 {@link com.hallo.fw.config.interceptor.StompDisconnectInterceptor} 在同一层
- * 内直接调用判定组件。
+ * STOMP DISCONNECT 帧框架不发事件，走
+ * {@link com.hallo.fw.config.interceptor.StompDisconnectInterceptor}；
+ * 本类只解事件，首/末会话判定在 {@link UserPresenceTracker}。
  * <p>
- * 本类只负责「解事件」，首个 / 最后一个会话的判定与台账都在 {@link UserPresenceTracker} 一侧。
- * <p>
- * 注意 {@link SessionDisconnectEvent} 只在传输层上报了关闭时才会发布。SockJS 的
- * xhr_streaming 传输不上报，所以它不是会话结束的唯一依据——这正是台账必须支持多信号源、
- * 且移除操作必须幂等的原因。
+ * {@link SessionDisconnectEvent} 仅传输层上报关闭时才有（SockJS xhr_streaming 不上报），
+ * 故会话结束需多信号源、移除须幂等。
  *
  * @author zhangxiaofeng
  */
@@ -44,16 +38,18 @@ public class WebSocketSessionListener {
    * 会话建立
    */
   @EventListener
-  public void handleConnect(SessionConnectedEvent event) {
-    String userUid = resolveUid(event.getUser());
+  public void handleConnect(SessionConnectEvent event) {
+    // Principal 来源：JwtHandshakeInterceptor 握手验 JWT 后把 User 写入 session attributes，
+    // StompAuthChannelInterceptor.preSend 据此逐帧补 accessor.setUser(uid)，框架据此发布事件
+    String userUid = event.getUser() == null ? null : event.getUser().getName();
+    String sessionId = SimpMessageHeaderAccessor.getSessionId(event.getMessage().getHeaders());
     if (userUid == null) {
-      // 与断开路径对称地留痕：没有这行就无法区分「压根没发过 CONNECT」（SockJS 传输层
-      // 建了连接又被丢弃，属良性）与「发了 CONNECT 但 Principal 为空」（真故障）
-      FWLogUtil.info("WebSocket 会话建立但无法解析用户身份: sessionId=" + sessionId(event));
+      // 留痕以区分「没发 CONNECT 就丢弃传输层连接」（良性）与「发了 CONNECT 但 Principal 为空」（故障）
+      FWLogUtil.warn("WebSocket 会话建立但无法解析用户身份: sessionId=" + sessionId);
       return;
     }
 
-    presenceTracker.sessionOpened(userUid, sessionId(event));
+    presenceTracker.sessionOpened(userUid, sessionId, event.getMessage().getHeaders());
   }
 
   /**
@@ -61,25 +57,14 @@ public class WebSocketSessionListener {
    */
   @EventListener
   public void handleDisconnect(SessionDisconnectEvent event) {
-    String userUid = resolveUid(event.getUser());
+    String userUid = event.getUser() == null ? null : event.getUser().getName();
+    String sessionId = SimpMessageHeaderAccessor.getSessionId(event.getMessage().getHeaders());
     if (userUid == null) {
-      FWLogUtil.info("WebSocket 会话断开但无法解析用户身份: sessionId=" + sessionId(event));
+      FWLogUtil.warn("WebSocket 会话断开但无法解析用户身份: sessionId=" + sessionId);
       return;
     }
 
-    presenceTracker.sessionClosed(userUid, sessionId(event));
-  }
-
-  /** 解析会话归属的用户 uid；未认证的会话返回 null */
-  private String resolveUid(Principal user) {
-    return user == null ? null : user.getName();
-  }
-
-  /**
-   * 取会话 id。与 {@code DefaultSimpUserRegistry} 一致地从消息头读取——
-   * {@link SessionConnectedEvent} 并没有直接的 getSessionId()。
-   */
-  private String sessionId(AbstractSubProtocolEvent event) {
-    return SimpMessageHeaderAccessor.getSessionId(event.getMessage().getHeaders());
+    // 空间由台账按 sessionId 反查，无需消息头
+    presenceTracker.sessionClosed(userUid, sessionId);
   }
 }

@@ -16,6 +16,7 @@
     UPDATE t_group_message
     SET c_status = #{status}
     WHERE c_id = #{id}
+      AND c_space_id = #{spaceId}
   </update>
 
   <insert id="add" parameterType="com.hallo.api.shared.mapper.model.MessageRepositoryModel" useGeneratedKeys="true"
@@ -30,7 +31,8 @@
         c_thread_id,
         c_status,
         c_created_user_id,
-        c_updated_user_id
+        c_updated_user_id,
+        c_space_id
       )
     VALUES
     (
@@ -41,7 +43,8 @@
       #{threadId},
       #{status},
       #{createdUserId},
-      #{updatedUserId}
+      #{updatedUserId},
+      #{spaceId}
     )
   </insert>
 
@@ -51,15 +54,17 @@
       c_group_id,
       c_last_read_message_id,
       c_created_user_id,
-      c_updated_user_id
+      c_updated_user_id,
+      c_space_id
     ) VALUES (
       #{userId},
       #{groupId},
       #{lastReadMessageId},
       #{userId},
-      #{userId}
+      #{userId},
+      #{spaceId}
     )
-    ON CONFLICT (c_user_id, c_group_id) DO UPDATE SET
+    ON CONFLICT (c_space_id, c_user_id, c_group_id) DO UPDATE SET
       c_last_read_message_id = GREATEST(t_group_message_read.c_last_read_message_id, EXCLUDED.c_last_read_message_id),
       c_updated_user_id = EXCLUDED.c_updated_user_id
   </insert>
@@ -68,6 +73,27 @@
     SELECT COALESCE(MAX(c_id), 0)
     FROM t_group_message
     WHERE c_to_id = #{groupId}
+      AND c_space_id = #{spaceId}
+  </select>
+
+  <select id="getLastReadMessageId" resultType="java.lang.Long">
+    SELECT c_last_read_message_id
+    FROM t_group_message_read
+    WHERE c_group_id = #{groupId}
+      AND c_user_id = #{userId}
+      AND c_space_id = #{spaceId}
+  </select>
+
+  <select id="countUnreadAfter" resultType="java.lang.Long">
+    SELECT COUNT(*)
+    FROM t_group_message
+    WHERE c_to_id = #{groupId}
+      AND c_thread_id IS NULL
+      AND c_space_id = #{spaceId}
+      AND c_status = 0
+      AND c_id <![CDATA[ > ]]> COALESCE(#{lastReadId}, 0)
+      AND NOT COALESCE(c_content @> CAST('[{"type":"announcement","deleted":1}]' AS jsonb), false)
+      AND NOT c_content @> jsonb_build_array(jsonb_build_object('type', 'notice'))
   </select>
 
   <select id="getAnnouncementMessageId" resultType="java.lang.Long">
@@ -76,6 +102,7 @@
     WHERE c_to_id = #{groupId}
        AND c_content @> CAST('[{"type":"announcement","announcementId":'
         || #{announcementId} || '}]' AS jsonb)
+       AND c_space_id = #{spaceId}
     ORDER BY c_id DESC
     LIMIT 1
   </select>
@@ -93,6 +120,7 @@
     FROM
       t_group_message gm
     <where>
+      gm.c_space_id = #{spaceId}
       <if test="id != null">
         AND gm.c_id = #{id}
       </if>
@@ -133,6 +161,7 @@
       ON tf.c_user_id = #{userId}
      AND tf.c_chat_type = 'GROUP'
      AND tf.c_thread_id = m.c_thread_id
+     AND tf.c_space_id = #{spaceId}
     LEFT JOIN (
       SELECT rp.c_thread_id, MAX(rp.c_id) AS c_max_reply_id
       FROM t_group_message rp
@@ -142,6 +171,7 @@
         <foreach collection="rootIds" item="rootId" open="(" separator="," close=")">
           #{rootId}
         </foreach>
+        AND rp.c_space_id = #{spaceId}
       GROUP BY rp.c_thread_id
     ) t2 ON t2.c_thread_id = m.c_thread_id
     WHERE m.c_status = 0
@@ -149,6 +179,7 @@
       <foreach collection="rootIds" item="rootId" open="(" separator="," close=")">
         #{rootId}
       </foreach>
+      AND m.c_space_id = #{spaceId}
     GROUP BY m.c_thread_id, tf.c_id, tf.c_last_read_reply_id, t2.c_max_reply_id
   </select>
 
@@ -182,6 +213,7 @@
           <foreach collection="rootIds" item="rootId" open="(" separator="," close=")">
             #{rootId}
           </foreach>
+          AND r.c_space_id = #{spaceId}
         GROUP BY r.c_thread_id, r.c_from_id
       ) t2
     ) t3
@@ -197,5 +229,6 @@
         c_updated_user_id = #{updatedUserId},
         c_updated_time = CURRENT_TIMESTAMP
     WHERE c_id = #{id}
+      AND c_space_id = #{spaceId}
   </update>
 </mapper>

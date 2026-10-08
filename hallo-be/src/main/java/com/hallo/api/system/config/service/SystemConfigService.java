@@ -10,11 +10,11 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.hallo.api.ai.client.AiChatClientFactory;
 import com.hallo.api.common.HalloConstants;
 import com.hallo.api.common.enums.SystemConfigCategory;
 import com.hallo.api.common.enums.SystemConfigKey;
 import com.hallo.api.common.enums.UserEventType;
+import com.hallo.api.components.ai.AiChatClientFactory;
 import com.hallo.api.components.ws.WsMessageSender;
 import com.hallo.api.shared.mapper.model.SystemConfigRepositoryModel;
 import com.hallo.api.shared.mapper.model.UserRepositoryModel;

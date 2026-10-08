@@ -12,7 +12,6 @@ import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 
-import com.hallo.api.ai.service.AiBotService;
 import com.hallo.api.chat.dto.request.ChatMessage;
 import com.hallo.api.chat.dto.request.ChatMessageRecallRequest;
 import com.hallo.api.common.dto.Message;
@@ -27,6 +26,7 @@ import com.hallo.api.common.enums.UserType;
 import com.hallo.api.common.util.MessageSearchText;
 import com.hallo.api.common.vo.MentionSegment;
 import com.hallo.api.common.vo.MessageSegment;
+import com.hallo.api.components.ai.AiBot;
 import com.hallo.api.components.ws.WsMessageSender;
 import com.hallo.api.shared.mapper.model.GroupRepositoryModel;
 import com.hallo.api.shared.mapper.model.MessageRepositoryModel;
@@ -39,6 +39,7 @@ import com.hallo.api.shared.repository.UserGroupRepository;
 import com.hallo.api.shared.repository.UserMessageRepository;
 import com.hallo.api.shared.repository.UserRepository;
 import com.hallo.api.thread.service.ThreadFollowService;
+import com.hallo.fw.context.SpaceContext;
 import com.hallo.fw.context.UserCache;
 import com.hallo.fw.exception.BizException;
 import com.hallo.fw.util.FWDate;
@@ -69,7 +70,9 @@ public class ChatService {
 
   private final ThreadFollowService threadFollowService;
 
-  private final AiBotService aiBotService;
+  private final UnreadNotifier unreadNotifier;
+
+  private final AiBot aiBot;
 
   /**
    * 发送消息
@@ -129,10 +132,9 @@ public class ChatService {
     // 保存消息到数据库
     save(message);
 
-    // 异步触发 AI 机器人回复：先同步预判是否涉及机器人（纯内存），非机器人消息不派发异步任务。
-    // 放在推送分支之前，保证线程内回复（threadId != null）同样能触发，不提前 return 绕开
-    if (aiBotService.involvesBot(message)) {
-      aiBotService.triggerReplyAsync(message);
+    // AI 回复放推送分支前：消息列回复也能触发；先同步预判（纯内存），空间提前取出（@Async 线程无 ThreadLocal）
+    if (aiBot.involvesBot(message)) {
+      aiBot.triggerReply(message, SpaceContext.current());
     }
 
     // 发送给自己（更新消息ID，更新状态）
@@ -155,11 +157,13 @@ public class ChatService {
         // 不重复发给自己
         if (!userUid.equals(message.getFrom().getUid())) {
           wsMessageSender.sendMessageEvent(userUid, message);
+          unreadNotifier.notifyRecipient(userUid, message);
         }
       }
     } else {
       // 单聊：发送给对方
       wsMessageSender.sendMessageEvent(message.getTo().getUid(), message);
+      unreadNotifier.notifyRecipient(message.getTo().getUid(), message);
     }
   }
 
@@ -179,6 +183,7 @@ public class ChatService {
       Message copy = copyMessage(message);
       copy.setFollow(followerIds.contains(user.getId()));
       wsMessageSender.sendMessageEvent(user.getUid(), copy);
+      unreadNotifier.notifyRecipient(user.getUid(), copy);
     }
   }
 

@@ -51,6 +51,7 @@ import com.hallo.api.shared.repository.UserRepository;
 import com.hallo.api.user.mapper.model.GroupModel;
 import com.hallo.api.user.mapper.model.UserModel;
 import com.hallo.fw.context.SecurityContext;
+import com.hallo.fw.context.SpaceContext;
 import com.hallo.fw.exception.BizException;
 import com.hallo.fw.util.FWDate;
 import com.hallo.fw.util.FWList;
@@ -104,6 +105,7 @@ public class MessageService {
       parameter.setLimit(request.getLimit() > 0 ? request.getLimit() : DEFAULT_LIMIT);
       // 群聊无 c_read 列，已读状态由登录用户的已读游标实时计算
       parameter.setSelfId(SecurityContext.getUserId());
+      parameter.setSpaceId(SpaceContext.requireSpaceId());
       List<MessageModel> messageList = groupMessageMapper.getMessageList(parameter);
 
       List<Message> messages = messageList.stream().map(Message::of).collect(Collectors.toList());
@@ -121,6 +123,7 @@ public class MessageService {
       parameter.setForward(request.isForward());
       parameter.setAnchorId(request.getAnchorId());
       parameter.setLimit(request.getLimit() > 0 ? request.getLimit() : DEFAULT_LIMIT);
+      parameter.setSpaceId(SpaceContext.requireSpaceId());
       List<MessageModel> messageList = userMessageMapper.getMessageList(parameter);
 
       List<Message> messages = messageList.stream().map(Message::of).collect(Collectors.toList());
@@ -148,6 +151,7 @@ public class MessageService {
       parameter.setLimit(request.getLimit() > 0 ? request.getLimit() : DEFAULT_LIMIT);
       parameter.setToId(root.getTo().getId());
       parameter.setSelfId(SecurityContext.getUserId());
+      parameter.setSpaceId(SpaceContext.requireSpaceId());
       List<Message> messages = groupMessageMapper.getMessageList(parameter).stream().map(Message::of)
           .collect(Collectors.toList());
       enrichReactionSummary(messages, UserType.GROUP, SecurityContext.getUserId());
@@ -164,6 +168,7 @@ public class MessageService {
       parameter.setLimit(request.getLimit() > 0 ? request.getLimit() : DEFAULT_LIMIT);
       parameter.setSelfId(selfId);
       parameter.setPeerId(peerId);
+      parameter.setSpaceId(SpaceContext.requireSpaceId());
       List<Message> messages = userMessageMapper.getMessageList(parameter).stream().map(Message::of)
           .collect(Collectors.toList());
       enrichReactionSummary(messages, UserType.USER, selfId);
@@ -190,6 +195,7 @@ public class MessageService {
       parameter.setLimit(1);
       // 已读状态按登录用户的已读游标计算
       parameter.setSelfId(selfId);
+      parameter.setSpaceId(SpaceContext.requireSpaceId());
       messageList = groupMessageMapper.getMessageList(parameter);
       if (messageList.isEmpty()) {
         return null;
@@ -209,6 +215,7 @@ public class MessageService {
       UserMessageParameter parameter = new UserMessageParameter();
       parameter.setId(id);
       parameter.setLimit(1);
+      parameter.setSpaceId(SpaceContext.requireSpaceId());
       messageList = userMessageMapper.getMessageList(parameter);
       if (messageList.isEmpty()) {
         return null;
@@ -258,8 +265,10 @@ public class MessageService {
 
     int limit = request.getLimit() > 0 ? request.getLimit() : 20;
 
-    List<MessageModel> userRows = userMessageMapper.searchByKeyword(keyword, loginUserId, fromId, limit);
-    List<MessageModel> groupRows = groupMessageMapper.searchByKeyword(keyword, loginUserId, fromId, limit);
+    List<MessageModel> userRows = userMessageMapper.searchByKeyword(keyword, loginUserId, fromId, limit,
+        SpaceContext.requireSpaceId());
+    List<MessageModel> groupRows = groupMessageMapper.searchByKeyword(keyword, loginUserId, fromId, limit,
+        SpaceContext.requireSpaceId());
 
     // 搜索结果也附带表情反应（按会话类型分别批量补，避免 USER/GROUP 消息 id 冲突）
     List<Message> userResults = toUserSearchResults(userRows, loginUserId);
@@ -373,11 +382,13 @@ public class MessageService {
       if (m.getThreadId() != null) {
         contextMessages = toGroupMessages(
             groupMessageMapper.getThreadContextWindow(
-                m.getToId(), loginUserId, m.getThreadId(), id, before, afterLimit),
+                m.getToId(), loginUserId, m.getThreadId(), id, before, afterLimit,
+                SpaceContext.requireSpaceId()),
             group);
       } else {
         contextMessages = toGroupMessages(
-            groupMessageMapper.getContextWindow(m.getToId(), loginUserId, id, before, afterLimit),
+            groupMessageMapper.getContextWindow(m.getToId(), loginUserId, id, before, afterLimit,
+                SpaceContext.requireSpaceId()),
             group);
         enrichThreadSummary(contextMessages, true);
       }
@@ -403,11 +414,12 @@ public class MessageService {
     if (m.getThreadId() != null) {
       contextMessages = toUserMessages(
           userMessageMapper.getThreadContextWindow(
-              loginUserId, m.getThreadId(), id, before, afterLimit),
+              loginUserId, m.getThreadId(), id, before, afterLimit, SpaceContext.requireSpaceId()),
           other);
     } else {
       contextMessages = toUserMessages(
-          userMessageMapper.getContextWindow(loginUserId, peerId, id, before, afterLimit),
+          userMessageMapper.getContextWindow(loginUserId, peerId, id, before, afterLimit,
+              SpaceContext.requireSpaceId()),
           other);
       enrichThreadSummary(contextMessages, false);
     }
@@ -542,7 +554,8 @@ public class MessageService {
     if (messageIds.isEmpty()) {
       return;
     }
-    List<MessageReactionModel> rows = messageReactionMapper.getReactions(messageIds, chatType);
+    List<MessageReactionModel> rows = messageReactionMapper.getReactions(messageIds, chatType,
+        SpaceContext.requireSpaceId());
     Map<Long, Map<String, List<MessageReactionModel>>> rowMap = rows.stream()
         .collect(Collectors.groupingBy(
             MessageReactionModel::getMessageId,
@@ -592,6 +605,7 @@ public class MessageService {
     model.setReaction(reaction);
     model.setCreatedUserId(selfId);
     model.setUpdatedUserId(selfId);
+    model.setSpaceId(SpaceContext.requireSpaceId());
     messageReactionRepository.add(model);
     Message state = buildReactionState(messageId, type, selfId);
     broadcastReaction(type, root, reaction, state, true);

@@ -40,6 +40,7 @@
         t_user as u ON u.c_id = uf.c_user_id
       WHERE
         u.c_id = #{userId}
+        AND uf.c_space_id = #{spaceId}
     )
     <if test="excludeStatus != null">
       AND c_status != #{excludeStatus}

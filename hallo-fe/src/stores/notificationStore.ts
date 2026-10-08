@@ -41,6 +41,13 @@ export const useNotificationStore = defineStore('notification-center', () => {
       if (oldUid && uid !== oldUid) clear()
     }
   )
+  // 通知是空间维度数据：切空间（含失效回落）时清空，避免上个空间的提醒串到新空间
+  watch(
+    () => loginUserStore.activeSpaceUid,
+    (spaceUid, oldSpaceUid) => {
+      if (oldSpaceUid && spaceUid !== oldSpaceUid) clear()
+    }
+  )
 
   return { items, unreadItems, add, markRead, clear }
 })

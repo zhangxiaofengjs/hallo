@@ -56,9 +56,27 @@ public class UserCache {
     }
 
     if (HalloConstants.SYSTEM_BOT_ACCOUNT.equals(user.getAccount())) {
-      return getHalloBotOrNull();
+      return getHalloBot();
     }
 
+    return User.from(user);
+  }
+
+  /**
+   * 根据用户ID获取用户信息（缓存）；userId 为空或用户不存在时返回 null。
+   */
+  @Cacheable(value = CACHE_KEY, key = "#userId")
+  public User getUser(Long userId) {
+    if (userId == null) {
+      return null;
+    }
+    UserRepositoryModel user = userRepository.getUserById(userId);
+    if (user == null) {
+      return null;
+    }
+    if (HalloConstants.SYSTEM_BOT_ACCOUNT.equals(user.getAccount())) {
+      return getHalloBot();
+    }
     return User.from(user);
   }
 
@@ -67,8 +85,8 @@ public class UserCache {
    *
    * @return
    */
-  public User getHalloBot() {
-    User bot = getHalloBotOrNull();
+  public User requireHalloBot() {
+    User bot = getHalloBot();
     if (bot == null) {
       throw new BizException("请初始化聊天机器人");
     }
@@ -78,7 +96,7 @@ public class UserCache {
   /**
    * 取得系统机器人，未初始化时返回 null（不抛异常），供发送路径做轻量预判
    */
-  public User getHalloBotOrNull() {
+  public User getHalloBot() {
     if (HALLO_BOT != null) {
       return HALLO_BOT;
     }
@@ -104,6 +122,7 @@ public class UserCache {
       Cache cache = cacheManager.getCache(CACHE_KEY);
       if (cache != null) {
         cache.evict(bot.getUid());
+        cache.evict(bot.getId());
       }
     }
   }
@@ -135,7 +154,7 @@ public class UserCache {
    */
   public UserStatus getStatus(String uid) {
     if (uid != null) {
-      User bot = getHalloBotOrNull();
+      User bot = getHalloBot();
       if (bot != null && uid.equals(bot.getUid())) {
         return bot.getStatus();
       }
@@ -144,12 +163,31 @@ public class UserCache {
   }
 
   /**
-   * 清除指定用户的缓存
+   * 清除指定用户的缓存：注解清 uid 条目，方法体再清 userId 条目。
    */
   @CacheEvict(value = CACHE_KEY, key = "#uid")
   public void clearUserCache(String uid) {
-    // 当用户信息更新时调用此方法清除缓存
-    FWLogUtil.info("清除用户缓存: " + uid);
+    User user = getUser(uid);
+    evictKey(user != null ? user.getId() : null);
+  }
+
+  /**
+   * 清除指定用户的缓存：注解清 userId 条目，方法体再清 uid 条目。
+   */
+  @CacheEvict(value = CACHE_KEY, key = "#userId")
+  public void clearUserCache(Long userId) {
+    User user = getUser(userId);
+    evictKey(user != null ? user.getUid() : null);
+  }
+
+  private void evictKey(Object key) {
+    if (key == null) {
+      return;
+    }
+    Cache cache = cacheManager.getCache(CACHE_KEY);
+    if (cache != null) {
+      cache.evict(key);
+    }
   }
 
   /**

@@ -25,12 +25,14 @@
           WHERE m.c_thread_id = uot.c_thread_id
             AND m.c_status = 0
             AND m.c_from_id != uot.c_user_id
+            AND m.c_space_id = #{spaceId}
         ) > COALESCE(tf.c_last_read_reply_id, 0), FALSE)
         ELSE COALESCE((
           SELECT MAX(m.c_id) FROM t_user_message m
           WHERE m.c_thread_id = uot.c_thread_id
             AND m.c_status = 0
             AND m.c_from_id != uot.c_user_id
+            AND m.c_space_id = #{spaceId}
         ) > COALESCE(tf.c_last_read_reply_id, 0), FALSE)
       END AS c_unread
     FROM t_user_opening_thread uot
@@ -38,7 +40,9 @@
       ON tf.c_user_id = uot.c_user_id
      AND tf.c_chat_type = uot.c_chat_type
      AND tf.c_thread_id = uot.c_thread_id
+     AND tf.c_space_id = #{spaceId}
     WHERE uot.c_user_id = #{userId}
+      AND uot.c_space_id = #{spaceId}
     ORDER BY uot.c_id ASC
   </select>
 
@@ -48,24 +52,27 @@
     WHERE c_user_id = #{userId}
       AND c_chat_type = #{chatType}
       AND c_thread_id = #{threadId}
+      AND c_space_id = #{spaceId}
   </select>
 
   <insert id="add" parameterType="com.hallo.api.thread.mapper.model.UserOpeningThreadModel">
     INSERT INTO t_user_opening_thread (
-      c_user_id, c_chat_type, c_thread_id, c_created_user_id, c_updated_user_id
+      c_space_id, c_user_id, c_chat_type, c_thread_id, c_created_user_id, c_updated_user_id
     ) VALUES (
-      #{userId}, #{chatType}, #{threadId}, #{createdUserId}, #{updatedUserId}
+      #{spaceId}, #{userId}, #{chatType}, #{threadId}, #{createdUserId}, #{updatedUserId}
     )
-    ON CONFLICT (c_user_id, c_chat_type, c_thread_id) DO NOTHING
+    ON CONFLICT (c_space_id, c_user_id, c_chat_type, c_thread_id) DO NOTHING
   </insert>
 
   <delete id="deleteByUserAndThread">
     DELETE FROM t_user_opening_thread
     WHERE c_user_id = #{userId} AND c_chat_type = #{chatType} AND c_thread_id = #{threadId}
+      AND c_space_id = #{spaceId}
   </delete>
 
   <delete id="deleteAllByUser">
     DELETE FROM t_user_opening_thread
     WHERE c_user_id = #{userId}
+      AND c_space_id = #{spaceId}
   </delete>
 </mapper>

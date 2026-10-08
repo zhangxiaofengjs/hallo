@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hallo.api.shared.mapper.UserSpaceRepositoryMapper">
+  <select id="getList" resultType="com.hallo.api.shared.mapper.model.UserSpaceRepositoryModel">
+    SELECT c_id AS id, c_user_id AS userId, c_space_id AS spaceId, c_role AS role,
+           c_created_user_id AS createdUserId, c_updated_user_id AS updatedUserId
+    FROM t_user_space
+    <where>
+      <if test="userId != null">
+        c_user_id = #{userId}
+      </if>
+      <if test="spaceId != null">
+        AND c_space_id = #{spaceId}
+      </if>
+    </where>
+    ORDER BY c_id
+  </select>
+  <insert id="insert" parameterType="com.hallo.api.shared.mapper.model.UserSpaceRepositoryModel" useGeneratedKeys="true" keyProperty="id">
+    INSERT INTO t_user_space (
+      c_user_id,
+      c_space_id,
+      c_role,
+      c_created_user_id,
+      c_updated_user_id
+    ) VALUES (
+      #{userId},
+      #{spaceId},
+      #{role},
+      #{createdUserId},
+      #{updatedUserId}
+    )
+  </insert>
+  <update id="update" parameterType="com.hallo.api.shared.mapper.model.UserSpaceRepositoryModel">
+    UPDATE t_user_space SET c_role = #{role}, c_updated_user_id = #{updatedUserId}
+    WHERE c_user_id = #{userId} AND c_space_id = #{spaceId}
+  </update>
+  <delete id="delete">
+    DELETE FROM t_user_space WHERE c_user_id = #{userId} AND c_space_id = #{spaceId}
+  </delete>
+</mapper>

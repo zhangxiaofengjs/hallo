@@ -1,3 +1,4 @@
+import { globalToast } from '@/composables/useToast'
 import { useLoginUserStore } from '@/stores/loginUserStore'
 import { resolveError } from '@/utils/errorUtil'
 import axios, {
@@ -32,7 +33,14 @@ class HttpUtil {
         const loginUserStore = useLoginUserStore()
         if (loginUserStore.loginToken) {
           config.headers = config.headers || {}
+          // 追加token身份
           config.headers.Authorization = `Bearer ${loginUserStore.loginToken}`
+        }
+
+        if (loginUserStore.activeSpaceUid) {
+          // 追加当前 Space
+          config.headers = config.headers || {}
+          config.headers['X-Space-Uid'] = loginUserStore.activeSpaceUid
         }
         return config
       },
@@ -50,9 +58,11 @@ class HttpUtil {
         return response
       },
       (error: AxiosError) => {
-        // 未授权：登录失效，清除本地登录态。
-        // App.vue 监听到 user 变化后会自动断开 WebSocket 并跳转登录页
+        // 401：身份失效，或被移出当前空间——后端把这两种情况统一成 401（见 JwtInterceptor）。
+        // 两者处理方式相同：清除本地登录态，App.vue 监听到 user 变化后断开 WebSocket 并跳转登录页。
+        // 不再读响应体的 code 去分辨二者，一律提示重新登录。
         if (error.response?.status === 401) {
+          globalToast.error('请重新登录')
           useLoginUserStore().logout()
         }
         // 调试日志（保留原始错误信息）

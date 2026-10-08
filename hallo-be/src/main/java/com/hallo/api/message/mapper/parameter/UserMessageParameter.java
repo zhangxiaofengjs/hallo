@@ -1,11 +1,13 @@
 package com.hallo.api.message.mapper.parameter;
 
 import lombok.Data;
+import lombok.experimental.Accessors;
 
 /**
  * 单聊消息查询参数
  */
 @Data
+@Accessors(chain = true)
 public class UserMessageParameter {
   /**
    * 消息ID：非 null 时按主键精确取单条（取消息列根消息用）
@@ -41,4 +43,6 @@ public class UserMessageParameter {
    * 消息列过滤：非 null 时只查该消息列的回复；null 时只查根消息
    */
   private Long threadId;
+
+  private Long spaceId;
 }

@@ -17,19 +17,21 @@
 <script setup lang="ts">
   import { RouterView, useRouter } from 'vue-router'
   import { onMounted, onUnmounted, watch } from 'vue'
+  import { useLogin } from '@/composables/useLogin'
   import { useLoginUserStore } from '@/stores/loginUserStore'
   import { useWebSocketStore } from '@/stores/websocketStore'
   import { ConnectionStatus } from '@/enums/websocketEnum'
   import { UserStatusEnum } from '@/enums/userEnum'
   import { useThemeStore } from '@/stores/themeStore'
   import { useSecondaryPanelStore } from '@/stores/secondaryPanelStore'
-  import loginService from './services/loginService'
+  import { useUnreadSpaceStore } from '@/stores/unreadSpaceStore'
   import logService from './utils/logUtil'
 
   // 恢复并应用用户保存的主题色（登录前后都生效；主题状态收敛在 themeStore 单源）
   useThemeStore().initTheme()
 
   const loginUserStore = useLoginUserStore()
+  const { loginWithToken } = useLogin()
   const websocketStore = useWebSocketStore()
   const secondaryPanelStore = useSecondaryPanelStore()
   const router = useRouter()
@@ -62,13 +64,21 @@
         // 用户登录，初始化 WebSocket 连接
         // 按 uid 判断而非对象引用：在线状态翻转（同一用户新对象）不触发重连，避免 WebSocket 双连接
         logService.log('用户登录，初始化 WebSocket 连接')
-        websocketStore.connect(newUser)
+        // 零空间用户不建连：握手同样要求 X-Space-Uid，建了也会被拒。
+        // 等其被分配空间、切过去时由 SpaceSwitcher 统一建连
+        if ((newUser.spaces?.length ?? 0) > 0) {
+          websocketStore.connect(newUser)
+        } else {
+          logService.log('用户无空间，暂不建立 WebSocket 连接')
+        }
         // 消息列 Tab 由登录流程显式加载：手动登录（LoginView）仅加载不展开；
         // 自动登录成功（onMounted）按本标签页会话状态恢复
       } else if (!newUser && oldUser) {
         // 用户登出，断开 WebSocket 连接
         logService.log('用户登出，断开 WebSocket 连接')
         secondaryPanelStore.clear()
+        // 未读数属于登录态，登出即清空，避免下个登录用户看到上一个人的角标
+        useUnreadSpaceStore().clear()
         websocketStore.disconnect()
         // 跳转到登录页面
         logService.log('跳转到登录页面')
@@ -95,10 +105,8 @@
     }
 
     try {
-      const response = await loginService.loginWithToken(userToken)
-
-      loginUserStore.setLoginToken(response.token)
-      loginUserStore.setUser(response.user)
+      // 凭证校验与登录态装配（含 token 落地、取空间、setUser 的顺序）都在 useLogin 内统一维护
+      await loginWithToken(userToken)
 
       // 自动登录成功：加载消息列 Tab。面板开合/激活状态仅按本标签页会话（sessionStorage）恢复——
       // 上次会话残留的 localStorage 不再生效，新会话一律不展开面板

@@ -104,11 +104,12 @@ public class UserController {
   }
 
   /**
-   * 选择系统默认头像
+   * 设置当前用户头像：内置头像传 {@code avatar} 字段，自定义头像传 {@code file} 字段，
+   * 统一 multipart 表单，一次记住一个接口。
    */
   @PostMapping("/avatar")
-  public HttpResponse updateAvatar(@RequestBody UpdateAvatarRequest request) {
-    User user = userService.updateAvatar(request.getAvatar());
+  public HttpResponse updateAvatar(UpdateAvatarRequest request) {
+    User user = userService.updateAvatar(request);
     return HttpResponse.success(user);
   }
 

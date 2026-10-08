@@ -26,6 +26,7 @@
         </foreach>)
       )
       AND t.c_thread_id IS NULL
+      AND t.c_space_id = #{spaceId}
     ) sub
     GROUP BY sub.contact_id
   </select>

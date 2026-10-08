@@ -1,6 +1,18 @@
 <template>
   <div class="h-100 d-flex flex-column">
-    <div class="side-list">
+    <div class="side-list" :class="{ 'side-list--locked': spaceSwitching }">
+      <!-- 切空间骨架屏：只在这次重拉确实慢时才出现（见 watcher 里的延迟门控）。
+           与列表同构，避免等待期间整列变空 -->
+      <div v-if="showSpaceSkeleton" class="side-skeleton" aria-hidden="true">
+        <div v-for="group in 3" :key="group" class="side-skeleton__group">
+          <div class="side-skeleton__header"></div>
+          <div v-for="row in 3" :key="row" class="side-skeleton__row">
+            <div class="side-skeleton__avatar"></div>
+            <div class="side-skeleton__name"></div>
+          </div>
+        </div>
+      </div>
+
       <template v-for="userGroup in userGroups" :key="userGroup.type">
         <!-- 分组标题：收藏 / 群组 / 好友 -->
         <div class="side-subheader" @click="toggleGroupCollapse(userGroup.type)">
@@ -232,6 +244,10 @@
     titleRef.value = el instanceof HTMLElement ? el : el?.$el || null
   }
   const userGroups = ref<UserGroup[]>([])
+  // 切空间期间锁住列表交互：新数据到达前旧空间联系人还留在屏上，不能让人点进去
+  const spaceSwitching = ref(false)
+  // 是否切到骨架屏：只有这次重拉确实慢才会为 true（见 watcher 里的延迟门控）
+  const showSpaceSkeleton = ref(false)
   const toast = useToast()
   const collapsedGroups = ref<Record<string, boolean>>({})
 
@@ -452,6 +468,7 @@
   })
 
   onUnmounted(() => {
+    cancelSkeletonTimer()
     window.removeEventListener('refresh-contacts', loadContacts)
     window.removeEventListener('user-status-changed', onUserStatusChanged)
     if (unsubscribeWs) {
@@ -459,6 +476,45 @@
       unsubscribeWs = null
     }
   })
+
+  // 骨架屏延迟门控：接口常在 1~2 帧内返回，一上来就切骨架等于把"空列一闪"
+  // 换成"骨架一闪"——换哪种中间态都一样难看。只有确实要等超过这个时长，
+  // 才认为用户会察觉停顿，此时再由骨架屏接手
+  const SKELETON_DELAY_MS = 150
+  let skeletonTimer: ReturnType<typeof setTimeout> | null = null
+  const cancelSkeletonTimer = () => {
+    if (skeletonTimer) {
+      clearTimeout(skeletonTimer)
+      skeletonTimer = null
+    }
+  }
+
+  // 切换空间：联系人、群组、未读数全部是空间维度数据，必须整份重拉，
+  // 否则会把上个空间的会话留在列表里
+  watch(
+    () => loginUserStore.activeSpaceUid,
+    async (spaceUid, previous) => {
+      if (spaceUid === previous) return
+      // 旧空间联系人先原地留在屏上（只锁交互、不换内容），等新数据到达一次性换掉。
+      // 中途不渲染任何中间态：锚点稳定，观感上就是"列表直接换了一批人"
+      spaceSwitching.value = true
+      loginUserStore.setCurrentChatUser(null)
+      cancelSkeletonTimer()
+      skeletonTimer = setTimeout(() => {
+        skeletonTimer = null
+        // 拉取偏慢：这时才收走旧空间联系人，由骨架屏顶住剩下的等待
+        userGroups.value = []
+        showSpaceSkeleton.value = true
+      }, SKELETON_DELAY_MS)
+      try {
+        await loadContacts()
+      } finally {
+        cancelSkeletonTimer()
+        showSpaceSkeleton.value = false
+        spaceSwitching.value = false
+      }
+    }
+  )
 
   // 进入聊天时清除该联系人或群组的未读数
   watch(
@@ -592,6 +648,71 @@
 
 <style lang="less" scoped>
   @import '@styles/variables.less';
+
+  // 切空间期间锁住交互：此时旧空间联系人还留在屏上（内容不动才不闪），
+  // 但点进去会带着新空间的 X-Space-Uid 去请求旧空间的联系人，所以不许点。
+  // 纯交互层——没有任何视觉变化
+  .side-list--locked {
+    pointer-events: none;
+  }
+
+  // ===== 切空间骨架屏 =====
+  // 与 .side-subheader / .side-item 同构（缩进、行高、头像尺寸一致，见 @styles/sidebar.less），
+  // 让切换期间列表的"形状"保持不变，只把内容换掉，观感上就不是"空了一列"
+  .side-skeleton__header {
+    height: 12px;
+    width: 56px;
+    margin: 8px 8px 6px;
+    border-radius: 6px;
+  }
+
+  .side-skeleton__group:first-child .side-skeleton__header {
+    margin-top: 0;
+  }
+
+  .side-skeleton__row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    max-height: 40px;
+  }
+
+  .side-skeleton__avatar {
+    flex-shrink: 0;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+  }
+
+  .side-skeleton__name {
+    width: 62%;
+    height: 12px;
+    border-radius: 6px;
+  }
+
+  // 宽度错落，避免整列看着像同一块复制出来的
+  .side-skeleton__row:nth-child(odd) .side-skeleton__name {
+    width: 46%;
+  }
+
+  .side-skeleton__header,
+  .side-skeleton__avatar,
+  .side-skeleton__name {
+    // on-surface 在鲜艳模式下已被整树翻转，此处无需另写覆盖
+    background: rgba(var(--v-theme-on-surface), 0.1);
+    animation: skeleton-pulse 1.2s ease-in-out infinite;
+  }
+
+  @keyframes skeleton-pulse {
+    0%,
+    100% {
+      opacity: 0.55;
+    }
+    50% {
+      opacity: 1;
+    }
+  }
 
   .contact-emoji-status {
     font-size: 14px;

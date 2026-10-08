@@ -21,7 +21,8 @@ public interface UserMessageMapper {
   List<MessageModel> searchByKeyword(@Param("keyword") String keyword,
       @Param("loginUserId") Long loginUserId,
       @Param("fromId") Long fromId,
-      @Param("limit") int limit);
+      @Param("limit") int limit,
+      @Param("spaceId") Long spaceId);
 
   /**
    * 取单聊中以某根消息为中心的上下文窗口（升序，前后按实际消息条数截取）
@@ -30,7 +31,8 @@ public interface UserMessageMapper {
       @Param("peerId") Long peerId,
       @Param("targetId") Long targetId,
       @Param("beforeLimit") int beforeLimit,
-      @Param("afterLimit") int afterLimit);
+      @Param("afterLimit") int afterLimit,
+      @Param("spaceId") Long spaceId);
 
   /**
    * 取单聊某消息列内以某回复为中心的上下文窗口（升序，前后按实际回复条数截取）
@@ -39,5 +41,6 @@ public interface UserMessageMapper {
       @Param("rootId") Long rootId,
       @Param("targetId") Long targetId,
       @Param("beforeLimit") int beforeLimit,
-      @Param("afterLimit") int afterLimit);
+      @Param("afterLimit") int afterLimit,
+      @Param("spaceId") Long spaceId);
 }

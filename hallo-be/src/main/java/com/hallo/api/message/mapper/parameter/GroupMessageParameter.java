@@ -43,4 +43,6 @@ public class GroupMessageParameter {
    * 消息列过滤：非 null 时只查该消息列的回复；null 时只查根消息
    */
   private Long threadId;
+
+  private Long spaceId;
 }

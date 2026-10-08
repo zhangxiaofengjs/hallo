@@ -181,10 +181,7 @@
 
   const handleAvatarSelect = async (selection: string | File) => {
     try {
-      const updatedUser =
-        selection instanceof File
-          ? await userService.uploadAvatar(selection, loginUser.value?.avatar)
-          : await userService.updateAvatar(selection)
+      const updatedUser = await userService.updateAvatar(selection)
       loginUserStore.setUser(updatedUser)
       toast.success('头像已更新')
     } catch (error: any) {

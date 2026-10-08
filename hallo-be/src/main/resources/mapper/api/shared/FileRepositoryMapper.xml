@@ -4,6 +4,7 @@
     <resultMap id="fileResultMap" type="com.hallo.api.shared.mapper.model.FileRepositoryModel">
         <id column="c_id" property="id" />
         <result column="c_uid" property="uid" />
+        <result column="c_space_id" property="spaceId" />
         <result column="c_user_id" property="userId" />
         <result column="c_file_name" property="fileName" />
         <result column="c_relative_path" property="relativePath" />
@@ -15,10 +16,11 @@
         <result column="c_updated_user_id" property="updatedUserId" />
     </resultMap>
 
-    <select id="getFileList" resultMap="fileResultMap">
+    <select id="getList" resultMap="fileResultMap">
         SELECT
             c_id,
             c_uid,
+            c_space_id,
             c_user_id,
             c_file_name,
             c_relative_path,
@@ -30,14 +32,11 @@
             c_updated_user_id
         FROM t_file
         <where>
-            <if test="ids != null and ids.size() > 0">
-                c_id IN
-                <foreach collection="ids" item="id" open="(" separator="," close=")">
-                    #{id}
-                </foreach>
+            <if test="spaceId != null">
+                c_space_id = #{spaceId}
             </if>
             <if test="uids != null and uids.size() > 0">
-                c_uid IN
+                AND c_uid IN
                 <foreach collection="uids" item="uid" open="(" separator="," close=")">
                     #{uid}
                 </foreach>
@@ -48,9 +47,6 @@
             <if test="relativePath != null and relativePath != ''">
                 AND c_relative_path = #{relativePath}
             </if>
-            <if test="createdBefore != null">
-                AND c_created_time <![CDATA[<]]> #{createdBefore}
-            </if>
         </where>
     </select>
 
@@ -58,6 +54,7 @@
         keyProperty="id">
         INSERT INTO t_file
         (
+            c_space_id,
             c_uid,
             c_user_id,
             c_file_name,
@@ -69,6 +66,7 @@
         )
         VALUES
         (
+            #{spaceId},
             #{uid},
             #{userId},
             #{fileName},
@@ -81,6 +79,6 @@
     </insert>
 
     <delete id="delete">
-        DELETE FROM t_file WHERE c_id = #{id}
+        DELETE FROM t_file WHERE c_id = #{id} AND c_space_id = #{spaceId}
     </delete>
 </mapper>

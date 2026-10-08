@@ -1,6 +1,7 @@
 package com.hallo.api.user.mapper.parameter;
 
 import lombok.Data;
+import lombok.experimental.Accessors;
 
 /**
  * 
@@ -8,7 +9,9 @@ import lombok.Data;
  * @date
  */
 @Data
+@Accessors(chain = true)
 public class UserGroupParameter {
   private Long userId;
   private String uid;
+  private Long spaceId;
 }

@@ -1,129 +1,129 @@
 <template>
   <v-theme-provider theme="light">
     <div class="register-page">
-    <!-- 动态背景粒子 -->
-    <div class="bg-particles">
-      <span v-for="i in 50" :key="i" class="particle" :style="particleStyle(i)" />
-    </div>
+      <!-- 动态背景粒子 -->
+      <div class="bg-particles">
+        <span v-for="i in 50" :key="i" class="particle" :style="particleStyle(i)" />
+      </div>
 
-    <!-- 注册卡片 -->
-    <transition name="card-enter" appear>
-      <v-card class="register-card" elevation="8">
-        <!-- 品牌区 -->
-        <div class="brand-area">
-          <div class="brand-row">
-            <img src="/logo.png" class="brand-icon" alt="Hallo" />
-            <h1 class="brand-title">Hallo</h1>
+      <!-- 注册卡片 -->
+      <transition name="card-enter" appear>
+        <v-card class="register-card" elevation="8">
+          <!-- 品牌区 -->
+          <div class="brand-area">
+            <div class="brand-row">
+              <img src="/logo.png" class="brand-icon" alt="Hallo" />
+              <h1 class="brand-title">Hallo</h1>
+            </div>
+            <p class="brand-subtitle">创建新账户，开始聊天</p>
           </div>
-          <p class="brand-subtitle">创建新账户，开始聊天</p>
-        </div>
 
-        <!-- 错误提示区 -->
-        <transition name="alert-slide">
-          <v-alert
-            v-if="errorMessage"
-            type="error"
-            variant="tonal"
-            closable
-            class="error-alert"
-            @click:close="errorMessage = ''"
-          >
-            <template #prepend>
-              <v-icon>mdi-alert-circle-outline</v-icon>
-            </template>
-            {{ errorMessage }}
-          </v-alert>
-        </transition>
+          <!-- 错误提示区 -->
+          <transition name="alert-slide">
+            <v-alert
+              v-if="errorMessage"
+              type="error"
+              variant="tonal"
+              closable
+              class="error-alert"
+              @click:close="errorMessage = ''"
+            >
+              <template #prepend>
+                <v-icon>mdi-alert-circle-outline</v-icon>
+              </template>
+              {{ errorMessage }}
+            </v-alert>
+          </transition>
 
-        <!-- 注册表单 -->
-        <v-form ref="formRef" @submit.prevent="handleRegister">
-          <v-text-field
-            v-model="account"
-            placeholder="请输入账号"
-            prepend-inner-icon="mdi-account-outline"
-            variant="outlined"
-            density="comfortable"
-            :rules="accountRules"
-            :disabled="submitting || registerClosed"
-          />
+          <!-- 注册表单 -->
+          <v-form ref="formRef" @submit.prevent="handleRegister">
+            <v-text-field
+              v-model="account"
+              placeholder="请输入账号"
+              prepend-inner-icon="mdi-account-outline"
+              variant="outlined"
+              density="comfortable"
+              :rules="accountRules"
+              :disabled="submitting || registerClosed"
+            />
 
-          <v-text-field
-            v-model="nickname"
-            placeholder="请输入昵称"
-            prepend-inner-icon="mdi-badge-account-outline"
-            variant="outlined"
-            density="comfortable"
-            :rules="nicknameRules"
-            :disabled="submitting || registerClosed"
-          />
+            <v-text-field
+              v-model="nickname"
+              placeholder="请输入昵称"
+              prepend-inner-icon="mdi-badge-account-outline"
+              variant="outlined"
+              density="comfortable"
+              :rules="nicknameRules"
+              :disabled="submitting || registerClosed"
+            />
 
-          <v-text-field
-            v-model="password"
-            placeholder="请输入密码"
-            :type="showPassword ? 'text' : 'password'"
-            prepend-inner-icon="mdi-lock-outline"
-            variant="outlined"
-            density="comfortable"
-            :rules="passwordRules"
-            :disabled="submitting || registerClosed"
-          >
-            <template #append-inner>
-              <v-icon
-                class="toggle-password"
-                :icon="showPassword ? 'mdi-eye-outline' : 'mdi-eye-off-outline'"
-                @mousedown.prevent="showPassword = !showPassword"
-              />
-            </template>
-          </v-text-field>
+            <v-text-field
+              v-model="password"
+              placeholder="请输入密码"
+              :type="showPassword ? 'text' : 'password'"
+              prepend-inner-icon="mdi-lock-outline"
+              variant="outlined"
+              density="comfortable"
+              :rules="passwordRules"
+              :disabled="submitting || registerClosed"
+            >
+              <template #append-inner>
+                <v-icon
+                  class="toggle-password"
+                  :icon="showPassword ? 'mdi-eye-outline' : 'mdi-eye-off-outline'"
+                  @mousedown.prevent="showPassword = !showPassword"
+                />
+              </template>
+            </v-text-field>
 
-          <v-text-field
-            v-model="confirmPassword"
-            placeholder="请再次输入密码"
-            :type="showConfirmPassword ? 'text' : 'password'"
-            prepend-inner-icon="mdi-lock-check-outline"
-            variant="outlined"
-            density="comfortable"
-            :rules="confirmPasswordRules"
-            :disabled="submitting || registerClosed"
-          >
-            <template #append-inner>
-              <v-icon
-                class="toggle-password"
-                :icon="showConfirmPassword ? 'mdi-eye-outline' : 'mdi-eye-off-outline'"
-                @mousedown.prevent="showConfirmPassword = !showConfirmPassword"
-              />
-            </template>
-          </v-text-field>
+            <v-text-field
+              v-model="confirmPassword"
+              placeholder="请再次输入密码"
+              :type="showConfirmPassword ? 'text' : 'password'"
+              prepend-inner-icon="mdi-lock-check-outline"
+              variant="outlined"
+              density="comfortable"
+              :rules="confirmPasswordRules"
+              :disabled="submitting || registerClosed"
+            >
+              <template #append-inner>
+                <v-icon
+                  class="toggle-password"
+                  :icon="showConfirmPassword ? 'mdi-eye-outline' : 'mdi-eye-off-outline'"
+                  @mousedown.prevent="showConfirmPassword = !showConfirmPassword"
+                />
+              </template>
+            </v-text-field>
 
-          <v-text-field
-            v-model="mail"
-            placeholder="邮箱（选填）"
-            prepend-inner-icon="mdi-email-outline"
-            variant="outlined"
-            density="comfortable"
-            :rules="mailRules"
-            :disabled="submitting || registerClosed"
-          />
+            <v-text-field
+              v-model="mail"
+              placeholder="邮箱（选填）"
+              prepend-inner-icon="mdi-email-outline"
+              variant="outlined"
+              density="comfortable"
+              :rules="mailRules"
+              :disabled="submitting || registerClosed"
+            />
 
-          <v-btn
-            type="submit"
-            color="primary"
-            size="large"
-            block
-            :loading="submitting"
-            :disabled="submitting || registerClosed"
-            class="register-btn"
-          >
-            注册
-          </v-btn>
-        </v-form>
+            <v-btn
+              type="submit"
+              color="primary"
+              size="large"
+              block
+              :loading="submitting"
+              :disabled="submitting || registerClosed"
+              class="register-btn"
+            >
+              注册
+            </v-btn>
+          </v-form>
 
-        <!-- 切换登录 -->
-        <div class="switch-link">
-          <span class="switch-text">已有账户？</span>
-          <router-link to="/login" class="switch-action">去登录</router-link>
-        </div>
-      </v-card>
+          <!-- 切换登录 -->
+          <div class="switch-link">
+            <span class="switch-text">已有账户？</span>
+            <router-link to="/login" class="switch-action">去登录</router-link>
+          </div>
+        </v-card>
       </transition>
     </div>
   </v-theme-provider>
@@ -235,11 +235,11 @@
         mail.value || undefined
       )
 
-      // 注册成功，弹出提示后跳转到登录页
-      toast.success('注册成功！')
+      // 注册成功，提示联系管理员开通空间后跳转到登录页
+      toast.success('注册成功，请联系管理员开通空间后登录')
       setTimeout(() => {
         router.push('/login')
-      }, 1500)
+      }, 30000)
     } catch (error: any) {
       errorMessage.value = error.message || '注册失败，请重试'
     } finally {

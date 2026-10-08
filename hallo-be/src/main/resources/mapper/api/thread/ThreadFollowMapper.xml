@@ -11,19 +11,20 @@
 
   <insert id="add" parameterType="com.hallo.api.thread.mapper.model.ThreadFollowModel">
     INSERT INTO t_thread_follow (
-      c_user_id, c_chat_type, c_thread_id, c_last_read_reply_id,
+      c_space_id, c_user_id, c_chat_type, c_thread_id, c_last_read_reply_id,
       c_created_user_id, c_updated_user_id
     ) VALUES (
-      #{userId}, #{chatType}, #{threadId}, #{lastReadReplyId},
+      #{spaceId}, #{userId}, #{chatType}, #{threadId}, #{lastReadReplyId},
       #{createdUserId}, #{updatedUserId}
     )
     -- 已存在的关注行不更新（避免重复写库；关注是布尔状态，无需刷新 updated_user_id/time）
-    ON CONFLICT (c_user_id, c_chat_type, c_thread_id) DO NOTHING
+    ON CONFLICT (c_space_id, c_user_id, c_chat_type, c_thread_id) DO NOTHING
   </insert>
 
   <delete id="deleteByUserAndThread">
     DELETE FROM t_thread_follow
     WHERE c_user_id = #{userId} AND c_chat_type = #{chatType} AND c_thread_id = #{threadId}
+      AND c_space_id = #{spaceId}
   </delete>
 
   <delete id="deleteByThread">
@@ -49,8 +50,9 @@
         WHEN tf.c_chat_type = 'GROUP' THEN COALESCE((
           SELECT g.c_name
           FROM t_group_message m
-          LEFT JOIN t_group g ON g.c_id = m.c_to_id
+          LEFT JOIN t_group g ON g.c_id = m.c_to_id AND g.c_space_id = #{spaceId}
           WHERE m.c_id = tf.c_thread_id
+            AND m.c_space_id = #{spaceId}
         ), '')
         ELSE COALESCE((
           SELECT CASE WHEN m.c_from_id = #{userId} THEN u2.c_nickname ELSE u1.c_nickname END
@@ -58,6 +60,7 @@
           LEFT JOIN t_user u1 ON u1.c_id = m.c_from_id
           LEFT JOIN t_user u2 ON u2.c_id = m.c_to_id
           WHERE m.c_id = tf.c_thread_id
+            AND m.c_space_id = #{spaceId}
         ), '')
       END AS title,
       CASE
@@ -65,11 +68,13 @@
           SELECT m2.c_content
           FROM t_group_message m2
           WHERE m2.c_id = tf.c_thread_id
+            AND m2.c_space_id = #{spaceId}
         )
         ELSE (
           SELECT m2.c_content
           FROM t_user_message m2
           WHERE m2.c_id = tf.c_thread_id
+            AND m2.c_space_id = #{spaceId}
         )
       END AS content,
       CASE
@@ -86,6 +91,7 @@
       END AS status
     FROM t_thread_follow tf
     WHERE tf.c_user_id = #{userId}
+      AND tf.c_space_id = #{spaceId}
       AND (
         (tf.c_chat_type = 'GROUP' AND EXISTS (
           SELECT 1 FROM t_group_message m
@@ -93,6 +99,7 @@
             AND m.c_status = 0
             AND m.c_from_id != #{userId}
             AND m.c_id > COALESCE(tf.c_last_read_reply_id, 0)
+            AND m.c_space_id = #{spaceId}
         ))
         OR (tf.c_chat_type = 'USER' AND EXISTS (
           SELECT 1 FROM t_user_message m
@@ -100,6 +107,7 @@
             AND m.c_status = 0
             AND m.c_from_id != #{userId}
             AND m.c_id > COALESCE(tf.c_last_read_reply_id, 0)
+            AND m.c_space_id = #{spaceId}
         ))
       )
     ORDER BY tf.c_thread_id DESC
@@ -109,12 +117,14 @@
     SELECT c_user_id
     FROM t_thread_follow
     WHERE c_chat_type = #{chatType} AND c_thread_id = #{threadId}
+      AND c_space_id = #{spaceId}
   </select>
 
   <select id="getByUserAndThread" resultMap="threadFollowResultMap">
     SELECT c_id, c_user_id, c_chat_type, c_thread_id, c_last_read_reply_id
     FROM t_thread_follow
     WHERE c_user_id = #{userId} AND c_chat_type = #{chatType} AND c_thread_id = #{threadId}
+      AND c_space_id = #{spaceId}
   </select>
 
   <update id="advanceReadCursor">
@@ -123,5 +133,6 @@
         c_updated_user_id = #{userId},
         c_updated_time = CURRENT_TIMESTAMP
     WHERE c_user_id = #{userId} AND c_chat_type = #{chatType} AND c_thread_id = #{threadId}
+      AND c_space_id = #{spaceId}
   </update>
 </mapper>

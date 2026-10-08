@@ -1,7 +1,6 @@
 import type { HttpResponse } from '@/types'
 import type {
   User,
-  UserAvatarResponse,
   UserForm,
   UserGroup,
   UserGroupResponse,
@@ -91,33 +90,24 @@ class UserService {
   }
 
   /**
-   * 选择系统默认头像
+   * 设置头像：内置头像传 url 字符串（JSON），自定义头像传文件（multipart）。
+   *
+   * <p>
+   * 后端同一个 {@code /user/avatar} 接口按 Content-Type 分派，文件分支在后端完成上传并提交，调用方
+   * 不必知道 File 要多走一次上传。
    */
-  updateAvatar = async (avatar: string): Promise<User> => {
-    const response = await httpService.post<UserResponse>(`/user/avatar`, { avatar })
+  updateAvatar = async (selection: string | File): Promise<User> => {
+    const body = new FormData()
+    if (selection instanceof File) {
+      body.append('file', selection)
+    } else {
+      body.append('avatar', selection)
+    }
+    const response = await httpService.post<UserResponse>(`/user/avatar`, body)
     if (!response.success) {
       return BizError.error(response.message)
     }
     return response.data
-  }
-
-  /**
-   * 上传自定义头像
-   */
-  uploadAvatar = async (file: File, oldAvatarUrl?: string): Promise<User> => {
-    const formData = new FormData()
-    formData.append('file', file)
-    if (oldAvatarUrl) {
-      formData.append('oldAvatarUrl', oldAvatarUrl)
-    }
-    const uploadResponse = await httpService.post<UserAvatarResponse>(
-      `/file/upload-avatar`,
-      formData
-    )
-    if (!uploadResponse.success) {
-      return BizError.error(uploadResponse.message)
-    }
-    return this.updateAvatar(uploadResponse.data.url)
   }
 
   /**

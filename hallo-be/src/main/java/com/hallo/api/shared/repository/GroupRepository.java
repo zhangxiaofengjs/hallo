@@ -7,6 +7,7 @@ import org.springframework.stereotype.Repository;
 import com.hallo.api.shared.mapper.GroupRepositoryMapper;
 import com.hallo.api.shared.mapper.model.GroupRepositoryModel;
 import com.hallo.api.shared.mapper.parameter.GroupRepositoryParam;
+import com.hallo.fw.context.SpaceContext;
 
 import lombok.RequiredArgsConstructor;
 
@@ -22,6 +23,7 @@ public class GroupRepository {
    * @return
    */
   public List<GroupRepositoryModel> getGroupList(GroupRepositoryParam parameter) {
+    parameter.setSpaceId(SpaceContext.requireSpaceId());
     List<GroupRepositoryModel> groups = groupRepositoryMapper.getGroupList(parameter);
     return groups;
   }
@@ -35,6 +37,7 @@ public class GroupRepository {
   public GroupRepositoryModel getGroup(Long id) {
     GroupRepositoryParam param = new GroupRepositoryParam();
     param.setId(id);
+    param.setSpaceId(SpaceContext.requireSpaceId());
     List<GroupRepositoryModel> groups = groupRepositoryMapper.getGroupList(param);
     return groups.size() != 1 ? null : groups.get(0);
   }
@@ -46,6 +49,7 @@ public class GroupRepository {
    * @return
    */
   public GroupRepositoryModel addGroup(GroupRepositoryModel group) {
+    group.setSpaceId(SpaceContext.requireSpaceId());
     groupRepositoryMapper.add(group);
     return group;
   }
@@ -57,6 +61,7 @@ public class GroupRepository {
    * @return
    */
   public int updateGroup(GroupRepositoryModel group) {
+    group.setSpaceId(SpaceContext.requireSpaceId());
     return groupRepositoryMapper.update(group);
   }
 
@@ -66,7 +71,7 @@ public class GroupRepository {
    * @param groupId
    */
   public void deleteGroup(Long groupId) {
-    groupRepositoryMapper.delete(groupId);
+    groupRepositoryMapper.delete(groupId, SpaceContext.requireSpaceId());
   }
 
 }

@@ -3,6 +3,7 @@ package com.hallo.api.shared.mapper;
 import java.util.List;
 
 import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
 
 import com.hallo.api.shared.mapper.model.FileRepositoryModel;
 import com.hallo.api.shared.mapper.parameter.FileRepositoryParam;
@@ -14,9 +15,9 @@ import com.hallo.api.shared.mapper.parameter.FileRepositoryParam;
 @Mapper
 public interface FileRepositoryMapper {
 
-    List<FileRepositoryModel> getFileList(FileRepositoryParam parameter);
+  List<FileRepositoryModel> getList(FileRepositoryParam parameter);
 
-    int add(FileRepositoryModel file);
+  int add(FileRepositoryModel file);
 
-    int delete(Long id);
+  int delete(@Param("id") Long id, @Param("spaceId") Long spaceId);
 }

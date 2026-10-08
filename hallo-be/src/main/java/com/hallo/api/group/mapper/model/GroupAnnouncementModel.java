@@ -7,6 +7,7 @@ import lombok.Data;
 @Data
 public class GroupAnnouncementModel {
   private Long id;
+  private Long spaceId;
   private Long groupId;
   private String groupUid;
   private String content;

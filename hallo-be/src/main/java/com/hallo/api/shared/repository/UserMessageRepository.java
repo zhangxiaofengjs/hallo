@@ -10,6 +10,7 @@ import com.hallo.api.message.mapper.model.ThreadParticipantModel;
 import com.hallo.api.shared.mapper.UserMessageRepositoryMapper;
 import com.hallo.api.shared.mapper.model.MessageRepositoryModel;
 import com.hallo.api.shared.mapper.parameter.UserMessageRepositoryParam;
+import com.hallo.fw.context.SpaceContext;
 
 import lombok.RequiredArgsConstructor;
 
@@ -27,6 +28,7 @@ public class UserMessageRepository {
     if (message.getSearchText() == null) {
       message.setSearchText(MessageSearchText.build(message.getContent()));
     }
+    message.setSpaceId(SpaceContext.requireSpaceId());
     userMessageRepositoryMapper.add(message);
   }
 
@@ -44,7 +46,7 @@ public class UserMessageRepository {
    * @return 受影响行数
    */
   public int updateStatus(Long id, Integer status) {
-    return userMessageRepositoryMapper.updateStatus(id, status);
+    return userMessageRepositoryMapper.updateStatus(id, status, SpaceContext.requireSpaceId());
   }
 
   /**
@@ -56,7 +58,7 @@ public class UserMessageRepository {
    * @return 受影响行数
    */
   public int updateRead(Long fromId, Long toId, Integer read) {
-    return userMessageRepositoryMapper.updateRead(fromId, toId, read);
+    return userMessageRepositoryMapper.updateRead(fromId, toId, read, SpaceContext.requireSpaceId());
   }
 
   /**
@@ -69,6 +71,7 @@ public class UserMessageRepository {
     UserMessageRepositoryParam parameter = new UserMessageRepositoryParam();
     parameter.setId(id);
     parameter.setLimit(1);
+    parameter.setSpaceId(SpaceContext.requireSpaceId());
     List<MessageRepositoryModel> list = userMessageRepositoryMapper.getMessageList(parameter);
     return list.size() != 1 ? null : list.get(0);
   }
@@ -80,7 +83,16 @@ public class UserMessageRepository {
    * @return
    */
   public List<MessageRepositoryModel> getMessageList(UserMessageRepositoryParam parameter) {
+    parameter.setSpaceId(SpaceContext.requireSpaceId());
     return userMessageRepositoryMapper.getMessageList(parameter);
+  }
+
+  /**
+   * 统计用户在当前空间的单聊未读总数（口径与会话列表一致）。
+   */
+  public long countUnread(Long userId) {
+    Long count = userMessageRepositoryMapper.countUnread(userId, SpaceContext.requireSpaceId());
+    return count == null ? 0 : count;
   }
 
   /**
@@ -90,7 +102,7 @@ public class UserMessageRepository {
    * @return
    */
   public List<ReplyCountModel> getReplyCounts(List<Long> rootIds, Long userId) {
-    return userMessageRepositoryMapper.getReplyCounts(rootIds, userId);
+    return userMessageRepositoryMapper.getReplyCounts(rootIds, userId, SpaceContext.requireSpaceId());
   }
 
   public boolean hasActiveReplies(Long rootId) {
@@ -104,6 +116,6 @@ public class UserMessageRepository {
    * @return
    */
   public List<ThreadParticipantModel> getThreadParticipants(List<Long> rootIds) {
-    return userMessageRepositoryMapper.getThreadParticipants(rootIds);
+    return userMessageRepositoryMapper.getThreadParticipants(rootIds, SpaceContext.requireSpaceId());
   }
 }

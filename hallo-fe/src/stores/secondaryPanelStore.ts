@@ -669,6 +669,19 @@ export const useSecondaryPanelStore = defineStore('secondary-panel', () => {
     localStorage.removeItem(KEY_ACTIVE_TAB)
   }
 
+  // 消息列 Tab 是空间维度数据（t_user_opening_thread.c_space_id）：切空间（含失效回落）时
+  // 必须整份清空并按新空间重拉，否则上个空间的 Tab/选中项/未读会串到新空间。
+  // 仅处理「已有空间 → 另一空间」：首次登录（previous 为空）由 App.vue/LoginView 的 loadTabs 负责，
+  // 这里不重复加载。
+  watch(
+    () => useLoginUserStore().activeSpaceUid,
+    (spaceUid, previous) => {
+      if (!previous || spaceUid === previous) return
+      clear()
+      void loadTabs()
+    }
+  )
+
   return {
     tabs,
     activeKey,

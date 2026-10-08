@@ -45,9 +45,10 @@
     INNER JOIN
       t_user ut ON ut.c_id = m.c_to_id
     <where>
+       m.c_space_id = #{spaceId}
        <if test="id != null">
-         AND m.c_id = #{id}
-       </if>
+          AND m.c_id = #{id}
+        </if>
        <if test="id == null">
          AND ((m.c_from_id = #{selfId} AND m.c_to_id = #{peerId})
             OR (m.c_from_id = #{peerId} AND m.c_to_id = #{selfId}))
@@ -93,6 +94,7 @@
     FROM
       t_user_message
     <where>
+      c_space_id = #{spaceId}
       AND (c_from_id = #{loginUserId} OR c_to_id = #{loginUserId})
       AND c_status != 1
       AND c_search_text ILIKE CONCAT('%', #{keyword}, '%')
@@ -120,14 +122,15 @@
           c_created_time
         FROM
           t_user_message
-        <where>
-          AND ((c_from_id = #{loginUserId} AND c_to_id = #{peerId})
-            OR (c_from_id = #{peerId} AND c_to_id = #{loginUserId}))
-          AND c_thread_id IS NULL
-          AND c_id <![CDATA[ < ]]> #{targetId}
-        </where>
-        ORDER BY c_id DESC
-        LIMIT #{beforeLimit}
+         <where>
+           AND ((c_from_id = #{loginUserId} AND c_to_id = #{peerId})
+             OR (c_from_id = #{peerId} AND c_to_id = #{loginUserId}))
+           AND c_thread_id IS NULL
+           AND c_id <![CDATA[ < ]]> #{targetId}
+           AND c_space_id = #{spaceId}
+         </where>
+         ORDER BY c_id DESC
+         LIMIT #{beforeLimit}
       )
       UNION ALL
       (
@@ -143,14 +146,15 @@
           c_created_time
         FROM
           t_user_message
-        <where>
-          AND ((c_from_id = #{loginUserId} AND c_to_id = #{peerId})
-            OR (c_from_id = #{peerId} AND c_to_id = #{loginUserId}))
-          AND c_thread_id IS NULL
-          AND c_id <![CDATA[ >= ]]> #{targetId}
-        </where>
-        ORDER BY c_id ASC
-        LIMIT #{afterLimit}
+         <where>
+           AND ((c_from_id = #{loginUserId} AND c_to_id = #{peerId})
+             OR (c_from_id = #{peerId} AND c_to_id = #{loginUserId}))
+           AND c_thread_id IS NULL
+           AND c_id <![CDATA[ >= ]]> #{targetId}
+           AND c_space_id = #{spaceId}
+         </where>
+         ORDER BY c_id ASC
+         LIMIT #{afterLimit}
       )
     ) window_rows
     ORDER BY window_rows.c_id ASC
@@ -172,13 +176,14 @@
           c_created_time
         FROM
           t_user_message
-        <where>
-          AND ((c_from_id = #{loginUserId} AND c_thread_id = #{rootId})
-            OR (c_to_id = #{loginUserId} AND c_thread_id = #{rootId}))
-          AND c_id <![CDATA[ < ]]> #{targetId}
-        </where>
-        ORDER BY c_id DESC
-        LIMIT #{beforeLimit}
+         <where>
+           AND ((c_from_id = #{loginUserId} AND c_thread_id = #{rootId})
+             OR (c_to_id = #{loginUserId} AND c_thread_id = #{rootId}))
+           AND c_id <![CDATA[ < ]]> #{targetId}
+           AND c_space_id = #{spaceId}
+         </where>
+         ORDER BY c_id DESC
+         LIMIT #{beforeLimit}
       )
       UNION ALL
       (
@@ -194,13 +199,14 @@
           c_created_time
         FROM
           t_user_message
-        <where>
-          AND ((c_from_id = #{loginUserId} AND c_thread_id = #{rootId})
-            OR (c_to_id = #{loginUserId} AND c_thread_id = #{rootId}))
-          AND c_id <![CDATA[ >= ]]> #{targetId}
-        </where>
-        ORDER BY c_id ASC
-        LIMIT #{afterLimit}
+         <where>
+           AND ((c_from_id = #{loginUserId} AND c_thread_id = #{rootId})
+             OR (c_to_id = #{loginUserId} AND c_thread_id = #{rootId}))
+           AND c_id <![CDATA[ >= ]]> #{targetId}
+           AND c_space_id = #{spaceId}
+         </where>
+         ORDER BY c_id ASC
+         LIMIT #{afterLimit}
       )
     ) window_rows
     ORDER BY window_rows.c_id ASC

@@ -38,13 +38,17 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 14px 8px 6px;
+  padding: 8px 8px 6px;
   font-size: 15px; // 字体大小不变：与原有分组标题一致
   font-weight: 500;
   color: rgba(var(--v-theme-on-surface), 0.5);
   letter-spacing: 0.3px;
   cursor: pointer;
   user-select: none;
+
+  &:first-child {
+    padding-top: 0;
+  }
 
   .side-subheader__icon {
     opacity: 0.75;

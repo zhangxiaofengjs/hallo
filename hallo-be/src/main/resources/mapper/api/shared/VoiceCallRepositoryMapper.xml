@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hallo.api.shared.mapper.VoiceCallRepositoryMapper">
+
+  <resultMap id="BaseResultMap" type="com.hallo.api.shared.mapper.model.VoiceCallRepositoryModel">
+    <id column="c_id" property="id"/>
+    <result column="c_uid" property="uid"/>
+    <result column="c_caller_id" property="callerId"/>
+    <result column="c_callee_id" property="calleeId"/>
+    <result column="c_status" property="status" javaType="com.hallo.api.common.enums.VoiceCallStatus"/>
+    <result column="c_call_token" property="callToken"/>
+    <result column="c_connected_time" property="connectedTime"/>
+    <result column="c_ended_time" property="endedTime"/>
+    <result column="c_duration_seconds" property="durationSeconds"/>
+    <result column="c_end_reason" property="endReason"/>
+    <result column="c_created_user_id" property="createdUserId"/>
+    <result column="c_updated_user_id" property="updatedUserId"/>
+    <result column="c_created_time" property="createdTime"/>
+    <result column="c_updated_time" property="updatedTime"/>
+  </resultMap>
+
+  <insert id="add" parameterType="com.hallo.api.shared.mapper.model.VoiceCallRepositoryModel"
+          useGeneratedKeys="true" keyProperty="id">
+    INSERT INTO t_voice_call (
+      c_space_id,
+      c_uid,
+      c_caller_id,
+      c_callee_id,
+      c_status,
+      c_call_token,
+      c_connected_time,
+      c_ended_time,
+      c_duration_seconds,
+      c_end_reason,
+      c_created_user_id,
+      c_updated_user_id
+    ) VALUES (
+      #{spaceId},
+      #{uid},
+      #{callerId},
+      #{calleeId},
+      #{status},
+      #{callToken},
+      #{connectedTime},
+      #{endedTime},
+      #{durationSeconds},
+      #{endReason},
+      #{createdUserId},
+      #{updatedUserId}
+    )
+  </insert>
+
+  <select id="getList" resultMap="BaseResultMap">
+    SELECT
+      c_id,
+      c_uid,
+      c_caller_id,
+      c_callee_id,
+      c_status,
+      c_call_token,
+      c_connected_time,
+      c_ended_time,
+      c_duration_seconds,
+      c_end_reason,
+      c_created_user_id,
+      c_updated_user_id,
+      c_created_time,
+      c_updated_time
+    FROM t_voice_call
+    <where>
+      c_space_id = #{spaceId}
+      <if test="uid != null">
+        AND c_uid = #{uid}
+      </if>
+      <if test="userId != null and peerId == null">
+        AND (c_caller_id = #{userId} OR c_callee_id = #{userId})
+      </if>
+      <if test="userId != null and peerId != null">
+        AND ((c_caller_id = #{userId} AND c_callee_id = #{peerId})
+        OR (c_caller_id = #{peerId} AND c_callee_id = #{userId}))
+      </if>
+      <if test="statusList != null and statusList.size() > 0">
+        AND c_status IN
+        <foreach collection="statusList" item="s" open="(" separator="," close=")">
+          #{s.value}
+        </foreach>
+      </if>
+      <if test="createdBefore != null">
+        AND c_created_time <![CDATA[<]]> #{createdBefore}
+      </if>
+      <if test="connectedBefore != null">
+        AND c_connected_time <![CDATA[<]]> #{connectedBefore}
+      </if>
+    </where>
+    ORDER BY c_created_time DESC
+    <if test="limit != null">LIMIT #{limit}</if>
+  </select>
+
+  <update id="update" parameterType="com.hallo.api.shared.mapper.model.VoiceCallRepositoryModel">
+    UPDATE t_voice_call
+    SET
+      c_status = #{status},
+      c_connected_time = #{connectedTime},
+      c_ended_time = #{endedTime},
+      c_duration_seconds = #{durationSeconds},
+      c_end_reason = #{endReason},
+      c_updated_user_id = #{updatedUserId},
+      c_updated_time = CURRENT_TIMESTAMP
+    WHERE c_uid = #{uid}
+      AND c_space_id = #{spaceId}
+  </update>
+
+</mapper>

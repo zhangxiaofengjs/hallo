@@ -3,10 +3,10 @@
 <mapper namespace="com.hallo.api.shared.mapper.MessageReactionRepositoryMapper">
   <insert id="add">
     INSERT INTO t_message_reaction
-      (c_user_id, c_chat_type, c_message_id, c_reaction, c_created_user_id, c_updated_user_id)
+      (c_space_id, c_user_id, c_chat_type, c_message_id, c_reaction, c_created_user_id, c_updated_user_id)
     VALUES
-      (#{userId}, #{chatType}, #{messageId}, #{reaction}, #{createdUserId}, #{updatedUserId})
-    ON CONFLICT (c_user_id, c_chat_type, c_message_id, c_reaction) DO NOTHING
+      (#{spaceId}, #{userId}, #{chatType}, #{messageId}, #{reaction}, #{createdUserId}, #{updatedUserId})
+    ON CONFLICT (c_space_id, c_user_id, c_chat_type, c_message_id, c_reaction) DO NOTHING
   </insert>
 
   <delete id="delete">
@@ -15,6 +15,7 @@
       AND c_chat_type = #{chatType}
       AND c_message_id = #{messageId}
       AND c_reaction = #{reaction}
+      AND c_space_id = #{spaceId}
   </delete>
 
 </mapper>

@@ -28,7 +28,7 @@
   import { useToast } from '@/composables/useToast'
   import type { FileSegment } from '@/types/message'
   import { downloadFile } from '@/utils/downloadUtil'
-  import { fileIconFromUrl } from '@/utils/fileUtil'
+  import { fileIconFromName } from '@/utils/fileUtil'
   import { computed } from 'vue'
 
   const toast = useToast()
@@ -39,8 +39,8 @@
 
   const displayName = computed(() => props.attachment?.fileName?.trim() || '未知文件')
 
-  /** 文件图标：文件卡仅持文件名+url（markdown 折入，无 MIME），按 url 扩展名归类，缺省通用文件图标。 */
-  const fileIcon = computed(() => fileIconFromUrl(props.attachment?.url || ''))
+  /** 文件图标：文件卡仅持文件名+url（markdown 折入，无 MIME），按文件名扩展名归类，缺省通用文件图标。 */
+  const fileIcon = computed(() => fileIconFromName(props.attachment?.fileName || props.attachment?.url || ''))
 
   const handleDownload = async () => {
     if (!props.attachment?.url) {

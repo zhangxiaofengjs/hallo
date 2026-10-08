@@ -9,6 +9,7 @@
     <result column="group_description" property="description" />
     <result column="group_created_user_id" property="createdUserId" />
     <result column="group_updated_user_id" property="updatedUserId" />
+    <result column="group_space_id" property="spaceId" />
   </resultMap>
 
   <select id="getGroupList" resultMap="groupResultMap">
@@ -19,12 +20,14 @@
       g.c_avatar AS group_avatar,
       g.c_description AS group_description,
       g.c_created_user_id AS group_created_user_id,
-      g.c_updated_user_id AS group_updated_user_id
+      g.c_updated_user_id AS group_updated_user_id,
+      g.c_space_id AS group_space_id
     FROM
       t_group g
     <where>
-      <if test="id != null"> g.c_id = #{id} </if>
-      <if test="uid != null"> g.c_uid = #{uid} </if>
+      <if test="spaceId != null"> g.c_space_id = #{spaceId} </if>
+      <if test="id != null"> AND g.c_id = #{id} </if>
+      <if test="uid != null"> AND g.c_uid = #{uid} </if>
     </where>
     ORDER BY
       g.c_name ASC
@@ -36,13 +39,15 @@
       c_description,
       c_avatar,
       c_created_user_id,
-      c_updated_user_id
+      c_updated_user_id,
+      c_space_id
     ) VALUES (
       #{name},
       #{description},
       #{avatar},
       #{createdUserId},
-      #{updatedUserId}
+      #{updatedUserId},
+      #{spaceId}
     )
   </insert>
 
@@ -59,11 +64,13 @@
         c_updated_user_id = #{updatedUserId}
       </if>
     </set>
-     WHERE c_id = #{id}
+      WHERE c_id = #{id}
+        AND c_space_id = #{spaceId}
   </update>
 
   <delete id="delete">
     DELETE FROM t_group
     WHERE c_id = #{groupId}
+      AND c_space_id = #{spaceId}
   </delete>
 </mapper>

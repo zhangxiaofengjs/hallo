@@ -95,6 +95,22 @@
     justify-content: center;
   }
 
+  // ===== 黑天模式 =====
+  // 本页是路由级整页底色，而切空间一定会 router.replace('/') 跳回这里：
+  // 硬编码的浅色会在深色聊天之上拍一整片近白，观感就是"闪一下"。
+  // 与其它面板一致改用主题背景色（见 MainLayoutView / GlobalTopBar）。
+  .v-theme--dark .homepage-container {
+    background: rgb(var(--v-theme-background));
+  }
+
+  .v-theme--dark .welcome-text {
+    color: rgba(255, 255, 255, 0.87);
+  }
+
+  .v-theme--dark .date-text {
+    color: rgba(255, 255, 255, 0.45);
+  }
+
   // ==================== 背景几何纹理 ====================
   .bg-pattern {
     position: absolute;

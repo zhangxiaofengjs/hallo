@@ -4,11 +4,13 @@
 
   <insert id="add">
     INSERT INTO t_user_friend (
+      c_space_id,
       c_user_id,
       c_friend_id,
       c_created_user_id,
       c_updated_user_id
     ) VALUES (
+      #{spaceId},
       #{userId},
       #{friendId},
       #{userId},
@@ -25,17 +27,20 @@
       t_user u ON u.c_id = uf.c_friend_id
     WHERE
       uf.c_user_id = #{userId}
+      AND uf.c_space_id = #{spaceId}
   </select>
 
   <delete id="delete">
     DELETE FROM t_user_friend
     WHERE c_user_id = #{userId}
       AND c_friend_id = #{friendId}
+      AND c_space_id = #{spaceId}
   </delete>
 
   <delete id="deleteAllByUser">
     DELETE FROM t_user_friend
-    WHERE c_user_id = #{userId}
-      OR c_friend_id = #{userId}
+    WHERE (c_user_id = #{userId}
+      OR c_friend_id = #{userId})
+      AND c_space_id = #{spaceId}
   </delete>
 </mapper>
