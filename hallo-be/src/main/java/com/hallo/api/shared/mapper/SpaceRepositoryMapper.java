@@ -12,4 +12,6 @@ public interface SpaceRepositoryMapper {
   List<SpaceRepositoryModel> getList(SpaceRepositoryParam param);
 
   int insert(SpaceRepositoryModel space);
+
+  int update(SpaceRepositoryModel space);
 }

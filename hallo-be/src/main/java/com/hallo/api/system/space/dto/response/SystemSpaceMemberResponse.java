@@ -1,4 +1,4 @@
-package com.hallo.api.space.dto;
+package com.hallo.api.system.space.dto.response;
 
 import com.hallo.api.common.enums.SpaceRoleType;
 
@@ -7,11 +7,11 @@ import lombok.experimental.Accessors;
 
 @Data
 @Accessors(chain = true)
-public class SpaceDto {
-  private Long spaceId;
-  private String spaceUid;
-  private String name;
+public class SystemSpaceMemberResponse {
+  private Long userId;
+  private String userUid;
+  private String account;
+  private String nickname;
   private String avatar;
   private SpaceRoleType role;
-  private Integer unread;
 }

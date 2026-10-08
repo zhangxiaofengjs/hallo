@@ -44,7 +44,9 @@ class SystemConfigService {
    * 管理后台"通话设置"改完即时生效，无需重建前端）
    */
   getIceConfig = async (): Promise<RTCIceServer[]> => {
-    const response = await httpService.get<HttpResponse<RTCIceServer[]>>('/system/config/ice-config')
+    const response = await httpService.get<HttpResponse<RTCIceServer[]>>(
+      '/system/config/ice-config'
+    )
     if (!response.success) return BizError.error(response.message)
     return response.data
   }
@@ -72,6 +74,14 @@ class SystemConfigService {
       avatar,
     })
     if (!response.success) return BizError.error(response.message)
+  }
+  /** 空间默认分配大小（字节）：空间配额为空时的兜底展示 */
+  getSpaceDefaultQuotaBytes = async (): Promise<number> => {
+    const response = await httpService.get<HttpResponse<number>>(
+      '/system/config/space-default-quota'
+    )
+    if (!response.success) return BizError.error(response.message)
+    return response.data
   }
 }
 

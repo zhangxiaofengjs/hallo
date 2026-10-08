@@ -73,4 +73,12 @@ public class SystemConfigController {
     systemConfigService.updateBotAvatar(request.getAvatar());
     return HttpResponse.success(null);
   }
+
+  /**
+   * 空间默认分配大小（字节），供空间配额为空时兜底展示
+   */
+  @GetMapping("/space-default-quota")
+  public HttpResponse spaceDefaultQuota() {
+    return HttpResponse.success(systemConfigService.getSpaceDefaultQuotaBytes());
+  }
 }

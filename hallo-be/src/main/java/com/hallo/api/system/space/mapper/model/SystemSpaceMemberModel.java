@@ -1,16 +1,15 @@
-package com.hallo.api.space.mapper.model;
+package com.hallo.api.system.space.mapper.model;
 
 import com.hallo.api.common.enums.SpaceRoleType;
 
 import lombok.Data;
 
 @Data
-public class SpaceMembershipModel {
+public class SystemSpaceMemberModel {
   private Long userId;
   private Long spaceId;
-  private String spaceUid;
   private String userUid;
-  private String name;
+  private String account;
   private String nickname;
   private String avatar;
   private SpaceRoleType role;

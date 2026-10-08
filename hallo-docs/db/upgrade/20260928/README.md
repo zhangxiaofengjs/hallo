@@ -6,13 +6,14 @@
 ## 执行顺序
 
 ```
-add_space_tables.sql  →  init_data.sql  →  migrate_space_id.sql  →  add_space_config.sql
+add_space_tables.sql  →  init_data.sql  →  migrate_space_id.sql  →  add_space_config.sql  →  add_space_admin_fields.sql
 ```
 
 - `add_space_tables.sql`：建 `t_space` / `t_user_space`（幂等，`IF NOT EXISTS`）。
 - `init_data.sql`（`hallo-docs/db/init_data.sql`）：初始数据（admin、hallobot、系统配置）。**必须早于 `migrate_space_id.sql`**——迁移要为 `__DEFAULT__` 空间选 owner（取 `t_user` 最小 `c_id`），用户行须已存在。
 - `migrate_space_id.sql`：14 张业务表加 `c_space_id` + 回填 + 约束/索引重建（**重量级 DDL，见下**）。
 - `add_space_config.sql`：写入 `space.create-permission` / `space.max-user-created` 配置键。
+- `add_space_admin_fields.sql`：`t_space` 加配额/用量/锁定 4 列 + 写入 `space.default-quota-bytes` 配置键（幂等；用量统计任务后续补，本次只加字段）。
 
 > 全新空库：先跑 `hallo-docs/db/table.sql`（已含空间表与 `c_space_id` 列），再按上面顺序跑本目录脚本（`add_space_tables`/`migrate` 对空库是幂等空操作）。
 > 既有库升级：库已有基础表与数据，直接按上面顺序跑（`init_data.sql` 若已初始化过可跳过，但**首次**必须跑）。

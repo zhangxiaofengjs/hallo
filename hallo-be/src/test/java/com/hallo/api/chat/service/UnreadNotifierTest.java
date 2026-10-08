@@ -16,7 +16,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
-import com.hallo.api.chat.mapper.UnreadMapper;
 import com.hallo.api.common.dto.Message;
 import com.hallo.api.common.dto.MessageUserRef;
 import com.hallo.api.common.dto.User;
@@ -35,7 +34,6 @@ class UnreadNotifierTest {
   private WsMessageSender wsMessageSender;
   private UserCache userCache;
   private UserMessageRepository userMessageRepository;
-  private UnreadMapper unreadMapper;
   private UserSessionRegistry sessionRegistry;
   private UnreadNotifier notifier;
 
@@ -45,9 +43,8 @@ class UnreadNotifierTest {
     userCache = mock(UserCache.class);
     when(userCache.getUser("U1")).thenReturn(new User().setId(1L).setUid("U1"));
     userMessageRepository = mock(UserMessageRepository.class);
-    unreadMapper = mock(UnreadMapper.class);
     sessionRegistry = new UserSessionRegistry();
-    notifier = new UnreadNotifier(wsMessageSender, userCache, userMessageRepository, unreadMapper,
+    notifier = new UnreadNotifier(wsMessageSender, userCache, userMessageRepository,
         sessionRegistry);
   }
 
@@ -90,7 +87,6 @@ class UnreadNotifierTest {
     sessionRegistry.addSession("U1", "sess-b1", SPACE_B, null);
     SpaceContext.set(SPACE_B);
     when(userMessageRepository.countUnread(1L)).thenReturn(3L);
-    when(unreadMapper.countGroupUnread(1L, SPACE_B.spaceId())).thenReturn(2L);
 
     notifier.notifyRecipient("U1", messageFromOther());
 

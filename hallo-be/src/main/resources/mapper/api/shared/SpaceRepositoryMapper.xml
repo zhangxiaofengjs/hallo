@@ -6,7 +6,11 @@
       c_uid AS uid,
       c_name AS name,
       c_avatar AS avatar,
-      c_description AS description
+      c_description AS description,
+      c_quota_bytes AS quotaBytes,
+      c_used_file_bytes AS usedFileBytes,
+      c_used_db_bytes AS usedDbBytes,
+      c_locked AS locked
     FROM t_space
     <where>
       <if test="id != null">
@@ -15,6 +19,9 @@
       <if test="uid != null">
         AND c_uid = #{uid}
       </if>
+      <if test="nameLike != null and nameLike != ''">
+        AND c_name LIKE '%' || #{nameLike} || '%'
+      </if>
     </where>
     ORDER BY c_id
   </select>
@@ -22,13 +29,29 @@
     INSERT INTO t_space (
       c_uid,
       c_name,
+      c_avatar,
+      c_description,
+      c_quota_bytes,
       c_created_user_id,
       c_updated_user_id
     ) VALUES (
       #{uid},
       #{name},
+      #{avatar},
+      #{description},
+      #{quotaBytes},
       #{createdUserId},
       #{updatedUserId}
     )
   </insert>
+  <update id="update" parameterType="com.hallo.api.shared.mapper.model.SpaceRepositoryModel">
+    UPDATE t_space
+    SET c_name = #{name},
+      c_avatar = #{avatar},
+      c_description = #{description},
+      c_quota_bytes = #{quotaBytes},
+      c_locked = #{locked},
+      c_updated_user_id = #{updatedUserId}
+    WHERE c_id = #{id}
+  </update>
 </mapper>

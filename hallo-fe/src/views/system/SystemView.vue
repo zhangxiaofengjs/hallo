@@ -33,6 +33,15 @@
             @click="activeMenu = 'users'"
           />
           <v-list-item
+            prepend-icon="mdi-database-outline"
+            title="空间管理"
+            value="spaces"
+            :active="activeMenu === 'spaces'"
+            color="primary"
+            rounded="lg"
+            @click="activeMenu = 'spaces'"
+          />
+          <v-list-item
             prepend-icon="mdi-cog-outline"
             title="系统设置"
             value="config"
@@ -46,6 +55,7 @@
 
       <v-main style="overflow-y: auto">
         <user-manage-panel v-if="activeMenu === 'users'" />
+        <space-manage-panel v-if="activeMenu === 'spaces'" />
         <system-config-panel v-if="activeMenu === 'config'" />
       </v-main>
     </v-layout>
@@ -56,12 +66,13 @@
   import { useLoginUserStore } from '@/stores/loginUserStore'
   import { resolveAvatarUrl } from '@/utils/avatarUtil'
   import SystemConfigPanel from '@/views/system/SystemConfigPanel.vue'
+  import SpaceManagePanel from '@/views/system/space/SpaceManagePanel.vue'
   import UserManagePanel from '@/views/system/user/UserManagePanel.vue'
   import { ref } from 'vue'
 
   const { user } = useLoginUserStore()
 
-  const activeMenu = ref<'users' | 'config'>('users')
+  const activeMenu = ref<'users' | 'spaces' | 'config'>('users')
 </script>
 
 <style scoped>

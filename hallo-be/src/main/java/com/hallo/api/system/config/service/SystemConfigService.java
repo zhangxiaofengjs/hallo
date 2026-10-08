@@ -86,6 +86,7 @@ public class SystemConfigService {
    */
   @Transactional(rollbackFor = Exception.class)
   public void updateBatch(List<SystemConfigRequest> requests) {
+    SecurityContext.requireAdmin();
     boolean bAiConfigUpdated = false;
     for (SystemConfigRequest request : requests) {
       if (request.getValue() == null || request.getValue().trim().isEmpty()) {
@@ -214,6 +215,16 @@ public class SystemConfigService {
         wsMessageSender.sendUserEvent(uid, payload);
       }
     }
+  }
+
+  /**
+   * 空间默认分配大小（字节）：单空间配额为空时的兜底展示，未配置时默认 10GB
+   *
+   * @return
+   */
+  public long getSpaceDefaultQuotaBytes() {
+    return systemConfigRepository.getValue(SystemConfigKey.SPACE_DEFAULT_QUOTA_BYTES.getKey(),
+        10L * 1024 * 1024 * 1024);
   }
 
   /**

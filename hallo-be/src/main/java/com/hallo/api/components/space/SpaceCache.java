@@ -31,7 +31,8 @@ public class SpaceCache {
   private final CacheManager cacheManager;
 
   /**
-   * 取空间主键，空间不存在抛 {@link BizException}。
+   * 取空间全量信息，空间不存在抛 {@link BizException}。调用方从返回的 model 上取
+   * 主键、锁定态等，不再为单个字段各建缓存。
    *
    * <p>
    * 刻意抛异常而不是返回 null：{@code @Cacheable} 仅在方法正常返回时写入，异常路径不落缓存，
@@ -39,19 +40,29 @@ public class SpaceCache {
    * 语义不变，而随机 spaceUid 探测撑不大这个缓存。
    */
   @Cacheable(value = SPACE_CACHE, key = "#spaceUid")
-  public Long requireSpaceId(String spaceUid) {
+  public SpaceRepositoryModel requireSpace(String spaceUid) {
     SpaceRepositoryModel space = spaceRepository.getSpace(spaceUid);
     if (space == null || space.getId() == null) {
       BizException.throwException("空间不存在:{}", spaceUid);
     }
-    return space.getId();
+    return space;
+  }
+
+  /**
+   * 淘汰空间信息缓存（后台更新空间基本信息/锁定态后调用）。
+   */
+  public void evictSpace(String spaceUid) {
+    Cache cache = cacheManager.getCache(SPACE_CACHE);
+    if (cache != null) {
+      cache.evict(spaceUid);
+    }
   }
 
   /**
    * 是否为空间成员，结果（含 false）一并缓存。
    *
    * <p>
-   * 这里直连 {@link SpaceRepository} 取 spaceId，不能改调 {@link #requireSpaceId}：
+   * 这里直连 {@link SpaceRepository} 取 spaceId，不能改调 {@link #requireSpace}：
    * 同类自调用不经过代理，注解不生效，空间身份就会每次回源 DB，白缓存。
    */
   @Cacheable(value = MEMBERSHIP_CACHE, key = "#userUid + '#' + #spaceUid")

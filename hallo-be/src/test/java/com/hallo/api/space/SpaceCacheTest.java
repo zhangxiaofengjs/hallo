@@ -124,6 +124,11 @@ class SpaceCacheTest {
       public int insert(SpaceRepositoryModel space) {
         throw new UnsupportedOperationException();
       }
+
+      @Override
+      public int update(SpaceRepositoryModel space) {
+        throw new UnsupportedOperationException();
+      }
     };
   }
 
@@ -160,21 +165,21 @@ class SpaceCacheTest {
   }
 
   @Test
-  void requireSpaceId_returnsIdForKnownSpace() {
-    assertEquals(10L, cache.requireSpaceId("S1"));
-    assertEquals(20L, cache.requireSpaceId("S2"));
+  void requireSpace_returnsModelForKnownSpace() {
+    assertEquals(10L, cache.requireSpace("S1").getId());
+    assertEquals(20L, cache.requireSpace("S2").getId());
   }
 
   @Test
-  void requireSpaceId_queriesOnceForRepeatedCalls() {
-    assertEquals(10L, cache.requireSpaceId("S1"));
-    assertEquals(10L, cache.requireSpaceId("S1"));
+  void requireSpace_queriesOnceForRepeatedCalls() {
+    assertEquals(10L, cache.requireSpace("S1").getId());
+    assertEquals(10L, cache.requireSpace("S1").getId());
     assertEquals(1, spaceQueries.get());
   }
 
   @Test
-  void requireSpaceId_throwsForUnknownSpace() {
-    assertThrows(BizException.class, () -> cache.requireSpaceId("S404"));
+  void requireSpace_throwsForUnknownSpace() {
+    assertThrows(BizException.class, () -> cache.requireSpace("S404"));
   }
 
   /**
@@ -182,10 +187,10 @@ class SpaceCacheTest {
    * 若负结果被缓存，这里会一直抛，空间将永久不可用。
    */
   @Test
-  void requireSpaceId_doesNotCacheNegativeResult() {
-    assertThrows(BizException.class, () -> cache.requireSpaceId("S404"));
+  void requireSpace_doesNotCacheNegativeResult() {
+    assertThrows(BizException.class, () -> cache.requireSpace("S404"));
     spacesByUid.put("S404", 40L);
-    assertEquals(40L, cache.requireSpaceId("S404"));
+    assertEquals(40L, cache.requireSpace("S404").getId());
     assertEquals(2, spaceQueries.get());
   }
 

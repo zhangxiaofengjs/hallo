@@ -1,12 +1,12 @@
 package com.hallo.fw.config.interceptor;
 
-import java.util.Set;
-
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.HandlerInterceptor;
 
 import com.hallo.api.common.dto.User;
+import com.hallo.api.common.enums.UserRoleType;
 import com.hallo.api.components.space.SpaceCache;
+import com.hallo.api.shared.mapper.model.SpaceRepositoryModel;
 import com.hallo.fw.config.JwtUtil;
 import com.hallo.fw.context.SecurityContext;
 import com.hallo.fw.context.SpaceContext;
@@ -26,38 +26,10 @@ import lombok.RequiredArgsConstructor;
 @Component
 @RequiredArgsConstructor
 public class JwtInterceptor implements HandlerInterceptor {
-  /**
-   * 允许「无当前空间」访问的端点：只验身份，不绑定 SpaceContext。
-   *
-   * <p>
-   * 创建首个空间的请求可能不带空间头（用户还没有任何空间），这类请求
-   * 会在进入控制器之前就被 400 挡死，故放行。
-   */
-  private static final Set<String> SPACE_OPTIONAL_PATHS = Set.of(
-      "/api/space/create");
-
   // 注入UserContext以使用其缓存功能
   private final UserCache userCache;
   private final SpaceCache spaceCache;
   private final JwtUtil jwtUtil;
-
-  /**
-   * 请求路径是否属于「无当前空间」端点。
-   *
-   * <p>
-   * 必须先剥掉 context-path 再比对：应用 context-path 为 {@code /hallo}，容器交给
-   * {@code getRequestURI()} 的是 {@code /hallo/api/space/create}，而本类拦截器的
-   * {@code addPathPatterns("/api/**")} 走 Spring 的路径匹配，用的是不含前缀的路径。
-   * 拿带前缀的 URI 直接查 {@link #SPACE_OPTIONAL_PATHS} 会永远查不中——白名单形同虚设。
-   */
-  private static boolean isSpaceOptionalPath(HttpServletRequest request) {
-    String uri = request.getRequestURI();
-    String contextPath = request.getContextPath();
-    if (contextPath != null && !contextPath.isEmpty() && uri.startsWith(contextPath)) {
-      uri = uri.substring(contextPath.length());
-    }
-    return SPACE_OPTIONAL_PATHS.contains(uri);
-  }
 
   @Override
   public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws Exception {
@@ -83,23 +55,26 @@ public class JwtInterceptor implements HandlerInterceptor {
 
       String spaceUid = request.getHeader(SpaceContext.HEADER_SPACE_UID);
       if (spaceUid == null) {
-        if (isSpaceOptionalPath(request)) {
-          // 身份已验，空间无关端点：不设 SpaceContext，下游若需要空间会自行 runWith
-          request.setAttribute(SecurityContext.REQUEST_KEY_LOGIN_USER, user);
-          return true;
-        }
         response.setStatus(400);
         response.getWriter().write("{\"code\":400,\"message\":\"缺少 X-Space-Uid 请求头\"}");
         return false;
       }
       // 先解析空间再校验成员：空间不存在属于请求问题（400），
       // 空间存在但用户不在其中属于权限问题（body code 403）。顺序反了会让 400 永远发不出去。
-      Long spaceId;
+      SpaceRepositoryModel space;
       try {
-        spaceId = spaceCache.requireSpaceId(spaceUid);
+        space = spaceCache.requireSpace(spaceUid);
       } catch (Exception e) {
         response.setStatus(400);
         response.getWriter().write("{\"code\":400,\"message\":\"空间不存在\"}");
+        return false;
+      }
+      Long spaceId = space.getId();
+      // 先判锁定再判成员：锁定空间成员不可切入，全局 admin 放行（后台管理需要进出被锁空间）。
+      if (!UserRoleType.ADMIN.equals(user.getRole())
+          && Boolean.TRUE.equals(space.getLocked())) {
+        response.setStatus(401);
+        response.getWriter().write("{\"code\":403,\"message\":\"空间已锁定，请联系管理员\"}");
         return false;
       }
       if (!spaceCache.hasMembership(user.getUid(), spaceUid)) {

@@ -592,6 +592,10 @@ CREATE TABLE IF NOT EXISTS t_space (
     c_name VARCHAR(100) NOT NULL,
     c_avatar VARCHAR(255),
     c_description VARCHAR(255),
+    c_quota_bytes BIGINT,
+    c_used_file_bytes BIGINT NOT NULL DEFAULT 0,
+    c_used_db_bytes BIGINT NOT NULL DEFAULT 0,
+    c_locked BOOLEAN NOT NULL DEFAULT FALSE,
     c_created_user_id INTEGER,
     c_updated_user_id INTEGER,
     c_created_time timestamp without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
@@ -605,6 +609,10 @@ COMMENT ON COLUMN t_space.c_uid IS '业务UID';
 COMMENT ON COLUMN t_space.c_name IS '空间名称';
 COMMENT ON COLUMN t_space.c_avatar IS '头像URL';
 COMMENT ON COLUMN t_space.c_description IS '空间描述';
+COMMENT ON COLUMN t_space.c_quota_bytes IS '分配空间大小(字节)，NULL=用 space.default-quota-bytes 全局默认';
+COMMENT ON COLUMN t_space.c_used_file_bytes IS '占用文件空间(字节)，定时任务回填，非实时';
+COMMENT ON COLUMN t_space.c_used_db_bytes IS '占用表空间估算(字节)，定时任务回填，非实时';
+COMMENT ON COLUMN t_space.c_locked IS '是否锁定：锁定后空间无法使用，存量数据保留';
 COMMENT ON COLUMN t_space.c_created_user_id IS '创建者ID';
 COMMENT ON COLUMN t_space.c_updated_user_id IS '更新者ID';
 COMMENT ON COLUMN t_space.c_created_time IS '创建时间';

@@ -40,4 +40,8 @@ public class SpaceRepository {
     spaceRepositoryMapper.insert(space);
     return space.getId();
   }
+
+  public void update(SpaceRepositoryModel space) {
+    spaceRepositoryMapper.update(space);
+  }
 }

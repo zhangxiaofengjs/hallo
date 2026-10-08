@@ -20,10 +20,10 @@ import com.hallo.api.shared.mapper.model.UserSpaceRepositoryModel;
 import com.hallo.api.shared.mapper.parameter.UserGroupRepositoryParam;
 import com.hallo.api.shared.mapper.parameter.UserRepositoryParam;
 import com.hallo.api.shared.mapper.parameter.UserSpaceRepositoryParam;
+import com.hallo.api.shared.repository.GroupMessageRepository;
 import com.hallo.api.shared.repository.SpaceRepository;
 import com.hallo.api.shared.repository.UserGroupRepository;
 import com.hallo.api.shared.repository.UserMessageRepository;
-import com.hallo.api.shared.repository.GroupMessageRepository;
 import com.hallo.api.shared.repository.UserRepository;
 import com.hallo.api.shared.repository.UserSpaceRepository;
 import com.hallo.fw.config.JwtUtil;
@@ -88,6 +88,10 @@ public class LoginService {
     Long spaceId = spaceRepository.requireSpaceId(request.getSpaceUid());
     if (!userSpaceRepository.hasMember(user.getId(), spaceId)) {
       BizException.throwException("无权切换到该空间");
+    }
+    SpaceRepositoryModel targetSpace = spaceRepository.getSpace(request.getSpaceUid());
+    if (targetSpace != null && Boolean.TRUE.equals(targetSpace.getLocked())) {
+      BizException.throwException("空间已锁定，请联系管理员");
     }
     String clientSessionId = request.getWsSessionId();
     if (clientSessionId != null && !clientSessionId.isEmpty()) {

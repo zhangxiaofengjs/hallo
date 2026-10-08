@@ -49,6 +49,7 @@ public class SystemUserService {
 
   // 取得所有用户
   public List<SystemUserResponse> getUserList(String nickname) {
+    SecurityContext.requireAdmin();
     UserRepositoryParam parameter = new UserRepositoryParam();
     parameter.setNickname(nickname);
     List<UserRepositoryModel> userList = userRepository.getUserList(parameter);
@@ -68,6 +69,7 @@ public class SystemUserService {
   }
 
   public void addUser(UpdateUseRequest request) {
+    SecurityContext.requireAdmin();
     if (FWString.isNullOrEmpty(request.getAccount())) {
       BizException.throwException("账户不能为空");
     }
@@ -112,6 +114,7 @@ public class SystemUserService {
    * @param request
    */
   public void updateUser(UpdateUseRequest request) {
+    SecurityContext.requireAdmin();
     if (FWString.isNullOrEmpty(request.getUid())) {
       BizException.throwException("用户标识不能为空");
     }
@@ -164,6 +167,7 @@ public class SystemUserService {
    * @return 新密码明文
    */
   public String resetPassword(String uid) {
+    SecurityContext.requireAdmin();
     if (FWString.isNullOrEmpty(uid)) {
       BizException.throwException("用户标识不能为空");
     }
@@ -190,6 +194,7 @@ public class SystemUserService {
    */
   @Transactional(rollbackFor = Exception.class)
   public void deleteUser(UserRequest request) {
+    SecurityContext.requireAdmin();
     if (request.getUid() == null) {
       BizException.throwException("用户标识不能为空");
     }
@@ -229,6 +234,7 @@ public class SystemUserService {
    * @param request
    */
   public void restoreUser(UserRequest request) {
+    SecurityContext.requireAdmin();
     if (request.getUid() == null) {
       BizException.throwException("用户标识不能为空");
     }

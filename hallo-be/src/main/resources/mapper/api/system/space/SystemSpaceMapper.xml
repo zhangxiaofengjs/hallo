@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hallo.api.system.space.mapper.SystemSpaceMapper">
+  <select id="getMembers" resultType="com.hallo.api.system.space.mapper.model.SystemSpaceMemberModel">
+    SELECT us.c_user_id AS userId,
+      us.c_space_id AS spaceId,
+      u.c_uid AS userUid,
+      u.c_account AS account,
+      u.c_nickname AS nickname,
+      u.c_avatar AS avatar,
+      us.c_role AS role
+    FROM t_user_space us
+    JOIN t_user u ON u.c_id = us.c_user_id
+    <where>
+      <if test="spaceId != null">
+        us.c_space_id = #{spaceId}
+      </if>
+      <if test="userId != null">
+        AND us.c_user_id = #{userId}
+      </if>
+    </where>
+    ORDER BY us.c_created_time ASC, us.c_id ASC
+  </select>
+  <select id="countMembers" resultType="int">
+    SELECT COUNT(1) FROM t_user_space WHERE c_space_id = #{spaceId}
+  </select>
+</mapper>

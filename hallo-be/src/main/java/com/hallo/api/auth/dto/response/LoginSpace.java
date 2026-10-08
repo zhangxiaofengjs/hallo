@@ -6,8 +6,7 @@ import lombok.Data;
 import lombok.experimental.Accessors;
 
 /**
- * 登录响应里的空间条目：字段与 space 层的 SpaceDto 对齐，但归属 auth，
- * 登录响应不直接引用其它业务层的 dto。
+ * 登录响应里的空间条目：空间基本信息，归属 auth，
  */
 @Data
 @Accessors(chain = true)

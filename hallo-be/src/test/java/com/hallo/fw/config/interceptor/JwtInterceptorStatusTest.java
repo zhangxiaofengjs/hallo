@@ -89,6 +89,16 @@ class JwtInterceptorStatusTest {
     return new User().setId(1L).setUid(uid).setRole(UserRoleType.USER);
   }
 
+  private com.hallo.api.shared.mapper.model.SpaceRepositoryModel spaceModel(
+      Long id, String spaceUid, Boolean locked) {
+    com.hallo.api.shared.mapper.model.SpaceRepositoryModel space =
+        new com.hallo.api.shared.mapper.model.SpaceRepositoryModel();
+    space.setId(id);
+    space.setUid(spaceUid);
+    space.setLocked(locked);
+    return space;
+  }
+
   /** 取响应体里的业务 code：状态码统一后，前端只能靠它分辨失败原因 */
   private static int bodyCode(MockHttpServletResponse response) throws Exception {
     return new ObjectMapper().readTree(response.getContentAsString()).get("code").asInt();
@@ -127,46 +137,25 @@ class JwtInterceptorStatusTest {
     assertEquals(400, response.getStatus());
   }
 
-  @Test
-  void spaceOptionalPath_passesWithoutSpaceHeader() throws Exception {
-    givenValidToken(user());
-    MockHttpServletRequest request = request(PREFIX + "tok", null);
-    request.setRequestURI("/api/space/create");
-    MockHttpServletResponse response = new MockHttpServletResponse();
-    assertTrue(interceptor.preHandle(request, response, new Object()));
-    // 允许无空间访问，但不能留下空间上下文
-    assertNull(SpaceContext.current());
-  }
-
   /**
-   * 复现真实容器的 URI：应用 context-path=/hallo，Tomcat 交给 getRequestURI() 的是
-   * {@code /hallo/api/space/create}，而不是白名单里写的 {@code /api/space/create}。
-   * 上一个用例之所以是绿的，只是因为 mock 没有 context-path。
+   * 自助建空间端点已删除，无空间白名单随之取消：即使曾经的白名单路径，不带空间头也一律 400。
    */
   @Test
-  void spaceOptionalPath_withContextPath_passesWithoutSpaceHeader() throws Exception {
+  void formerlyOptionalPath_nowRequiresSpaceHeader() throws Exception {
     givenValidToken(user());
     MockHttpServletRequest request = request(PREFIX + "tok", null);
     request.setContextPath("/hallo");
     request.setRequestURI("/hallo/api/space/create");
     MockHttpServletResponse response = new MockHttpServletResponse();
-    assertTrue(interceptor.preHandle(request, response, new Object()));
-    assertNull(SpaceContext.current());
-  }
-
-  @Test
-  void spaceOptionalPath_stillRejectsBadToken() throws Exception {
-    MockHttpServletRequest request = request(PREFIX + "tok", null);
-    request.setRequestURI("/api/space/create");
-    MockHttpServletResponse response = new MockHttpServletResponse();
     assertFalse(interceptor.preHandle(request, response, new Object()));
-    assertEquals(401, response.getStatus());
+    assertEquals(400, response.getStatus());
+    assertNull(SpaceContext.current());
   }
 
   @Test
   void unknownSpace_returns400_not401() throws Exception {
     givenValidToken(user());
-    when(spaceCache.requireSpaceId("S404")).thenThrow(new IllegalStateException("空间不存在"));
+    when(spaceCache.requireSpace("S404")).thenThrow(new IllegalStateException("空间不存在"));
     MockHttpServletResponse response = new MockHttpServletResponse();
     assertFalse(interceptor.preHandle(request(PREFIX + "tok", "S404"), response, new Object()));
     assertEquals(400, response.getStatus());
@@ -175,7 +164,7 @@ class JwtInterceptorStatusTest {
   @Test
   void notMember_returns401() throws Exception {
     givenValidToken(user());
-    when(spaceCache.requireSpaceId(spaceUid)).thenReturn(10L);
+    when(spaceCache.requireSpace(spaceUid)).thenReturn(spaceModel(10L, spaceUid, false));
     when(spaceCache.hasMembership(uid, spaceUid)).thenReturn(false);
     MockHttpServletResponse response = new MockHttpServletResponse();
     assertFalse(interceptor.preHandle(request(PREFIX + "tok", spaceUid), response, new Object()));
@@ -190,7 +179,7 @@ class JwtInterceptorStatusTest {
   @Test
   void notMember_bodyCodeStays403() throws Exception {
     givenValidToken(user());
-    when(spaceCache.requireSpaceId(spaceUid)).thenReturn(10L);
+    when(spaceCache.requireSpace(spaceUid)).thenReturn(spaceModel(10L, spaceUid, false));
     when(spaceCache.hasMembership(uid, spaceUid)).thenReturn(false);
     MockHttpServletResponse response = new MockHttpServletResponse();
     interceptor.preHandle(request(PREFIX + "tok", spaceUid), response, new Object());
@@ -205,10 +194,38 @@ class JwtInterceptorStatusTest {
   }
 
   @Test
+  void lockedSpace_rejectsNonAdmin() throws Exception {
+    givenValidToken(user());
+    when(spaceCache.requireSpace(spaceUid)).thenReturn(spaceModel(10L, spaceUid, true));
+    when(spaceCache.hasMembership(uid, spaceUid)).thenReturn(true);
+    MockHttpServletResponse response = new MockHttpServletResponse();
+    assertFalse(interceptor.preHandle(request(PREFIX + "tok", spaceUid), response, new Object()));
+    assertEquals(401, response.getStatus());
+    assertEquals(403, bodyCode(response));
+    assertNull(SpaceContext.current(), "被锁空间不得留下空间上下文");
+  }
+
+  @Test
+  void lockedSpace_passesForAdmin() throws Exception {
+    User admin = new User().setId(1L).setUid(uid).setRole(UserRoleType.ADMIN);
+    givenValidToken(admin);
+    when(spaceCache.requireSpace(spaceUid)).thenReturn(spaceModel(10L, spaceUid, true));
+    when(spaceCache.hasMembership(uid, spaceUid)).thenReturn(true);
+    MockHttpServletRequest request = request(PREFIX + "tok", spaceUid);
+    MockHttpServletResponse response = new MockHttpServletResponse();
+    RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
+
+    assertTrue(interceptor.preHandle(request, response, new Object()));
+
+    assertNotNull(SpaceContext.current());
+    assertEquals(10L, SpaceContext.requireSpaceId());
+  }
+
+  @Test
   void member_passesAndBindsSpaceContext() throws Exception {
     User user = user();
     givenValidToken(user);
-    when(spaceCache.requireSpaceId(spaceUid)).thenReturn(10L);
+    when(spaceCache.requireSpace(spaceUid)).thenReturn(spaceModel(10L, spaceUid, false));
     when(spaceCache.hasMembership(uid, spaceUid)).thenReturn(true);
     MockHttpServletRequest request = request(PREFIX + "tok", spaceUid);
     MockHttpServletResponse response = new MockHttpServletResponse();

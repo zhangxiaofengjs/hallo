@@ -11,7 +11,9 @@ import org.springframework.web.socket.WebSocketHandler;
 import org.springframework.web.socket.server.HandshakeInterceptor;
 
 import com.hallo.api.common.dto.User;
+import com.hallo.api.common.enums.UserRoleType;
 import com.hallo.api.components.space.SpaceCache;
+import com.hallo.api.shared.mapper.model.SpaceRepositoryModel;
 import com.hallo.fw.config.JwtUtil;
 import com.hallo.fw.context.SpaceContext;
 import com.hallo.fw.context.SpaceScope;
@@ -83,12 +85,19 @@ public class JwtHandshakeInterceptor implements HandshakeInterceptor {
       response.setStatusCode(HttpStatus.BAD_REQUEST);
       return false;
     }
-    Long spaceId;
+    SpaceRepositoryModel space;
     try {
-      spaceId = spaceCache.requireSpaceId(spaceUid);
+      space = spaceCache.requireSpace(spaceUid);
     } catch (Exception e) {
       FWLogUtil.warn("WebSocket 握手空间不存在: uid=%s, space=%s", user.getUid(), spaceUid);
       response.setStatusCode(HttpStatus.BAD_REQUEST);
+      return false;
+    }
+    Long spaceId = space.getId();
+    if (!UserRoleType.ADMIN.equals(user.getRole())
+        && Boolean.TRUE.equals(space.getLocked())) {
+      FWLogUtil.warn("WebSocket 握手空间已锁定: uid=%s, space=%s", user.getUid(), spaceUid);
+      response.setStatusCode(HttpStatus.UNAUTHORIZED);
       return false;
     }
     if (!spaceCache.hasMembership(user.getUid(), spaceUid)) {
