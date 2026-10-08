@@ -26,7 +26,6 @@
                 <h3 class="config-card__title">{{ card.title }}</h3>
               </div>
               <div class="config-card__rows-grid">
-                <!-- 机器人头像：随 AI 设置卡片共用「编辑/保存」，编辑态才能点头像选图，保存才提交 -->
                 <div v-if="tab.tabKey === 'ai'" class="config-card__row--full bot-avatar-field">
                   <span class="config-setting-name">机器人头像：</span>
                   <div
@@ -37,9 +36,9 @@
                   >
                     <v-avatar
                       size="48"
-                      :color="previewAvatarUrl ? undefined : 'primary'"
-                      :image="previewAvatarUrl"
-                      :text="previewAvatarUrl ? undefined : '🤖'"
+                      :color="botAvatarPreviewUrl ? undefined : 'primary'"
+                      :image="botAvatarPreviewUrl"
+                      :text="botAvatarPreviewUrl ? undefined : '🤖'"
                       class="bot-avatar"
                     />
                     <div class="bot-avatar-overlay">
@@ -150,7 +149,7 @@
     <!-- 机器人头像选择（子对话框） -->
     <AvatarPickerDialog
       v-model="botAvatarDialogVisible"
-      :current-avatar="botAvatarDraft || botAvatar"
+      :current-avatar="typeof botAvatarDraft === 'string' ? botAvatarDraft : botAvatar"
       @select="handleBotAvatarSelect"
     />
   </div>
@@ -166,7 +165,8 @@
   } from '@/services/systemConfigService'
   import { resolveAvatarUrl } from '@/utils/avatarUtil'
   import '@styles/common.less'
-  import { computed, onMounted, ref } from 'vue'
+  import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+  import { useTheme } from 'vuetify'
 
   interface EditRow extends SystemConfigItem {
     originalValue: string
@@ -197,31 +197,42 @@
   const cardStateMap = ref<Record<string, CardState>>({})
 
   const toast = useToast()
+  const theme = useTheme()
+  const botAvatarBorderColor = computed(() => theme.current.value.colors.primary)
 
-  // ---- 机器人头像（AI 设置 tab 专属，随卡片共用「编辑/保存」）----
+  // ---- 机器人头像（随 AI 设置卡片保存，选图时仅保留草稿）----
   const botAvatar = ref('')
-  const botAvatarDraft = ref('')
+  const botAvatarDraft = ref<string | File | null>(null)
   const botAvatarDialogVisible = ref(false)
-  const previewAvatarUrl = computed(() => resolveAvatarUrl(botAvatarDraft.value || botAvatar.value))
+  const botAvatarPreviewUrl = ref<string | undefined>()
+  let botAvatarObjectUrl = ''
+
+  const clearBotAvatarDraft = () => {
+    if (botAvatarObjectUrl) URL.revokeObjectURL(botAvatarObjectUrl)
+    botAvatarObjectUrl = ''
+    botAvatarDraft.value = null
+    botAvatarPreviewUrl.value = resolveAvatarUrl(botAvatar.value)
+  }
+
+  onBeforeUnmount(() => {
+    if (botAvatarObjectUrl) URL.revokeObjectURL(botAvatarObjectUrl)
+  })
 
   const loadBotAvatar = async () => {
     try {
       botAvatar.value = await systemConfigService.getBotAvatar()
+      botAvatarPreviewUrl.value = resolveAvatarUrl(botAvatar.value)
     } catch {
       // 拉取失败保持空，头像区显示占位
     }
   }
 
-  // 选中的头像先落到草稿，仅更新预览，随卡片「保存」一并提交
-  const handleBotAvatarSelect = async (selection: string | File) => {
-    try {
-      botAvatarDraft.value =
-        selection instanceof File
-          ? await fileService.uploadAvatar(selection, botAvatarDraft.value || botAvatar.value)
-          : selection
-    } catch (error: any) {
-      toast.error(error?.message || '头像上传失败')
-    }
+  const handleBotAvatarSelect = (selection: string | File) => {
+    if (botAvatarObjectUrl) URL.revokeObjectURL(botAvatarObjectUrl)
+    botAvatarObjectUrl = selection instanceof File ? URL.createObjectURL(selection) : ''
+    botAvatarDraft.value = selection
+    botAvatarPreviewUrl.value =
+      selection instanceof File ? botAvatarObjectUrl : resolveAvatarUrl(selection)
   }
 
   const isMaxSizeConfig = (key: string): boolean => key === 'file.max-size'
@@ -314,8 +325,7 @@
 
   const startEdit = (cardTitle: string) => {
     cardStateMap.value[cardTitle] = { editing: true, saving: false }
-    // AI 设置卡片进入编辑时，机器人头像草稿同步为当前值（编辑中选图才覆盖草稿）
-    if (activeTab.value === 'ai') botAvatarDraft.value = botAvatar.value
+    if (activeTab.value === 'ai') clearBotAvatarDraft()
   }
 
   const cancelEdit = (cardTitle: string) => {
@@ -323,7 +333,7 @@
       item.newValue = item.originalValue
     })
     cardStateMap.value[cardTitle] = { editing: false, saving: false }
-    if (activeTab.value === 'ai') botAvatarDraft.value = ''
+    if (activeTab.value === 'ai') clearBotAvatarDraft()
   }
 
   const handleSave = async (cardTitle: string) => {
@@ -346,21 +356,24 @@
     cardStateMap.value[cardTitle] = { ...cardStateMap.value[cardTitle], saving: true }
     try {
       const changed = items.filter((row) => row.newValue !== row.originalValue)
-      // 机器人头像是否随本卡片一起变更（仅在编辑期间改过草稿才算）
       const botAvatarChanged =
         activeTab.value === 'ai' &&
-        !!botAvatarDraft.value &&
-        botAvatarDraft.value !== botAvatar.value
+        (botAvatarDraft.value instanceof File ||
+          (typeof botAvatarDraft.value === 'string' && botAvatarDraft.value !== botAvatar.value))
       // 一次批量请求保存本 tab 所有变更项，避免逐条保存出现部分成功/失败
       await systemConfigService.updateBatch(
         changed.map((row) => ({ id: row.id, value: toStorageValue(row.key, row.newValue) }))
       )
-      // 机器人头像随同 AI 设置卡片一起保存
-      if (botAvatarChanged) {
-        await systemConfigService.updateBotAvatar(botAvatarDraft.value)
-        botAvatar.value = botAvatarDraft.value
+      const draft = botAvatarDraft.value
+      if (botAvatarChanged && draft !== null) {
+        const avatar =
+          draft instanceof File
+            ? await fileService.uploadAvatar(draft, botAvatar.value)
+            : String(draft)
+        await systemConfigService.updateBotAvatar(avatar)
+        botAvatar.value = avatar
       }
-      botAvatarDraft.value = ''
+      clearBotAvatarDraft()
       items.forEach((item) => {
         item.originalValue = item.newValue
       })
@@ -549,14 +562,27 @@
 
   .bot-avatar-wrap {
     position: relative;
+    width: 48px;
+    height: 48px;
     flex-shrink: 0;
-    border-radius: 12px;
     line-height: 0;
+
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border: 2px solid v-bind(botAvatarBorderColor);
+      border-radius: 4px;
+      opacity: 0;
+      pointer-events: none;
+    }
 
     &--editable {
       cursor: pointer;
-      outline: 2px solid rgb(var(--v-theme-primary));
-      outline-offset: 2px;
+
+      &::after {
+        opacity: 1;
+      }
 
       &:hover .bot-avatar-overlay {
         opacity: 1;
@@ -565,14 +591,15 @@
   }
 
   .bot-avatar {
-    border-radius: 12px;
+    width: 100%;
+    height: 100%;
     box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
   }
 
   .bot-avatar-overlay {
     position: absolute;
     inset: 0;
-    border-radius: 12px;
+    border-radius: 4px;
     background: rgba(0, 0, 0, 0.4);
     display: flex;
     align-items: center;
