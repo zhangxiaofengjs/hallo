@@ -7,16 +7,18 @@
   Props:
     modelValue       可见性（v-model）
     title            标题文案
-    maxWidth         对话框最大宽度，默认 500
-    width            对话框宽度（缺省按内容自适应，受 maxWidth 限制）
+     maxWidth         对话框最大宽度，默认 500
+     maxHeight        对话框最大高度（如 "90vh"），缺省不限
+     width            对话框宽度（缺省按内容自适应，受 maxWidth 限制）
     height           对话框高度；给定后卡片定高，内容区在卡片内滚动，不再随内容伸缩
     persistent       点击遮罩/ESC 均不可关，默认 false
     showClose        是否展示右上角关闭按钮，默认 true
     confirmDisabled  Enter 确认是否禁用，默认 false
 
-  Slots:
-    default  内容区（原样渲染，v-card-text / v-tabs 等由调用方自行放置）
-    actions  底部操作区，仅在传入时渲染
+   Slots:
+     default       内容区（原样渲染，v-card-text / v-tabs 等由调用方自行放置）
+     title-actions 标题栏右侧操作区（关闭按钮左侧），仅在传入时渲染
+     actions       底部操作区，仅在传入时渲染
 
   Events:
     update:modelValue  可见性变化（ESC / 关闭按钮触发）
@@ -34,6 +36,7 @@
   <v-dialog
     v-model="visible"
     :max-width="maxWidth"
+    :max-height="maxHeight || undefined"
     :width="width || undefined"
     :persistent="persistent"
   >
@@ -48,10 +51,9 @@
         style="cursor: move; user-select: none"
       >
         {{ title }}
-        <template v-if="showClose">
-          <v-spacer />
-          <v-btn icon="mdi-close" variant="text" size="small" @click="close" />
-        </template>
+        <v-spacer />
+        <slot name="title-actions" />
+        <v-btn v-if="showClose" icon="mdi-close" variant="text" size="small" @click="close" />
       </v-card-title>
       <v-divider />
 
@@ -76,6 +78,7 @@
     modelValue: boolean
     title?: string
     maxWidth?: string | number
+    maxHeight?: string | number
     width?: string | number
     height?: string | number
     persistent?: boolean
@@ -86,6 +89,7 @@
   const props = withDefaults(defineProps<Props>(), {
     title: '',
     maxWidth: 500,
+    maxHeight: undefined,
     width: undefined,
     height: undefined,
     persistent: false,

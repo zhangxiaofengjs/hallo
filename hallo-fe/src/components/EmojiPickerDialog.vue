@@ -1,35 +1,23 @@
 <template>
   <!-- 对话框模式（默认）：个性签名等场景 -->
-  <v-dialog v-if="!floating" v-model="visible" max-width="380" persistent>
-    <v-card :ref="setDialogCardRef">
-      <v-card-title
-        :ref="setTitleRef"
-        class="d-flex align-center pa-3 font-weight-bold"
-        style="cursor: move; user-select: none"
-      >
-        表情
-        <v-spacer />
-        <v-btn icon="mdi-close" variant="text" size="small" @click="visible = false" />
-      </v-card-title>
-      <v-divider />
-      <v-card-text class="pa-0">
-        <div class="emoji-picker-wrap">
-          <emoji-picker
-            ref="emojiPickerRef"
-            locale="zh_CN"
-            :i18n="zhCN"
-            :data-source="dataSource"
-            class="emoji-picker-native"
-            @emoji-click="handleEmojiClick"
-          />
-          <div v-if="isLoading" class="emoji-loading-overlay">
-            <v-progress-circular indeterminate size="26" color="primary" />
-            <span>正在加载…</span>
-          </div>
+  <Dialog v-if="!floating" v-model="visible" title="表情" :max-width="380" persistent>
+    <v-card-text class="pa-0">
+      <div class="emoji-picker-wrap">
+        <emoji-picker
+          ref="emojiPickerRef"
+          locale="zh_CN"
+          :i18n="zhCN"
+          :data-source="dataSource"
+          class="emoji-picker-native"
+          @emoji-click="handleEmojiClick"
+        />
+        <div v-if="isLoading" class="emoji-loading-overlay">
+          <v-progress-circular indeterminate size="26" color="primary" />
+          <span>正在加载…</span>
         </div>
-      </v-card-text>
-    </v-card>
-  </v-dialog>
+      </div>
+    </v-card-text>
+  </Dialog>
 
   <!-- 悬浮模式：聊天输入框左上方悬浮 -->
   <Teleport v-else to="body">
@@ -60,7 +48,7 @@
   // 触发自定义元素注册
   import 'emoji-picker-element'
   // 本地表情数据（内网离线可用）
-  import { useDialogController } from '@/composables/useDialogController'
+  import Dialog from '@/components/Dialog.vue'
   import dataSource from 'emoji-picker-element-data/en/emojibase/data.json?url'
   import rawZhCN from 'emoji-picker-element/i18n/zh_CN'
   import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
@@ -93,24 +81,6 @@
   const visible = computed({
     get: () => props.modelValue,
     set: (val: boolean) => emit('update:modelValue', val),
-  })
-
-  // ========== 对话框拖动 / ESC 关闭 ==========
-  const dialogCardRef = ref<HTMLElement | null>(null)
-  const titleRef = ref<HTMLElement | null>(null)
-  function setDialogCardRef(el: any) {
-    dialogCardRef.value = el instanceof HTMLElement ? el : el?.$el || null
-  }
-  function setTitleRef(el: any) {
-    titleRef.value = el instanceof HTMLElement ? el : el?.$el || null
-  }
-
-  useDialogController({
-    dialogRef: dialogCardRef,
-    dragHandleRef: titleRef,
-    onClose: () => {
-      visible.value = false
-    },
   })
 
   const handleEmojiClick = (event: CustomEvent) => {

@@ -2,16 +2,6 @@
   <v-app>
     <RouterView />
   </v-app>
-  
-
-  <!-- 全局错误对话框 -->
-  <!-- <ErrorDialogComponent
-    v-model:visible="errorDialogState.visible"
-    :message="errorDialogState.message"
-    :details="errorDialogState.details"
-    :auto-close="errorDialogState.autoClose"
-    :auto-close-delay="errorDialogState.autoCloseDelay"
-  /> -->
 </template>
 
 <script setup lang="ts">

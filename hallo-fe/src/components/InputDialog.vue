@@ -6,6 +6,7 @@
     title        标题文字
     label        输入框上方标签，可空
     placeholder  输入框占位
+    rows         输入框行数，默认 1；>1 时用 textarea 多行显示
     confirmText  确定按钮文字，默认 "确定"
     required     是否必填，默认 true（空值红字提示，不 emit）
     validate     额外校验（调用方传入）：true 通过，字符串为错误文案
@@ -16,33 +17,42 @@
     confirm           点击确定且校验通过，载荷为 trim 后的输入值
 -->
 <template>
-  <v-dialog v-model="visible" max-width="420" persistent>
-    <v-card :ref="setDialogCardRef">
-      <v-card-title
-        :ref="setTitleRef"
-        class="text-subtitle-1"
-        style="cursor: move; user-select: none"
-      >
-        {{ title }}
-      </v-card-title>
+  <Dialog v-model="visible" :title="title" :max-width="420" persistent @confirm="submit">
+    <v-card-text class="pt-4">
+      <label v-if="label">{{ label }}</label>
+      <v-textarea
+        v-if="rows > 1"
+        v-model="input"
+        :placeholder="placeholder"
+        variant="outlined"
+        density="compact"
+        :rows="rows"
+        :error-messages="errorMsg"
+        @update:model-value="errorMsg = ''"
+      />
+      <v-text-field
+        v-else
+        v-model="input"
+        :placeholder="placeholder"
+        variant="outlined"
+        density="compact"
+        :error-messages="errorMsg"
+        @keyup.enter="submit"
+        @update:model-value="errorMsg = ''"
+      />
+    </v-card-text>
+
+    <template #actions>
       <v-divider />
-
-      <v-card-text class="pt-4">
-        <label v-if="label">{{ label }}</label>
-        <v-text-field
-          v-model="input"
-          :placeholder="placeholder"
-          variant="outlined"
-          density="compact"
-          :error-messages="errorMsg"
-          @keyup.enter="submit"
-          @update:model-value="errorMsg = ''"
-        />
-      </v-card-text>
-
       <v-card-actions>
         <v-spacer />
-        <v-btn color="grey" variant="flat" size="small" :disabled="loading" @click="visible = false">
+        <v-btn
+          color="grey"
+          variant="flat"
+          size="small"
+          :disabled="loading"
+          @click="visible = false"
+        >
           取消
         </v-btn>
         <v-btn
@@ -56,19 +66,20 @@
           {{ confirmText }}
         </v-btn>
       </v-card-actions>
-    </v-card>
-  </v-dialog>
+    </template>
+  </Dialog>
 </template>
 
 <script setup lang="ts">
+  import Dialog from '@/components/Dialog.vue'
   import { computed, ref, watch } from 'vue'
-  import { useDialogController } from '@/composables/useDialogController'
 
   interface Props {
     modelValue: boolean
     title: string
     label?: string
     placeholder?: string
+    rows?: number
     confirmText?: string
     required?: boolean
     validate?: (value: string) => true | string
@@ -78,6 +89,7 @@
   const props = withDefaults(defineProps<Props>(), {
     label: '',
     placeholder: '',
+    rows: 1,
     confirmText: '确定',
     required: true,
     validate: undefined,
@@ -93,12 +105,6 @@
     get: () => props.modelValue,
     set: (val: boolean) => emit('update:modelValue', val),
   })
-
-  // 可拖拽对话框
-  const dialogCardRef = ref<HTMLElement | null>(null)
-  const titleRef = ref<HTMLElement | null>(null)
-  function setDialogCardRef(el: any) { dialogCardRef.value = el instanceof HTMLElement ? el : el?.$el || null }
-  function setTitleRef(el: any) { titleRef.value = el instanceof HTMLElement ? el : el?.$el || null }
 
   const input = ref('')
   const errorMsg = ref('')
@@ -126,13 +132,4 @@
     errorMsg.value = ''
     emit('confirm', value)
   }
-
-  useDialogController({
-    dialogRef: dialogCardRef,
-    dragHandleRef: titleRef,
-    onClose: () => { visible.value = false },
-    onConfirm: submit,
-  })
 </script>
-
-

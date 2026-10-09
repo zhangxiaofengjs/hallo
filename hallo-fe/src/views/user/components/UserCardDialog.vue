@@ -1,63 +1,52 @@
 <template>
-  <v-dialog v-model="visible" max-width="380">
-    <v-card class="user-card-dialog" :ref="setDialogCardRef">
-      <v-card-title
-        :ref="setTitleRef"
-        class="d-flex align-center pa-3 font-weight-bold"
-        style="cursor: move; user-select: none"
-      >
-        个人档案
-        <v-spacer />
-        <v-btn icon="mdi-close" variant="text" size="small" @click="visible = false" />
-      </v-card-title>
-      <v-divider />
+  <Dialog v-model="visible" title="个人档案" :max-width="380">
+    <v-card-text class="pa-0">
+      <!-- 主体：左侧头像 + 右侧昵称 / 邮箱（与个人档案同布局，只读） -->
+      <div class="profile-body">
+        <!-- 头像 + 右下角在线状态点 -->
+        <div class="profile-avatar-wrap">
+          <Avatar size="80" :text="displayUser?.nickname" :avatar="displayUser?.avatar" />
+          <span
+            v-if="statusColor"
+            class="profile-avatar-status"
+            :style="{ background: statusColor }"
+          />
+        </div>
 
-      <v-card-text class="pa-0">
-        <!-- 主体：左侧头像 + 右侧昵称 / 邮箱（与个人档案同布局，只读） -->
-        <div class="profile-body">
-          <!-- 头像 + 右下角在线状态点 -->
-          <div class="profile-avatar-wrap">
-            <Avatar size="80" :text="displayUser?.nickname" :avatar="displayUser?.avatar" />
-            <span
-              v-if="statusColor"
-              class="profile-avatar-status"
-              :style="{ background: statusColor }"
-            />
+        <!-- 右侧字段 -->
+        <div class="profile-fields">
+          <!-- 昵称（只读）+ 管理员标识 -->
+          <div class="profile-name">
+            <span class="profile-name-text">{{ displayUser?.nickname || '未设置' }}</span>
+            <span v-if="displayUser?.role === UserRoleEnum.ADMIN" class="profile-admin-badge">
+              管理员
+            </span>
           </div>
 
-          <!-- 右侧字段 -->
-          <div class="profile-fields">
-            <!-- 昵称（只读）+ 管理员标识 -->
-            <div class="profile-name">
-              <span class="profile-name-text">{{ displayUser?.nickname || '未设置' }}</span>
-              <span v-if="displayUser?.role === UserRoleEnum.ADMIN" class="profile-admin-badge">
-                管理员
-              </span>
-            </div>
-
-            <!-- 邮箱（只读 + 复制） -->
-            <div class="profile-info">
-              <div class="profile-info-row">
-                <span class="profile-info-label">邮箱</span>
-                <span class="profile-info-value">{{ displayUser?.mail || '未设置' }}</span>
-                <v-btn
-                  v-if="displayUser?.mail"
-                  :icon="copied ? 'mdi-check' : 'mdi-content-copy'"
-                  variant="text"
-                  size="x-small"
-                  density="compact"
-                  class="profile-copy-btn"
-                  :color="copied ? 'success' : 'grey-lighten-1'"
-                  @click.stop="copyMail"
-                />
-              </div>
+          <!-- 邮箱（只读 + 复制） -->
+          <div class="profile-info">
+            <div class="profile-info-row">
+              <span class="profile-info-label">邮箱</span>
+              <span class="profile-info-value">{{ displayUser?.mail || '未设置' }}</span>
+              <v-btn
+                v-if="displayUser?.mail"
+                :icon="copied ? 'mdi-check' : 'mdi-content-copy'"
+                variant="text"
+                size="x-small"
+                density="compact"
+                class="profile-copy-btn"
+                :color="copied ? 'success' : 'grey-lighten-1'"
+                @click.stop="copyMail"
+              />
             </div>
           </div>
         </div>
-      </v-card-text>
+      </div>
+    </v-card-text>
 
-      <!-- 群聊里的他人：好友 → 发消息；非好友 → 添加联系人 -->
-      <v-card-actions v-if="source === 'group'" class="px-4 pb-4 pt-0">
+    <!-- 群聊里的他人：好友 → 发消息；非好友 → 添加联系人 -->
+    <template #actions v-if="source === 'group'">
+      <v-card-actions class="px-4 pb-4 pt-0">
         <v-btn
           v-if="isFriend"
           block
@@ -79,12 +68,12 @@
           添加联系人
         </v-btn>
       </v-card-actions>
-    </v-card>
-  </v-dialog>
+    </template>
+  </Dialog>
 </template>
 
 <script setup lang="ts">
-  import { useDialogController } from '@/composables/useDialogController'
+  import Dialog from '@/components/Dialog.vue'
   import { useShowYesNoDialog } from '@/composables/useComDialog'
   import { useToast } from '@/composables/useToast'
   import { UserEnum, UserRoleEnum } from '@/enums/userEnum'
@@ -222,32 +211,10 @@
       },
     })
   }
-
-  // 可拖拽对话框
-  const dialogCardRef = ref<HTMLElement | null>(null)
-  const titleRef = ref<HTMLElement | null>(null)
-  function setDialogCardRef(el: any) {
-    dialogCardRef.value = el instanceof HTMLElement ? el : el?.$el || null
-  }
-  function setTitleRef(el: any) {
-    titleRef.value = el instanceof HTMLElement ? el : el?.$el || null
-  }
-
-  useDialogController({
-    dialogRef: dialogCardRef,
-    dragHandleRef: titleRef,
-    onClose: () => {
-      visible.value = false
-    },
-  })
 </script>
 
 <style scoped lang="less">
   @import '@styles/common.less';
-
-  .user-card-dialog {
-    border-radius: 12px;
-  }
 
   // ---- 主体：左侧头像 + 右侧字段（与个人档案一致）----
   .profile-body {

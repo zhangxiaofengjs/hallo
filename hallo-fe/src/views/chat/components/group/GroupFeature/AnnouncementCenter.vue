@@ -28,7 +28,14 @@
     @close="handleCloseAnnouncementListDialog"
   />
   <!-- 新建公告弹窗 -->
-  <AnnouncementCreateDialog v-model="showCreateDialog" @confirm="handleCreateAnnouncement" />
+  <input-dialog
+    v-model="showCreateDialog"
+    title="新建群公告"
+    placeholder="请输入公告内容..."
+    :rows="10"
+    confirm-text="发布"
+    @confirm="handleCreateAnnouncement"
+  />
   <!-- 已读状态明细弹窗 -->
   <AnnouncementReadStatusDialog
     v-model="showReadStatusDialog"
@@ -38,12 +45,12 @@
 </template>
 
 <script lang="ts" setup>
+  import InputDialog from '@/components/InputDialog.vue'
   import { useToast } from '@/composables/useToast'
   import { UserEventTypeEnum } from '@/enums/eventTypeEnum'
   import groupService from '@/services/groupService'
   import type { Announcement } from '@/types/announcement'
   import AnnouncementBanner from '@/views/chat/components/group/GroupFeature/AnnouncementCenter/AnnouncementBanner.vue'
-  import AnnouncementCreateDialog from '@/views/chat/components/group/GroupFeature/AnnouncementCenter/AnnouncementCreateDialog.vue'
   import AnnouncementDetailDialog from '@/views/chat/components/group/GroupFeature/AnnouncementCenter/AnnouncementDetailDialog.vue'
   import AnnouncementListDialog from '@/views/chat/components/group/GroupFeature/AnnouncementCenter/AnnouncementListDialog.vue'
   import AnnouncementReadStatusDialog from '@/views/chat/components/group/GroupFeature/AnnouncementCenter/AnnouncementReadStatusDialog.vue'

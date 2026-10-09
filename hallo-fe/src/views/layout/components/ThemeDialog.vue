@@ -1,126 +1,118 @@
 <template>
-  <v-dialog v-model="visible" max-width="360">
-    <v-card class="theme-dialog-card">
-      <v-card-title class="d-flex align-center pa-3 font-weight-bold">
-        主题
-        <v-spacer />
-        <v-btn icon="mdi-close" variant="text" size="small" @click="visible = false" />
-      </v-card-title>
-      <v-divider />
-
-      <v-card-text class="pa-3">
-        <!-- 明暗模式 -->
-        <div class="mode-grid">
-          <div
-            class="mode-card"
-            :class="{ 'mode-card--active': themeMode === 'light' }"
-            @click="setThemeMode('light')"
-          >
-            <v-icon icon="mdi-white-balance-sunny" size="28" class="mode-card-icon" />
-            <span class="mode-card-label">白天</span>
-            <v-icon
-              v-if="themeMode === 'light'"
-              icon="mdi-check-circle"
-              size="18"
-              class="mode-card-check"
-            />
-          </div>
-          <div
-            class="mode-card"
-            :class="{ 'mode-card--active': themeMode === 'dark' }"
-            @click="setThemeMode('dark')"
-          >
-            <v-icon icon="mdi-weather-night" size="28" class="mode-card-icon" />
-            <span class="mode-card-label">黑天</span>
-            <v-icon
-              v-if="themeMode === 'dark'"
-              icon="mdi-check-circle"
-              size="18"
-              class="mode-card-check"
-            />
-          </div>
-          <!-- 鲜艳仅作用于浅色面板，黑天下面板恒近黑，置灰不可点避免“看似可选实则无效” -->
-          <div
-            class="mode-card"
-            :class="{
-              'mode-card--active': !themeMix && themeMode !== 'dark',
-              'mode-card--disabled': themeMode === 'dark',
-            }"
-            :title="themeMode === 'dark' ? '黑天模式无需鲜艳' : undefined"
-            @click="themeMode !== 'dark' && setThemeMix(!themeMix)"
-          >
-            <v-icon icon="mdi-palette-outline" size="28" class="mode-card-icon" />
-            <span class="mode-card-label">鲜艳</span>
-            <v-icon
-              v-if="!themeMix && themeMode !== 'dark'"
-              icon="mdi-check-circle"
-              size="18"
-              class="mode-card-check"
-            />
-          </div>
+  <Dialog v-model="visible" title="主题" :max-width="360">
+    <v-card-text class="pa-3">
+      <!-- 明暗模式 -->
+      <div class="mode-grid">
+        <div
+          class="mode-card"
+          :class="{ 'mode-card--active': themeMode === 'light' }"
+          @click="setThemeMode('light')"
+        >
+          <v-icon icon="mdi-white-balance-sunny" size="28" class="mode-card-icon" />
+          <span class="mode-card-label">白天</span>
+          <v-icon
+            v-if="themeMode === 'light'"
+            icon="mdi-check-circle"
+            size="18"
+            class="mode-card-check"
+          />
         </div>
-
-        <v-divider class="my-3" />
-
-        <!-- 主题色 -->
-        <div class="theme-picker-title">主题色</div>
-        <div class="theme-picker-grid">
-          <v-tooltip
-            v-for="color in themeColors"
-            :key="color.value"
-            location="top"
-            :text="color.name"
-            :content-props="tooltipContentProps(color.value)"
-          >
-            <template #activator="{ props }">
-              <div
-                v-bind="props"
-                class="theme-swatch"
-                :class="{ 'theme-swatch--active': primaryColor === color.value }"
-                :style="{ background: color.value }"
-                @click="setPrimaryColor(color.value)"
-              >
-                <!-- 勾选颜色按色块亮度取反色：浅色(如杏黄/自选浅色)上用黑勾，深色上用白勾 -->
-                <v-icon
-                  v-if="primaryColor === color.value"
-                  icon="mdi-check"
-                  size="14"
-                  :color="getContrastText(color.value)"
-                />
-              </div>
-            </template>
-          </v-tooltip>
-
-          <!-- 自选：原生取色器，点击弹出系统颜色面板 -->
-          <v-tooltip location="top" text="自选">
-            <template #activator="{ props }">
-              <div
-                v-bind="props"
-                class="theme-swatch theme-swatch--custom"
-                :class="{ 'theme-swatch--active': isCustomColor }"
-                :style="isCustomColor ? { background: primaryColor } : undefined"
-              >
-                <v-icon
-                  icon="mdi-plus"
-                  size="20"
-                  :color="isCustomColor ? getContrastText(primaryColor) : 'rgba(0, 0, 0, 0.45)'"
-                />
-                <input
-                  type="color"
-                  class="theme-color-input"
-                  :value="primaryColor"
-                  @input="onColorInput"
-                />
-              </div>
-            </template>
-          </v-tooltip>
+        <div
+          class="mode-card"
+          :class="{ 'mode-card--active': themeMode === 'dark' }"
+          @click="setThemeMode('dark')"
+        >
+          <v-icon icon="mdi-weather-night" size="28" class="mode-card-icon" />
+          <span class="mode-card-label">黑天</span>
+          <v-icon
+            v-if="themeMode === 'dark'"
+            icon="mdi-check-circle"
+            size="18"
+            class="mode-card-check"
+          />
         </div>
-      </v-card-text>
-    </v-card>
-  </v-dialog>
+        <!-- 鲜艳仅作用于浅色面板，黑天下面板恒近黑，置灰不可点避免“看似可选实则无效” -->
+        <div
+          class="mode-card"
+          :class="{
+            'mode-card--active': !themeMix && themeMode !== 'dark',
+            'mode-card--disabled': themeMode === 'dark',
+          }"
+          :title="themeMode === 'dark' ? '黑天模式无需鲜艳' : undefined"
+          @click="themeMode !== 'dark' && setThemeMix(!themeMix)"
+        >
+          <v-icon icon="mdi-palette-outline" size="28" class="mode-card-icon" />
+          <span class="mode-card-label">鲜艳</span>
+          <v-icon
+            v-if="!themeMix && themeMode !== 'dark'"
+            icon="mdi-check-circle"
+            size="18"
+            class="mode-card-check"
+          />
+        </div>
+      </div>
+
+      <v-divider class="my-3" />
+
+      <!-- 主题色 -->
+      <div class="theme-picker-title">主题色</div>
+      <div class="theme-picker-grid">
+        <v-tooltip
+          v-for="color in themeColors"
+          :key="color.value"
+          location="top"
+          :text="color.name"
+          :content-props="tooltipContentProps(color.value)"
+        >
+          <template #activator="{ props }">
+            <div
+              v-bind="props"
+              class="theme-swatch"
+              :class="{ 'theme-swatch--active': primaryColor === color.value }"
+              :style="{ background: color.value }"
+              @click="setPrimaryColor(color.value)"
+            >
+              <!-- 勾选颜色按色块亮度取反色：浅色(如杏黄/自选浅色)上用黑勾，深色上用白勾 -->
+              <v-icon
+                v-if="primaryColor === color.value"
+                icon="mdi-check"
+                size="14"
+                :color="getContrastText(color.value)"
+              />
+            </div>
+          </template>
+        </v-tooltip>
+
+        <!-- 自选：原生取色器，点击弹出系统颜色面板 -->
+        <v-tooltip location="top" text="自选">
+          <template #activator="{ props }">
+            <div
+              v-bind="props"
+              class="theme-swatch theme-swatch--custom"
+              :class="{ 'theme-swatch--active': isCustomColor }"
+              :style="isCustomColor ? { background: primaryColor } : undefined"
+            >
+              <v-icon
+                icon="mdi-plus"
+                size="20"
+                :color="isCustomColor ? getContrastText(primaryColor) : 'rgba(0, 0, 0, 0.45)'"
+              />
+              <input
+                type="color"
+                class="theme-color-input"
+                :value="primaryColor"
+                @input="onColorInput"
+              />
+            </div>
+          </template>
+        </v-tooltip>
+      </div>
+    </v-card-text>
+  </Dialog>
 </template>
 
 <script lang="ts" setup>
+  import Dialog from '@/components/Dialog.vue'
   import { getContrastText, THEME_COLORS as themeColors, useThemeStore } from '@/stores/themeStore'
   import { storeToRefs } from 'pinia'
   import { computed } from 'vue'
@@ -162,10 +154,6 @@
 </script>
 
 <style lang="less" scoped>
-  .theme-dialog-card {
-    border-radius: 12px;
-  }
-
   // 明暗模式选择
   .mode-grid {
     display: grid;

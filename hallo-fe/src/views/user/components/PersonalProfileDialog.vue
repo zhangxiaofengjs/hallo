@@ -1,132 +1,125 @@
 <template>
-  <v-dialog v-model="visible" max-width="380">
-    <v-card class="profile-dialog-card" :ref="setDialogCardRef">
-      <v-card-title
-        :ref="setTitleRef"
-        class="d-flex align-center pa-3 font-weight-bold"
-        style="cursor: move; user-select: none"
-      >
-        个人档案
-        <v-spacer />
-        <v-btn icon="mdi-close" variant="text" size="small" @click="visible = false" />
-      </v-card-title>
-      <v-divider />
+  <Dialog
+    v-model="visible"
+    title="个人档案"
+    :max-width="380"
+    :confirm-disabled="submitting"
+    @confirm="saveCurrent"
+  >
+    <v-card-text class="pa-0">
+      <!-- 主体：左侧头像 + 右侧昵称 / 邮箱 / 账号 -->
+      <div class="profile-body">
+        <!-- 头像：hover 相机遮罩，点击更换 -->
+        <EditableAvatar
+          class="profile-avatar-block"
+          owner-type="USER"
+          :avatar="loginUser?.avatar || ''"
+          :text="loginUser?.nickname || ''"
+          :size="80"
+          @select="handleAvatarSelect"
+        />
 
-      <v-card-text class="pa-0">
-        <!-- 主体：左侧头像 + 右侧昵称 / 邮箱 / 账号 -->
-        <div class="profile-body">
-          <!-- 头像：hover 相机遮罩，点击更换 -->
-          <EditableAvatar
-            class="profile-avatar-block"
-            owner-type="USER"
-            :avatar="loginUser?.avatar || ''"
-            :text="loginUser?.nickname || ''"
-            :size="80"
-            @select="handleAvatarSelect"
-          />
+        <!-- 右侧字段 -->
+        <div class="profile-fields">
+          <!-- 昵称：展示态 / 就地编辑态 -->
+          <div
+            v-if="editingField !== 'nickname'"
+            class="profile-name"
+            title="修改昵称"
+            @click="startEditNickname"
+          >
+            <span class="profile-name-text">{{ loginUser?.nickname || '未设置' }}</span>
+            <span v-if="loginUser?.role === UserRoleEnum.ADMIN" class="profile-admin-badge">
+              管理员
+            </span>
+            <v-icon icon="mdi-pencil" size="13" class="profile-edit-icon" />
+          </div>
+          <div v-else class="profile-edit">
+            <v-text-field
+              v-model="editingNickname"
+              variant="outlined"
+              density="comfortable"
+              label="昵称"
+              :maxlength="50"
+              counter
+              :rules="nicknameRules"
+              :disabled="submitting"
+              validate-on="submit"
+              hide-details="auto"
+              autofocus
+              @keydown.enter.prevent="saveNickname"
+            />
+          </div>
 
-          <!-- 右侧字段 -->
-          <div class="profile-fields">
-            <!-- 昵称：展示态 / 就地编辑态 -->
+          <!-- 邮箱（只读）+ 账号（展示 / 就地编辑） -->
+          <div class="profile-info">
+            <div class="profile-info-row">
+              <span class="profile-info-label">邮箱</span>
+              <span class="profile-info-value">{{ loginUser?.mail || '未设置' }}</span>
+            </div>
+
             <div
-              v-if="editingField !== 'nickname'"
-              class="profile-name"
-              title="修改昵称"
-              @click="startEditNickname"
+              v-if="editingField !== 'account'"
+              class="profile-info-row profile-info-row--editable"
+              title="修改账号"
+              @click="startEditAccount"
             >
-              <span class="profile-name-text">{{ loginUser?.nickname || '未设置' }}</span>
-              <span v-if="loginUser?.role === UserRoleEnum.ADMIN" class="profile-admin-badge">
-                管理员
-              </span>
+              <span class="profile-info-label">账号</span>
+              <span class="profile-info-value">{{ loginUser?.account || '—' }}</span>
               <v-icon icon="mdi-pencil" size="13" class="profile-edit-icon" />
             </div>
             <div v-else class="profile-edit">
               <v-text-field
-                v-model="editingNickname"
+                v-model="editingAccount"
                 variant="outlined"
                 density="comfortable"
-                label="昵称"
+                label="账号"
                 :maxlength="50"
                 counter
-                :rules="nicknameRules"
+                :rules="accountRules"
                 :disabled="submitting"
                 validate-on="submit"
                 hide-details="auto"
                 autofocus
-                @keydown.enter.prevent="saveNickname"
+                @keydown.enter.prevent="saveAccount"
               />
-            </div>
-
-            <!-- 邮箱（只读）+ 账号（展示 / 就地编辑） -->
-            <div class="profile-info">
-              <div class="profile-info-row">
-                <span class="profile-info-label">邮箱</span>
-                <span class="profile-info-value">{{ loginUser?.mail || '未设置' }}</span>
-              </div>
-
-              <div
-                v-if="editingField !== 'account'"
-                class="profile-info-row profile-info-row--editable"
-                title="修改账号"
-                @click="startEditAccount"
-              >
-                <span class="profile-info-label">账号</span>
-                <span class="profile-info-value">{{ loginUser?.account || '—' }}</span>
-                <v-icon icon="mdi-pencil" size="13" class="profile-edit-icon" />
-              </div>
-              <div v-else class="profile-edit">
-                <v-text-field
-                  v-model="editingAccount"
-                  variant="outlined"
-                  density="comfortable"
-                  label="账号"
-                  :maxlength="50"
-                  counter
-                  :rules="accountRules"
-                  :disabled="submitting"
-                  validate-on="submit"
-                  hide-details="auto"
-                  autofocus
-                  @keydown.enter.prevent="saveAccount"
-                />
-              </div>
             </div>
           </div>
         </div>
-      </v-card-text>
+      </div>
+    </v-card-text>
 
-      <!-- 就地编辑的取消/保存统一放到底部操作区：昵称与账号编辑时按钮位置一致 -->
-      <template v-if="editingField">
-        <v-divider />
-        <v-card-actions class="pa-3">
-          <v-spacer />
-          <v-btn
-            variant="flat"
-            color="grey"
-            size="small"
-            :disabled="submitting"
-            @click="editingField = null"
-          >
-            取消
-          </v-btn>
-          <v-btn
-            variant="flat"
-            color="primary"
-            size="small"
-            :loading="submitting"
-            @click="saveCurrent"
-          >
-            保存
-          </v-btn>
-        </v-card-actions>
-      </template>
-    </v-card>
-  </v-dialog>
+    <!-- 就地编辑的取消/保存统一放到底部操作区：昵称与账号编辑时按钮位置一致 -->
+    <template #actions v-if="editingField">
+      <v-divider />
+      <v-card-actions class="pa-3">
+        <v-spacer />
+        <v-btn
+          variant="flat"
+          color="grey"
+          size="small"
+          :disabled="submitting"
+          @click="editingField = null"
+        >
+          取消
+        </v-btn>
+        <v-btn
+          variant="flat"
+          color="primary"
+          size="small"
+          :loading="submitting"
+          @click="saveCurrent"
+        >
+          保存
+        </v-btn>
+      </v-card-actions>
+    </template>
+  </Dialog>
 </template>
 
 <script setup lang="ts">
   import EditableAvatar from '@/components/EditableAvatar.vue'
-  import { useDialogController } from '@/composables/useDialogController'
+  import Dialog from '@/components/Dialog.vue'
   import { useToast } from '@/composables/useToast'
   import { UserRoleEnum } from '@/enums/userEnum'
   import userService from '@/services/userService'
@@ -256,34 +249,10 @@
       editingField.value = null
     }
   })
-
-  // 可拖拽对话框
-  const dialogCardRef = ref<HTMLElement | null>(null)
-  const titleRef = ref<HTMLElement | null>(null)
-  function setDialogCardRef(el: any) {
-    dialogCardRef.value = el instanceof HTMLElement ? el : el?.$el || null
-  }
-  function setTitleRef(el: any) {
-    titleRef.value = el instanceof HTMLElement ? el : el?.$el || null
-  }
-
-  useDialogController({
-    dialogRef: dialogCardRef,
-    dragHandleRef: titleRef,
-    onClose: () => {
-      visible.value = false
-    },
-    onConfirm: saveCurrent,
-    confirmDisabled: submitting,
-  })
 </script>
 
 <style scoped lang="less">
   @import '@styles/common.less';
-
-  .profile-dialog-card {
-    border-radius: 12px;
-  }
 
   // ---- 主体：左侧头像 + 右侧字段 ----
   .profile-body {

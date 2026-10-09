@@ -161,39 +161,19 @@
       @confirm="handleAddFriends"
     ></contact-overview-dialog>
 
-    <v-dialog v-model="showAddGroupDialog" max-width="400" persistent>
-      <v-card :ref="setDialogCardRef">
-        <v-card-title :ref="setTitleRef" style="cursor: move; user-select: none">
-          添加群组
-        </v-card-title>
-        <v-divider></v-divider>
-        <v-card-text>
-          <v-text-field
-            v-model="newGroupName"
-            placeholder="请输入群组名称"
-            variant="outlined"
-            hide-details
-            density="compact"
-            @keyup.enter="handleAddGroup"
-          ></v-text-field>
-        </v-card-text>
-        <v-divider></v-divider>
-        <v-card-actions>
-          <v-spacer></v-spacer>
-          <v-btn color="grey" variant="flat" size="small" @click="showAddGroupDialog = false">
-            取消
-          </v-btn>
-          <v-btn color="primary" variant="flat" size="small" @click="handleAddGroup">确定</v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
+    <input-dialog
+      v-model="showAddGroupDialog"
+      title="添加群组"
+      placeholder="请输入群组名称"
+      @confirm="handleAddGroup"
+    />
   </div>
 </template>
 
 <script lang="ts" setup>
   import ContactOverviewDialog from '@/components/ContactOverviewDialog.vue'
+  import InputDialog from '@/components/InputDialog.vue'
   import { useShowYesNoDialog } from '@/composables/useComDialog'
-  import { useDialogController } from '@/composables/useDialogController'
   import { useToast } from '@/composables/useToast'
   import { USER_GROUP_TYPE_MAP } from '@/constants/userConstant'
   import { UserEventTypeEnum } from '@/enums/eventTypeEnum'
@@ -227,17 +207,7 @@
   const activeChatUid = computed(() => route.params.uid as string | undefined)
   const showAddGroupDialog = ref(false)
   const showContactOverviewDialog = ref(false)
-  const newGroupName = ref('')
 
-  // 可拖拽对话框（添加群组）
-  const dialogCardRef = ref<HTMLElement | null>(null)
-  const titleRef = ref<HTMLElement | null>(null)
-  function setDialogCardRef(el: any) {
-    dialogCardRef.value = el instanceof HTMLElement ? el : el?.$el || null
-  }
-  function setTitleRef(el: any) {
-    titleRef.value = el instanceof HTMLElement ? el : el?.$el || null
-  }
   const userGroups = ref<UserGroup[]>([])
   // 切空间期间锁住列表交互：新数据到达前旧空间联系人还留在屏上，不能让人点进去
   const spaceSwitching = ref(false)
@@ -540,13 +510,6 @@
     }
   )
 
-  // 添加群组关闭时清空输入
-  watch(showAddGroupDialog, (val) => {
-    if (!val) {
-      newGroupName.value = ''
-    }
-  })
-
   /**
    * 选择联系人时的动作
    * @param user
@@ -572,8 +535,7 @@
   /**
    * 添加群组
    */
-  const handleAddGroup = async () => {
-    const name = newGroupName.value.trim()
+  const handleAddGroup = async (name: string) => {
     try {
       await groupService.addGroup(name)
       userGroups.value = await userService.getLoginUserGroups()
@@ -630,15 +592,6 @@
         return 'mdi-folder'
     }
   }
-
-  useDialogController({
-    dialogRef: dialogCardRef,
-    dragHandleRef: titleRef,
-    onClose: () => {
-      showAddGroupDialog.value = false
-    },
-    onConfirm: handleAddGroup,
-  })
 </script>
 
 <style lang="less" scoped>

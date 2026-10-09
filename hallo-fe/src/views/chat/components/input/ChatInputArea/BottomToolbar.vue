@@ -109,7 +109,7 @@
 </template>
 
 <script lang="ts" setup>
-  import EmojiPicker from '@/components/EmojiPickerComponent.vue'
+  import EmojiPicker from '@/components/EmojiPickerDialog.vue'
   import { UserEnum } from '@/enums/userEnum'
   import type { Editor } from '@tiptap/vue-3'
   import { computed, ref } from 'vue'

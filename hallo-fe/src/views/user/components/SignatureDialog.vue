@@ -1,79 +1,74 @@
 <template>
-  <v-dialog v-model="visible" max-width="420">
-    <v-card class="signature-dialog-card" :ref="setDialogCardRef">
-      <v-card-title
-        :ref="setTitleRef"
-        class="d-flex align-center pa-3 font-weight-bold"
-        style="cursor: move; user-select: none"
-      >
-        设置心情配方
-        <v-spacer />
-        <v-btn icon="mdi-close" variant="text" size="small" @click="visible = false" />
-      </v-card-title>
-      <v-divider />
-
-      <v-card-text class="pa-3 signature-dialog-content">
-        <!-- 个性状态 -->
-        <div class="status-grid">
-          <div
-            v-for="preset in statusPresets"
-            :key="preset.label"
-            class="status-preset-item"
-            :class="{ 'status-preset-item--selected': isPresetSelected(preset.emoji) }"
-            @click="selectPreset(preset.emoji)"
-          >
-            <span class="status-preset-emoji">{{ preset.emoji }}</span>
-            <span class="status-preset-label">{{ preset.label }}</span>
-          </div>
-          <!-- 自定义表情按钮 -->
-          <div
-            class="status-preset-item status-preset-custom"
-            :class="{ 'status-preset-item--selected': isCustomEmoji }"
-            @click="emojiPickerVisible = true"
-          >
-            <span v-if="isCustomEmoji" class="status-preset-emoji">
-              {{ editingPersonalStatus }}
-            </span>
-            <v-icon v-else icon="mdi-magnify" size="24" class="text-medium-emphasis" />
-            <span class="status-preset-label">{{ isCustomEmoji ? '已自定义' : '自定义' }}</span>
-            <v-icon
-              v-if="isCustomEmoji"
-              icon="mdi-close-circle"
-              size="16"
-              class="custom-clear-btn"
-              @click.stop="editingPersonalStatus = ''"
-            />
-          </div>
+  <Dialog
+    v-model="visible"
+    title="设置心情配方"
+    :max-width="420"
+    :confirm-disabled="submitting"
+    @confirm="saveSignature"
+  >
+    <v-card-text class="pa-3">
+      <!-- 个性状态 -->
+      <div class="status-grid">
+        <div
+          v-for="preset in statusPresets"
+          :key="preset.label"
+          class="status-preset-item"
+          :class="{ 'status-preset-item--selected': isPresetSelected(preset.emoji) }"
+          @click="selectPreset(preset.emoji)"
+        >
+          <span class="status-preset-emoji">{{ preset.emoji }}</span>
+          <span class="status-preset-label">{{ preset.label }}</span>
         </div>
-
-        <v-divider class="my-3" />
-
-        <!-- 个性签名 -->
-        <div class="textarea-wrapper">
-          <v-textarea
-            v-model="editingSignature"
-            variant="outlined"
-            placeholder="说点什么吧..."
-            :maxlength="100"
-            counter
-            rows="3"
-            no-resize
-            hide-details="auto"
-            class="signature-textarea"
+        <!-- 自定义表情按钮 -->
+        <div
+          class="status-preset-item status-preset-custom"
+          :class="{ 'status-preset-item--selected': isCustomEmoji }"
+          @click="emojiPickerVisible = true"
+        >
+          <span v-if="isCustomEmoji" class="status-preset-emoji">
+            {{ editingPersonalStatus }}
+          </span>
+          <v-icon v-else icon="mdi-magnify" size="24" class="text-medium-emphasis" />
+          <span class="status-preset-label">{{ isCustomEmoji ? '已自定义' : '自定义' }}</span>
+          <v-icon
+            v-if="isCustomEmoji"
+            icon="mdi-close-circle"
+            size="16"
+            class="custom-clear-btn"
+            @click.stop="editingPersonalStatus = ''"
           />
-          <!-- 清除按钮 -->
-          <transition name="fade-scale">
-            <v-icon
-              v-if="editingSignature"
-              icon="mdi-close-circle"
-              size="20"
-              class="textarea-clear-btn"
-              @click.stop="editingSignature = ''"
-            />
-          </transition>
         </div>
-      </v-card-text>
+      </div>
 
+      <v-divider class="my-3" />
+
+      <!-- 个性签名 -->
+      <div class="textarea-wrapper">
+        <v-textarea
+          v-model="editingSignature"
+          variant="outlined"
+          placeholder="说点什么吧..."
+          :maxlength="100"
+          counter
+          rows="3"
+          no-resize
+          hide-details="auto"
+          class="signature-textarea"
+        />
+        <!-- 清除按钮 -->
+        <transition name="fade-scale">
+          <v-icon
+            v-if="editingSignature"
+            icon="mdi-close-circle"
+            size="20"
+            class="textarea-clear-btn"
+            @click.stop="editingSignature = ''"
+          />
+        </transition>
+      </div>
+    </v-card-text>
+
+    <template #actions>
       <v-divider />
       <v-card-actions class="pa-3">
         <v-spacer />
@@ -96,15 +91,15 @@
           保存
         </v-btn>
       </v-card-actions>
-    </v-card>
+    </template>
+  </Dialog>
 
-    <EmojiPickerComponent v-model="emojiPickerVisible" @select="onEmojiSelect" />
-  </v-dialog>
+  <EmojiPickerDialog v-model="emojiPickerVisible" @select="onEmojiSelect" />
 </template>
 
 <script setup lang="ts">
-  import EmojiPickerComponent from '@/components/EmojiPickerComponent.vue'
-  import { useDialogController } from '@/composables/useDialogController'
+  import Dialog from '@/components/Dialog.vue'
+  import EmojiPickerDialog from '@/components/EmojiPickerDialog.vue'
   import userService from '@/services/userService'
   import type { User } from '@/types/user'
   import { computed, ref, watch } from 'vue'
@@ -140,16 +135,6 @@
   const editingSignature = ref('')
   const editingPersonalStatus = ref('')
   const submitting = ref(false)
-
-  // 可拖拽对话框
-  const dialogCardRef = ref<HTMLElement | null>(null)
-  const titleRef = ref<HTMLElement | null>(null)
-  function setDialogCardRef(el: any) {
-    dialogCardRef.value = el instanceof HTMLElement ? el : el?.$el || null
-  }
-  function setTitleRef(el: any) {
-    titleRef.value = el instanceof HTMLElement ? el : el?.$el || null
-  }
 
   watch(visible, (val) => {
     if (val) {
@@ -207,33 +192,10 @@
       submitting.value = false
     }
   }
-
-  useDialogController({
-    dialogRef: dialogCardRef,
-    dragHandleRef: titleRef,
-    onClose: () => {
-      visible.value = false
-    },
-    onConfirm: saveSignature,
-    confirmDisabled: submitting,
-  })
 </script>
 
 <style scoped lang="less">
   @import '@styles/common.less';
-
-  // ---- 对话框布局：头部固定，内容区滚动 ----
-  .signature-dialog-card {
-    display: flex;
-    flex-direction: column;
-    max-height: 80vh;
-    overflow: hidden;
-  }
-
-  .signature-dialog-content {
-    overflow-y: auto;
-    flex: 1;
-  }
 
   // ---- 个性状态预设网格 ----
   .status-grid {

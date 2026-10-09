@@ -1,97 +1,93 @@
 <template>
-  <v-dialog v-model="visible" max-width="420" persistent>
-    <v-card class="change-password-dialog-card" :ref="setDialogCardRef">
-      <v-card-title
-        :ref="setTitleRef"
-        class="d-flex align-center pa-3 font-weight-bold"
-        style="cursor: move; user-select: none"
-      >
-        修改密码
-        <v-spacer />
-        <v-btn icon="mdi-close" variant="text" size="small" @click="visible = false" />
-      </v-card-title>
-      <v-divider />
+  <Dialog
+    v-model="visible"
+    title="修改密码"
+    :max-width="420"
+    persistent
+    :confirm-disabled="submitting"
+    @confirm="submit"
+  >
+    <v-card-text class="pa-3">
+      <v-form ref="formRef">
+        <v-alert
+          v-if="errorMessage"
+          type="error"
+          variant="tonal"
+          closable
+          density="compact"
+          class="mb-3"
+          @click:close="errorMessage = ''"
+        >
+          {{ errorMessage }}
+        </v-alert>
 
-      <v-card-text class="pa-3">
-        <v-form ref="formRef">
-          <v-alert
-            v-if="errorMessage"
-            type="error"
-            variant="tonal"
-            closable
-            density="compact"
-            class="mb-3"
-            @click:close="errorMessage = ''"
-          >
-            {{ errorMessage }}
-          </v-alert>
+        <v-text-field
+          v-model="oldPassword"
+          label="旧密码"
+          :type="showOldPassword ? 'text' : 'password'"
+          prepend-inner-icon="mdi-lock-outline"
+          variant="outlined"
+          density="comfortable"
+          :rules="oldPasswordRules"
+          :disabled="submitting"
+          validate-on="submit"
+          class="mb-3"
+        >
+          <template #append-inner>
+            <v-icon
+              class="toggle-password"
+              :icon="showOldPassword ? 'mdi-eye-outline' : 'mdi-eye-off-outline'"
+              @mousedown.prevent="showOldPassword = !showOldPassword"
+            />
+          </template>
+        </v-text-field>
 
-          <v-text-field
-            v-model="oldPassword"
-            label="旧密码"
-            :type="showOldPassword ? 'text' : 'password'"
-            prepend-inner-icon="mdi-lock-outline"
-            variant="outlined"
-            density="comfortable"
-            :rules="oldPasswordRules"
-            :disabled="submitting"
-            validate-on="submit"
-            class="mb-3"
-          >
-            <template #append-inner>
-              <v-icon
-                class="toggle-password"
-                :icon="showOldPassword ? 'mdi-eye-outline' : 'mdi-eye-off-outline'"
-                @mousedown.prevent="showOldPassword = !showOldPassword"
-              />
-            </template>
-          </v-text-field>
+        <v-text-field
+          v-model="newPassword"
+          label="新密码"
+          :type="showNewPassword ? 'text' : 'password'"
+          prepend-inner-icon="mdi-lock-reset"
+          variant="outlined"
+          density="comfortable"
+          :rules="newPasswordRules"
+          :disabled="submitting"
+          validate-on="submit"
+          class="mb-3"
+        >
+          <template #append-inner>
+            <v-icon
+              class="toggle-password"
+              :icon="showNewPassword ? 'mdi-eye-outline' : 'mdi-eye-off-outline'"
+              @mousedown.prevent="showNewPassword = !showNewPassword"
+            />
+          </template>
+        </v-text-field>
 
-          <v-text-field
-            v-model="newPassword"
-            label="新密码"
-            :type="showNewPassword ? 'text' : 'password'"
-            prepend-inner-icon="mdi-lock-reset"
-            variant="outlined"
-            density="comfortable"
-            :rules="newPasswordRules"
-            :disabled="submitting"
-            validate-on="submit"
-            class="mb-3"
-          >
-            <template #append-inner>
-              <v-icon
-                class="toggle-password"
-                :icon="showNewPassword ? 'mdi-eye-outline' : 'mdi-eye-off-outline'"
-                @mousedown.prevent="showNewPassword = !showNewPassword"
-              />
-            </template>
-          </v-text-field>
+        <v-text-field
+          v-model="confirmPassword"
+          label="确认新密码"
+          :type="showConfirmPassword ? 'text' : 'password'"
+          prepend-inner-icon="mdi-lock-check-outline"
+          variant="outlined"
+          density="comfortable"
+          :rules="confirmPasswordRules"
+          :disabled="submitting"
+          validate-on="submit"
+          class="mb-1"
+          @keydown.enter="submit"
+        >
+          <template #append-inner>
+            <v-icon
+              class="toggle-password"
+              :icon="showConfirmPassword ? 'mdi-eye-outline' : 'mdi-eye-off-outline'"
+              @mousedown.prevent="showConfirmPassword = !showConfirmPassword"
+            />
+          </template>
+        </v-text-field>
+      </v-form>
+    </v-card-text>
 
-          <v-text-field
-            v-model="confirmPassword"
-            label="确认新密码"
-            :type="showConfirmPassword ? 'text' : 'password'"
-            prepend-inner-icon="mdi-lock-check-outline"
-            variant="outlined"
-            density="comfortable"
-            :rules="confirmPasswordRules"
-            :disabled="submitting"
-            validate-on="submit"
-            class="mb-1"
-            @keydown.enter="submit"
-          >
-            <template #append-inner>
-              <v-icon
-                class="toggle-password"
-                :icon="showConfirmPassword ? 'mdi-eye-outline' : 'mdi-eye-off-outline'"
-                @mousedown.prevent="showConfirmPassword = !showConfirmPassword"
-              />
-            </template>
-          </v-text-field>
-        </v-form>
-      </v-card-text>
-
+    <template #actions>
       <v-divider />
       <v-card-actions class="pa-3">
         <v-spacer />
@@ -104,22 +100,16 @@
         >
           取消
         </v-btn>
-        <v-btn
-          variant="flat"
-          color="primary"
-          size="small"
-          :loading="submitting"
-          @click="submit"
-        >
+        <v-btn variant="flat" color="primary" size="small" :loading="submitting" @click="submit">
           确定
         </v-btn>
       </v-card-actions>
-    </v-card>
-  </v-dialog>
+    </template>
+  </Dialog>
 </template>
 
 <script setup lang="ts">
-  import { useDialogController } from '@/composables/useDialogController'
+  import Dialog from '@/components/Dialog.vue'
   import { useToast } from '@/composables/useToast'
   import userService from '@/services/userService'
   import { useLoginUserStore } from '@/stores/loginUserStore'
@@ -156,16 +146,6 @@
   const showConfirmPassword = ref(false)
 
   const formRef = ref<VForm>()
-
-  // 可拖拽对话框
-  const dialogCardRef = ref<HTMLElement | null>(null)
-  const titleRef = ref<HTMLElement | null>(null)
-  function setDialogCardRef(el: any) {
-    dialogCardRef.value = el instanceof HTMLElement ? el : el?.$el || null
-  }
-  function setTitleRef(el: any) {
-    titleRef.value = el instanceof HTMLElement ? el : el?.$el || null
-  }
 
   const oldPasswordRules = [(v: string) => !!v || '请输入旧密码']
   const newPasswordRules = [
@@ -212,24 +192,10 @@
       submitting.value = false
     }
   }
-
-  useDialogController({
-    dialogRef: dialogCardRef,
-    dragHandleRef: titleRef,
-    onClose: () => {
-      visible.value = false
-    },
-    onConfirm: submit,
-    confirmDisabled: submitting,
-  })
 </script>
 
 <style scoped lang="less">
   @import '@styles/common.less';
-
-  .change-password-dialog-card {
-    border-radius: 12px;
-  }
 
   // ---- 密码可见切换 ----
   .toggle-password {

@@ -1,88 +1,71 @@
 <template>
-  <v-dialog v-model="visible" max-width="520" persistent>
-    <v-card :ref="setDialogCardRef">
-      <v-card-title
-        :ref="setTitleRef"
-        class="font-weight-bold d-flex align-center"
-        style="cursor: move; user-select: none"
-      >
-        <span>已读状态</span>
-        <v-spacer />
-        <span class="text-medium-emphasis" style="font-size: 15px">
-          {{ status?.readCount ?? 0 }}/{{ status?.totalUsers ?? 0 }}人已读
-        </span>
-      </v-card-title>
-      <v-divider />
-      <v-card-text class="pt-3 pb-2">
-        <div v-if="loading" class="text-center py-4">
-          <v-progress-circular indeterminate color="primary" size="24" />
-        </div>
-        <div v-else-if="status" class="read-status-body">
-          <!-- 已读 -->
-          <div class="status-section">
-            <div class="status-section-title">
-              <v-icon icon="mdi-check-circle" size="17" color="success" />
-              <span>已读 ({{ status.readCount }})</span>
-            </div>
-            <div
-              v-if="status.readUsers.length === 0"
-              class="text-body-2 text-medium-emphasis py-1 pl-1"
-            >
-              暂无
-            </div>
-            <div v-for="user in status.readUsers" :key="user.uid" class="status-user-item">
-              <Avatar
-                :text="user.nickname"
-                :avatar="user.avatar"
-                size="32"
-                class="text-caption"
-              />
-              <span class="ml-2" style="font-size: 15px">{{ user.nickname }}</span>
-              <v-spacer />
-              <span class="text-medium-emphasis ml-2" style="font-size: 15px">
-                {{ user.readTime ? formatDate(user.readTime, 'MM-dd HH:mm') : '' }}
-              </span>
-            </div>
+  <Dialog v-model="visible" title="已读状态" :max-width="520" persistent :show-close="false">
+    <template #title-actions>
+      <span class="text-medium-emphasis" style="font-size: 15px">
+        {{ status?.readCount ?? 0 }}/{{ status?.totalUsers ?? 0 }}人已读
+      </span>
+    </template>
+    <v-card-text class="pt-3 pb-2">
+      <div v-if="loading" class="text-center py-4">
+        <v-progress-circular indeterminate color="primary" size="24" />
+      </div>
+      <div v-else-if="status" class="read-status-body">
+        <!-- 已读 -->
+        <div class="status-section">
+          <div class="status-section-title">
+            <v-icon icon="mdi-check-circle" size="17" color="success" />
+            <span>已读 ({{ status.readCount }})</span>
           </div>
-          <v-divider vertical class="mx-2" />
-          <!-- 未读 -->
-          <div class="status-section">
-            <div class="status-section-title">
-              <v-icon icon="mdi-clock-outline" size="17" color="grey" />
-              <span>未读 ({{ status.unreadCount }})</span>
-            </div>
-            <div
-              v-if="status.unreadUsers.length === 0"
-              class="text-body-2 text-medium-emphasis py-3 pl-3"
-            >
-              暂无
-            </div>
-            <div v-for="user in status.unreadUsers" :key="user.uid" class="status-user-item">
-              <Avatar
-                :text="user.nickname"
-                :avatar="user.avatar"
-                size="32"
-                class="text-caption"
-              />
-              <span class="ml-2" style="font-size: 15px">{{ user.nickname }}</span>
-            </div>
+          <div
+            v-if="status.readUsers.length === 0"
+            class="text-body-2 text-medium-emphasis py-1 pl-1"
+          >
+            暂无
+          </div>
+          <div v-for="user in status.readUsers" :key="user.uid" class="status-user-item">
+            <Avatar :text="user.nickname" :avatar="user.avatar" size="32" class="text-caption" />
+            <span class="ml-2" style="font-size: 15px">{{ user.nickname }}</span>
+            <v-spacer />
+            <span class="text-medium-emphasis ml-2" style="font-size: 15px">
+              {{ user.readTime ? formatDate(user.readTime, 'MM-dd HH:mm') : '' }}
+            </span>
           </div>
         </div>
-      </v-card-text>
+        <v-divider vertical class="mx-2" />
+        <!-- 未读 -->
+        <div class="status-section">
+          <div class="status-section-title">
+            <v-icon icon="mdi-clock-outline" size="17" color="grey" />
+            <span>未读 ({{ status.unreadCount }})</span>
+          </div>
+          <div
+            v-if="status.unreadUsers.length === 0"
+            class="text-body-2 text-medium-emphasis py-3 pl-3"
+          >
+            暂无
+          </div>
+          <div v-for="user in status.unreadUsers" :key="user.uid" class="status-user-item">
+            <Avatar :text="user.nickname" :avatar="user.avatar" size="32" class="text-caption" />
+            <span class="ml-2" style="font-size: 15px">{{ user.nickname }}</span>
+          </div>
+        </div>
+      </div>
+    </v-card-text>
+    <template #actions>
       <v-divider />
-      <v-card-actions>
+      <v-card-actions class="pa-3">
         <v-spacer />
         <v-btn color="grey" variant="flat" size="small" @click="handleClose">关闭</v-btn>
       </v-card-actions>
-    </v-card>
-  </v-dialog>
+    </template>
+  </Dialog>
 </template>
 
 <script lang="ts" setup>
-  import { useDialogController } from '@/composables/useDialogController'
+  import Avatar from '@/components/Avatar.vue'
+  import Dialog from '@/components/Dialog.vue'
   import { UserEventTypeEnum } from '@/enums/eventTypeEnum'
   import { useWebSocketStore } from '@/stores/websocketStore'
-  import Avatar from '@/components/Avatar.vue'
   import type { AnnouncementReadStatus } from '@/types/announcement'
   import { formatDate } from '@/utils/dateUtil'
   import { onMounted, onUnmounted, ref, watch } from 'vue'
@@ -108,15 +91,6 @@
     emit('update:modelValue', val)
   })
 
-  // 可拖拽对话框
-  const dialogCardRef = ref<HTMLElement | null>(null)
-  const titleRef = ref<HTMLElement | null>(null)
-  function setDialogCardRef(el: any) {
-    dialogCardRef.value = el instanceof HTMLElement ? el : el?.$el || null
-  }
-  function setTitleRef(el: any) {
-    titleRef.value = el instanceof HTMLElement ? el : el?.$el || null
-  }
   const loading = ref(false)
   const status = ref<AnnouncementReadStatus | null>(null)
 
@@ -170,12 +144,6 @@
   const handleClose = () => {
     visible.value = false
   }
-
-  useDialogController({
-    dialogRef: dialogCardRef,
-    dragHandleRef: titleRef,
-    onClose: handleClose,
-  })
 </script>
 
 <style scoped>

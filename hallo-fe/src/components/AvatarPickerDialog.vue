@@ -1,70 +1,54 @@
 <template>
-  <v-dialog v-model="visible" max-width="390" persistent>
-    <v-card :ref="setDialogCardRef">
-      <v-card-title
-        :ref="setTitleRef"
-        class="text-subtitle-1 font-weight-bold d-flex align-center justify-space-between"
-        style="cursor: move; user-select: none"
-      >
-        选择头像
-        <v-btn icon="mdi-close" variant="text" size="small" @click="visible = false" />
-      </v-card-title>
-      <v-divider />
-
-      <v-card-text>
-        <div class="avatar-grid">
-          <v-avatar
-            v-for="avatar in defaultAvatarFiles"
-            :key="avatar"
-            size="56"
-            :image="resolveAvatarUrl(avatar)"
-            :class="[
-              'avatar-option',
-              { 'avatar-option--selected': selectedAvatar === avatar },
-            ]"
-            @click="handleSelectDefault(avatar)"
-          />
-
-          <!-- 自定义上传：方形 + 按钮，放在默认头像末尾 -->
-          <div
-            class="upload-tile"
-            :class="{ 'upload-tile--has-file': !!previewUrl && !selectedAvatar }"
-            @click="handleUploadTileClick()"
-          >
-            <v-icon v-if="!previewUrl" icon="mdi-plus" size="24" color="grey" />
-            <template v-else>
-              <v-avatar size="50" :image="previewUrl" class="upload-preview" />
-              <div class="upload-overlay">
-                <v-icon icon="mdi-pencil" size="20" color="white" />
-              </div>
-            </template>
-          </div>
-        </div>
-
-        <input
-          ref="fileInputRef"
-          type="file"
-          accept="image/jpeg,image/png,image/gif,image/webp"
-          hidden
-          @change="onFileChange"
+  <Dialog v-model="visible" title="选择头像" :max-width="390" persistent @confirm="handleConfirm">
+    <v-card-text>
+      <div class="avatar-grid">
+        <v-avatar
+          v-for="avatar in defaultAvatarFiles"
+          :key="avatar"
+          size="56"
+          :image="resolveAvatarUrl(avatar)"
+          :class="['avatar-option', { 'avatar-option--selected': selectedAvatar === avatar }]"
+          @click="handleSelectDefault(avatar)"
         />
-      </v-card-text>
 
+        <!-- 自定义上传：方形 + 按钮，放在默认头像末尾 -->
+        <div
+          class="upload-tile"
+          :class="{ 'upload-tile--has-file': !!previewUrl && !selectedAvatar }"
+          @click="handleUploadTileClick()"
+        >
+          <v-icon v-if="!previewUrl" icon="mdi-plus" size="24" color="grey" />
+          <template v-else>
+            <v-avatar size="50" :image="previewUrl" class="upload-preview" />
+            <div class="upload-overlay">
+              <v-icon icon="mdi-pencil" size="20" color="white" />
+            </div>
+          </template>
+        </div>
+      </div>
+
+      <input
+        ref="fileInputRef"
+        type="file"
+        accept="image/jpeg,image/png,image/gif,image/webp"
+        hidden
+        @change="onFileChange"
+      />
+    </v-card-text>
+
+    <template #actions>
+      <v-divider />
       <v-card-actions>
         <v-spacer />
-        <v-btn color="grey" variant="flat" size="small" @click="visible = false">
-          取消
-        </v-btn>
-        <v-btn color="primary" variant="flat" size="small" @click="handleConfirm">
-          确定
-        </v-btn>
+        <v-btn color="grey" variant="flat" size="small" @click="visible = false">取消</v-btn>
+        <v-btn color="primary" variant="flat" size="small" @click="handleConfirm">确定</v-btn>
       </v-card-actions>
-    </v-card>
-  </v-dialog>
+    </template>
+  </Dialog>
 </template>
 
 <script setup lang="ts">
-  import { useDialogController } from '@/composables/useDialogController'
+  import Dialog from '@/components/Dialog.vue'
   import { defaultAvatarFiles, resolveAvatarUrl } from '@/utils/avatarUtil'
   import { computed, ref, watch } from 'vue'
 
@@ -84,16 +68,6 @@
     get: () => props.modelValue,
     set: (val: boolean) => emit('update:modelValue', val),
   })
-
-  // 可拖拽对话框
-  const dialogCardRef = ref<HTMLElement | null>(null)
-  const titleRef = ref<HTMLElement | null>(null)
-  function setDialogCardRef(el: any) {
-    dialogCardRef.value = el instanceof HTMLElement ? el : el?.$el || null
-  }
-  function setTitleRef(el: any) {
-    titleRef.value = el instanceof HTMLElement ? el : el?.$el || null
-  }
 
   // ---- 头像选择逻辑 ----
   const selectedAvatar = ref<string>()
@@ -187,15 +161,6 @@
     }
     visible.value = false
   }
-
-  useDialogController({
-    dialogRef: dialogCardRef,
-    dragHandleRef: titleRef,
-    onClose: () => {
-      visible.value = false
-    },
-    onConfirm: handleConfirm,
-  })
 </script>
 
 <style scoped lang="less">

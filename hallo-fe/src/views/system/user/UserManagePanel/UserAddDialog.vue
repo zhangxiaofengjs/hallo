@@ -1,64 +1,66 @@
 <template>
-  <v-dialog v-model="visible" max-width="500" persistent>
-    <v-card :ref="setDialogCardRef">
-      <v-card-title :ref="setTitleRef" class="text-subtitle-1" style="cursor: move; user-select: none;">
-        {{ isEdit ? '编辑用户' : '新增用户' }}
-      </v-card-title>
+  <Dialog
+    v-model="visible"
+    :title="isEdit ? '编辑用户' : '新增用户'"
+    :max-width="500"
+    persistent
+    @confirm="handleSubmit"
+  >
+    <v-card-text>
+      <v-form ref="formRef" v-model="formValid">
+        <label>账户</label>
+        <v-text-field
+          v-model="formData.account"
+          placeholder="请输入账户"
+          variant="outlined"
+          density="compact"
+          :rules="[rules.required]"
+          class="mb-3"
+        />
+        <label>姓名</label>
+        <v-text-field
+          v-model="formData.nickname"
+          placeholder="请输入姓名"
+          variant="outlined"
+          density="compact"
+          :rules="[rules.required]"
+          class="mb-3"
+        />
+        <label>邮箱</label>
+        <v-text-field
+          v-model="formData.mail"
+          placeholder="请输入邮箱"
+          variant="outlined"
+          density="compact"
+          :rules="[rules.email]"
+          class="mb-3"
+        />
+        <label v-if="!isEdit">初始密码</label>
+        <v-text-field
+          v-if="!isEdit"
+          variant="outlined"
+          density="compact"
+          type="text"
+          class="mb-3"
+          value="123"
+          disabled
+          readonly
+        />
+        <label>角色</label>
+        <v-select
+          v-model="formData.role"
+          variant="outlined"
+          density="compact"
+          :items="USER_ROLE_LIST"
+          item-title="label"
+          item-value="value"
+          class="mb-3"
+        />
+      </v-form>
+    </v-card-text>
+
+    <template #actions>
       <v-divider />
-
-      <v-card-text>
-        <v-form ref="formRef" v-model="formValid">
-          <label>账户</label>
-          <v-text-field
-            v-model="formData.account"
-            placeholder="请输入账户"
-            variant="outlined"
-            density="compact"
-            :rules="[rules.required]"
-            class="mb-3"
-          />
-          <label>姓名</label>
-          <v-text-field
-            v-model="formData.nickname"
-            placeholder="请输入姓名"
-            variant="outlined"
-            density="compact"
-            :rules="[rules.required]"
-            class="mb-3"
-          />
-          <label>邮箱</label>
-          <v-text-field
-            v-model="formData.mail"
-            placeholder="请输入邮箱"
-            variant="outlined"
-            density="compact"
-            :rules="[rules.email]"
-            class="mb-3"
-          />
-          <label v-if="!isEdit">初始密码</label>
-          <v-text-field
-            v-if="!isEdit"
-            variant="outlined"
-            density="compact"
-            type="text"
-            class="mb-3"
-            value="123"
-            disabled
-            readonly
-          />
-          <label>角色</label>
-          <v-select
-            v-model="formData.role"
-            variant="outlined"
-            density="compact"
-            :items="USER_ROLE_LIST"
-            item-title="label"
-            item-value="value"
-            class="mb-3"
-          />
-        </v-form>
-      </v-card-text>
-
       <v-card-actions>
         <v-spacer />
         <v-btn
@@ -81,8 +83,8 @@
           确定
         </v-btn>
       </v-card-actions>
-    </v-card>
-  </v-dialog>
+    </template>
+  </Dialog>
 </template>
 
 <script setup lang="ts">
@@ -93,7 +95,7 @@
   import userService from '@/services/userService'
   import type BizError from '@/utils/bizErrorUtil'
   import { useToast } from '@/composables/useToast'
-  import { useDialogController } from '@/composables/useDialogController'
+  import Dialog from '@/components/Dialog.vue'
 
   //定义
   const formRef = ref()
@@ -120,11 +122,6 @@
     set: (val: boolean) => emit('update:modelValue', val),
   })
 
-  // 可拖拽对话框
-  const dialogCardRef = ref<HTMLElement | null>(null)
-  const titleRef = ref<HTMLElement | null>(null)
-  function setDialogCardRef(el: any) { dialogCardRef.value = el instanceof HTMLElement ? el : el?.$el || null }
-  function setTitleRef(el: any) { titleRef.value = el instanceof HTMLElement ? el : el?.$el || null }
   //设定表单规则
   const rules = {
     required: (v: string) => !!v || '此项为必填',
@@ -187,11 +184,4 @@
       submitting.value = false
     }
   }
-
-  useDialogController({
-    dialogRef: dialogCardRef,
-    dragHandleRef: titleRef,
-    onClose: () => { visible.value = false },
-    onConfirm: handleSubmit,
-  })
 </script>
