@@ -50,12 +50,7 @@
                 class="search-row"
                 @click="openMessage(m)"
               >
-                <v-avatar
-                  size="34"
-                  :color="toolService.getAvatarColor(m.from?.uid ?? '')"
-                  :text="(m.from?.nickname || '?').substring(0, 1)"
-                  :image="resolveAvatarUrl(m.from?.avatar)"
-                />
+                <Avatar size="34" :text="m.from?.nickname" :avatar="m.from?.avatar" />
                 <div class="search-main">
                   <div class="search-title-line">
                     <span class="search-sender">{{ m.from?.nickname }}</span>
@@ -85,10 +80,9 @@
   import { useSecondaryPanelStore } from '@/stores/secondaryPanelStore'
   import type { PanelTab } from '@/stores/secondaryPanelStore'
   import type { Message } from '@/types/message'
-  import { resolveAvatarUrl } from '@/utils/avatarUtil'
+  import Avatar from '@/components/Avatar.vue'
   import { formatMessageTime } from '@/utils/chatTimeUtil'
   import { highlightKeyword, segmentToPlainText } from '@/utils/messageTextUtil'
-  import toolService from '@/utils/toolUtil'
 
   // 全部结果上限（与后端 search 的 limit 上限一致）
   const ALL_LIMIT = 100

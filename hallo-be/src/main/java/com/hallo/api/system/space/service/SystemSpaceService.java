@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.hallo.api.common.enums.SpaceRoleType;
+import com.hallo.api.common.enums.SystemConfigKey;
 import com.hallo.api.components.space.SpaceCache;
 import com.hallo.api.shared.mapper.model.SpaceRepositoryModel;
 import com.hallo.api.shared.mapper.model.UserRepositoryModel;
@@ -17,10 +18,12 @@ import com.hallo.api.shared.mapper.parameter.SpaceRepositoryParam;
 import com.hallo.api.shared.mapper.parameter.UserRepositoryParam;
 import com.hallo.api.shared.mapper.parameter.UserSpaceRepositoryParam;
 import com.hallo.api.shared.repository.SpaceRepository;
+import com.hallo.api.shared.repository.SystemConfigRepository;
 import com.hallo.api.shared.repository.UserRepository;
 import com.hallo.api.shared.repository.UserSpaceRepository;
 import com.hallo.api.system.space.dto.request.SystemSpaceCreateRequest;
 import com.hallo.api.system.space.dto.request.SystemSpaceMemberRequest;
+import com.hallo.api.system.space.dto.request.SystemSpaceTransferRequest;
 import com.hallo.api.system.space.dto.request.SystemSpaceUpdateRequest;
 import com.hallo.api.system.space.dto.response.SystemSpaceMemberResponse;
 import com.hallo.api.system.space.dto.response.SystemSpaceResponse;
@@ -49,6 +52,7 @@ public class SystemSpaceService {
   private final UserRepository userRepository;
   private final SpaceCache spaceCache;
   private final SystemSpaceMapper systemSpaceMapper;
+  private final SystemConfigRepository systemConfigRepository;
 
   // 空间列表（全量，按名称搜索）
   public List<SystemSpaceResponse> getSpaceList(String name) {
@@ -102,7 +106,10 @@ public class SystemSpaceService {
     space.setName(request.getName().trim());
     space.setAvatar(request.getAvatar());
     space.setDescription(request.getDescription());
-    space.setQuotaBytes(request.getQuotaBytes());
+    // 未指定配额时直接落全局默认值（与 SystemConfigKey 默认口径一致），后续改全局配置不影响已建空间
+    space.setQuotaBytes(request.getQuotaBytes() != null ? request.getQuotaBytes()
+        : systemConfigRepository.getValue(SystemConfigKey.SPACE_DEFAULT_QUOTA_BYTES.getKey(),
+            10L * 1024 * 1024 * 1024));
     space.setCreatedUserId(operatorId);
     space.setUpdatedUserId(operatorId);
     Long spaceId = spaceRepository.insert(space);
@@ -209,6 +216,52 @@ public class SystemSpaceService {
         .setUserId(target.getUserId()).setSpaceId(spaceId).setRole(request.getRole())
         .setUpdatedUserId(SecurityContext.getUserId()));
     spaceCache.evictMembership(target.getUserUid(), request.getSpaceUid());
+  }
+
+  // 转让空间拥有者：目标升为 OWNER，原 owner 降为 ADMIN
+  @Transactional(rollbackFor = Exception.class)
+  public void transferOwner(SystemSpaceTransferRequest request) {
+    SecurityContext.requireAdmin();
+    if (request == null || FWString.isNullOrEmpty(request.getSpaceUid())
+        || FWString.isNullOrEmpty(request.getFromUserUid())
+        || FWString.isNullOrEmpty(request.getToUserUid())) {
+      BizException.throwException("参数不完整");
+    }
+    if (request.getFromUserUid().equals(request.getToUserUid())) {
+      BizException.throwException("不能转让给自己");
+    }
+    Long spaceId = requireSpaceId(request.getSpaceUid());
+    List<SystemSpaceMemberModel> members = systemSpaceMapper
+        .getMembers(new SystemSpaceMemberParam().setSpaceId(spaceId));
+    SystemSpaceMemberModel from = members.stream()
+        .filter(m -> request.getFromUserUid().equals(m.getUserUid()))
+        .findFirst().orElse(null);
+    SystemSpaceMemberModel to = members.stream()
+        .filter(m -> request.getToUserUid().equals(m.getUserUid()))
+        .findFirst().orElse(null);
+    if (from == null) {
+      BizException.throwException("转让方不是该空间成员");
+    }
+    if (to == null) {
+      BizException.throwException("目标用户不是该空间成员");
+    }
+    if (from.getRole() != SpaceRoleType.OWNER) {
+      BizException.throwException("转让方不是空间拥有者");
+    }
+    if (to.getRole() == SpaceRoleType.OWNER) {
+      BizException.throwException("目标用户已是空间拥有者");
+    }
+    Long operatorId = SecurityContext.getUserId();
+    // 目标升为拥有者
+    userSpaceRepository.update(new UserSpaceRepositoryModel()
+        .setUserId(to.getUserId()).setSpaceId(spaceId).setRole(SpaceRoleType.OWNER)
+        .setUpdatedUserId(operatorId));
+    // 原拥有者降为管理员
+    userSpaceRepository.update(new UserSpaceRepositoryModel()
+        .setUserId(from.getUserId()).setSpaceId(spaceId).setRole(SpaceRoleType.ADMIN)
+        .setUpdatedUserId(operatorId));
+    spaceCache.evictMembership(from.getUserUid(), request.getSpaceUid());
+    spaceCache.evictMembership(to.getUserUid(), request.getSpaceUid());
   }
 
   // 踢出成员（最后一位 owner 不可移除）

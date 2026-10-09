@@ -30,7 +30,7 @@
             :active="activeMenu === 'users'"
             color="primary"
             rounded="lg"
-            @click="activeMenu = 'users'"
+            @click="selectMenu('users')"
           />
           <v-list-item
             prepend-icon="mdi-database-outline"
@@ -39,7 +39,7 @@
             :active="activeMenu === 'spaces'"
             color="primary"
             rounded="lg"
-            @click="activeMenu = 'spaces'"
+            @click="selectMenu('spaces')"
           />
           <v-list-item
             prepend-icon="mdi-cog-outline"
@@ -48,7 +48,7 @@
             :active="activeMenu === 'config'"
             color="primary"
             rounded="lg"
-            @click="activeMenu = 'config'"
+            @click="selectMenu('config')"
           />
         </v-list>
       </v-navigation-drawer>
@@ -68,11 +68,28 @@
   import SystemConfigPanel from '@/views/system/SystemConfigPanel.vue'
   import SpaceManagePanel from '@/views/system/space/SpaceManagePanel.vue'
   import UserManagePanel from '@/views/system/user/UserManagePanel.vue'
-  import { ref } from 'vue'
+  import { computed } from 'vue'
+  import { useRoute, useRouter } from 'vue-router'
 
   const { user } = useLoginUserStore()
+  const route = useRoute()
+  const router = useRouter()
 
-  const activeMenu = ref<'users' | 'spaces' | 'config'>('users')
+  const TABS = ['users', 'spaces', 'config'] as const
+  type Tab = (typeof TABS)[number]
+
+  // 当前菜单由 URL query 驱动：刷新/分享 ?tab=xx 可定位；非法值回退 users
+  const activeMenu = computed<Tab>(() => {
+    const tab = route.query.tab
+    return typeof tab === 'string' && (TABS as readonly string[]).includes(tab)
+      ? (tab as Tab)
+      : 'users'
+  })
+
+  const selectMenu = (tab: Tab) => {
+    if (tab === activeMenu.value) return
+    router.replace({ query: { ...route.query, tab } })
+  }
 </script>
 
 <style scoped>
@@ -94,13 +111,5 @@
   }
   .drawer-brand {
     background: transparent;
-  }
-</style>
-
-<style>
-  /* 后台管理全局字体 */
-  .system-layout,
-  .system-layout * {
-    font-family: 'Microsoft YaHei', '微软雅黑', sans-serif !important;
   }
 </style>

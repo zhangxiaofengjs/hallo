@@ -9,6 +9,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.AfterEach;
@@ -21,7 +22,10 @@ import com.hallo.api.common.dto.MessageUserRef;
 import com.hallo.api.common.dto.User;
 import com.hallo.api.common.enums.UserType;
 import com.hallo.api.components.ws.WsMessageSender;
+import com.hallo.api.shared.mapper.model.UserGroupRepositoryModel;
+import com.hallo.api.shared.repository.GroupMessageRepository;
 import com.hallo.api.shared.repository.UserMessageRepository;
+import com.hallo.api.shared.repository.UserGroupRepository;
 import com.hallo.fw.config.websocket.UserSessionRegistry;
 import com.hallo.fw.context.SpaceContext;
 import com.hallo.fw.context.SpaceScope;
@@ -34,6 +38,8 @@ class UnreadNotifierTest {
   private WsMessageSender wsMessageSender;
   private UserCache userCache;
   private UserMessageRepository userMessageRepository;
+  private GroupMessageRepository groupMessageRepository;
+  private UserGroupRepository userGroupRepository;
   private UserSessionRegistry sessionRegistry;
   private UnreadNotifier notifier;
 
@@ -43,9 +49,11 @@ class UnreadNotifierTest {
     userCache = mock(UserCache.class);
     when(userCache.getUser("U1")).thenReturn(new User().setId(1L).setUid("U1"));
     userMessageRepository = mock(UserMessageRepository.class);
+    groupMessageRepository = mock(GroupMessageRepository.class);
+    userGroupRepository = mock(UserGroupRepository.class);
     sessionRegistry = new UserSessionRegistry();
     notifier = new UnreadNotifier(wsMessageSender, userCache, userMessageRepository,
-        sessionRegistry);
+        groupMessageRepository, userGroupRepository, sessionRegistry);
   }
 
   @AfterEach
@@ -87,6 +95,10 @@ class UnreadNotifierTest {
     sessionRegistry.addSession("U1", "sess-b1", SPACE_B, null);
     SpaceContext.set(SPACE_B);
     when(userMessageRepository.countUnread(1L)).thenReturn(3L);
+    UserGroupRepositoryModel membership = new UserGroupRepositoryModel();
+    membership.setGroupId(77L);
+    when(userGroupRepository.getUserGroupList(any())).thenReturn(List.of(membership));
+    when(groupMessageRepository.countUnreadAfter(any(), any())).thenReturn(2L);
 
     notifier.notifyRecipient("U1", messageFromOther());
 

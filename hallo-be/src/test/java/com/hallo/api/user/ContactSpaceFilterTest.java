@@ -27,7 +27,6 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 import com.hallo.api.common.dto.User;
 import com.hallo.api.common.enums.UserRoleType;
 import com.hallo.api.common.enums.UserStatus;
-import com.hallo.api.components.file.LocalFileStorageService;
 import com.hallo.api.components.ws.WsMessageSender;
 import com.hallo.api.shared.mapper.UserRepositoryMapper;
 import com.hallo.api.shared.mapper.model.UserSpaceRepositoryModel;
@@ -43,7 +42,6 @@ import com.hallo.api.user.mapper.UserGroupMapper;
 import com.hallo.api.user.mapper.UserMessageInfoMapper;
 import com.hallo.api.user.service.UserService;
 import com.hallo.fw.config.PasswordEncoder;
-import com.hallo.fw.config.system.FileConfig;
 import com.hallo.fw.context.SecurityContext;
 import com.hallo.fw.context.SpaceContext;
 import com.hallo.fw.context.SpaceScope;
@@ -67,8 +65,8 @@ class ContactSpaceFilterTest {
     when(userSpaceRepository.getList(any())).thenReturn(List.of(
         new UserSpaceRepositoryModel().setUserId(1L).setSpaceId((long) SPACE_ID),
         new UserSpaceRepositoryModel().setUserId(2L).setSpaceId((long) SPACE_ID)));
-    userService = new UserService(userRepository, mock(UserCache.class), mock(LocalFileStorageService.class),
-        mock(FileConfig.class), mock(PasswordEncoder.class), mock(UserGroupMapper.class),
+    userService = new UserService(userRepository, mock(UserCache.class), mock(PasswordEncoder.class),
+        mock(UserGroupMapper.class),
         mock(GroupRepository.class),
         mock(UserFriendMapper.class), mock(UserFriendRepository.class), mock(UserMessageInfoMapper.class),
         mock(GroupMessageInfoMapper.class), mock(WsMessageSender.class), userSpaceRepository);

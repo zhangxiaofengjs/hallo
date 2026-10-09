@@ -26,4 +26,12 @@ public class FileUploadController {
         FileInfo fileInfo = fileUploadService.upload(file);
         return HttpResponse.success(fileInfo);
     }
+
+    @PostMapping("/upload-avatar")
+    public HttpResponse uploadAvatar(@RequestParam("file") MultipartFile file,
+        @RequestParam("ownerType") String ownerType,
+        @RequestParam(value = "ownerUid", required = false) String ownerUid) {
+        FileInfo fileInfo = fileUploadService.uploadAvatar(file, ownerType, ownerUid);
+        return HttpResponse.success(fileInfo);
+    }
 }

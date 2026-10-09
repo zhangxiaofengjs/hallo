@@ -214,7 +214,6 @@
   }
 
   .confirm-popover-card {
-    font-family: 'Microsoft YaHei', '微软雅黑', sans-serif;
     /* 固定宽度：fixed 定位气泡 shrink-to-fit 时卡片会塌缩到 min-content，
      长文本被挤成一行一个词；定宽保证文字换行可读（< 模板 max-width 300） */
     width: 260px;

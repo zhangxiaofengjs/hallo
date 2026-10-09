@@ -77,14 +77,13 @@
         </div>
       </div>
       <div class="pl-2">
-        <v-avatar
-          :color="toolService.getAvatarColor(message.from.uid)"
-          :text="message.from.nickname?.substring(0, 1) || ''"
-          :image="resolveAvatarUrl(loginUser?.avatar)"
+        <Avatar
+          :text="message.from.nickname"
+          :avatar="loginUser?.avatar"
           size="33"
           class="text-h6 message-avatar"
           @click="userCardStore.open(message.from)"
-        ></v-avatar>
+        />
       </div>
     </div>
     <!-- 对方发送的消息（左对齐） -->
@@ -95,14 +94,13 @@
       @mouseleave="isHovered = false"
     >
       <div class="pr-2">
-        <v-avatar
-          :color="toolService.getAvatarColor(message.from.uid)"
-          :text="message.from.nickname?.substring(0, 1) || ''"
-          :image="resolveAvatarUrl(message.from.avatar)"
+        <Avatar
+          :text="message.from.nickname"
+          :avatar="message.from.avatar"
           size="33"
           class="text-h6 message-avatar"
           @click="userCardStore.open(message.from, props.isGroup ? 'group' : 'dm')"
-        ></v-avatar>
+        />
       </div>
       <div class="d-flex flex-column align-start flex-grow-1 message-col">
         <!-- 顶部信息行：显示发送者昵称和时间 -->
@@ -158,8 +156,7 @@
   import { useUserCardStore } from '@/stores/userCardStore'
   import type { Message } from '@/types/message'
   import { announcementCardClass, getAnnouncementSystemSegment } from '@/utils/announcementUtil'
-  import { resolveAvatarUrl } from '@/utils/avatarUtil'
-  import toolService from '@/utils/toolUtil'
+  import Avatar from '@/components/Avatar.vue'
   import GroupAnnouncementMessageCard from '@/views/chat/components/message/MessageList/MessageItem/AnnouncementMessageCard.vue'
   import MessageReactionAddBtn from '@/views/chat/components/message/MessageList/MessageItem/MessageReactionAddBtn.vue'
   import MessageReactionBar from '@/views/chat/components/message/MessageList/MessageItem/MessageReactionBar.vue'

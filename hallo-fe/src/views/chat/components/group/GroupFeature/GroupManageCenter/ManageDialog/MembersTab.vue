@@ -3,16 +3,10 @@
   <v-card-text class="manage-tab__scroll h-scrollbar pb-2">
     <div class="member-search-sticky">
       <div class="d-flex align-center ga-2">
-        <v-text-field
+        <SearchField
           v-model="searchKeyword"
           label="查找成员"
           placeholder="输入姓名或账户"
-          prepend-inner-icon="mdi-magnify"
-          variant="outlined"
-          density="compact"
-          hide-details
-          clearable
-          single-line
           class="flex-grow-1 member-search-field"
         />
         <v-btn
@@ -65,10 +59,10 @@
               offset-x="6"
               offset-y="0"
             >
-              <v-avatar
-                :color="toolService.getAvatarColor(user.uid)"
-                :text="user.nickname?.substring(0, 1) || ''"
-                :image="resolveAvatarUrl(user.avatar)"
+              <Avatar
+                :text="user.nickname"
+                :avatar="user.avatar"
+                size="40"
                 class="mr-2 text-h6"
               />
             </v-badge>
@@ -110,7 +104,7 @@
                 @confirm="handleRemoveMember(user)"
               >
                 <template v-slot:activator>
-                  <v-btn color="primary" variant="flat" size="small">移除</v-btn>
+                  <v-btn color="primary" variant="flat" size="small">移除成员</v-btn>
                 </template>
               </ConfirmPopover>
             </div>
@@ -140,10 +134,12 @@
   </div>
 
   <!-- 转让群主 -->
-  <TransferOwnerDialog
+  <UserSelectDialog
     v-model="showTransferDialog"
     :users="transferCandidates"
-    :current-owner-uid="ownerUser?.uid || ''"
+    title="转让群主"
+    :multiple="false"
+    empty-text="没有其他成员可转让"
     @confirm="handleTransferOwner"
   />
   <!-- 设置管理员 -->
@@ -156,16 +152,17 @@
 </template>
 
 <script lang="ts" setup>
+  import Avatar from '@/components/Avatar.vue'
   import ConfirmPopover from '@/components/ConfirmPopover.vue'
+  import SearchField from '@/components/SearchField.vue'
+  import UserSelectDialog from '@/components/UserSelectDialog.vue'
   import { useToast } from '@/composables/useToast'
   import { GroupRoleEnum } from '@/enums/userEnum'
   import groupService from '@/services/groupService'
   import type { User } from '@/types/user'
-  import { resolveAvatarUrl } from '@/utils/avatarUtil'
   import toolService from '@/utils/toolUtil'
   import { computed, ref, watch } from 'vue'
   import SetAdminDialog from './MembersTab/SetAdminDialog.vue'
-  import TransferOwnerDialog from './MembersTab/TransferOwnerDialog.vue'
 
   const props = defineProps<{
     /** 对话框可见性：打开时清空搜索词 */
@@ -212,8 +209,10 @@
 
   const ownerUser = computed(() => props.users.find((u) => u.groupRole === GroupRoleEnum.OWNER))
   const adminUsers = computed(() => props.users.filter((u) => u.groupRole === GroupRoleEnum.ADMIN))
-  // 转让候选：除自己外的全部成员
-  const transferCandidates = computed(() => props.users.filter((u) => u.uid !== props.loginUserUid))
+  // 转让候选：除自己和当前群主外的全部成员
+  const transferCandidates = computed(() =>
+    props.users.filter((u) => u.uid !== props.loginUserUid && u.uid !== ownerUser.value?.uid)
+  )
 
   const matchKeyword = (u: User) => {
     if (!searchKeyword.value) return true
@@ -298,7 +297,9 @@
     }
   }
 
-  const handleTransferOwner = async (userUid: string) => {
+  const handleTransferOwner = async (users: User[]) => {
+    if (users.length === 0) return
+    const userUid = users[0].uid
     try {
       await groupService.transferGroupOwner(props.groupUid, userUid)
       emit('changed')

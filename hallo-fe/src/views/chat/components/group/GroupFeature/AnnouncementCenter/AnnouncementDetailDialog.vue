@@ -29,10 +29,9 @@
       <v-divider />
       <v-card-text class="pt-4 pb-2">
         <div v-if="item" class="d-flex align-start">
-          <v-avatar
-            :color="toolService.getAvatarColor(item.createdUserUid)"
-            :text="item.createdUserNickname?.substring(0, 1) || '?'"
-            :image="item.createdUserAvatar"
+          <Avatar
+            :text="item.createdUserNickname"
+            :avatar="item.createdUserAvatar"
             size="38"
             class="text-subtitle-2 mr-3"
           />
@@ -77,6 +76,7 @@
 <script lang="ts" setup>
 import { ref, watch, nextTick } from 'vue'
 import { useDialogController } from '@/composables/useDialogController'
+import Avatar from '@/components/Avatar.vue'
 import type { Announcement } from '@/types/announcement'
 import toolService from '@/utils/toolUtil'
 import { formatDate } from '@/utils/dateUtil'

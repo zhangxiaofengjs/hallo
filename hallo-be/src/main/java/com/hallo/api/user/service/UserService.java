@@ -5,13 +5,10 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
-import org.springframework.web.multipart.MultipartFile;
 
 import com.hallo.api.common.dto.User;
 import com.hallo.api.common.dto.request.UserRequest;
@@ -19,7 +16,6 @@ import com.hallo.api.common.enums.UserEventType;
 import com.hallo.api.common.enums.UserGroupType;
 import com.hallo.api.common.enums.UserStatus;
 import com.hallo.api.common.enums.UserType;
-import com.hallo.api.components.file.LocalFileStorageService;
 import com.hallo.api.components.ws.WsMessageSender;
 import com.hallo.api.shared.mapper.model.GroupRepositoryModel;
 import com.hallo.api.shared.mapper.model.UserRepositoryModel;
@@ -44,13 +40,11 @@ import com.hallo.api.user.mapper.parameter.UserFriendParameter;
 import com.hallo.api.user.mapper.parameter.UserGroupParameter;
 import com.hallo.api.user.models.UserGroup;
 import com.hallo.fw.config.PasswordEncoder;
-import com.hallo.fw.config.system.FileConfig;
 import com.hallo.fw.context.SecurityContext;
 import com.hallo.fw.context.SpaceContext;
 import com.hallo.fw.context.UserCache;
 import com.hallo.fw.exception.BizException;
 import com.hallo.fw.util.FWList;
-import com.hallo.fw.util.FWPath;
 import com.hallo.fw.util.FWPinyinUtil;
 import com.hallo.fw.util.FWString;
 
@@ -59,16 +53,10 @@ import lombok.RequiredArgsConstructor;
 @Service
 @RequiredArgsConstructor
 public class UserService {
-  private static final Set<String> AVATAR_EXTENSIONS = Set.of(".jpg", ".jpeg", ".png", ".gif", ".webp");
-  private static final long AVATAR_MAX_SIZE = 5 * 1024 * 1024; // 5MB
 
   private final UserRepository userRepository;
 
   private final UserCache userCache;
-
-  private final LocalFileStorageService fileStorageService;
-
-  private final FileConfig fileConfig;
 
   private final PasswordEncoder passwordEncoder;
 
@@ -362,17 +350,10 @@ public class UserService {
   }
 
   /**
-   * 设置当前用户头像：内置头像走 {@code avatar}，自定义头像先落盘写表、再用拿到的地址。
-   *
-   * <p>
-   * 分支放在 service 判定，controller 只做转发。
+   * 设置当前用户头像地址：自定义头像先经 {@code /file/upload-avatar} 上传拿到 URL，这里只落库。
    */
   public User updateAvatar(UpdateAvatarRequest request) {
     String avatar = request.getAvatar();
-    if (request.getFile() != null && !request.getFile().isEmpty()) {
-      avatar = saveAvatar(request.getFile());
-    }
-
     if (avatar == null || avatar.trim().isEmpty()) {
       BizException.throwException("头像地址不能为空");
     }
@@ -382,29 +363,6 @@ public class UserService {
     userRepository.updateAvatarById(userId, avatar);
     userCache.clearUserCache(uid);
     return getLoginUser();
-  }
-
-  /**
-   * 自定义头像：校验 → 固定路径落盘，同用户重传直接覆盖。
-   *
-   * <p>
-   * 用户跨空间共用一个头像，路径由 userUid + 扩展名决定，不需要文件表记录，也不带签名（公开资料）。
-   */
-  private String saveAvatar(MultipartFile file) {
-    if (file.getSize() > AVATAR_MAX_SIZE) {
-      BizException.throwException("头像文件大小不能超过5MB");
-    }
-    String originalFilename = file.getOriginalFilename();
-    String ext = "";
-    if (originalFilename != null && originalFilename.contains(".")) {
-      ext = originalFilename.substring(originalFilename.lastIndexOf(".")).toLowerCase(Locale.ROOT);
-    }
-    if (!AVATAR_EXTENSIONS.contains(ext)) {
-      BizException.throwException("仅支持 jpg、jpeg、png、gif、webp 格式的图片");
-    }
-
-    String relativePath = fileStorageService.storeAvatar(file, SecurityContext.getUserUid());
-    return FWPath.ensureTrailingSlash(fileConfig.getUrlPrefix()) + relativePath.replace("\\", "/");
   }
 
   /**

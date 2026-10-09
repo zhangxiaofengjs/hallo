@@ -17,29 +17,13 @@
       <!-- 用户卡片：头像 + 昵称 + 心情 -->
       <div class="topbar-user" @click="emit('open-profile')" title="个人档案">
         <div class="topbar-avatar-wrap" @click.stop="emit('open-profile')" title="个人档案">
-          <v-badge
-            dot
-            :color="selfStatusColor"
-            location="bottom right"
-            offset-x="-2"
-            offset-y="0"
-          >
-            <v-avatar
-              size="36"
-              :color="colorService.getAvatarColor(loginUser?.uid ?? '')"
-              :text="loginUser?.nickname?.substring(0, 1) || ''"
-              :image="loginUser?.avatar ? resolveAvatarUrl(loginUser.avatar) : undefined"
-              class="topbar-avatar"
-            ></v-avatar>
+          <v-badge dot :color="selfStatusColor" location="bottom right" offset-x="-2" offset-y="0">
+            <Avatar size="36" :text="loginUser?.nickname" :avatar="loginUser?.avatar" />
           </v-badge>
         </div>
         <div class="topbar-user-meta">
           <div class="topbar-user-name">{{ loginUser?.nickname }}</div>
-          <div
-            class="topbar-user-status"
-            title="设置心情"
-            @click.stop="emit('open-mood')"
-          >
+          <div class="topbar-user-status" title="设置心情" @click.stop="emit('open-mood')">
             <span v-if="loginUser?.personalStatus" class="topbar-user-status-emoji">
               {{ loginUser.personalStatus }}
             </span>
@@ -106,17 +90,17 @@
 </template>
 
 <script setup lang="ts">
-import { UserRoleEnum } from '@/enums/userEnum'
-import { useLoginUserStore } from '@/stores/loginUserStore'
-import { useSecondaryPanelStore } from '@/stores/secondaryPanelStore'
-import { resolveAvatarUrl } from '@/utils/avatarUtil'
-import colorService from '@/utils/toolUtil'
-import { storeToRefs } from 'pinia'
-  import TopbarSearch from '@/views/layout/components/GlobalTopBar/TopbarSearch.vue'
   import SpaceSwitcher from '@/components/SpaceSwitcher.vue'
+  import { UserRoleEnum } from '@/enums/userEnum'
+  import { useLoginUserStore } from '@/stores/loginUserStore'
+  import { useSecondaryPanelStore } from '@/stores/secondaryPanelStore'
+  import Avatar from '@/components/Avatar.vue'
+  import colorService from '@/utils/toolUtil'
+  import TopbarSearch from '@/views/layout/components/GlobalTopBar/TopbarSearch.vue'
+  import TopBarNotification from '@/views/layout/components/TopBarNotification.vue'
+  import { storeToRefs } from 'pinia'
   import { computed } from 'vue'
   import { useRouter } from 'vue-router'
-  import TopBarNotification from '@/views/layout/components/TopBarNotification.vue'
 
   const emit = defineEmits<{
     'open-profile': []

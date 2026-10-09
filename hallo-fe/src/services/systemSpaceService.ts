@@ -32,10 +32,7 @@ class SystemSpaceService {
     description?: string
     quotaBytes?: number | null
   }): Promise<AdminSpace> => {
-    const response = await httpService.post<HttpResponse<AdminSpace>>(
-      `/system/space/add`,
-      params,
-    )
+    const response = await httpService.post<HttpResponse<AdminSpace>>(`/system/space/add`, params)
     if (!response.success) {
       return BizError.error(response.message)
     }
@@ -59,10 +56,10 @@ class SystemSpaceService {
 
   /** 空间成员一览 */
   listMembers = async (spaceUid: string): Promise<AdminSpaceMember[]> => {
-    const response = await httpService.get<AdminSpaceMemberListResponse>(
-      `/system/space/members`,
-      { params: { spaceUid }, headers: AxiosHeaders.from({}) },
-    )
+    const response = await httpService.get<AdminSpaceMemberListResponse>(`/system/space/members`, {
+      params: { spaceUid },
+      headers: AxiosHeaders.from({}),
+    })
     if (!response.success) {
       return BizError.error(response.message)
     }
@@ -70,13 +67,10 @@ class SystemSpaceService {
   }
 
   /** 追加成员候选（全局用户搜索，排除已在空间的） */
-  searchCandidates = async (
-    spaceUid: string,
-    keyword?: string,
-  ): Promise<AdminSpaceMember[]> => {
+  searchCandidates = async (spaceUid: string, keyword?: string): Promise<AdminSpaceMember[]> => {
     const response = await httpService.get<AdminSpaceMemberListResponse>(
       `/system/space/candidates`,
-      { params: { spaceUid, keyword: keyword || '' }, headers: AxiosHeaders.from({}) },
+      { params: { spaceUid, keyword: keyword || '' }, headers: AxiosHeaders.from({}) }
     )
     if (!response.success) {
       return BizError.error(response.message)
@@ -99,13 +93,28 @@ class SystemSpaceService {
   updateMemberRole = async (
     spaceUid: string,
     userUid: string,
-    role: SpaceRoleEnum,
+    role: SpaceRoleEnum
   ): Promise<void> => {
     const response = await httpService.post<HttpResponse<null>>(`/system/space/member/role`, {
       spaceUid,
       userUid,
       role,
     })
+    if (!response.success) {
+      return BizError.error(response.message)
+    }
+  }
+
+  /** 转让空间拥有者：原 owner 降为管理员 */
+  transferOwner = async (params: {
+    spaceUid: string
+    fromUserUid: string
+    toUserUid: string
+  }): Promise<void> => {
+    const response = await httpService.post<HttpResponse<null>>(
+      `/system/space/member/transfer-owner`,
+      params
+    )
     if (!response.success) {
       return BizError.error(response.message)
     }

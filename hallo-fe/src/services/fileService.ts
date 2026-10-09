@@ -31,17 +31,24 @@ class FileService {
   }
 
   /**
-   * 上传自定义头像（头像专用端点：存 avatars/ 目录，带 5MB 与图片格式校验），
-   * 返回可直接作为 avatar 值使用的 URL。
+   * 上传头像（用户/空间/群组）：FormData 带文件（空间/群组另带归属）一次提交，
+   * 走头像专用端点，与通用文件上传区分，直接返回可用的头像 URL。
+   * 归属与权限由后端推导：USER 取当前登录用户（无需 ownerUid）；SPACE 仅 admin；
+   * GROUP 须为该群 owner/admin。
    */
-  async uploadAvatar(file: File, oldAvatarUrl?: string): Promise<string> {
+  async uploadAvatar(
+    file: File,
+    ownerType: 'USER' | 'SPACE' | 'GROUP',
+    ownerUid?: string
+  ): Promise<string> {
     const formData = new FormData()
     formData.append('file', file)
-    if (oldAvatarUrl) {
-      formData.append('oldAvatarUrl', oldAvatarUrl)
+    formData.append('ownerType', ownerType)
+    if (ownerUid) {
+      formData.append('ownerUid', ownerUid)
     }
 
-    const response = await httpService.post<HttpResponse<{ url: string }>>(
+    const response = await httpService.upload<HttpResponse<UploadResult>>(
       '/file/upload-avatar',
       formData
     )

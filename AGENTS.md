@@ -1,6 +1,6 @@
-# CLAUDE.md
+# AGENTS.md
 
-This file provides guidance to Claude Code (claude.ai/code) or OpenCode when working with code in this repository.
+This file provides guidance to opencode (and other coding agents) when working with code in this repository.
 
 ## 项目概览
 

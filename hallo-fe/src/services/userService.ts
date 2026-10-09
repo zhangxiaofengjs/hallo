@@ -90,20 +90,10 @@ class UserService {
   }
 
   /**
-   * 设置头像：内置头像传 url 字符串（JSON），自定义头像传文件（multipart）。
-   *
-   * <p>
-   * 后端同一个 {@code /user/avatar} 接口按 Content-Type 分派，文件分支在后端完成上传并提交，调用方
-   * 不必知道 File 要多走一次上传。
+   * 设置头像：自定义头像已由 {@code /file/upload-avatar} 上传，这里只提交头像地址落库。
    */
-  updateAvatar = async (selection: string | File): Promise<User> => {
-    const body = new FormData()
-    if (selection instanceof File) {
-      body.append('file', selection)
-    } else {
-      body.append('avatar', selection)
-    }
-    const response = await httpService.post<UserResponse>(`/user/avatar`, body)
+  updateAvatar = async (avatar: string): Promise<User> => {
+    const response = await httpService.post<UserResponse>(`/user/avatar`, { avatar })
     if (!response.success) {
       return BizError.error(response.message)
     }

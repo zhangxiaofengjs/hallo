@@ -63,12 +63,7 @@
                 offset-x="2"
                 offset-y="0"
               >
-                <v-avatar
-                  size="32"
-                  :color="colorService.getAvatarColor(user.uid)"
-                  :text="user.nickname?.substring(0, 1)"
-                  :image="resolveAvatarUrl(user.avatar)"
-                ></v-avatar>
+                <Avatar size="32" :text="user.nickname" :avatar="user.avatar" />
               </v-badge>
             </div>
 
@@ -212,7 +207,7 @@
   import { useWebSocketStore } from '@/stores/websocketStore'
   import type { Message } from '@/types/message'
   import type { User, UserGroup } from '@/types/user'
-  import { resolveAvatarUrl } from '@/utils/avatarUtil'
+  import Avatar from '@/components/Avatar.vue'
   import { isMentioningMe } from '@/utils/mentionUtil'
   import colorService from '@/utils/toolUtil'
   import '@styles/common.less'

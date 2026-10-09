@@ -2,13 +2,41 @@
  * 文件通用工具 —— 纯函数，零项目依赖
  */
 
-/** 文件大小格式化 */
+/** 文件大小格式化：统一保留 1 位小数 */
 export function formatFileSize(bytes: number): string {
-  if (bytes < 1024) return bytes + ' B'
-  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB'
-  if (bytes < 1024 * 1024 * 1024) return (bytes / 1024 / 1024).toFixed(1) + ' MB'
-  return (bytes / 1024 / 1024 / 1024).toFixed(2) + ' GB'
+  if (bytes < KB) return bytes + ' B'
+  if (bytes < MB) return (bytes / KB).toFixed(1) + ' KB'
+  if (bytes < GB) return (bytes / MB).toFixed(1) + ' MB'
+  if (bytes < TB) return (bytes / GB).toFixed(1) + ' GB'
+  return (bytes / TB).toFixed(1) + ' TB'
 }
+
+const KB = 1024
+const MB = 1024 * KB
+const GB = 1024 * MB
+const TB = 1024 * GB
+
+/** 单位后缀统一收敛到这里：B/KB/MB/GB/TB，与 formatFileSize 同口径 */
+const UNIT_BYTES: Record<string, number> = { B: 1, KB, MB, GB, TB }
+
+/**
+ * 文件大小文本解析：30G / 500M / 2T / 512KB / 100B（大小写不限，允许空格与小数，
+ * K/M/G/T 可省略后面的 B）。
+ * 空串返回 null（调用方按“用默认”处理）；格式非法或非正数也返回 null。
+ */
+export function parseFileSize(text: string): number | null {
+  const raw = text?.trim() ?? ''
+  if (!raw) return null
+  const match = raw.match(/^(\d+(?:\.\d+)?)\s*(B|KB|K|MB|M|GB|G|TB|T)$/i)
+  if (!match) return null
+  const num = Number(match[1])
+  let unit = match[2].toUpperCase()
+  if (unit.length === 1 && unit !== 'B') unit += 'B'
+  if (!(num > 0)) return null
+  return Math.round(num * UNIT_BYTES[unit])
+}
+
+
 
 /** 判断 MIME 类型是否为图片 */
 export function isImage(mimeType: string): boolean {

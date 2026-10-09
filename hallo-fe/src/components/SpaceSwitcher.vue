@@ -2,12 +2,11 @@
   <div class="space-strip">
     <!-- 只有一个空间：无切换意义，直接显示「头像 + 名称」 -->
     <div v-if="spaces.length === 1" class="space-single">
-      <v-avatar
+      <Avatar
         class="space-avatar"
         size="28"
-        :color="colorService.getAvatarColor(spaces[0].spaceUid)"
-        :text="(spaces[0].name ?? '').substring(0, 1)"
-        :image="spaces[0].avatar ? resolveAvatarUrl(spaces[0].avatar) : undefined"
+        :text="spaces[0].name"
+        :avatar="spaces[0].avatar"
       />
       <span class="space-single__name">{{ spaces[0].name }}</span>
     </div>
@@ -29,12 +28,11 @@
             :disabled="!!pendingSpaceUid"
             @click="handleSwitch(space.spaceUid)"
           >
-            <v-avatar
+            <Avatar
               class="space-avatar"
               size="32"
-              :color="colorService.getAvatarColor(space.spaceUid)"
-              :text="(space.name ?? '').substring(0, 1)"
-              :image="space.avatar ? resolveAvatarUrl(space.avatar) : undefined"
+              :text="space.name"
+              :avatar="space.avatar"
               :class="{ 'space-avatar--active': space.spaceUid === activeSpaceUid }"
             />
             <!-- 未读指示线：该空间有未读时画在头像下方 -->
@@ -64,10 +62,9 @@
   import loginService from '@/services/loginService'
   import { useLoginUserStore } from '@/stores/loginUserStore'
   import { useUnreadSpaceStore } from '@/stores/unreadSpaceStore'
+  import Avatar from '@/components/Avatar.vue'
   import { useWebSocketStore } from '@/stores/websocketStore'
-  import { resolveAvatarUrl } from '@/utils/avatarUtil'
   import logService from '@/utils/logUtil'
-  import colorService from '@/utils/toolUtil'
   import { storeToRefs } from 'pinia'
   import { computed, onMounted, onUnmounted, ref } from 'vue'
   import { useRouter } from 'vue-router'

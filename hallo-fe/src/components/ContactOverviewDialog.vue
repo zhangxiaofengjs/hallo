@@ -82,13 +82,12 @@
                         offset-x="-4"
                         offset-y="0"
                       >
-                        <v-avatar
-                          :color="toolService.getAvatarColor(user.uid)"
-                          :text="(user.nickname || '?').substring(0, 1)"
-                          :image="resolveAvatarUrl(user.avatar)"
+                        <Avatar
+                          :text="user.nickname"
+                          :avatar="user.avatar"
                           size="32"
                           class="text-h6"
-                        ></v-avatar>
+                        />
                       </v-badge>
                     </div>
                     <!-- 列2: 姓名 + 账号 -->
@@ -182,7 +181,7 @@ import userService from '@/services/userService'
 import { useWebSocketStore } from '@/stores/websocketStore'
 import type { User } from '@/types/user'
 import { useDialogController } from '@/composables/useDialogController'
-import { resolveAvatarUrl } from '@/utils/avatarUtil'
+import Avatar from '@/components/Avatar.vue'
 import { USER_STATUS_MAP } from '@/constants/userConstant'
 import toolService from '@/utils/toolUtil'
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue'

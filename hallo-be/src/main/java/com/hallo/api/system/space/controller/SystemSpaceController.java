@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.hallo.api.common.dto.response.HttpResponse;
 import com.hallo.api.system.space.dto.request.SystemSpaceCreateRequest;
 import com.hallo.api.system.space.dto.request.SystemSpaceMemberRequest;
+import com.hallo.api.system.space.dto.request.SystemSpaceTransferRequest;
 import com.hallo.api.system.space.dto.request.SystemSpaceUpdateRequest;
 import com.hallo.api.system.space.dto.response.SystemSpaceMemberResponse;
 import com.hallo.api.system.space.dto.response.SystemSpaceResponse;
@@ -92,6 +93,16 @@ public class SystemSpaceController {
   public HttpResponse updateMemberRole(@RequestBody SystemSpaceMemberRequest request) {
     try {
       systemSpaceService.updateMemberRole(request);
+      return HttpResponse.success(null);
+    } catch (Exception e) {
+      return HttpResponse.error(e.getMessage());
+    }
+  }
+
+  @PostMapping("/member/transfer-owner")
+  public HttpResponse transferOwner(@RequestBody SystemSpaceTransferRequest request) {
+    try {
+      systemSpaceService.transferOwner(request);
       return HttpResponse.success(null);
     } catch (Exception e) {
       return HttpResponse.error(e.getMessage());

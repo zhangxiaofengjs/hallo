@@ -13,16 +13,12 @@
         <span class="mention-item-name">{{ item.nickname }}</span>
       </template>
       <template v-else>
-        <v-avatar
+        <Avatar
           size="22"
           class="mention-item-avatar"
-          :color="toolService.getAvatarColor(item.uid ?? '')"
-        >
-          <v-img v-if="item.avatar" :src="item.avatar" />
-          <span v-else class="mention-avatar-text">
-            {{ (item.nickname || '?').slice(0, 1) }}
-          </span>
-        </v-avatar>
+          :text="item.nickname"
+          :avatar="item.avatar"
+        />
         <span class="mention-item-name">{{ item.nickname }}</span>
         <span class="mention-item-account">@{{ item.account }}</span>
       </template>
@@ -31,7 +27,7 @@
 </template>
 
 <script setup lang="ts">
-  import toolService from '@/utils/toolUtil'
+  import Avatar from '@/components/Avatar.vue'
   import { ref } from 'vue'
 
   interface MentionSuggestionItem {
@@ -115,13 +111,4 @@
     flex-shrink: 0;
   }
 
-  .mention-avatar-text {
-    width: 100%;
-    height: 100%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 12px;
-    background: rgba(var(--v-theme-on-surface), 0.08);
-  }
 </style>

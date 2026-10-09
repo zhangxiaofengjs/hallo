@@ -104,11 +104,10 @@ public class UserController {
   }
 
   /**
-   * 设置当前用户头像：内置头像传 {@code avatar} 字段，自定义头像传 {@code file} 字段，
-   * 统一 multipart 表单，一次记住一个接口。
+   * 设置当前用户头像：自定义头像已由 {@code /file/upload-avatar} 上传，这里只落库头像地址。
    */
   @PostMapping("/avatar")
-  public HttpResponse updateAvatar(UpdateAvatarRequest request) {
+  public HttpResponse updateAvatar(@RequestBody UpdateAvatarRequest request) {
     User user = userService.updateAvatar(request);
     return HttpResponse.success(user);
   }

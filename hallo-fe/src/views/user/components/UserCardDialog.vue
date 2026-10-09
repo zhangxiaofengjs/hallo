@@ -17,13 +17,7 @@
         <div class="profile-body">
           <!-- 头像 + 右下角在线状态点 -->
           <div class="profile-avatar-wrap">
-            <v-avatar
-              size="80"
-              :color="colorService.getAvatarColor(displayUser?.uid ?? '')"
-              :text="displayUser?.nickname?.substring(0, 1) || ''"
-              :image="displayUser?.avatar ? resolveAvatarUrl(displayUser.avatar) : undefined"
-              class="profile-avatar"
-            />
+            <Avatar size="80" :text="displayUser?.nickname" :avatar="displayUser?.avatar" />
             <span
               v-if="statusColor"
               class="profile-avatar-status"
@@ -98,7 +92,7 @@
   import { useLoginUserStore } from '@/stores/loginUserStore'
   import type { CardSource } from '@/stores/userCardStore'
   import type { User } from '@/types/user'
-  import { resolveAvatarUrl } from '@/utils/avatarUtil'
+  import Avatar from '@/components/Avatar.vue'
   import colorService from '@/utils/toolUtil'
   import { computed, ref, watch } from 'vue'
   import { useRouter } from 'vue-router'
@@ -268,11 +262,6 @@
     flex-shrink: 0;
     border-radius: 12px;
     line-height: 0;
-  }
-
-  .profile-avatar {
-    border-radius: 12px;
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
   }
 
   // 在线状态点：右下角，带一圈卡面底色描边，与头像分离

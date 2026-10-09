@@ -1,182 +1,126 @@
 <template>
-  <v-form ref="formRef" v-model="formValid" class="pt-4">
-    <div v-if="isEdit" class="text-caption text-medium-emphasis mb-3">
-      UUID：{{ props.space?.spaceUid }}
-    </div>
+  <div>
     <div class="d-flex align-center ga-3 mb-3">
-      <v-avatar
-        size="48"
-        :image="resolveAvatarUrl(formData.avatar)"
-        color="primary"
-        class="space-avatar-pick"
-        title="点击选择图标"
-        @click="avatarPickerVisible = true"
-      >
-        <span v-if="!resolveAvatarUrl(formData.avatar)">
-          {{ (formData.name || '?').slice(0, 1) }}
-        </span>
-      </v-avatar>
-      <v-text-field
-        v-model="formData.name"
-        placeholder="请输入空间名称"
-        variant="outlined"
-        density="compact"
-        :rules="[rules.required]"
-        hide-details
-        class="flex-1"
+      <EditableAvatar
+        :avatar="props.space?.avatar ?? ''"
+        :text="props.space?.name ?? ''"
+        :size="64"
+        owner-type="SPACE"
+        :owner-uid="props.space?.spaceUid"
+        @select="handleAvatarSelect"
       />
+      <div class="flex-1">
+        <EditableTextField
+          :model-value="props.space?.name ?? ''"
+          placeholder="请输入空间名称"
+          required
+          :on-save="saveName"
+        />
+        <div v-if="props.space?.spaceUid" class="text-caption text-medium-emphasis mt-1">
+          ID：{{ props.space?.spaceUid }}
+        </div>
+      </div>
     </div>
     <label>描述</label>
-    <v-textarea
-      v-model="formData.description"
+    <EditableTextArea
+      :model-value="props.space?.description ?? ''"
       placeholder="请输入空间描述"
-      variant="outlined"
-      density="compact"
-      rows="2"
-      auto-grow
       class="mb-3"
+      :on-save="saveDesc"
     />
-    <label>分配空间（MB，留空=用全局默认 {{ formatFileSize(defaultQuotaBytes) }}）</label>
-    <v-text-field
-      v-model="quotaMBInput"
-      placeholder="留空使用全局默认"
-      variant="outlined"
-      density="compact"
-      type="number"
-      min="0"
-      :rules="[rules.quota]"
+    <label>分配空间</label>
+    <EditableTextField
+      :model-value="quotaText"
+      placeholder="如 500M / 30G / 2T"
+      :validate="validateQuota"
+      required
       class="mb-3"
+      :on-save="saveQuota"
     />
-  </v-form>
-  <avatar-picker-dialog
-    v-model="avatarPickerVisible"
-    :current-avatar="formData.avatar"
-    @select="handleAvatarSelect"
-  />
+  </div>
 </template>
 
 <script setup lang="ts">
-  import { computed, ref, watch } from 'vue'
+  import EditableAvatar from '@/components/EditableAvatar.vue'
+  import EditableTextArea from '@/components/EditableTextArea.vue'
+  import EditableTextField from '@/components/EditableTextField.vue'
+  import { useToast } from '@/composables/useToast'
   import systemSpaceService from '@/services/systemSpaceService'
   import type { AdminSpace } from '@/types/space'
   import type BizError from '@/utils/bizErrorUtil'
-  import { resolveAvatarUrl } from '@/utils/avatarUtil'
-  import { formatFileSize } from '@/utils/fileUtil'
-  import { useToast } from '@/composables/useToast'
-  import AvatarPickerDialog from '@/components/AvatarPickerDialog.vue'
+  import { formatFileSize, parseFileSize } from '@/utils/fileUtil'
+  import { computed } from 'vue'
 
   interface Props {
     space?: AdminSpace | null
-    defaultQuotaBytes: number
   }
 
   const props = defineProps<Props>()
-  const emit = defineEmits<{
-    success: []
-  }>()
 
-  const isEdit = computed(() => !!props.space?.spaceUid)
+  const spaceUid = computed(() => props.space?.spaceUid ?? '')
+  const quotaText = computed(() =>
+    props.space?.quotaBytes == null ? '' : formatFileSize(props.space.quotaBytes)
+  )
   const toast = useToast()
 
-  const formRef = ref()
-  const formValid = ref(false)
-  const submitting = ref(false)
-  const avatarPickerVisible = ref(false)
-
-  const MB = 1024 * 1024
-  const formData = ref({
-    name: '',
-    avatar: '',
-    description: '',
-  })
-  // 配额输入（MB 字符串，空=全局默认）
-  const quotaMBInput = ref<string>('')
-
-  const rules = {
-    required: (v: string) => !!v?.trim() || '此项为必填',
-    quota: (v: string) => !v || Number(v) >= 0 || '分配空间不能为负数',
+  // 保存成功后回写到空间对象，作为各字段的回显来源
+  const patchSpace = (patch: Partial<AdminSpace>) => {
+    if (props.space) Object.assign(props.space, patch)
   }
 
-  const syncFormData = (space?: AdminSpace | null) => {
-    if (space) {
-      formData.value = {
-        name: space.name || '',
-        avatar: space.avatar || '',
-        description: space.description || '',
-      }
-      quotaMBInput.value =
-        space.quotaBytes == null ? '' : String(Math.round((space.quotaBytes / MB) * 10) / 10)
-    } else {
-      formData.value = { name: '', avatar: '', description: '' }
-      quotaMBInput.value = ''
-    }
+  const validateQuota = (value: string): true | string => {
+    if (!value.trim()) return true
+    return parseFileSize(value) != null ? true : '格式如 30G / 500M / 2T（单位 B/KB/MB/GB/TB）'
   }
 
-  watch(
-    () => props.space,
-    (space) => syncFormData(space),
-    { immediate: true },
-  )
-
-  const quotaBytesOrNull = (): number | null => {
-    const raw = quotaMBInput.value?.trim()
-    if (!raw) return null
-    return Math.round(Number(raw) * MB)
-  }
-
-  const submit = async () => {
-    const { valid } = await formRef.value.validate()
-    if (!valid) {
-      return
-    }
-    submitting.value = true
+  // ---- 编辑态：逐字段直存 ----
+  const saveName = async (value: string) => {
     try {
-      const quotaBytes = quotaBytesOrNull()
-      if (isEdit.value && props.space) {
-        await systemSpaceService.updateSpace({
-          spaceUid: props.space.spaceUid,
-          name: formData.value.name.trim(),
-          avatar: formData.value.avatar?.trim() || undefined,
-          description: formData.value.description?.trim() || undefined,
-          quotaBytes,
-        })
-        toast.success('编辑成功')
-      } else {
-        await systemSpaceService.addSpace({
-          name: formData.value.name.trim(),
-          avatar: formData.value.avatar?.trim() || undefined,
-          description: formData.value.description?.trim() || undefined,
-          quotaBytes,
-        })
-        toast.success('新增成功')
-      }
-      emit('success')
+      const name = value.trim()
+      await systemSpaceService.updateSpace({ spaceUid: spaceUid.value, name })
+      patchSpace({ name })
+      toast.success('空间名称已保存')
     } catch (err) {
-      const error = err as BizError
-      toast.error(error.message)
-    } finally {
-      submitting.value = false
+      toast.error((err as BizError).message)
+      throw err
     }
   }
 
-  const handleAvatarSelect = (selection: string | File) => {
-    if (selection instanceof File) {
-      toast.error('空间图标暂不支持自定义上传，请选择默认头像')
-      return
+  const saveDesc = async (value: string) => {
+    try {
+      const description = value?.trim() || undefined
+      await systemSpaceService.updateSpace({
+        spaceUid: spaceUid.value,
+        description,
+      })
+      patchSpace({ description })
+      toast.success('描述已保存')
+    } catch (err) {
+      toast.error((err as BizError).message)
+      throw err
     }
-    formData.value.avatar = selection
-    avatarPickerVisible.value = false
   }
 
-  defineExpose({ submit, submitting })
+  const saveQuota = async (value: string) => {
+    try {
+      const quotaBytes = parseFileSize(value)
+      await systemSpaceService.updateSpace({
+        spaceUid: spaceUid.value,
+        quotaBytes,
+      })
+      patchSpace({ quotaBytes })
+      toast.success('分配空间已保存')
+    } catch (err) {
+      toast.error((err as BizError).message)
+      throw err
+    }
+  }
+
+  const handleAvatarSelect = (selection: string) => {
+    patchSpace({ avatar: selection })
+    systemSpaceService
+      .updateSpace({ spaceUid: spaceUid.value, avatar: selection })
+      .then(() => toast.success('图标已保存'))
+      .catch((err: BizError) => toast.error(err.message))
+  }
 </script>
-
-<style scoped>
-  .space-avatar-pick {
-    cursor: pointer;
-    flex-shrink: 0;
-  }
-  .space-avatar-pick:hover {
-    opacity: 0.85;
-  }
-</style>

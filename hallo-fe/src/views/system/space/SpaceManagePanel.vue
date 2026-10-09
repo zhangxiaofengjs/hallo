@@ -53,9 +53,7 @@
         </template>
 
         <template #item.avatar="{ item }">
-          <v-avatar size="32" :image="resolveAvatarUrl(item.avatar)" color="primary">
-            <span v-if="!resolveAvatarUrl(item.avatar)">{{ avatarFallback(item.name) }}</span>
-          </v-avatar>
+          <Avatar size="32" :text="item.name" :avatar="item.avatar" />
         </template>
 
         <template #item.spaceUid="{ item }">
@@ -69,7 +67,7 @@
         </template>
 
         <template #item.quotaBytes="{ item }">
-          {{ formatQuota(item) }}
+          {{ formatFileSize(item.quotaBytes ?? 0) }}
         </template>
 
         <template #item.usedFileBytes="{ item }">
@@ -126,22 +124,25 @@
         </template>
       </v-data-table>
     </v-card>
-    <space-edit-dialog
-      v-model="dialogVisible"
-      :space="currentSpace"
-      :default-quota-bytes="defaultQuotaBytes"
-      @success="handleDialogSuccess"
+    <space-edit-dialog v-model="dialogVisible" :space="currentSpace" />
+    <input-dialog
+      v-model="nameDialogVisible"
+      title="新增空间"
+      label="空间名称"
+      placeholder="请输入空间名称"
+      :loading="creating"
+      @confirm="handleCreateSpace"
     />
   </div>
 </template>
 
 <script setup lang="ts">
+  import Avatar from '@/components/Avatar.vue'
   import ConfirmPopover from '@/components/ConfirmPopover.vue'
+  import InputDialog from '@/components/InputDialog.vue'
   import { useToast } from '@/composables/useToast'
-  import systemConfigService from '@/services/systemConfigService'
   import systemSpaceService from '@/services/systemSpaceService'
   import type { AdminSpace } from '@/types/space'
-  import { resolveAvatarUrl } from '@/utils/avatarUtil'
   import type BizError from '@/utils/bizErrorUtil'
   import { formatFileSize } from '@/utils/fileUtil'
   import SpaceEditDialog from '@/views/system/space/SpaceManagePanel/SpaceEditDialog.vue'
@@ -154,12 +155,11 @@
   const page = ref(1)
   const itemsPerPage = ref(10)
   const keywordInput = ref('')
-  const defaultQuotaBytes = ref<number>(10 * 1024 * 1024 * 1024)
 
   const headers: DataTableHeader[] = [
     { title: 'No.', key: 'num', sortable: false, width: 56 },
     { title: '图标', key: 'avatar', sortable: false, width: 64 },
-    { title: 'UUID', key: 'spaceUid', width: 200 },
+    { title: 'ID', key: 'spaceUid', width: 200 },
     { title: '空间名', key: 'name', maxWidth: 160 },
     { title: '人数', key: 'memberCount', width: 96 },
     { title: '分配空间', key: 'quotaBytes', width: 110 },
@@ -193,21 +193,6 @@
     }
   }
 
-  const loadDefaultQuota = async () => {
-    try {
-      defaultQuotaBytes.value = await systemConfigService.getSpaceDefaultQuotaBytes()
-    } catch {
-      // 取不到则用 10GB 兜底展示
-    }
-  }
-
-  const formatQuota = (item: AdminSpace): string => {
-    const bytes = item.quotaBytes ?? defaultQuotaBytes.value
-    return formatFileSize(bytes ?? 0)
-  }
-
-  const avatarFallback = (name?: string): string => (name || '?').slice(0, 1)
-
   const shortUid = (uid: string): string =>
     uid && uid.length > 14 ? `${uid.slice(0, 6)}…${uid.slice(-6)}` : uid
 
@@ -220,10 +205,27 @@
     }
   }
 
-  // 新增空间
+  // 新增空间：先输名称建出来，再打开编辑框继续填
+  const nameDialogVisible = ref(false)
+  const creating = ref(false)
   const addSpace = () => {
-    currentSpace.value = null
-    dialogVisible.value = true
+    nameDialogVisible.value = true
+  }
+  const handleCreateSpace = async (name: string) => {
+    creating.value = true
+    try {
+      const created = await systemSpaceService.addSpace({ name })
+      toast.success('新增成功')
+      await loadSpaces()
+      nameDialogVisible.value = false
+      currentSpace.value = spaces.value.find((s) => s.spaceUid === created.spaceUid) ?? created
+      dialogVisible.value = true
+    } catch (err) {
+      const error = err as BizError
+      toast.error(error.message)
+    } finally {
+      creating.value = false
+    }
   }
   // 编辑空间
   const editSpace = (space: AdminSpace) => {
@@ -246,12 +248,7 @@
     }
   }
 
-  const handleDialogSuccess = async () => {
-    await loadSpaces()
-  }
-
   onMounted(() => {
-    void loadDefaultQuota()
     void loadSpaces()
   })
 </script>

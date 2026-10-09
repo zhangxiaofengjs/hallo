@@ -7,13 +7,7 @@
     :close-on-content-click="false"
   >
     <v-card class="screen-share-card d-flex flex-column align-center pa-6">
-      <v-avatar
-        size="72"
-        :color="colorService.getAvatarColor(peer?.uid ?? '')"
-        :text="peer?.nickname?.substring(0, 1)"
-        :image="peer ? resolveAvatarUrl(peer.avatar) : undefined"
-        class="mb-3"
-      />
+      <Avatar size="72" :text="peer?.nickname" :avatar="peer?.avatar" class="mb-3" />
       <div class="text-h6 font-weight-medium">{{ peer?.nickname || '...' }}</div>
       <div class="text-body-1 text-medium-emphasis mt-1">想分享屏幕给你观看</div>
       <div class="d-flex align-center justify-center ga-6 mt-6">
@@ -123,9 +117,8 @@
 <script setup lang="ts">
   import { useDialogController } from '@/composables/useDialogController'
   import { ScreenShareState } from '@/enums/screenShareEnum'
+  import Avatar from '@/components/Avatar.vue'
   import { useScreenShareStore } from '@/stores/screenShareStore'
-  import { resolveAvatarUrl } from '@/utils/avatarUtil'
-  import colorService from '@/utils/toolUtil'
   import { storeToRefs } from 'pinia'
   import { nextTick, ref, watch } from 'vue'
 

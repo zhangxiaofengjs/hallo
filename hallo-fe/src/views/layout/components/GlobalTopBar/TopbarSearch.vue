@@ -59,12 +59,7 @@
             :class="{ active: isActiveContact(c) }"
             @click="openContact(c)"
           >
-            <v-avatar
-              size="34"
-              :color="toolService.getAvatarColor(c.uid)"
-              :text="(c.nickname || '?').substring(0, 1)"
-              :image="resolveAvatarUrl(c.avatar)"
-            />
+            <Avatar size="34" :text="c.nickname" :avatar="c.avatar" />
             <div class="dropdown-main">
               <div class="dropdown-title-line">
                 <span class="dropdown-conv">{{ c.type === UserEnum.GROUP ? '#' : '@' }}</span>
@@ -96,12 +91,7 @@
               :class="{ active: isActiveMessage(m) }"
               @click="openMessage(m)"
             >
-              <v-avatar
-                size="34"
-                :color="toolService.getAvatarColor(m.from?.uid ?? '')"
-                :text="(m.from?.nickname || '?').substring(0, 1)"
-                :image="resolveAvatarUrl(m.from?.avatar)"
-              />
+              <Avatar size="34" :text="m.from?.nickname" :avatar="m.from?.avatar" />
               <div class="dropdown-main">
                 <div class="dropdown-title-line">
                   <span class="dropdown-title">{{ m.from?.nickname }}</span>
@@ -141,10 +131,9 @@
   import { useSecondaryPanelStore } from '@/stores/secondaryPanelStore'
   import type { Message } from '@/types/message'
   import type { User } from '@/types/user'
-  import { resolveAvatarUrl } from '@/utils/avatarUtil'
+  import Avatar from '@/components/Avatar.vue'
   import { formatMessageTime } from '@/utils/chatTimeUtil'
   import { highlightKeyword, segmentToPlainText } from '@/utils/messageTextUtil'
-  import toolService from '@/utils/toolUtil'
 
   // 输入时联想：少量预览；回车：打开右侧搜索面板展示全部结果
   const LIVE_LIMIT = 20

@@ -5,12 +5,11 @@
     @click="openThread"
   >
     <div class="thread-count-avatars">
-      <v-avatar
+      <Avatar
         v-for="(p, i) in (message.threadParticipants ?? []).slice(0, 3)"
         :key="p.uid"
-        :color="toolService.getAvatarColor(p.uid)"
-        :text="p.nickname?.substring(0, 1) || ''"
-        :image="resolveAvatarUrl(p.avatar)"
+        :text="p.nickname"
+        :avatar="p.avatar"
         size="20"
         class="thread-count-avatar"
         :style="{ marginLeft: i > 0 ? '-8px' : '0' }"
@@ -28,8 +27,7 @@
 <script lang="ts" setup>
   import { useSecondaryPanelStore } from '@/stores/secondaryPanelStore'
   import type { Message } from '@/types/message'
-  import { resolveAvatarUrl } from '@/utils/avatarUtil'
-  import toolService from '@/utils/toolUtil'
+  import Avatar from '@/components/Avatar.vue'
 
   const props = defineProps<{
     message: Message

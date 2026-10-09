@@ -15,24 +15,15 @@
       <v-card-text class="pa-0">
         <!-- 主体：左侧头像 + 右侧昵称 / 邮箱 / 账号 -->
         <div class="profile-body">
-          <!-- 头像：hover 相机遮罩 + 右下角在线状态点 -->
-          <div class="profile-avatar-wrap" title="更换头像" @click="avatarDialogVisible = true">
-            <v-avatar
-              size="80"
-              :color="colorService.getAvatarColor(loginUser?.uid ?? '')"
-              :text="loginUser?.nickname?.substring(0, 1) || ''"
-              :image="loginUser?.avatar ? resolveAvatarUrl(loginUser.avatar) : undefined"
-              class="profile-avatar"
-            />
-            <span
-              v-if="statusColor"
-              class="profile-avatar-status"
-              :style="{ background: statusColor }"
-            />
-            <div class="profile-avatar-overlay">
-              <v-icon icon="mdi-camera" size="20" color="white" />
-            </div>
-          </div>
+          <!-- 头像：hover 相机遮罩，点击更换 -->
+          <EditableAvatar
+            class="profile-avatar-block"
+            owner-type="USER"
+            :avatar="loginUser?.avatar || ''"
+            :text="loginUser?.nickname || ''"
+            :size="80"
+            @select="handleAvatarSelect"
+          />
 
           <!-- 右侧字段 -->
           <div class="profile-fields">
@@ -131,24 +122,15 @@
       </template>
     </v-card>
   </v-dialog>
-
-  <!-- 头像选择（子对话框） -->
-  <AvatarPickerDialog
-    v-model="avatarDialogVisible"
-    :current-avatar="loginUser?.avatar"
-    @select="handleAvatarSelect"
-  />
 </template>
 
 <script setup lang="ts">
-  import AvatarPickerDialog from '@/components/AvatarPickerDialog.vue'
+  import EditableAvatar from '@/components/EditableAvatar.vue'
   import { useDialogController } from '@/composables/useDialogController'
   import { useToast } from '@/composables/useToast'
   import { UserRoleEnum } from '@/enums/userEnum'
   import userService from '@/services/userService'
   import { useLoginUserStore } from '@/stores/loginUserStore'
-  import { resolveAvatarUrl } from '@/utils/avatarUtil'
-  import colorService from '@/utils/toolUtil'
   import { storeToRefs } from 'pinia'
   import { computed, ref, watch } from 'vue'
 
@@ -170,16 +152,8 @@
     set: (val: boolean) => emit('update:modelValue', val),
   })
 
-  // 在线状态点颜色：与顶部栏 / 通讯录一致
-  const statusColor = computed(() => {
-    if (!loginUser.value) return ''
-    return colorService.getStatusColor(loginUser.value)
-  })
-
-  // ---- 头像选择子对话框 ----
-  const avatarDialogVisible = ref(false)
-
-  const handleAvatarSelect = async (selection: string | File) => {
+  // ---- 头像：EditableAvatar 内部完成选择/上传，这里只落库 ----
+  const handleAvatarSelect = async (selection: string) => {
     try {
       const updatedUser = await userService.updateAvatar(selection)
       loginUserStore.setUser(updatedUser)
@@ -319,49 +293,14 @@
     padding: 24px;
   }
 
-  .profile-avatar-wrap {
-    position: relative;
+  // 保持原有头像口径：12px 圆角 + 投影（组件默认 rounded-lg、无阴影）
+  .profile-avatar-block {
     flex-shrink: 0;
-    cursor: pointer;
-    border-radius: 12px;
-    line-height: 0;
 
-    &:hover .profile-avatar-overlay {
-      opacity: 1;
+    :deep(.avatar-field-box) {
+      border-radius: 12px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
     }
-  }
-
-  .profile-avatar {
-    border-radius: 12px;
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
-  }
-
-  // 在线状态点：右下角，带一圈卡面底色描边，与头像分离
-  .profile-avatar-status {
-    position: absolute;
-    right: 1px;
-    bottom: 1px;
-    width: 14px;
-    height: 14px;
-    border-radius: 50%;
-    border: 3px solid rgb(var(--v-theme-surface));
-    z-index: 2;
-    pointer-events: none;
-  }
-
-  // 头像 hover 遮罩 + 相机图标
-  .profile-avatar-overlay {
-    position: absolute;
-    inset: 0;
-    border-radius: 12px;
-    background: rgba(0, 0, 0, 0.4);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    opacity: 0;
-    transition: opacity 0.18s;
-    pointer-events: none;
-    z-index: 1;
   }
 
   // 右侧字段容器

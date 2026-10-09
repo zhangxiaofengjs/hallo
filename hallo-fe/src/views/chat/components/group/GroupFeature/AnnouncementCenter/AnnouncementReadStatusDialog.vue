@@ -31,10 +31,9 @@
               暂无
             </div>
             <div v-for="user in status.readUsers" :key="user.uid" class="status-user-item">
-              <v-avatar
-                :color="toolService.getAvatarColor(user.uid)"
-                :text="user.nickname?.substring(0, 1) || '?'"
-                :image="resolveAvatarUrl(user.avatar)"
+              <Avatar
+                :text="user.nickname"
+                :avatar="user.avatar"
                 size="32"
                 class="text-caption"
               />
@@ -59,10 +58,9 @@
               暂无
             </div>
             <div v-for="user in status.unreadUsers" :key="user.uid" class="status-user-item">
-              <v-avatar
-                :color="toolService.getAvatarColor(user.uid)"
-                :text="user.nickname?.substring(0, 1) || '?'"
-                :image="resolveAvatarUrl(user.avatar)"
+              <Avatar
+                :text="user.nickname"
+                :avatar="user.avatar"
                 size="32"
                 class="text-caption"
               />
@@ -84,10 +82,9 @@
   import { useDialogController } from '@/composables/useDialogController'
   import { UserEventTypeEnum } from '@/enums/eventTypeEnum'
   import { useWebSocketStore } from '@/stores/websocketStore'
+  import Avatar from '@/components/Avatar.vue'
   import type { AnnouncementReadStatus } from '@/types/announcement'
-  import { resolveAvatarUrl } from '@/utils/avatarUtil'
   import { formatDate } from '@/utils/dateUtil'
-  import toolService from '@/utils/toolUtil'
   import { onMounted, onUnmounted, ref, watch } from 'vue'
 
   const props = defineProps<{

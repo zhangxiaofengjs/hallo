@@ -39,10 +39,9 @@
         </div>
         <div v-for="item in localItems" :key="item.id" class="announcement-item">
           <div class="d-flex align-start">
-            <v-avatar
-              :color="toolService.getAvatarColor(item.createdUserUid)"
-              :text="item.createdUserNickname?.substring(0, 1) || '?'"
-              :image="item.createdUserAvatar"
+            <Avatar
+              :text="item.createdUserNickname"
+              :avatar="item.createdUserAvatar"
               size="36"
               class="text-subtitle-2 mr-2"
             />
@@ -153,6 +152,7 @@
 
 <script lang="ts" setup>
 import { ref, watch, nextTick } from 'vue'
+import Avatar from '@/components/Avatar.vue'
 import { useDialogController } from '@/composables/useDialogController'
 import type { Announcement } from '@/types/announcement'
 import toolService from '@/utils/toolUtil'

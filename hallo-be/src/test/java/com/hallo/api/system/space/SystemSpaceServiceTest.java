@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -14,18 +15,24 @@ import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
 import com.hallo.api.common.dto.User;
 import com.hallo.api.common.enums.SpaceRoleType;
+import com.hallo.api.common.enums.SystemConfigKey;
 import com.hallo.api.common.enums.UserRoleType;
 import com.hallo.api.components.space.SpaceCache;
 import com.hallo.api.shared.mapper.model.SpaceRepositoryModel;
+import com.hallo.api.shared.mapper.model.UserSpaceRepositoryModel;
 import com.hallo.api.shared.repository.SpaceRepository;
+import com.hallo.api.shared.repository.SystemConfigRepository;
 import com.hallo.api.shared.repository.UserRepository;
 import com.hallo.api.shared.repository.UserSpaceRepository;
+import com.hallo.api.system.space.dto.request.SystemSpaceCreateRequest;
+import com.hallo.api.system.space.dto.request.SystemSpaceTransferRequest;
 import com.hallo.api.system.space.dto.request.SystemSpaceUpdateRequest;
 import com.hallo.api.system.space.dto.response.SystemSpaceResponse;
 import com.hallo.api.system.space.mapper.SystemSpaceMapper;
@@ -40,6 +47,7 @@ class SystemSpaceServiceTest {
   private UserRepository userRepository;
   private SpaceCache spaceCache;
   private SystemSpaceMapper systemSpaceMapper;
+  private SystemConfigRepository systemConfigRepository;
   private SystemSpaceService service;
 
   @BeforeEach
@@ -51,8 +59,9 @@ class SystemSpaceServiceTest {
     userRepository = mock(UserRepository.class);
     spaceCache = mock(SpaceCache.class);
     systemSpaceMapper = mock(SystemSpaceMapper.class);
+    systemConfigRepository = mock(SystemConfigRepository.class);
     service = new SystemSpaceService(spaceRepository, userSpaceRepository, userRepository,
-        spaceCache, systemSpaceMapper);
+        spaceCache, systemSpaceMapper, systemConfigRepository);
   }
 
   @AfterEach
@@ -77,6 +86,14 @@ class SystemSpaceServiceTest {
     space.setUsedDbBytes(30L);
     space.setLocked(false);
     return space;
+  }
+
+  private SystemSpaceMemberModel member(long userId, String userUid, SpaceRoleType role) {
+    SystemSpaceMemberModel member = new SystemSpaceMemberModel();
+    member.setUserId(userId);
+    member.setUserUid(userUid);
+    member.setRole(role);
+    return member;
   }
 
   @Test
@@ -141,6 +158,43 @@ class SystemSpaceServiceTest {
   }
 
   @Test
+  void createSpace_withoutQuota_fillsGlobalDefault() {
+    loginAs(1L, "ADMIN", UserRoleType.ADMIN);
+    when(systemConfigRepository.getValue(SystemConfigKey.SPACE_DEFAULT_QUOTA_BYTES.getKey(),
+        10L * 1024 * 1024 * 1024)).thenReturn(999L);
+    when(spaceRepository.insert(any())).thenReturn(7L);
+    when(spaceRepository.getList(any())).thenReturn(List.of(space(7L, "S7", "新空间")));
+    when(systemSpaceMapper.countMembers(7L)).thenReturn(0);
+    when(userSpaceRepository.getList(any())).thenReturn(new ArrayList<>());
+    SystemSpaceCreateRequest request = new SystemSpaceCreateRequest();
+    request.setName("新空间");
+
+    service.createSpace(request);
+
+    ArgumentCaptor<SpaceRepositoryModel> captor = ArgumentCaptor.forClass(SpaceRepositoryModel.class);
+    verify(spaceRepository).insert(captor.capture());
+    assertEquals(999L, captor.getValue().getQuotaBytes());
+  }
+
+  @Test
+  void createSpace_withExplicitQuota_keepsIt() {
+    loginAs(1L, "ADMIN", UserRoleType.ADMIN);
+    when(spaceRepository.insert(any())).thenReturn(7L);
+    when(spaceRepository.getList(any())).thenReturn(List.of(space(7L, "S7", "新空间")));
+    when(systemSpaceMapper.countMembers(7L)).thenReturn(0);
+    when(userSpaceRepository.getList(any())).thenReturn(new ArrayList<>());
+    SystemSpaceCreateRequest request = new SystemSpaceCreateRequest();
+    request.setName("新空间");
+    request.setQuotaBytes(123L);
+
+    service.createSpace(request);
+
+    ArgumentCaptor<SpaceRepositoryModel> captor = ArgumentCaptor.forClass(SpaceRepositoryModel.class);
+    verify(spaceRepository).insert(captor.capture());
+    assertEquals(123L, captor.getValue().getQuotaBytes());
+  }
+
+  @Test
   void searchCandidates_excludesExistingMembers() {
     loginAs(1L, "ADMIN", UserRoleType.ADMIN);
     when(spaceRepository.getSpace("S7")).thenReturn(space(7L, "S7", "空间A"));
@@ -162,5 +216,58 @@ class SystemSpaceServiceTest {
     assertEquals(1, candidates.size());
     assertEquals("U10", candidates.get(0).getUserUid());
     assertTrue(true);
+  }
+
+  @Test
+  void transferOwner_promotesTargetAndDemotesOldOwner() {
+    loginAs(1L, "ADMIN", UserRoleType.ADMIN);
+    when(spaceCache.requireSpace("S7")).thenReturn(space(7L, "S7", "空间A"));
+    when(systemSpaceMapper.getMembers(any(SystemSpaceMemberParam.class)))
+        .thenReturn(List.of(member(9L, "U9", SpaceRoleType.OWNER), member(10L, "U10", SpaceRoleType.ADMIN)));
+    SystemSpaceTransferRequest request = new SystemSpaceTransferRequest();
+    request.setSpaceUid("S7");
+    request.setFromUserUid("U9");
+    request.setToUserUid("U10");
+
+    service.transferOwner(request);
+
+    ArgumentCaptor<UserSpaceRepositoryModel> captor =
+        ArgumentCaptor.forClass(UserSpaceRepositoryModel.class);
+    verify(userSpaceRepository, times(2)).update(captor.capture());
+    List<UserSpaceRepositoryModel> updates = captor.getAllValues();
+    assertEquals(SpaceRoleType.OWNER, updates.get(0).getRole());
+    assertEquals(10L, updates.get(0).getUserId());
+    assertEquals(SpaceRoleType.ADMIN, updates.get(1).getRole());
+    assertEquals(9L, updates.get(1).getUserId());
+    verify(spaceCache).evictMembership("U9", "S7");
+    verify(spaceCache).evictMembership("U10", "S7");
+  }
+
+  @Test
+  void transferOwner_fromNotOwner_throws() {
+    loginAs(1L, "ADMIN", UserRoleType.ADMIN);
+    when(spaceCache.requireSpace("S7")).thenReturn(space(7L, "S7", "空间A"));
+    when(systemSpaceMapper.getMembers(any(SystemSpaceMemberParam.class)))
+        .thenReturn(List.of(member(9L, "U9", SpaceRoleType.ADMIN), member(10L, "U10", SpaceRoleType.MEMBER)));
+    SystemSpaceTransferRequest request = new SystemSpaceTransferRequest();
+    request.setSpaceUid("S7");
+    request.setFromUserUid("U9");
+    request.setToUserUid("U10");
+
+    assertThrows(Exception.class, () -> service.transferOwner(request));
+  }
+
+  @Test
+  void transferOwner_targetAlreadyOwner_throws() {
+    loginAs(1L, "ADMIN", UserRoleType.ADMIN);
+    when(spaceCache.requireSpace("S7")).thenReturn(space(7L, "S7", "空间A"));
+    when(systemSpaceMapper.getMembers(any(SystemSpaceMemberParam.class)))
+        .thenReturn(List.of(member(9L, "U9", SpaceRoleType.OWNER), member(10L, "U10", SpaceRoleType.OWNER)));
+    SystemSpaceTransferRequest request = new SystemSpaceTransferRequest();
+    request.setSpaceUid("S7");
+    request.setFromUserUid("U9");
+    request.setToUserUid("U10");
+
+    assertThrows(Exception.class, () -> service.transferOwner(request));
   }
 }

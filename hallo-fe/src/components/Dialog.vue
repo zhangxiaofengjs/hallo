@@ -1,0 +1,135 @@
+<!--
+  Dialog — 对话框基座：可拖拽卡片 + 标题栏 + 内容区/操作区插槽。
+
+  统一封装 v-dialog / v-card / 可拖拽标题栏 / 分割线，以及 useDialogController
+  的拖拽、边界约束、ESC 关闭、Enter 确认等能力，调用方只需关心内容。
+
+  Props:
+    modelValue       可见性（v-model）
+    title            标题文案
+    maxWidth         对话框最大宽度，默认 500
+    width            对话框宽度（缺省按内容自适应，受 maxWidth 限制）
+    height           对话框高度；给定后卡片定高，内容区在卡片内滚动，不再随内容伸缩
+    persistent       点击遮罩/ESC 均不可关，默认 false
+    showClose        是否展示右上角关闭按钮，默认 true
+    confirmDisabled  Enter 确认是否禁用，默认 false
+
+  Slots:
+    default  内容区（原样渲染，v-card-text / v-tabs 等由调用方自行放置）
+    actions  底部操作区，仅在传入时渲染
+
+  Events:
+    update:modelValue  可见性变化（ESC / 关闭按钮触发）
+    confirm            Enter 确认（焦点不在输入框内时）
+
+  用法:
+    <Dialog v-model="visible" title="编辑空间" :max-width="640" persistent>
+      <v-card-text>...</v-card-text>
+      <template #actions>
+        <v-btn @click="visible = false">取消</v-btn>
+      </template>
+    </Dialog>
+-->
+<template>
+  <v-dialog
+    v-model="visible"
+    :max-width="maxWidth"
+    :width="width || undefined"
+    :persistent="persistent"
+  >
+    <v-card
+      :ref="setDialogCardRef"
+      :height="height || undefined"
+      :class="{ 'd-flex flex-column': !!height }"
+    >
+      <v-card-title
+        :ref="setTitleRef"
+        class="d-flex align-center text-subtitle-1"
+        style="cursor: move; user-select: none"
+      >
+        {{ title }}
+        <template v-if="showClose">
+          <v-spacer />
+          <v-btn icon="mdi-close" variant="text" size="small" @click="close" />
+        </template>
+      </v-card-title>
+      <v-divider />
+
+      <!-- 无 height：内容原样渲染，尺寸随内容伸缩 -->
+      <slot v-if="!height" />
+
+      <!-- 有 height：卡片定高，内容区在卡片内滚动 -->
+      <div v-else class="dialog-body flex-grow-1 h-scrollbar">
+        <slot />
+      </div>
+
+      <slot name="actions" />
+    </v-card>
+  </v-dialog>
+</template>
+
+<script setup lang="ts">
+  import { useDialogController } from '@/composables/useDialogController'
+  import { computed, ref } from 'vue'
+
+  interface Props {
+    modelValue: boolean
+    title?: string
+    maxWidth?: string | number
+    width?: string | number
+    height?: string | number
+    persistent?: boolean
+    showClose?: boolean
+    confirmDisabled?: boolean
+  }
+
+  const props = withDefaults(defineProps<Props>(), {
+    title: '',
+    maxWidth: 500,
+    width: undefined,
+    height: undefined,
+    persistent: false,
+    showClose: true,
+    confirmDisabled: false,
+  })
+
+  const emit = defineEmits<{
+    'update:modelValue': [value: boolean]
+    confirm: []
+  }>()
+
+  const visible = computed({
+    get: () => props.modelValue,
+    set: (val: boolean) => emit('update:modelValue', val),
+  })
+
+  // 可拖拽对话框
+  const dialogCardRef = ref<HTMLElement | null>(null)
+  const titleRef = ref<HTMLElement | null>(null)
+  function setDialogCardRef(el: any) {
+    dialogCardRef.value = el instanceof HTMLElement ? el : el?.$el || null
+  }
+  function setTitleRef(el: any) {
+    titleRef.value = el instanceof HTMLElement ? el : el?.$el || null
+  }
+
+  const close = () => {
+    visible.value = false
+  }
+
+  useDialogController({
+    dialogRef: dialogCardRef,
+    dragHandleRef: titleRef,
+    closeOnEsc: !props.persistent,
+    confirmDisabled: computed(() => props.confirmDisabled),
+    onClose: close,
+    onConfirm: () => emit('confirm'),
+  })
+</script>
+
+<style scoped>
+  .dialog-body {
+    min-height: 0;
+    overflow-y: auto;
+  }
+</style>

@@ -195,9 +195,3 @@
     onConfirm: handleSubmit,
   })
 </script>
-
-<style scoped>
-  .v-card {
-    font-family: 'Microsoft YaHei', '微软雅黑', sans-serif;
-  }
-</style>
