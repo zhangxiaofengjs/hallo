@@ -26,6 +26,11 @@
     WHERE c_user_id = #{userId} AND c_chat_type = #{chatType} AND c_thread_id = #{threadId}
   </delete>
 
+  <delete id="deleteByThread">
+    DELETE FROM t_thread_follow
+    WHERE c_chat_type = #{chatType} AND c_thread_id = #{threadId}
+  </delete>
+
   <!-- 未读判定与 c_unread 同语义；content 取根消息；chatType 转小写 -->
   <resultMap id="followUnreadResultMap" type="com.hallo.api.thread.mapper.model.FollowUnreadModel">
     <result column="chatType" property="chatType" />
@@ -33,6 +38,7 @@
     <result column="title" property="title" />
     <result column="content" property="content"
       typeHandler="com.hallo.api.common.enums.typehandler.JsonbTypeHandler" />
+    <result column="status" property="status" />
   </resultMap>
 
   <select id="getUnreadFollowedThreads" resultMap="followUnreadResultMap">
@@ -65,7 +71,19 @@
           FROM t_user_message m2
           WHERE m2.c_id = tf.c_thread_id
         )
-      END AS content
+      END AS content,
+      CASE
+        WHEN tf.c_chat_type = 'GROUP' THEN (
+          SELECT m2.c_status
+          FROM t_group_message m2
+          WHERE m2.c_id = tf.c_thread_id
+        )
+        ELSE (
+          SELECT m2.c_status
+          FROM t_user_message m2
+          WHERE m2.c_id = tf.c_thread_id
+        )
+      END AS status
     FROM t_thread_follow tf
     WHERE tf.c_user_id = #{userId}
       AND (

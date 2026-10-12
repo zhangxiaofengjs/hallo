@@ -19,4 +19,5 @@ public class FollowUnreadModel {
   private String title;
   /** 根消息内容（悬停摘要与已打开 Tab 的 titleSuffix 同源，取根消息而非最新回复；前端 buildThreadTitleSuffix 生成摘要） */
   private List<MessageSegment> content;
+  private Integer status;
 }

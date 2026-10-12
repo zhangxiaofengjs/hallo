@@ -13,6 +13,7 @@ export interface FollowUnreadItem {
   title: string
   /** 最新未读回复的内容（前端 buildThreadTitleSuffix 生成摘要） */
   content?: MessageSegment[]
+  status?: number
 }
 
 type VoidResponse = HttpResponse<null>

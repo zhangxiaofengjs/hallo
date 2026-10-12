@@ -1,4 +1,4 @@
-import { MessageSegmentType } from '@/enums/messageEnum'
+import { MessageSegmentType, MessageStatus } from '@/enums/messageEnum'
 import type { MarkdownSegment, MentionSegment, MessageSegment } from '@/types/message'
 import { markdownSegmentHasFile, markdownSegmentHasImage } from '@/utils/markdownMediaUtil'
 import { renderMarkdownToPlainText } from '@/utils/markdownRenderer'
@@ -12,7 +12,11 @@ import { renderMarkdownToPlainText } from '@/utils/markdownRenderer'
  *
  * 方案 A：仅基于已加载的根消息 content 计算，不发起任何额外请求。
  */
-export const buildThreadTitleSuffix = (segments: MessageSegment[]): string => {
+export const buildThreadTitleSuffix = (
+  segments: MessageSegment[],
+  status?: number
+): string => {
+  if (status === MessageStatus.RECALLED) return '已撤回'
   if (!segments || segments.length === 0) return ''
   // 文本类内容统一为 markdown 段：剥码取纯文本（人类消息已按 md 存储，标题摘要需还原成文本；内嵌图不产出文本）
   const text = segments

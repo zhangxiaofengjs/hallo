@@ -75,6 +75,7 @@ export function useThreadConversation(deps: ThreadDeps): ThreadSessionCtx {
   const watching = computed(() => isTabActive.value && secondaryPanelStore.panelFocused)
   /** 根消息：挂载时并发加载（校正标题/供发送撤回），气泡推迟到 hasMoreOlder 翻尽后由 MessageList 置顶渲染 */
   const root = ref<Message | null>(null)
+  const rootRecalled = computed(() => root.value?.status === MessageStatus.RECALLED)
   const followed = ref(false)
   const followLoading = ref(false)
   /** 本次挂载是否处于激活态（onMounted 同步读 isTabActive）：仅「打开该消息列」的挂载推进游标 */
@@ -169,6 +170,10 @@ export function useThreadConversation(deps: ThreadDeps): ThreadSessionCtx {
   const { uploading, uploadProgress, uploadSingleFile } = useFileUpload()
   /** 图片/文件统一在光标处行内插入（附件栏已移除；图片显缩略图、文件显文件名 chip） */
   const addPendingFiles = (files: FileList | File[]) => {
+    if (rootRecalled.value) {
+      toast.error('根消息已撤回，无法回复')
+      return
+    }
     for (const file of Array.from(files)) {
       if (isImage(file.type)) {
         chatInputAreaRef.value?.insertInlineImage(file)
@@ -205,7 +210,7 @@ export function useThreadConversation(deps: ThreadDeps): ThreadSessionCtx {
       root.value = m
       // 标题 = 会话名（超 5 字截断）+ 内容前缀；后缀单独存储，Tab 名称可收缩、后缀不被截断
       const base = truncateThreadTitleName(m.to.nickname) || `消息列 ${m.id}`
-      const suffix = buildThreadTitleSuffix(m.content ?? [])
+      const suffix = buildThreadTitleSuffix(m.content ?? [], m.status)
       secondaryPanelStore.setTabTitle(tab.value.key, base, suffix)
       if (isGroup.value) {
         loadUserStatus()
@@ -234,7 +239,12 @@ export function useThreadConversation(deps: ThreadDeps): ThreadSessionCtx {
     try {
       const before = 10
       const after = 10
-      const context = await messageService.getMessageContext(targetId, tab.value.chatType, before, after)
+      const context = await messageService.getMessageContext(
+        targetId,
+        tab.value.chatType,
+        before,
+        after
+      )
       if (seq !== replyLoadSeq) return true
       const targetIndex = context.findIndex((m) => m.id === targetId)
       if (targetIndex < 0) {
@@ -440,6 +450,10 @@ export function useThreadConversation(deps: ThreadDeps): ThreadSessionCtx {
     if (!root.value) {
       await loadRootMessage()
     }
+    if (rootRecalled.value) {
+      toast.error('根消息已撤回，无法回复')
+      return
+    }
     const to = root.value?.to
     if (!to) return
     const segments = await composeSendContent({
@@ -502,6 +516,13 @@ export function useThreadConversation(deps: ThreadDeps): ThreadSessionCtx {
     if (message.status === MessageStatus.RECALLED) {
       if (root.value && root.value.id === message.id) {
         root.value.status = MessageStatus.RECALLED
+        if (tab.value) {
+          secondaryPanelStore.setTabTitle(
+            tab.value.key,
+            tab.value.title,
+            buildThreadTitleSuffix(root.value.content ?? [], root.value.status)
+          )
+        }
       }
       const existing = list.value.find((m) => m.id === message.id)
       if (existing) {
@@ -603,6 +624,8 @@ export function useThreadConversation(deps: ThreadDeps): ThreadSessionCtx {
         if (data.eventType === UserEventTypeEnum.MESSAGE_REACTION) {
           /** WS 事件：表情反应（消息列回复/根消息的反应变更） */
           applyReactionEvent(data)
+        } else if (data.eventType === UserEventTypeEnum.RECALL_FAILED) {
+          toast.error(data.message || '撤回失败')
         } else if (data.eventType === UserEventTypeEnum.USER_AVATAR_UPDATED) {
           applyUserAvatarUpdate(data.userUid, data.avatar)
         } else if (data.eventType === UserEventTypeEnum.SEND_FAILED) {
@@ -670,8 +693,9 @@ export function useThreadConversation(deps: ThreadDeps): ThreadSessionCtx {
   })
   const composer = reactive({
     chatType,
+    disabled: rootRecalled,
     mentionUsers: computed(() => (isGroup.value ? groupUsers.value : [])),
-    placeholder: '输入回复',
+    placeholder: computed(() => (rootRecalled.value ? '根消息已撤回，无法回复' : '输入回复')),
     uploading,
     uploadProgress,
     send: handleSend,

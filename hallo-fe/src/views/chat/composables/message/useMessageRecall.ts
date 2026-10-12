@@ -1,4 +1,5 @@
 import { RECALL_WINDOW_MS } from '@/constants/messageConstant'
+import { useToast } from '@/composables/useToast'
 import { MessageStatus } from '@/enums/messageEnum'
 import { useLoginUserStore } from '@/stores/loginUserStore'
 import { useWebSocketStore } from '@/stores/websocketStore'
@@ -7,6 +8,7 @@ import { type Message } from '@/types/message'
 export function useMessageRecall() {
   const websocketStore = useWebSocketStore()
   const loginUserStore = useLoginUserStore()
+  const toast = useToast()
 
   /** 判断是否自己的消息、已落库、在撤回时间窗口内 */
   function isOwnMessageWithinWindow(message: Message): boolean {
@@ -34,6 +36,10 @@ export function useMessageRecall() {
     // 防御性检查：只能撤回自己发送的、在时间窗口内的、未被撤回的消息
     if (!isOwnMessageWithinWindow(message)) return
     if (message.status === MessageStatus.RECALLED) return
+    if (message.threadId == null && (message.replyCount ?? 0) > 0) {
+      toast.error('已被回复过的根消息不支持撤回')
+      return
+    }
     websocketStore.sendRecallRequest({
       messageId: message.id,
       type: message.to.type,

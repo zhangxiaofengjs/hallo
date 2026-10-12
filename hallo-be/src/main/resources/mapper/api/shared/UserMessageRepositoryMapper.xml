@@ -111,6 +111,15 @@
     GROUP BY m.c_thread_id, tf.c_id, tf.c_last_read_reply_id, t2.c_max_reply_id
   </select>
 
+  <select id="hasActiveReplies" resultType="boolean">
+    SELECT EXISTS (
+      SELECT 1
+      FROM t_user_message
+      WHERE c_thread_id = #{rootId}
+        AND c_status = 0
+    )
+  </select>
+
   <select id="getThreadParticipants" resultType="com.hallo.api.message.mapper.model.ThreadParticipantModel">
     SELECT
       t3.root_id AS rootId,

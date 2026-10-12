@@ -464,7 +464,7 @@ export function useChatConversation(deps: ChatDeps): ChatSessionCtx {
   /** WS 事件：撤回失败 / AI 流式 / 表情反应 */
   const handleEventMessage = (event: any) => {
     if (event.eventType === UserEventTypeEnum.RECALL_FAILED) {
-      toast.error('撤回失败')
+      toast.error(event.message || '撤回失败')
     } else if (event.eventType === UserEventTypeEnum.SEND_FAILED) {
       const pending = list.value.find(
         (message) => message.uid === event.uid && message.sendStatus === SendStatus.SENDING
@@ -676,6 +676,7 @@ export function useChatConversation(deps: ChatDeps): ChatSessionCtx {
   })
   const composer = reactive({
     chatType,
+    disabled: false,
     mentionUsers: computed(() => (isGroup.value ? groupUsers.value : [])),
     placeholder: '请输入消息',
     uploading,

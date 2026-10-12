@@ -93,6 +93,10 @@ public class UserMessageRepository {
     return userMessageRepositoryMapper.getReplyCounts(rootIds, userId);
   }
 
+  public boolean hasActiveReplies(Long rootId) {
+    return userMessageRepositoryMapper.hasActiveReplies(rootId);
+  }
+
   /**
    * 批量取根消息最近回复参与者（每个消息列最多 3 个，按最近回复倒序）
    *

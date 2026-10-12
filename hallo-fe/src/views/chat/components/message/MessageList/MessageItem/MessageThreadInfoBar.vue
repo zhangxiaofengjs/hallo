@@ -66,9 +66,6 @@
     align-items: center;
     padding-left: 8px;
   }
-  .thread-count-avatar {
-    border: 1px solid rgb(var(--v-theme-surface));
-  }
   .thread-count-text {
     white-space: nowrap;
   }

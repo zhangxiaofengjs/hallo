@@ -216,7 +216,7 @@ export const useSecondaryPanelStore = defineStore('secondary-panel', () => {
             chatType,
             threadId: row.threadId,
             title: row.title,
-            titleSuffix: buildThreadTitleSuffix(row.content ?? []),
+            titleSuffix: buildThreadTitleSuffix(row.content ?? [], row.status),
           }
         }
       }
@@ -276,7 +276,7 @@ export const useSecondaryPanelStore = defineStore('secondary-panel', () => {
       const root = await messageService.getMessageById(threadId, chatType)
       if (!root || !followedUnread.value[key]) return
       const entry = followedUnread.value[key]
-      const suffix = buildThreadTitleSuffix(root.content ?? [])
+      const suffix = buildThreadTitleSuffix(root.content ?? [], root.status)
       if (suffix && suffix !== entry.titleSuffix) {
         followedUnread.value = {
           ...followedUnread.value,
@@ -459,7 +459,7 @@ export const useSecondaryPanelStore = defineStore('secondary-panel', () => {
     // 标题 = 会话名（超 5 字截断加省略号）+ 内容前缀（复用点击消息上已有的 content，零额外请求；
     // 图片/文件/mention 等特殊消息由 buildThreadTitleSuffix 给出固定标签）
     const base = truncateThreadTitleName(message.to.nickname) || `消息列 ${threadId}`
-    const suffix = buildThreadTitleSuffix(message.content ?? [])
+    const suffix = buildThreadTitleSuffix(message.content ?? [], message.status)
     await openTab(
       chatType,
       threadId,

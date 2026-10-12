@@ -41,6 +41,10 @@ public class ThreadFollowService {
     threadFollowMapper.deleteByUserAndThread(userId, chatType, threadId);
   }
 
+  public void deleteByThread(String chatType, Long threadId) {
+    threadFollowMapper.deleteByThread(chatType, threadId);
+  }
+
   public boolean isFollowed(Long userId, String chatType, Long threadId) {
     return threadFollowMapper.getByUserAndThread(userId, chatType, threadId) != null;
   }

@@ -117,6 +117,15 @@ public class ChatService {
       }
     }
 
+    if (message.getThreadId() != null) {
+      MessageRepositoryModel root = message.getTo().getType() == UserType.GROUP
+          ? groupMessageRepository.getMessageById(message.getThreadId())
+          : userMessageRepository.getMessageById(message.getThreadId());
+      if (root != null && MessageStatus.RECALLED.getValue().equals(root.getStatus())) {
+        BizException.throwException("根消息已撤回，无法回复");
+      }
+    }
+
     // 保存消息到数据库
     save(message);
 
@@ -428,11 +437,24 @@ public class ChatService {
 
       // 撤回消息列回复时，通知消息带上 threadId（消息列上下文）；撤回不改动未读，
       // 也不实时调整前台回复数（刷新后由服务端计数 c_status=0 口径校准）
+      if (origin.getThreadId() == null) {
+        boolean hasActiveReplies = request.getType() == UserType.GROUP
+            ? groupMessageRepository.hasActiveReplies(origin.getId())
+            : userMessageRepository.hasActiveReplies(origin.getId());
+        if (hasActiveReplies) {
+          BizException.throwException("已被回复过的根消息不支持撤回");
+        }
+      }
+
       int affected = request.getType() == UserType.GROUP
           ? groupMessageRepository.updateStatus(request.getMessageId(), MessageStatus.RECALLED.getValue())
           : userMessageRepository.updateStatus(request.getMessageId(), MessageStatus.RECALLED.getValue());
       if (affected == 0) {
         BizException.throwException("撤回失败：消息不存在或非本人发送");
+      }
+
+      if (origin.getThreadId() == null) {
+        threadFollowService.deleteByThread(request.getType().name(), origin.getId());
       }
 
       // 反查对方（单聊为对方用户，群聊为群）

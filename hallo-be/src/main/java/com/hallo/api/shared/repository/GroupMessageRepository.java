@@ -122,6 +122,10 @@ public class GroupMessageRepository {
     return groupMessageRepositoryMapper.getReplyCounts(rootIds, userId);
   }
 
+  public boolean hasActiveReplies(Long rootId) {
+    return groupMessageRepositoryMapper.hasActiveReplies(rootId);
+  }
+
   /**
    * 批量取根消息最近回复参与者（每个消息列最多 3 个，按最近回复倒序）
    *

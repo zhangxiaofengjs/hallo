@@ -62,6 +62,7 @@
 
       <!-- 输入区：同一 ChatInputArea，输入态整体走 composer 一组（send/附件动作亦在组内，直接绑事件） -->
       <ChatInputArea
+        v-if="!composer.disabled"
         ref="chatInputAreaRef"
         v-model="messageInput"
         v-model:broadcast="broadcastReply"
@@ -72,6 +73,7 @@
         @start-voice-call="handleStartVoiceCall"
         @start-screen-share="handleStartScreenShare"
       />
+      <div v-else class="thread-recall-disabled">根消息已撤回，无法回复</div>
     </v-card>
     <image-lightbox
       v-model="modals.showLightbox"
@@ -177,5 +179,18 @@
     font-size: 18px;
     font-weight: 600;
     line-height: 1.5;
+  }
+
+  .thread-recall-disabled {
+    margin: 0 12px 12px;
+    padding: 11px 16px;
+    border: 1px solid rgba(var(--v-theme-on-surface), 0.12);
+    border-radius: 8px;
+    background: rgba(var(--v-theme-on-surface), 0.04);
+    color: rgba(var(--v-theme-on-surface), 0.58);
+    font-size: 13px;
+    line-height: 1.4;
+    text-align: center;
+    user-select: none;
   }
 </style>

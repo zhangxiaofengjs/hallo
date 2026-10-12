@@ -115,6 +115,7 @@ export interface MessageActions {
 /** ChatInputArea 输入态：会话类型 + 可 @ 成员 + 上传态 + 占位（v-model 内容在壳侧另行绑定） */
 export interface ChatComposer {
   chatType: UserEnum
+  disabled: boolean
   /** 可 @ 成员列表（群：成员；单聊/私聊消息列：空数组） */
   mentionUsers: User[]
   uploading: boolean

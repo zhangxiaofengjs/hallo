@@ -18,6 +18,8 @@ public interface ThreadFollowMapper {
   int deleteByUserAndThread(@Param("userId") Long userId,
       @Param("chatType") String chatType, @Param("threadId") Long threadId);
 
+  int deleteByThread(@Param("chatType") String chatType, @Param("threadId") Long threadId);
+
   /** 消息列关注者集合（回复推送受众） */
   List<Long> getFollowedUserIds(@Param("chatType") String chatType,
       @Param("threadId") Long threadId);

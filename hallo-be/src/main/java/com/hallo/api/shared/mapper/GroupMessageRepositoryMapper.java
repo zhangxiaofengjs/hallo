@@ -45,6 +45,8 @@ public interface GroupMessageRepositoryMapper {
   List<ReplyCountModel> getReplyCounts(@Param("rootIds") List<Long> rootIds,
       @Param("userId") Long userId);
 
+  boolean hasActiveReplies(@Param("rootId") Long rootId);
+
   /** 批量取根消息最近回复参与者（每个消息列最多 3 个，按最近回复倒序） */
   List<ThreadParticipantModel> getThreadParticipants(@Param("rootIds") List<Long> rootIds);
 }
