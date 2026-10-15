@@ -112,4 +112,13 @@
   .drawer-brand {
     background: transparent;
   }
+
+  /* 高亮菜单文字改为黑色，避免 primary 蓝在淡色底上对比度不足 */
+  .system-drawer :deep(.v-list-item--active) {
+    color: #000 !important;
+  }
+  .system-drawer :deep(.v-list-item--active .v-list-item-title),
+  .system-drawer :deep(.v-list-item--active .v-icon) {
+    color: #000 !important;
+  }
 </style>

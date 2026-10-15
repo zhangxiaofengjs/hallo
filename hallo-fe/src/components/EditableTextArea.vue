@@ -54,7 +54,7 @@
     disabled: false,
     trimEmptyAsNoop: true,
     rows: 2,
-    autoGrow: true,
+    autoGrow: false,
     onSave: undefined,
     validate: undefined,
   })
@@ -77,7 +77,7 @@
       if (!editing.value) {
         draft.value = value
       }
-    },
+    }
   )
 
   const start = () => {

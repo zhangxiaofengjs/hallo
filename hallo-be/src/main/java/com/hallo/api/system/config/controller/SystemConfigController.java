@@ -1,7 +1,5 @@
 package com.hallo.api.system.config.controller;
 
-import java.util.List;
-
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -9,7 +7,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.hallo.api.common.dto.response.HttpResponse;
-import com.hallo.api.system.config.dto.request.BotAvatarRequest;
 import com.hallo.api.system.config.dto.request.SystemConfigRequest;
 import com.hallo.api.system.config.service.SystemConfigService;
 import com.hallo.fw.annotation.SafeResponse;
@@ -33,11 +30,11 @@ public class SystemConfigController {
   }
 
   /**
-   * 更新配置项
+   * 更新单个配置项
    */
-  @PostMapping("/updateBatch")
-  public HttpResponse updateBatch(@RequestBody List<SystemConfigRequest> requests) {
-    systemConfigService.updateBatch(requests);
+  @PostMapping("/update")
+  public HttpResponse update(@RequestBody SystemConfigRequest request) {
+    systemConfigService.update(request);
     return HttpResponse.success(null);
   }
 
@@ -55,30 +52,5 @@ public class SystemConfigController {
   @GetMapping("/reactions")
   public HttpResponse reactions() {
     return HttpResponse.success(systemConfigService.getReactions());
-  }
-
-  /**
-   * 获取系统机器人当前头像
-   */
-  @GetMapping("/bot-avatar")
-  public HttpResponse botAvatar() {
-    return HttpResponse.success(systemConfigService.getBotAvatar());
-  }
-
-  /**
-   * 更新系统机器人头像（默认头像文件名或自定义上传的 URL）
-   */
-  @PostMapping("/bot-avatar")
-  public HttpResponse updateBotAvatar(@RequestBody BotAvatarRequest request) {
-    systemConfigService.updateBotAvatar(request.getAvatar());
-    return HttpResponse.success(null);
-  }
-
-  /**
-   * 空间默认分配大小（字节），供空间配额为空时兜底展示
-   */
-  @GetMapping("/space-default-quota")
-  public HttpResponse spaceDefaultQuota() {
-    return HttpResponse.success(systemConfigService.getSpaceDefaultQuotaBytes());
   }
 }

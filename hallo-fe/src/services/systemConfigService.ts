@@ -3,26 +3,31 @@ import BizError from '@/utils/bizErrorUtil'
 import httpService from '@/utils/httpUtil'
 
 /** 配置值类型 */
-export type ConfigEditType = 'boolean' | 'integer' | 'number' | 'path' | 'text' | 'long_text'
+export type ConfigEditType =
+  | 'boolean'
+  | 'integer'
+  | 'number'
+  | 'path'
+  | 'text'
+  | 'long_text'
+  | 'avatar'
+  | 'file_size'
 
 /** 系统配置项 */
 export interface SystemConfigItem {
-  id: number
   key: string
   value: string
   comment: string
   editType: ConfigEditType
+  /** 必填：为 true 时不允许留空 */
+  required: boolean
 }
 
-export interface ConfigCard {
-  title: string
-  items: SystemConfigItem[]
-}
-
+/** 分类（Tab）——每个分类直接持有其配置项列表 */
 export interface ConfigTab {
   tabKey: string
   tabTitle: string
-  cards: ConfigCard[]
+  items: SystemConfigItem[]
 }
 
 class SystemConfigService {
@@ -33,9 +38,9 @@ class SystemConfigService {
     return response.data
   }
 
-  /** 更新配置项的值 */
-  updateBatch = async (items: { id: number; value: string }[]): Promise<void> => {
-    const response = await httpService.post<HttpResponse<null>>('/system/config/updateBatch', items)
+  /** 更新单个配置项的值 */
+  update = async (item: { key: string; value: string }): Promise<void> => {
+    const response = await httpService.post<HttpResponse<null>>('/system/config/update', item)
     if (!response.success) return BizError.error(response.message)
   }
 
@@ -57,29 +62,6 @@ class SystemConfigService {
    */
   getReactions = async (): Promise<string[]> => {
     const response = await httpService.get<HttpResponse<string[]>>('/system/config/reactions')
-    if (!response.success) return BizError.error(response.message)
-    return response.data
-  }
-
-  /** 获取系统机器人当前头像 */
-  getBotAvatar = async (): Promise<string> => {
-    const response = await httpService.get<HttpResponse<string>>('/system/config/bot-avatar')
-    if (!response.success) return BizError.error(response.message)
-    return response.data
-  }
-
-  /** 更新系统机器人头像（默认头像文件名或自定义上传的 URL） */
-  updateBotAvatar = async (avatar: string): Promise<void> => {
-    const response = await httpService.post<HttpResponse<null>>('/system/config/bot-avatar', {
-      avatar,
-    })
-    if (!response.success) return BizError.error(response.message)
-  }
-  /** 空间默认分配大小（字节）：空间配额为空时的兜底展示 */
-  getSpaceDefaultQuotaBytes = async (): Promise<number> => {
-    const response = await httpService.get<HttpResponse<number>>(
-      '/system/config/space-default-quota'
-    )
     if (!response.success) return BizError.error(response.message)
     return response.data
   }

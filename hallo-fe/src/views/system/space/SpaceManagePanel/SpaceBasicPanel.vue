@@ -25,14 +25,13 @@
     <EditableTextArea
       :model-value="props.space?.description ?? ''"
       placeholder="请输入空间描述"
+      :rows="6"
       class="mb-3"
       :on-save="saveDesc"
     />
     <label>分配空间</label>
-    <EditableTextField
-      :model-value="quotaText"
-      placeholder="如 500M / 30G / 2T"
-      :validate="validateQuota"
+    <EditableFileSizeField
+      :model-value="props.space?.quotaBytes ?? null"
       required
       class="mb-3"
       :on-save="saveQuota"
@@ -42,13 +41,13 @@
 
 <script setup lang="ts">
   import EditableAvatar from '@/components/EditableAvatar.vue'
+  import EditableFileSizeField from '@/components/EditableFileSizeField.vue'
   import EditableTextArea from '@/components/EditableTextArea.vue'
   import EditableTextField from '@/components/EditableTextField.vue'
   import { useToast } from '@/composables/useToast'
   import systemSpaceService from '@/services/systemSpaceService'
   import type { AdminSpace } from '@/types/space'
   import type BizError from '@/utils/bizErrorUtil'
-  import { formatFileSize, parseFileSize } from '@/utils/fileUtil'
   import { computed } from 'vue'
 
   interface Props {
@@ -58,19 +57,11 @@
   const props = defineProps<Props>()
 
   const spaceUid = computed(() => props.space?.spaceUid ?? '')
-  const quotaText = computed(() =>
-    props.space?.quotaBytes == null ? '' : formatFileSize(props.space.quotaBytes)
-  )
   const toast = useToast()
 
   // 保存成功后回写到空间对象，作为各字段的回显来源
   const patchSpace = (patch: Partial<AdminSpace>) => {
     if (props.space) Object.assign(props.space, patch)
-  }
-
-  const validateQuota = (value: string): true | string => {
-    if (!value.trim()) return true
-    return parseFileSize(value) != null ? true : '格式如 30G / 500M / 2T（单位 B/KB/MB/GB/TB）'
   }
 
   // ---- 编辑态：逐字段直存 ----
@@ -101,13 +92,9 @@
     }
   }
 
-  const saveQuota = async (value: string) => {
+  const saveQuota = async (quotaBytes: number | null) => {
     try {
-      const quotaBytes = parseFileSize(value)
-      await systemSpaceService.updateSpace({
-        spaceUid: spaceUid.value,
-        quotaBytes,
-      })
+      await systemSpaceService.updateSpace({ spaceUid: spaceUid.value, quotaBytes })
       patchSpace({ quotaBytes })
       toast.success('分配空间已保存')
     } catch (err) {

@@ -56,19 +56,6 @@ public class SystemConfigRepository {
   }
 
   /**
-   * 按 ID 查询系统配置
-   *
-   * @param id
-   * @return
-   */
-  public SystemConfigRepositoryModel getById(Long id) {
-    return cache().values().stream()
-        .filter(m -> m.getId() != null && m.getId().equals(id))
-        .findFirst()
-        .orElse(null);
-  }
-
-  /**
    * 查询所有系统配置
    *
    * @return
