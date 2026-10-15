@@ -26,7 +26,7 @@
             @re-edit="messageActions.reEditMessage"
             @lightbox="messageActions.openLightboxBySegment"
             @announcement-click="messageActions.handleAnnouncementClick"
-            @toggle-reaction="messageActions.toggleReaction"
+            @toggle-reaction="handleToggleReaction"
             @open-reaction-picker="openReactionPicker"
             @open-context-menu="openContextMenu"
             @image-loaded="handleImageLoaded"
@@ -61,7 +61,7 @@
               @re-edit="messageActions.reEditMessage"
               @lightbox="messageActions.openLightboxBySegment"
               @announcement-click="messageActions.handleAnnouncementClick"
-              @toggle-reaction="messageActions.toggleReaction"
+              @toggle-reaction="handleToggleReaction"
               @open-reaction-picker="openReactionPicker"
               @open-context-menu="openContextMenu"
               @image-loaded="handleImageLoaded"
@@ -78,7 +78,7 @@
     <MessageReactionPicker
       ref="reactionPickerRef"
       :reactions="feed.reactions"
-      @toggle-reaction="messageActions.toggleReaction"
+      @toggle-reaction="handleToggleReaction"
     />
     <!-- 共享右键菜单：整条列表只挂一个实例，由各消息气泡 @contextmenu 触发打开 -->
     <MessageContextMenu
@@ -136,6 +136,13 @@
   const reactionPickerRef = ref<InstanceType<typeof MessageReactionPicker> | null>(null)
   const openReactionPicker = (message: Message, anchorEl: HTMLElement) => {
     reactionPickerRef.value?.open(message, anchorEl)
+  }
+
+  // 切换表情反应：加完表情后徽标行会追加在气泡下方使内容增高，
+  // 若该条消息在当前可视区内已完全或部分被遮挡，则把它滚动到可视区内，使徽标露出来
+  const handleToggleReaction = async (message: Message, reaction: string) => {
+    await props.messageActions.toggleReaction(message, reaction)
+    scrollMessageIntoViewIfNeeded(message)
   }
 
   // 共享右键菜单（单实例）：各气泡 @contextmenu 在此统一打开，撤回可用性就地计算
@@ -350,6 +357,33 @@
   const handleImageLoaded = () => {
     if (!nearBottom.value) return
     scrollToBottom(false)
+  }
+
+  // 为被点赞的消息补足可见性：若消息或其 meta 行（点赞徽标）未完全在可视区内，则最小限度滚动
+  const scrollMessageIntoViewIfNeeded = (message: Message) => {
+    nextTick(() => {
+      const container = getScrollContainer()
+      if (!container) return
+      const el = container.querySelector(`[data-message-id="${message.id}"]`) as HTMLElement | null
+      if (!el) return
+      const itemRect = el.getBoundingClientRect()
+      const containerRect = container.getBoundingClientRect()
+      const isFullyVisible =
+        itemRect.top >= containerRect.top && itemRect.bottom <= containerRect.bottom
+      if (isFullyVisible) return
+      // 若底部超出，优先把底部对齐到容器底部（保留上方上下文）；若顶部超出，直接滚动到顶部对齐
+      if (itemRect.bottom > containerRect.bottom) {
+        container.scrollTo({
+          top: container.scrollTop + (itemRect.bottom - containerRect.bottom),
+          behavior: 'auto',
+        })
+      } else if (itemRect.top < containerRect.top) {
+        container.scrollTo({
+          top: container.scrollTop - (containerRect.top - itemRect.top),
+          behavior: 'auto',
+        })
+      }
+    })
   }
 
   // 置顶根消息插入（消息列）：hasMoreOlder 翻尽 / 根消息就绪后首次出现时，记录插入前容器高度，

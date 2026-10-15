@@ -3,10 +3,7 @@
   <div>
     <!-- 已撤回的消息 -->
     <div v-if="message.status === MessageStatus.RECALLED" class="d-flex flex-column align-center">
-      <MessageRecalledCard
-        :message="message"
-        @re-edit="(m) => emit('re-edit', m)"
-      />
+      <MessageRecalledCard :message="message" @re-edit="(m) => emit('re-edit', m)" />
       <MessageThreadInfoBar
         v-if="showThreadInfo && (message.replyCount ?? 0) > 0"
         :message="message"
@@ -22,8 +19,8 @@
       <div class="d-flex flex-column align-end flex-grow-1 message-col">
         <MessageTimeRow :message="message" />
         <div class="bubble-row bubble-row--sent">
-          <!-- 表情添加按钮（自己消息在气泡左侧）：打开表情选择器 -->
-          <MessageReactionAddBtn :show="isHovered" @click="openReactionPicker" />
+          <!-- 表情添加按钮（自己消息在气泡左侧）：鼠标悬停即打开表情选择器（点击保留兼容触屏） -->
+          <MessageReactionAddBtn :show="isHovered" @mouseenter="openReactionPicker" />
           <!-- 消息气泡：公告可点击，普通走右键菜单（内容在内部按公告段分支） -->
           <v-card
             flat
@@ -131,8 +128,8 @@
               />
             </v-card-text>
           </v-card>
-          <!-- 表情添加按钮（对方消息在气泡右侧）：打开表情选择器 -->
-          <MessageReactionAddBtn :show="isHovered" @click="openReactionPicker" />
+          <!-- 表情添加按钮（对方消息在气泡右侧）：鼠标悬停即打开表情选择器（点击保留兼容触屏） -->
+          <MessageReactionAddBtn :show="isHovered" @mouseenter="openReactionPicker" />
         </div>
         <!-- 底部信息行：thread 回复信息 + 点赞徽标同行显示（thread 在前），自左对齐 -->
         <div v-if="hasMetaInfo" class="meta-row">
@@ -151,12 +148,12 @@
 </template>
 
 <script lang="ts" setup>
+  import Avatar from '@/components/Avatar.vue'
   import { MessageStatus, SendStatus } from '@/enums/messageEnum'
   import { useLoginUserStore } from '@/stores/loginUserStore'
   import { useUserCardStore } from '@/stores/userCardStore'
   import type { Message } from '@/types/message'
   import { announcementCardClass, getAnnouncementSystemSegment } from '@/utils/announcementUtil'
-  import Avatar from '@/components/Avatar.vue'
   import GroupAnnouncementMessageCard from '@/views/chat/components/message/MessageList/MessageItem/AnnouncementMessageCard.vue'
   import MessageReactionAddBtn from '@/views/chat/components/message/MessageList/MessageItem/MessageReactionAddBtn.vue'
   import MessageReactionBar from '@/views/chat/components/message/MessageList/MessageItem/MessageReactionBar.vue'
