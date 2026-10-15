@@ -85,3 +85,21 @@ CREATE TRIGGER trg_t_screen_share_set_updated_time
 BEFORE UPDATE ON t_screen_share
 FOR EACH ROW
 EXECUTE FUNCTION set_updated_time();
+
+-- t_batch_job_definitions
+CREATE TRIGGER trg_t_batch_job_definitions_set_updated_time
+BEFORE UPDATE ON t_batch_job_definitions
+FOR EACH ROW
+EXECUTE FUNCTION set_updated_time();
+
+-- t_batch_job_execution_logs
+CREATE TRIGGER trg_t_batch_job_execution_logs_set_updated_time
+BEFORE UPDATE ON t_batch_job_execution_logs
+FOR EACH ROW
+EXECUTE FUNCTION set_updated_time();
+
+-- t_user_scheduled_task
+CREATE TRIGGER trg_t_user_scheduled_task_set_updated_time
+BEFORE UPDATE ON t_user_scheduled_task
+FOR EACH ROW
+EXECUTE FUNCTION set_updated_time();

@@ -5,10 +5,7 @@
       <v-card-text class="px-4 py-5">
         <v-row align="center">
           <v-col cols="12" md="3" class="d-flex">
-            <SearchField
-              v-model="keywordInput"
-              placeholder="输入姓名搜索"
-            />
+            <SearchField v-model="keywordInput" placeholder="输入姓名搜索" />
           </v-col>
           <v-col cols="12" md="6" class="d-flex align-center ga-2">
             <v-btn color="primary" prepend-icon="mdi-plus" @click="addUser">新增用户</v-btn>
@@ -44,6 +41,10 @@
       >
         <template #item.num="{ index }">
           {{ (page - 1) * itemsPerPage + index + 1 }}
+        </template>
+
+        <template #item.avatar="{ item }">
+          <Avatar size="32" :text="item.nickname" :avatar="item.avatar" />
         </template>
 
         <template #item.status="{ item }">
@@ -115,6 +116,7 @@
 </template>
 
 <script setup lang="ts">
+  import Avatar from '@/components/Avatar.vue'
   import SearchField from '@/components/SearchField.vue'
   import { useComDialog } from '@/composables/useComDialog'
   import { useToast } from '@/composables/useToast'
@@ -137,12 +139,13 @@
   const keywordInput = ref('')
 
   const headers: DataTableHeader[] = [
-    { title: 'No.', key: 'num', sortable: false },
+    { title: 'No.', key: 'num', sortable: false, width: 56 },
+    { title: '图标', key: 'avatar', sortable: false, width: 64 },
     { title: '账户', key: 'account' },
     { title: '姓名', key: 'nickname' },
     { title: '邮箱', key: 'mail', maxWidth: 200 },
-    { title: '状态', key: 'status' },
-    { title: '角色', key: 'role', sortable: false },
+    { title: '状态', key: 'status', width: 100 },
+    { title: '角色', key: 'role', sortable: false, width: 80 },
     { title: '操作', key: 'actions', sortable: false, width: 220 },
   ]
   // 弹框初始化

@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hallo.batch.mapper.BatchJobDefinitionMapper">
+
+  <resultMap id="BaseResultMap" type="com.hallo.batch.mapper.model.BatchJobDefinitionModel">
+    <id column="c_id" property="id"/>
+    <result column="c_job_name" property="jobName"/>
+    <result column="c_job_group" property="jobGroup"/>
+    <result column="c_job_class" property="jobClass"/>
+    <result column="c_description" property="description"/>
+    <result column="c_cron_expression" property="cronExpression"/>
+    <result column="c_status" property="status"/>
+    <result column="c_created_user_id" property="createdUserId"/>
+    <result column="c_updated_user_id" property="updatedUserId"/>
+    <result column="c_created_time" property="createdTime"/>
+    <result column="c_updated_time" property="updatedTime"/>
+  </resultMap>
+
+  <insert id="add" parameterType="com.hallo.batch.mapper.model.BatchJobDefinitionModel" useGeneratedKeys="true" keyProperty="id">
+    INSERT INTO t_batch_job_definitions (
+      c_job_name,
+      c_job_group,
+      c_job_class,
+      c_description,
+      c_cron_expression,
+      c_status,
+      c_created_user_id,
+      c_updated_user_id
+    ) VALUES (
+      #{jobName},
+      #{jobGroup},
+      #{jobClass},
+      #{description},
+      #{cronExpression},
+      #{status},
+      #{createdUserId},
+      #{updatedUserId}
+    )
+  </insert>
+
+  <select id="getList" resultMap="BaseResultMap">
+    SELECT
+      c_id,
+      c_job_name,
+      c_job_group,
+      c_job_class,
+      c_description,
+      c_cron_expression,
+      c_status,
+      c_created_user_id,
+      c_updated_user_id,
+      c_created_time,
+      c_updated_time
+    FROM t_batch_job_definitions
+    <where>
+      <if test="id != null">AND c_id = #{id}</if>
+      <if test="jobName != null">AND c_job_name = #{jobName}</if>
+      <if test="jobGroup != null">AND c_job_group = #{jobGroup}</if>
+      <if test="status != null">AND c_status = #{status}</if>
+    </where>
+    ORDER BY c_job_name
+  </select>
+
+  <update id="update" parameterType="com.hallo.batch.mapper.model.BatchJobDefinitionModel">
+    UPDATE t_batch_job_definitions
+    SET
+      c_job_class = #{jobClass},
+      c_description = #{description},
+      c_cron_expression = #{cronExpression},
+      c_status = #{status},
+      c_updated_user_id = #{updatedUserId},
+      c_updated_time = CURRENT_TIMESTAMP
+    WHERE c_id = #{id}
+  </update>
+</mapper>

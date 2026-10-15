@@ -56,6 +56,8 @@ api/
   message/       — 通过 MyBatis mapper 进行消息持久化与查询（用户消息和群消息）
   shared/        — 核心实体的仓库层 mapper（User、Group、File、SystemConfig）
   system/user/   — 管理员用户管理
+  system/batch/  — 计划任务后台管理：BatchJobAdminController（/api/system/batch/job 的
+                   list/enabled/cron/trigger）、BatchJobAdminService
   user/          — 用户资料、好友列表、联系人
 fw/
   config/        — SecurityConfig（CORS，放行 /api/**、/ws/**；其余路径需 JWT 认证）、
@@ -67,6 +69,15 @@ fw/
   exception/     — BizException
   typehandler/   — MyBatis 枚举类型处理器
   util/          — FWString、FWPinyinUtil、FWPath、FWLogUtil
+batch/           — Quartz 批处理作业框架（与 api/ 同级的框架层，可被任意层引用）
+  scheduler/     — BatchSchedulerManager（注册/暂停/恢复/删除/触发/枚举作业）、RegisteredJobInfo
+  job/           — BaseBatchJob（作业基类，按定义表 c_job_class 反射实例化）、BatchJobParam
+  config/        — QuartzConfig（RAMJobStore）、BatchJobRecoveryConfig（启动时按定义表恢复作业）
+  listener/      — BatchNotificationListener（监听作业完成事件）
+  event/         — BatchJobCompletedEvent
+  enums/         — ExecutionStatus
+  mapper/        — BatchJobDefinitionMapper、BatchJobExecutionLogMapper（含 model/、parameter/ 子包）
+  repository/    — BatchJobDefinitionRepository、BatchJobExecutionLogRepository
 ```
 
 关键模式：
@@ -74,11 +85,12 @@ fw/
 - **API 响应包装**：标注了 `@SafeResponse` 的控制器方法，其返回值会通过 AOP 自动包装为 `HttpResponse` 统一响应格式。
 - **认证流程**：JWT token 放在 `Authorization: Bearer <token>` 请求头中。`JwtInterceptor` 对所有路径（除 `/api/**`、`/ws/**`、`/static/**` 和头像路径外）进行 token 校验。
 - **WebSocket**：客户端通过 SockJS 连接 `/hallo/ws`，STOMP 消息路由到 `@MessageMapping` 处理方法。个人消息推送到 `/user/{uid}/message`，事件推送到 `/user/{uid}/events`，广播消息推送到 `/topic`。
+- **计划任务（批处理）**：`batch/` 是基于 Quartz（RAMJobStore）的作业框架；作业定义持久化在 `t_batch_job_definitions`，启动时由 `BatchJobRecoveryConfig` 按定义表重建触发器，执行记录写 `t_batch_job_execution_logs`。作业类继承 `BaseBatchJob`，其全限定名存于定义表 `c_job_class`。后台管理接口在 `api/system/batch`（`/api/system/batch/job/*`，仅全局 admin），前端面板 `views/system/batch/BatchJobManagePanel.vue`、服务 `services/systemBatchService.ts`。
 
 ## 分层依赖规则（后端硬约束）
 
 - **禁止跨业务层直接引用**：`api/` 下各业务模块（auth/chat/group/user/space/message/…）之间不得直接依赖对方的类（service/mapper/dto），`components/` 下的类也不得引用 `api/` 各业务层的类。
-- **例外只有两处**：`api/common/`（DTO/枚举/常量等纯数据定义）与 `api/shared/`（核心实体仓储 repository + mapper）可被任意层引用；`fw/` 为框架基础设施，可被任意层引用。
+- **例外**：`api/common/`（DTO/枚举/常量等纯数据定义）与 `api/shared/`（核心实体仓储 repository + mapper）可被任意层引用；`fw/` 与 `batch/` 是框架基础设施（`batch/` 与 `api/` 同级，为 Quartz 批处理框架），可被任意层引用。反向不允许：`batch/` 不得引用 `api/` 下的业务层。
 - **类放使用方那一层**：只被某业务层使用的帮助类，就放在该业务层下，不要放到 `components/`。例：只被 `chat` 调用的通知类放在 `api/chat/` 而非 `api/components/`。
 - 新增依赖时先自查 import：若引用了别的业务包，先停下来换成 shared 仓储或下沉到使用方层。
 
@@ -105,10 +117,11 @@ src/
       components/      — ChatInputArea、消息气泡、群组对话框、文件预览
       composables/     — useMessageDisplay、useFileUpload、useAnnouncements、useUsers
     homepage/          — HomePageView 空白首页
-    system/            — SystemView、UserManagePanel（后台管理）
+    system/            — SystemView、UserManagePanel、SystemConfigPanel（后台管理）
+      batch/           — BatchJobManagePanel（计划任务管理）
     user/              — UserInfoView、UserStatusView、AvatarPickerDialog
   services/            — 基于 Axios 的 API 调用：loginService、userService、groupService、
-                          messageService、fileService
+                          messageService、fileService、systemBatchService
   types/               — TypeScript 接口定义：User、Message、Login、Announcement、Error
   enums/               — eventTypeEnum、messageEnum、userEnum、websocketEnum
 ```
@@ -123,5 +136,6 @@ src/
 
 ### 规格文档
 
-hallo-docs/db - 数据库DDL
+hallo-docs/db - 数据库DDL（`table.sql` 为全量建表脚本）
+hallo-docs/db/upgrade - 按日期（`YYYYMMDD`）归档的数据库升级脚本
 hallo-docs/ops - 发布用脚本

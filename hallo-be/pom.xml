@@ -90,6 +90,12 @@
       <version>3.0.3</version>
     </dependency>
 
+    <!-- Quartz: 批处理作业调度（内存 RAMJobStore，作业定义持久化在 t_batch_job_definitions） -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-quartz</artifactId>
+    </dependency>
+
     <!-- Spring Boot Security -->
     <dependency>
       <groupId>org.springframework.boot</groupId>

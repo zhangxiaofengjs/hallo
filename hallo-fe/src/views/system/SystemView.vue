@@ -1,7 +1,7 @@
 <template>
   <!-- 后台管理固定白天主题，不随全局明暗变化。
-       with-background：让主题提供层自身铺白色背景，否则 .system-layout 的半透明浅底
-       会透出 <v-app> 的黑天底色，导致后台页背景仍偏黑 -->
+     with-background：让主题提供层自身铺白色背景，否则 .system-layout 的半透明浅底
+     会透出 <v-app> 的黑天底色，导致后台页背景仍偏黑 -->
   <v-theme-provider theme="light" with-background>
     <v-layout class="system-layout">
       <v-navigation-drawer permanent width="240" class="system-drawer">
@@ -42,6 +42,15 @@
             @click="selectMenu('spaces')"
           />
           <v-list-item
+            prepend-icon="mdi-clock-outline"
+            title="计划任务管理"
+            value="batch"
+            :active="activeMenu === 'batch'"
+            color="primary"
+            rounded="lg"
+            @click="selectMenu('batch')"
+          />
+          <v-list-item
             prepend-icon="mdi-cog-outline"
             title="系统设置"
             value="config"
@@ -56,6 +65,7 @@
       <v-main style="overflow-y: auto">
         <user-manage-panel v-if="activeMenu === 'users'" />
         <space-manage-panel v-if="activeMenu === 'spaces'" />
+        <batch-job-manage-panel v-if="activeMenu === 'batch'" />
         <system-config-panel v-if="activeMenu === 'config'" />
       </v-main>
     </v-layout>
@@ -65,6 +75,7 @@
 <script setup lang="ts">
   import { useLoginUserStore } from '@/stores/loginUserStore'
   import { resolveAvatarUrl } from '@/utils/avatarUtil'
+  import BatchJobManagePanel from '@/views/system/batch/BatchJobManagePanel.vue'
   import SystemConfigPanel from '@/views/system/SystemConfigPanel.vue'
   import SpaceManagePanel from '@/views/system/space/SpaceManagePanel.vue'
   import UserManagePanel from '@/views/system/user/UserManagePanel.vue'
@@ -75,7 +86,7 @@
   const route = useRoute()
   const router = useRouter()
 
-  const TABS = ['users', 'spaces', 'config'] as const
+  const TABS = ['users', 'spaces', 'batch', 'config'] as const
   type Tab = (typeof TABS)[number]
 
   // 当前菜单由 URL query 驱动：刷新/分享 ?tab=xx 可定位；非法值回退 users

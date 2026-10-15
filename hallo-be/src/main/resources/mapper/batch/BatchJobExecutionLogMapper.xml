@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hallo.batch.mapper.BatchJobExecutionLogMapper">
+
+  <resultMap id="BaseResultMap" type="com.hallo.batch.mapper.model.BatchJobExecutionLogModel">
+    <id column="c_id" property="id"/>
+    <result column="c_definition_id" property="definitionId"/>
+    <result column="c_job_name" property="jobName"/>
+    <result column="c_job_group" property="jobGroup"/>
+    <result column="c_start_time" property="startTime"/>
+    <result column="c_end_time" property="endTime"/>
+    <result column="c_duration_ms" property="durationMs"/>
+    <result column="c_status" property="status"/>
+    <result column="c_result_message" property="resultMessage"/>
+    <result column="c_error_message" property="errorMessage"/>
+    <result column="c_result_data" property="resultData"/>
+    <result column="c_triggered_by" property="triggeredBy"/>
+    <result column="c_created_user_id" property="createdUserId"/>
+    <result column="c_updated_user_id" property="updatedUserId"/>
+    <result column="c_created_time" property="createdTime"/>
+    <result column="c_updated_time" property="updatedTime"/>
+  </resultMap>
+
+  <insert id="add" parameterType="com.hallo.batch.mapper.model.BatchJobExecutionLogModel" useGeneratedKeys="true" keyProperty="id">
+    INSERT INTO t_batch_job_execution_logs (
+      c_definition_id,
+      c_job_name,
+      c_job_group,
+      c_start_time,
+      c_status,
+      c_result_message,
+      c_error_message,
+      c_result_data,
+      c_triggered_by,
+      c_created_user_id,
+      c_updated_user_id
+    ) VALUES (
+      #{definitionId},
+      #{jobName},
+      #{jobGroup},
+      #{startTime},
+      #{status},
+      #{resultMessage},
+      #{errorMessage},
+      #{resultData}::jsonb,
+      #{triggeredBy},
+      #{createdUserId},
+      #{updatedUserId}
+    )
+  </insert>
+
+  <select id="getList" resultMap="BaseResultMap">
+    SELECT
+      c_id,
+      c_definition_id,
+      c_job_name,
+      c_job_group,
+      c_start_time,
+      c_end_time,
+      c_duration_ms,
+      c_status,
+      c_result_message,
+      c_error_message,
+      c_result_data,
+      c_triggered_by,
+      c_created_user_id,
+      c_updated_user_id,
+      c_created_time,
+      c_updated_time
+    FROM t_batch_job_execution_logs
+    <where>
+      <if test="definitionId != null">AND c_definition_id = #{definitionId}</if>
+      <if test="jobName != null">AND c_job_name = #{jobName}</if>
+      <if test="jobGroup != null">AND c_job_group = #{jobGroup}</if>
+      <if test="status != null">AND c_status = #{status}</if>
+    </where>
+    ORDER BY c_start_time DESC
+    <if test="limit != null">LIMIT #{limit}</if>
+  </select>
+
+  <update id="update" parameterType="com.hallo.batch.mapper.model.BatchJobExecutionLogModel">
+    UPDATE t_batch_job_execution_logs
+    SET
+      c_end_time = #{endTime},
+      c_duration_ms = #{durationMs},
+      c_status = #{status},
+      c_result_message = #{resultMessage},
+      c_error_message = #{errorMessage},
+      c_result_data = #{resultData}::jsonb,
+      c_updated_user_id = #{updatedUserId},
+      c_updated_time = CURRENT_TIMESTAMP
+    WHERE c_id = #{id}
+  </update>
+
+</mapper>

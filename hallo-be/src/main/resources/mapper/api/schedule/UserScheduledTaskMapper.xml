@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hallo.api.schedule.mapper.UserScheduledTaskMapper">
+  <resultMap id="userScheduledTaskResultMap" type="com.hallo.api.schedule.mapper.model.UserScheduledTaskModel">
+    <id column="c_id" property="id" />
+    <result column="c_user_id" property="userId" />
+    <result column="c_requirement" property="requirement" />
+    <result column="c_cron_expression" property="cronExpression" />
+    <result column="c_status" property="status" />
+    <result column="c_created_user_id" property="createdUserId" />
+    <result column="c_updated_user_id" property="updatedUserId" />
+    <result column="c_created_time" property="createdTime" />
+    <result column="c_updated_time" property="updatedTime" />
+  </resultMap>
+
+  <insert id="add" parameterType="com.hallo.api.schedule.mapper.model.UserScheduledTaskModel" useGeneratedKeys="true" keyProperty="id">
+    INSERT INTO t_user_scheduled_task (
+      c_user_id,
+      c_requirement,
+      c_cron_expression,
+      c_status,
+      c_created_user_id,
+      c_updated_user_id
+    ) VALUES (
+      #{userId},
+      #{requirement},
+      #{cronExpression},
+      #{status},
+      #{createdUserId},
+      #{updatedUserId}
+    )
+  </insert>
+
+  <select id="getList" resultMap="userScheduledTaskResultMap">
+    SELECT
+      c_id,
+      c_user_id,
+      c_requirement,
+      c_cron_expression,
+      c_status,
+      c_created_user_id,
+      c_updated_user_id,
+      c_created_time,
+      c_updated_time
+    FROM
+      t_user_scheduled_task
+    <where>
+      <if test="id != null">AND c_id = #{id}</if>
+      <if test="userId != null">AND c_user_id = #{userId}</if>
+      <if test="status != null">AND c_status = #{status}</if>
+    </where>
+    ORDER BY c_id
+  </select>
+
+  <update id="update" parameterType="com.hallo.api.schedule.mapper.model.UserScheduledTaskModel">
+    UPDATE t_user_scheduled_task
+    SET
+      c_requirement = #{requirement},
+      c_cron_expression = #{cronExpression},
+      c_status = #{status},
+      c_updated_user_id = #{updatedUserId},
+      c_updated_time = CURRENT_TIMESTAMP
+    WHERE c_id = #{id}
+  </update>
+</mapper>
