@@ -28,15 +28,10 @@
             <div class="profile-info-row">
               <span class="profile-info-label">邮箱</span>
               <span class="profile-info-value">{{ displayUser?.mail || '未设置' }}</span>
-              <v-btn
+              <CopyToClipboardButton
                 v-if="displayUser?.mail"
-                :icon="copied ? 'mdi-check' : 'mdi-content-copy'"
-                variant="text"
-                size="x-small"
-                density="compact"
+                :value="displayUser.mail || ''"
                 class="profile-copy-btn"
-                :color="copied ? 'success' : 'grey-lighten-1'"
-                @click.stop="copyMail"
               />
             </div>
           </div>
@@ -73,15 +68,16 @@
 </template>
 
 <script setup lang="ts">
+  import Avatar from '@/components/Avatar.vue'
+  import CopyToClipboardButton from '@/components/CopyToClipboardButton.vue'
   import Dialog from '@/components/Dialog.vue'
-  import { useShowYesNoDialog } from '@/composables/useComDialog'
+  import { useComDialog } from '@/composables/useComDialog'
   import { useToast } from '@/composables/useToast'
   import { UserEnum, UserRoleEnum } from '@/enums/userEnum'
   import userService from '@/services/userService'
   import { useLoginUserStore } from '@/stores/loginUserStore'
   import type { CardSource } from '@/stores/userCardStore'
   import type { User } from '@/types/user'
-  import Avatar from '@/components/Avatar.vue'
   import colorService from '@/utils/toolUtil'
   import { computed, ref, watch } from 'vue'
   import { useRouter } from 'vue-router'
@@ -100,7 +96,7 @@
   const loginUserStore = useLoginUserStore()
   const router = useRouter()
   const toast = useToast()
-  const dialog = useShowYesNoDialog()
+  const dialog = useComDialog()
 
   const visible = computed({
     get: () => props.modelValue,
@@ -138,53 +134,6 @@
     return loginUserStore.friendUids.has(uid)
   })
 
-  const copied = ref(false)
-  async function copyMail(event?: MouseEvent) {
-    const mail = displayUser.value?.mail
-    if (!mail) return
-
-    const markCopied = () => {
-      copied.value = true
-      setTimeout(() => {
-        copied.value = false
-      }, 2000)
-    }
-
-    // 1. 优先 Clipboard API（安全上下文：localhost / https）
-    if (navigator.clipboard?.writeText) {
-      try {
-        await navigator.clipboard.writeText(mail)
-        markCopied()
-        toast.success('邮箱已复制')
-        return
-      } catch {
-        /* 回退到 execCommand */
-      }
-    }
-
-    // 2. 非安全上下文：execCommand 兜底，textarea 插入 dialog 内避免 Vuetify focus trap 抢焦点
-    const textarea = document.createElement('textarea')
-    textarea.value = mail
-    textarea.setAttribute('readonly', '')
-    textarea.style.position = 'fixed'
-    textarea.style.left = '-9999px'
-    textarea.style.top = '-9999px'
-    const container = (event?.target as HTMLElement)?.closest('.v-card') || document.body
-    container.appendChild(textarea)
-    textarea.select()
-    const ok = document.execCommand('copy')
-    textarea.remove()
-
-    if (ok) {
-      markCopied()
-      toast.success('邮箱已复制')
-      return
-    }
-
-    // 3. 兜底失败：提示手动复制
-    toast.error('复制失败，请手动复制')
-  }
-
   const handleSendMessage = () => {
     const u = displayUser.value
     if (!u) return
@@ -196,9 +145,9 @@
   const handleAddContact = () => {
     const u = displayUser.value
     if (!u) return
-    dialog.useShowYesNoDialog({
+    dialog.showYesNo({
       title: '添加联系人',
-      message: `确定要添加「${u.nickname || u.uid}」为联系人吗？`,
+      text: `确定要添加「${u.nickname || u.uid}」为联系人吗？`,
       onConfirm: async () => {
         try {
           await userService.addFriends([u.uid])

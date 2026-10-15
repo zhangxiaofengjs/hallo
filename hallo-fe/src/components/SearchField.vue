@@ -21,6 +21,7 @@
 -->
 <template>
   <v-text-field
+    ref="textFieldRef"
     :model-value="text"
     :label="label"
     :placeholder="placeholder"
@@ -31,11 +32,12 @@
     clearable
     single-line
     @update:model-value="onInput"
+    @focus="handleFocus"
   />
 </template>
 
 <script setup lang="ts">
-  import { onUnmounted, ref, watch } from 'vue'
+  import { nextTick, onUnmounted, ref, watch } from 'vue'
 
   interface Props {
     modelValue?: string
@@ -56,6 +58,7 @@
   }>()
 
   const text = ref(props.modelValue)
+  const textFieldRef = ref()
   let timer: ReturnType<typeof setTimeout> | null = null
 
   const clearTimer = () => {
@@ -80,6 +83,13 @@
     text.value = value ?? ''
     clearTimer()
     timer = setTimeout(() => emit('update:modelValue', text.value), props.debounce)
+  }
+
+  const handleFocus = () => {
+    nextTick(() => {
+      const input = textFieldRef.value?.$el?.querySelector?.('input')
+      input?.select()
+    })
   }
 
   onUnmounted(clearTimer)

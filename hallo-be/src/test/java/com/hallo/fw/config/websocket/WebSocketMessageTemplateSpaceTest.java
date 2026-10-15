@@ -23,7 +23,6 @@ import org.springframework.messaging.simp.SimpMessagingTemplate;
 import com.hallo.fw.context.SpaceContext;
 import com.hallo.fw.context.SpaceScope;
 
-@SuppressWarnings("unchecked")
 class WebSocketMessageTemplateSpaceTest {
 
   private static final SpaceScope SPACE_A = new SpaceScope(10L, "SA");

@@ -5,15 +5,9 @@
       <v-card-text class="px-4 py-5">
         <v-row align="center">
           <v-col cols="12" md="3" class="d-flex">
-            <v-text-field
+            <SearchField
               v-model="keywordInput"
               placeholder="输入姓名搜索"
-              variant="outlined"
-              density="compact"
-              hide-details
-              clearable
-              class="search-input"
-              spellcheck="false"
             />
           </v-col>
           <v-col cols="12" md="6" class="d-flex align-center ga-2">
@@ -121,7 +115,8 @@
 </template>
 
 <script setup lang="ts">
-  import { useShowYesNoDialog } from '@/composables/useComDialog'
+  import SearchField from '@/components/SearchField.vue'
+  import { useComDialog } from '@/composables/useComDialog'
   import { useToast } from '@/composables/useToast'
   import { USER_ROLE_MAP, USER_STATUS_MAP } from '@/constants/userConstant.ts'
   import { UserEventTypeEnum } from '@/enums/eventTypeEnum'
@@ -151,20 +146,16 @@
     { title: '操作', key: 'actions', sortable: false, width: 220 },
   ]
   // 弹框初始化
-  const dialog = useShowYesNoDialog()
+  const dialog = useComDialog()
   const websocketStore = useWebSocketStore()
   const toast = useToast()
   const userDialogVisible = ref(false)
   const currentUser = ref<User | null>(null)
 
-  // 实时搜索（防抖 400ms）
-  let searchTimer: ReturnType<typeof setTimeout> | null = null
+  // 实时搜索（防抖由 SearchField 负责）
   watch(keywordInput, () => {
-    if (searchTimer) clearTimeout(searchTimer)
-    searchTimer = setTimeout(() => {
-      page.value = 1
-      loadUsers()
-    }, 400)
+    page.value = 1
+    loadUsers()
   })
 
   // 加载用户信息
@@ -178,9 +169,9 @@
   }
 
   const confirmDeleteUser = (userUId: string) => {
-    dialog.useShowYesNoDialog({
+    dialog.showYesNo({
       title: '提示',
-      message: '确认删除该用户吗？',
+      text: '确认删除该用户吗？',
       onConfirm: () => {
         void deleteUser(userUId)
       },
@@ -199,9 +190,9 @@
   // 重置密码（生成随机密码）
   const confirmResetPassword = (user: User) => {
     const name = user.nickname || user.account || user.uid
-    dialog.useShowYesNoDialog({
+    dialog.showYesNo({
       title: '提示',
-      message: `确认重置用户「${name}」的密码吗？`,
+      text: `确认重置用户「${name}」的密码吗？`,
       onConfirm: () => {
         void resetPassword(user.uid)
       },
@@ -213,13 +204,9 @@
     }
     try {
       const newPassword = await userService.resetPassword(userUId)
-      dialog.useShowYesNoDialog({
-        title: '提示',
-        message: '密码已经更新为：',
-        copyText: newPassword,
-        hideCancel: true,
-        confirmText: '确定',
-        onConfirm: () => {},
+      dialog.showOK({
+        title: '密码已更新',
+        text: newPassword,
       })
     } catch (err) {
       const error = err as BizError
@@ -242,9 +229,9 @@
   }
   // 恢复已注销用户
   const confirmRestoreUser = (userUId: string) => {
-    dialog.useShowYesNoDialog({
+    dialog.showYesNo({
       title: '提示',
-      message: '确认恢复该用户吗？',
+      text: '确认恢复该用户吗？',
       onConfirm: () => {
         void restoreUser(userUId)
       },
@@ -306,11 +293,6 @@
   .query-card {
     min-height: 80px;
     flex-shrink: 0;
-  }
-
-  .search-input :deep(.v-field__outline) {
-    --v-field-border-opacity: 1;
-    color: #d9d9d9;
   }
 
   /* 让面板占满可用高度，仅列表内容区域滚动。

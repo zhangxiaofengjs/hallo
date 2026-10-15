@@ -5,15 +5,9 @@
       <v-card-text class="px-4 py-5">
         <v-row align="center">
           <v-col cols="12" md="3" class="d-flex">
-            <v-text-field
+            <SearchField
               v-model="keywordInput"
               placeholder="输入空间名称搜索"
-              variant="outlined"
-              density="compact"
-              hide-details
-              clearable
-              class="search-input"
-              spellcheck="false"
             />
           </v-col>
           <v-col cols="12" md="6" class="d-flex align-center ga-2">
@@ -57,13 +51,10 @@
         </template>
 
         <template #item.spaceUid="{ item }">
-          <span
-            class="uid-text"
-            :title="`${item.spaceUid}（点击复制）`"
-            @click="copyUid(item.spaceUid)"
-          >
-            {{ shortUid(item.spaceUid) }}
-          </span>
+          <div class="d-flex align-center">
+            <span class="uid-text" :title="item.spaceUid">{{ shortUid(item.spaceUid) }}</span>
+            <CopyToClipboardButton :value="item.spaceUid" class="ml-1" />
+          </div>
         </template>
 
         <template #item.quotaBytes="{ item }">
@@ -139,7 +130,9 @@
 <script setup lang="ts">
   import Avatar from '@/components/Avatar.vue'
   import ConfirmPopover from '@/components/ConfirmPopover.vue'
+  import CopyToClipboardButton from '@/components/CopyToClipboardButton.vue'
   import InputDialog from '@/components/InputDialog.vue'
+  import SearchField from '@/components/SearchField.vue'
   import { useToast } from '@/composables/useToast'
   import systemSpaceService from '@/services/systemSpaceService'
   import type { AdminSpace } from '@/types/space'
@@ -174,14 +167,10 @@
   const dialogVisible = ref(false)
   const currentSpace = ref<AdminSpace | null>(null)
 
-  // 实时搜索（防抖 400ms）
-  let searchTimer: ReturnType<typeof setTimeout> | null = null
+  // 实时搜索（防抖由 SearchField 负责，400ms）
   watch(keywordInput, () => {
-    if (searchTimer) clearTimeout(searchTimer)
-    searchTimer = setTimeout(() => {
-      page.value = 1
-      loadSpaces()
-    }, 400)
+    page.value = 1
+    loadSpaces()
   })
 
   const loadSpaces = async () => {
@@ -195,15 +184,6 @@
 
   const shortUid = (uid: string): string =>
     uid && uid.length > 14 ? `${uid.slice(0, 6)}…${uid.slice(-6)}` : uid
-
-  const copyUid = async (uid: string) => {
-    try {
-      await navigator.clipboard.writeText(uid)
-      toast.success('UUID 已复制')
-    } catch {
-      toast.error('复制失败')
-    }
-  }
 
   // 新增空间：先输名称建出来，再打开编辑框继续填
   const nameDialogVisible = ref(false)
@@ -259,11 +239,6 @@
     flex-shrink: 0;
   }
 
-  .search-input :deep(.v-field__outline) {
-    --v-field-border-opacity: 1;
-    color: #d9d9d9;
-  }
-
   .space-panel {
     display: flex;
     flex-direction: column;
@@ -299,7 +274,6 @@
   .uid-text {
     font-family: monospace;
     font-size: 12px;
-    cursor: pointer;
     color: rgb(var(--v-theme-primary));
   }
 

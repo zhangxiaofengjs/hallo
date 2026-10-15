@@ -244,7 +244,6 @@ public class AiToolCallback implements ToolCallback {
     return value;
   }
 
-  @SuppressWarnings("unchecked")
   private String formatResult(Object response, String queryLabel, Map<String, Object> input) {
     if (response == null) {
       return "未找到与 \"" + queryLabel + "\" 匹配的信息。";

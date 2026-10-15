@@ -20,15 +20,7 @@
           @click="handleFetchWebhookToken"
         />
         <template v-else>
-          <v-btn
-            v-if="webhookPlaintext"
-            icon="mdi-content-copy"
-            size="x-small"
-            variant="text"
-            color="primary"
-            title="复制调用地址"
-            @click="handleCopyWebhookUrl"
-          />
+          <CopyToClipboardButton v-if="webhookPlaintext" :value="webhookEventUrl" />
           <ConfirmPopover
             title="刷新 Webhook Token"
             message="刷新后旧 Token 立即失效，已配置该 Token 的调用方需要更新。确定刷新吗？"
@@ -69,6 +61,7 @@
 
 <script lang="ts" setup>
   import ConfirmPopover from '@/components/ConfirmPopover.vue'
+  import CopyToClipboardButton from '@/components/CopyToClipboardButton.vue'
   import { useToast } from '@/composables/useToast'
   import webhookTokenService from '@/services/webhookTokenService'
   import { computed, ref, watch } from 'vue'
@@ -126,15 +119,6 @@
       toast.error(error?.message || 'Webhook Token 清空失败')
     } finally {
       webhookLoading.value = false
-    }
-  }
-
-  const handleCopyWebhookUrl = async () => {
-    try {
-      await navigator.clipboard.writeText(webhookEventUrl.value)
-      toast.success('调用地址已复制')
-    } catch {
-      toast.error('复制失败，请手动复制')
     }
   }
 

@@ -12,7 +12,7 @@
     @changed="emit('refresh')"
     @group-updated="emit('group-updated', $event)"
   />
-  <!-- 联系人一览对话框（添加成员）：exclude-uids 排除当前群已有成员 -->
+  <!-- 联系人一览对话框（添加成员）：候选为当前空间全部用户，exclude-uids 排除当前群已有成员 -->
   <ContactOverviewDialog
     v-model="showAddMemberDialog"
     mode="addToGroup"

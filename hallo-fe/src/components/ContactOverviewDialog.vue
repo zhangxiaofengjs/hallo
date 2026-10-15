@@ -10,25 +10,20 @@
     :confirm-disabled="confirmDisabled"
     @confirm="handleConfirm"
   >
-    <v-card-text class="py-2" style="padding-left: 16px; padding-right: 16px">
+    <v-card-text class="py-2 dialog-card-text">
       <SearchField
-        ref="searchInputRef"
         v-model="searchKeyword"
-        label="查找联系人"
+        label="查找用户"
         placeholder="输入姓名、账户或邮箱"
-        @focus="handleSearchFocus"
       />
     </v-card-text>
 
-    <v-divider style="margin-left: 16px; margin-right: 16px"></v-divider>
+    <v-divider class="dialog-divider"></v-divider>
 
     <!-- 用户列表 + 右侧索引条 -->
     <div class="user-list-wrapper position-relative">
       <!-- 列头：全选 + 列名 -->
-      <div
-        class="user-list-header d-flex align-center"
-        style="margin-left: 16px; margin-right: 16px; padding-left: 0; padding-right: 32px"
-      >
+      <div class="user-list-header d-flex align-center dialog-header-row">
         <div class="col-checkbox-avatar d-flex align-center">
           <v-checkbox
             :model-value="selectAll"
@@ -46,23 +41,10 @@
           在线状态
         </div>
       </div>
-      <v-divider style="margin-left: 16px; margin-right: 16px"></v-divider>
+      <v-divider class="dialog-divider"></v-divider>
 
-      <div
-        class="list-outer d-flex"
-        style="position: relative; padding-left: 16px; padding-right: 16px"
-      >
-        <div
-          ref="listContainerRef"
-          class="pt-1 pb-2 flex-grow-1 h-scrollbar"
-          style="
-            max-height: 45vh;
-            padding-top: 4px;
-            padding-right: 22px;
-            overflow-y: scroll;
-            transition: max-height 0.3s ease;
-          "
-        >
+      <div class="list-outer d-flex dialog-list-outer">
+        <div ref="listContainerRef" class="pt-1 pb-2 flex-grow-1 h-scrollbar list-scroll-container">
           <template v-for="section in filteredSections" :key="section.initial">
             <div
               :ref="(el: any) => setSectionRef(section.initial, el)"
@@ -113,16 +95,7 @@
               <!-- 列3: 邮箱 + 复制 -->
               <div class="col-email d-flex align-center">
                 <span class="text-body-2 text-medium-emphasis text-truncate">{{ user.mail }}</span>
-                <v-btn
-                  v-if="user.mail"
-                  :icon="copiedUid === user.uid ? 'mdi-check' : 'mdi-content-copy'"
-                  density="compact"
-                  variant="plain"
-                  size="x-small"
-                  class="ml-1"
-                  :color="copiedUid === user.uid ? 'success' : 'grey-lighten-1'"
-                  @click.stop="copyEmail(user.mail || '', user.uid, $event)"
-                ></v-btn>
+                <CopyToClipboardButton v-if="user.mail" :value="user.mail || ''" class="ml-1" />
               </div>
               <!-- 列4: 在线状态 -->
               <div class="col-status text-right">
@@ -133,13 +106,7 @@
             </div>
           </template>
           <div v-if="filteredSections.length === 0" class="text-center text-medium-emphasis py-6">
-            {{
-              searchKeyword
-                ? '未找到匹配的联系人'
-                : mode === 'forward'
-                  ? '暂无可转发的联系人或群组'
-                  : '暂无可添加联系人'
-            }}
+            无符合条件的用户
           </div>
         </div>
 
@@ -161,7 +128,7 @@
 
     <template #actions>
       <v-divider />
-      <v-card-actions class="py-2 pr-2" style="padding-left: 16px">
+      <v-card-actions class="py-2 pr-2 dialog-card-actions">
         <div class="d-flex align-center ga-4 bottom-filters">
           <v-checkbox
             v-model="showOnlineOnly"
@@ -189,17 +156,18 @@
 </template>
 
 <script lang="ts" setup>
-  import { UserEnum, UserGroupEnum, UserStatusEnum } from '@/enums/userEnum'
+  import Avatar from '@/components/Avatar.vue'
+  import CopyToClipboardButton from '@/components/CopyToClipboardButton.vue'
+  import Dialog from '@/components/Dialog.vue'
+  import SearchField from '@/components/SearchField.vue'
+  import { USER_STATUS_MAP } from '@/constants/userConstant'
   import { UserEventTypeEnum } from '@/enums/eventTypeEnum'
+  import { UserEnum, UserGroupEnum, UserStatusEnum } from '@/enums/userEnum'
   import userService from '@/services/userService'
   import { useWebSocketStore } from '@/stores/websocketStore'
   import type { User } from '@/types/user'
-  import Dialog from '@/components/Dialog.vue'
-  import Avatar from '@/components/Avatar.vue'
-  import SearchField from '@/components/SearchField.vue'
-  import { USER_STATUS_MAP } from '@/constants/userConstant'
   import toolService from '@/utils/toolUtil'
-  import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
+  import { computed, onUnmounted, ref, watch } from 'vue'
 
   interface Props {
     modelValue: boolean
@@ -259,18 +227,10 @@
   const allUsers = ref<User[]>([])
   const friendUidSet = ref<Set<string>>(new Set())
   const selectedUids = ref<Set<string>>(new Set())
-  const searchInputRef = ref()
   const searchKeyword = ref('')
 
-  function handleSearchFocus() {
-    nextTick(() => {
-      const input = searchInputRef.value?.$el?.querySelector?.('input')
-      input?.select()
-    })
-  }
   const showOnlineOnly = ref(true)
   const selectAll = ref(false)
-  const copiedUid = ref('')
   const listContainerRef = ref<HTMLElement | null>(null)
 
   // 索引条
@@ -332,12 +292,11 @@
       }
 
       if (props.mode === 'addToGroup') {
-        const groups = await userService.getLoginUserGroups()
-        const friendGroup = groups.find((g) => g.type === UserGroupEnum.FRIEND)
-        const friends = friendGroup?.users ? [...friendGroup.users] : []
-        friendUidSet.value = new Set(friends.map((u) => u.uid))
-        selectedUids.value = new Set(alreadyAddedUids.value)
-        allUsers.value = friends
+        // 添加群成员：候选为当前空间内的全部用户（不限好友）
+        // 已是群成员的用户由 excludeUids / alreadyAddedUids 在列表过滤中排除
+        allUsers.value = await userService.getAllUsers()
+        friendUidSet.value = new Set()
+        selectedUids.value = new Set()
         return
       }
 
@@ -536,48 +495,6 @@
     }
   }
 
-  // 邮箱复制
-  function copyEmail(mail: string, uid: string, event?: MouseEvent) {
-    if (!mail) return
-    if (!navigator.clipboard) {
-      const textarea = document.createElement('textarea')
-      textarea.value = mail
-      textarea.setAttribute('readonly', '')
-      textarea.style.position = 'fixed'
-      textarea.style.left = '-9999px'
-      textarea.style.top = '-9999px'
-
-      // 关键：插入到 dialog 内部而非 document.body，避免 Vuetify focus trap 抢走焦点
-      const container = (event?.target as HTMLElement)?.closest('.v-card') || document.body
-      container.appendChild(textarea)
-      textarea.select()
-
-      const ok = document.execCommand('copy')
-
-      textarea.remove()
-
-      if (!ok) {
-        console.error('复制失败')
-      } else {
-        console.info('复制成功')
-        copiedUid.value = uid
-        setTimeout(() => {
-          copiedUid.value = ''
-        }, 1200)
-      }
-      return ok
-    }
-    navigator.clipboard
-      .writeText(mail)
-      .then(() => {
-        copiedUid.value = uid
-        setTimeout(() => {
-          copiedUid.value = ''
-        }, 1200)
-      })
-      .catch(() => {})
-  }
-
   // 状态标签颜色
   function getStatusChipColor(user: User): string {
     switch (user.status) {
@@ -629,6 +546,41 @@
 <style lang="less" scoped>
   .user-list-wrapper {
     position: relative;
+  }
+
+  .dialog-card-text {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .dialog-divider {
+    margin-left: 16px;
+    margin-right: 16px;
+  }
+
+  .dialog-header-row {
+    margin-left: 16px;
+    margin-right: 16px;
+    padding-left: 0;
+    padding-right: 32px;
+  }
+
+  .dialog-list-outer {
+    position: relative;
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .list-scroll-container {
+    max-height: 45vh;
+    padding-top: 4px;
+    padding-right: 22px;
+    overflow-y: scroll;
+    transition: max-height 0.3s ease;
+  }
+
+  .dialog-card-actions {
+    padding-left: 16px;
   }
 
   .user-list-header {

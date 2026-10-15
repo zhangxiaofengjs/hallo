@@ -171,9 +171,10 @@
 </template>
 
 <script lang="ts" setup>
+  import Avatar from '@/components/Avatar.vue'
   import ContactOverviewDialog from '@/components/ContactOverviewDialog.vue'
   import InputDialog from '@/components/InputDialog.vue'
-  import { useShowYesNoDialog } from '@/composables/useComDialog'
+  import { useComDialog } from '@/composables/useComDialog'
   import { useToast } from '@/composables/useToast'
   import { USER_GROUP_TYPE_MAP } from '@/constants/userConstant'
   import { UserEventTypeEnum } from '@/enums/eventTypeEnum'
@@ -187,7 +188,6 @@
   import { useWebSocketStore } from '@/stores/websocketStore'
   import type { Message } from '@/types/message'
   import type { User, UserGroup } from '@/types/user'
-  import Avatar from '@/components/Avatar.vue'
   import { isMentioningMe } from '@/utils/mentionUtil'
   import colorService from '@/utils/toolUtil'
   import '@styles/common.less'
@@ -557,12 +557,12 @@
     }
   }
 
-  const dialog = useShowYesNoDialog()
+  const dialog = useComDialog()
 
   const handleDeleteContact = (user: User) => {
-    dialog.useShowYesNoDialog({
+    dialog.showYesNo({
       title: '删除联系人',
-      message: `确定要删除联系人"${user.nickname}"吗？（聊天记录仍会保留。）`,
+      text: `确定要删除联系人"${user.nickname}"吗？（聊天记录仍会保留。）`,
       onConfirm: async () => {
         try {
           await userService.removeFriend(user.uid)
