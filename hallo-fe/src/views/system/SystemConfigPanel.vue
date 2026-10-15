@@ -158,7 +158,6 @@
 <script setup lang="ts">
   import AvatarPickerDialog from '@/components/AvatarPickerDialog.vue'
   import { useToast } from '@/composables/useToast'
-  import fileService from '@/services/fileService'
   import systemConfigService, {
     type ConfigCard,
     type SystemConfigItem,
@@ -366,12 +365,14 @@
       )
       const draft = botAvatarDraft.value
       if (botAvatarChanged && draft !== null) {
-        const avatar =
-          draft instanceof File
-            ? await fileService.uploadAvatar(draft, botAvatar.value)
-            : String(draft)
-        await systemConfigService.updateBotAvatar(avatar)
-        botAvatar.value = avatar
+        toast.error(`暂时不好用`)
+        return
+        // const avatar =
+        //   draft instanceof File
+        //     ? await fileService.uploadAvatar(draft, botAvatar.value)
+        //     : String(draft)
+        // await systemConfigService.updateBotAvatar(avatar)
+        // botAvatar.value = avatar
       }
       clearBotAvatarDraft()
       items.forEach((item) => {
