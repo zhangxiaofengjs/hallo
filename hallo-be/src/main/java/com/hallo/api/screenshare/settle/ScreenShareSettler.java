@@ -40,7 +40,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class ScreenShareSettler {
   private static final Logger log = LoggerFactory.getLogger(ScreenShareSettler.class);
-  private static final int INVITING_TIMEOUT_SECONDS = 60;
+  private static final int INVITING_TIMEOUT_SECONDS = 180;
   private static final int SHARING_TIMEOUT_MINUTES = 15;
 
   private final ScreenShareRepository screenShareRepository;

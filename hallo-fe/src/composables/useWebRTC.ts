@@ -14,7 +14,7 @@ const AUDIO_CONSTRAINTS = {
 const DISPLAY_CONSTRAINTS: DisplayMediaStreamOptions = { audio: false }
 
 // ICE gathering 超时兜底（ms）：超时未 complete 则带当前已收集候选发出 SDP，避免 UI 悬挂
-const GATHERING_TIMEOUT_MS = 4000
+const GATHERING_TIMEOUT_MS = 10000
 
 // 内置默认 ICE 服务器（后端 /api/system/config/ice-config 取不到时的兜底）：
 // 公网 Google STUN，有外网时帮助收集 srflx 候选；够不着时只是不贡献候选。
@@ -225,7 +225,7 @@ export function useWebRTC() {
 
   // 主叫端：创建 offer（non-trickle：等 gathering complete 后返回 SDP）
   const createOffer = async (): Promise<string> => {
-    // 先从后端拉取 ICE 配置（结果缓存；失败回退 Vite 默认）
+    // 先从后端拉取 ICE 配置（结果缓存；失败回退内置默认 STUN）
     await ensureIceServers()
     // 建立连接
     const pc = createPeerConnection()
@@ -243,7 +243,7 @@ export function useWebRTC() {
 
   // 被叫端：处理来到的 offer 并创建 answer（non-trickle）
   const handleIncomingOffer = async (sdp: string): Promise<string> => {
-    // 先从后端拉取 ICE 配置（结果缓存；失败回退 Vite 默认）
+    // 先从后端拉取 ICE 配置（结果缓存；失败回退内置默认 STUN）
     await ensureIceServers()
     logService.log(`[ICE ${diagNow()}] 收到远端 offer SDP 候选数: ${countSdpCandidates(sdp)}`)
     const pc = createPeerConnection()

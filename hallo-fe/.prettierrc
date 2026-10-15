@@ -1,6 +1,7 @@
 {
   "semi": false,
   "singleQuote": true,
+  "endOfLine": "auto",
   "tabWidth": 2,
   "trailingComma": "es5",
   "vueIndentScriptAndStyle": true,

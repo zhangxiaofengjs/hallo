@@ -16,10 +16,7 @@ public enum SystemConfigCategory {
       SystemConfigKey.FILE_RETAIN_DAYS),
 
   VOICE("通话设置",
-      SystemConfigKey.WEBRTC_TURN_URL,
-      SystemConfigKey.WEBRTC_TURN_USERNAME,
-      SystemConfigKey.WEBRTC_TURN_CREDENTIAL,
-      SystemConfigKey.WEBRTC_STUN_URLS),
+      SystemConfigKey.WEBRTC_ICE_SERVERS),
 
   AI("AI设置",
       SystemConfigKey.AI_ENABLED,

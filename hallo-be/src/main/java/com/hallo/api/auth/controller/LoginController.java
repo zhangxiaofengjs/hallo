@@ -5,10 +5,10 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.hallo.api.auth.dto.request.SwitchSpaceRequest;
 import com.hallo.api.auth.dto.request.UserLoginRequest;
 import com.hallo.api.auth.service.LoginService;
 import com.hallo.api.common.dto.response.HttpResponse;
-import com.hallo.api.auth.dto.request.SwitchSpaceRequest;
 import com.hallo.fw.annotation.SafeResponse;
 
 import jakarta.servlet.http.HttpServletRequest;

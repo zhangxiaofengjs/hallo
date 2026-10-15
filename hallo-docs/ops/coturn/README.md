@@ -97,7 +97,7 @@ cd hallo-docs/ops/coturn
 node start.js
 ```
 
-> `credentials` 里的密码要与后端管理后台「系统设置 → 通话设置」的 `webrtc.turn-credential` 保持一致。
+> `credentials` 里的密码要与后端管理后台「系统设置 → 通话设置」里那台 coturn 的 `@用户名:密码` 保持一致。
 
 ### 注册为 Windows 服务（NSSM）
 
@@ -119,37 +119,39 @@ netsh advfirewall firewall add rule name="TURN relay UDP" dir=in action=allow pr
 
 ## 前端配置
 
-### 推荐：后端管理（改配置不用重建前端）
+### 后端管理（改配置不用重建前端）
 
-ICE 配置已可由后端 SystemConfig 下发：管理后台「系统设置 → 通话设置」直接改，即时生效。
+ICE 配置由后端 SystemConfig 下发：管理后台「系统设置 → 通话设置」直接改，即时生效。
 
-| 配置键 | 含义 |
-|---|---|
-| `webrtc.turn-url` | 本地 coturn 的 `host:port`（留空则只用公网 STUN） |
-| `webrtc.turn-username` / `webrtc.turn-credential` | coturn long-term 凭据（与 turnserver.conf 的 `user=hallo:密码` 一致） |
-| `webrtc.stun-urls` | 公网备选 STUN，逗号分隔（完全无外网可留空） |
+只配一个多行键 `webrtc.ice-servers`，**一行一台服务器**：
 
-前端通话时从 `GET /api/system/config/ice-config` 拉取后端组装好的 `iceServers`（本地 STUN + TURN udp/tcp + 公网备选），
-结果缓存，接口取不到时回退到 Vite 环境变量默认。上线前需：
-1. 执行 `hallo-docs/db/upgrade/20260827/add_webrtc_ice_config.sql`（或手工 INSERT 四个 `webrtc.*` 键）
-2. 部署更新后的后端（SystemConfig 键枚举已扩展）
-3. 在管理后台把 `webrtc.turn-credential` 改成真实密码
-
-### 环境变量（后端不可用时的回退 / 本地开发）
-
-`.env.production` / `.env.development`：
-
-```env
-VITE_TURN_URL=172.24.9.19:3478
-VITE_TURN_USERNAME=hallo
-VITE_TURN_CREDENTIAL=换成真实密码
-VITE_STUN_URLS=stun:stun.l.google.com:19302,stun:stun1.l.google.com:19302
+```
+# 每行一台：host:port@用户名:密码（不需要账号密码的服务器省略 @ 之后即可）
+172.24.9.19:3478@hallo:换成真实密码
+stun:stun.l.google.com:19302
+stun:stun1.l.google.com:19302
 ```
 
-- `VITE_TURN_URL` 留空 → 只用公网 STUN（本地开发用）
-- 生产**完全无外网** → `VITE_STUN_URLS` 留空，避免 gathering 阶段等公网超时
+| 写法 | 生成的 ICE 服务器 |
+|---|---|
+| `172.24.9.19:3478@hallo:密码` | `stun:` + `turn:?transport=udp` + `turn:?transport=tcp`（TURN 两条带此凭据） |
+| `172.24.9.19:3478` | 同上三条，但 TURN 不带凭据（仅 coturn 关闭鉴权时可用） |
+| `stun:stun.l.google.com:19302` | 只一条 STUN |
+| `turn:10.16.1.128:3478@user:pass` | 只 TURN，展开 udp + tcp |
+| `turn:10.16.1.128:3478?transport=udp@user:pass` | 只一条，原样下发 |
+| `turns:10.16.1.128:5349@user:pass` | 只一条 TLS |
+| 空行、`#` 开头的行 | 忽略（可写注释） |
 
-改环境变量需重新 `npm run build` 并部署产物（后端下发则不需要）。
+- 多台服务器写多行即可，**每行各带自己的用户名密码**，按行顺序下发给浏览器。
+- 密码里可以有 `:` 和 `@`：第一个 `@` 切分地址与凭据，凭据里第一个 `:` 之前是用户名。
+- 完全无外网时删掉两行公网 STUN，避免 gathering 阶段等公网超时。
+
+前端通话时从 `GET /api/system/config/ice-config` 拉取后端解析好的 `iceServers`，结果缓存；
+接口取不到时回退到前端内置的公网 STUN（`hallo-fe/src/composables/useWebRTC.ts` 的 `DEFAULT_ICE_SERVERS`）。
+上线前需：
+1. 执行 `hallo-docs/db/upgrade/20261014/add_webrtc_ice_servers.sql`（删除旧的四个 `webrtc.*` 键，写入 `webrtc.ice-servers`）
+2. 部署更新后的后端（SystemConfig 键枚举已改）
+3. 在管理后台把密码改成 coturn `turnserver.conf` 里 `user=hallo:密码` 的真实密码
 
 ## 验证清单
 
@@ -164,7 +166,7 @@ VITE_STUN_URLS=stun:stun.l.google.com:19302,stun:stun1.l.google.com:19302
 
 | 现象 | 原因 | 处理 |
 |---|---|---|
-| 无 `(typ relay)` 候选 | TURN 端口不可达 / 凭据错 | 查防火墙 3478；核对 `.env` 与 `turnserver.conf` 的用户名密码 |
+| 无 `(typ relay)` 候选 | TURN 端口不可达 / 凭据错 | 查防火墙 3478；核对管理后台「通话设置」里那行的用户名密码与 `turnserver.conf` |
 | 有 relay 但 `connection: failed` | 中继端口段被拦 | 放行 UDP 49152-65535 |
 | 本地 coturn 未启动 | 服务没起/崩 | `systemctl status coturn` 或看 node-turn console |
 | WSL2 网络与 Windows 不通 | WSL 使用 NAT 网络 | 用 `--network host` 或检查 `wsl --set-default-version 2` |

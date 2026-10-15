@@ -1,6 +1,5 @@
 package com.hallo.api.system.config.service;
 
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -24,6 +23,7 @@ import com.hallo.api.shared.repository.UserFriendRepository;
 import com.hallo.api.shared.repository.UserRepository;
 import com.hallo.api.system.config.dto.request.SystemConfigRequest;
 import com.hallo.api.system.config.dto.response.IceServerConfig;
+import com.hallo.api.system.config.util.IceServerParser;
 import com.hallo.fw.context.SecurityContext;
 import com.hallo.fw.context.UserCache;
 import com.hallo.fw.exception.BizException;
@@ -138,38 +138,14 @@ public class SystemConfigService {
    * 获取 WebRTC ICE 服务器列表（供前端构建 RTCPeerConnection iceServers）
    *
    * <p>
-   * 由系统配置 webrtc.* 组装：webrtc.turn-url 存在时先生成本地 STUN 直连 + TURN
-   * 中继（udp/tcp），webrtc.stun-urls 透传公网备选 STUN。管理后台改配置即时生效，
-   * 无需重建前端。所有键均未配置时返回空列表，前端会回退到自己的默认值。
+   * 解析系统配置 webrtc.ice-servers（多行，每行一台服务器，见 {@link IceServerParser}）。
+   * 管理后台「通话设置」改配置即时生效，无需重建前端；未配置时返回空列表，前端回退到
+   * 自己的默认值。
    *
    * @return
    */
   public List<IceServerConfig> getIceServers() {
-    List<IceServerConfig> servers = new ArrayList<>();
-
-    String turnUrl = getValue(SystemConfigKey.WEBRTC_TURN_URL);
-    if (turnUrl != null && !turnUrl.isBlank()) {
-      servers.add(IceServerConfig.stun("stun:" + turnUrl));
-
-      String username = getValue(SystemConfigKey.WEBRTC_TURN_USERNAME);
-      if (username != null && !username.isBlank()) {
-        String credential = getValue(SystemConfigKey.WEBRTC_TURN_CREDENTIAL);
-        servers.add(IceServerConfig.turn("turn:" + turnUrl + "?transport=udp", username, credential));
-        servers.add(IceServerConfig.turn("turn:" + turnUrl + "?transport=tcp", username, credential));
-      }
-    }
-
-    String stunUrls = getValue(SystemConfigKey.WEBRTC_STUN_URLS);
-    if (stunUrls != null && !stunUrls.isBlank()) {
-      for (String url : stunUrls.split(",")) {
-        String u = url.trim();
-        if (!u.isEmpty()) {
-          servers.add(IceServerConfig.stun(u));
-        }
-      }
-    }
-
-    return servers;
+    return IceServerParser.parse(getValue(SystemConfigKey.WEBRTC_ICE_SERVERS));
   }
 
   /**

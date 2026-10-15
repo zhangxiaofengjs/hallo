@@ -40,7 +40,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class VoiceCallSettler {
   private static final Logger log = LoggerFactory.getLogger(VoiceCallSettler.class);
-  private static final int RINGING_TIMEOUT_SECONDS = 60;
+  private static final int RINGING_TIMEOUT_SECONDS = 180;
   private static final int CONNECTED_TIMEOUT_MINUTES = 15;
 
   private final VoiceCallRepository voiceCallRepository;
