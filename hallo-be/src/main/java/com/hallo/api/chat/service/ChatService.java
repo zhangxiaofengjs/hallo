@@ -77,11 +77,12 @@ public class ChatService {
   /**
    * 发送消息
    *
-   * @param message
+   * @param message  消息
+   * @param timeZone 客户端时区（IANA，STOMP 头带入）：AI 提示里的「现在是」按它算，空则用服务器时区
    */
-  public void sendMessage(Message message) {
+  public void sendMessage(Message message, String timeZone) {
     try {
-      doSendMessage(message);
+      doSendMessage(message, timeZone);
     } catch (Exception e) {
       String errorMessage = e instanceof BizException ? e.getMessage() : "消息发送失败";
       if (e instanceof BizException) {
@@ -105,7 +106,7 @@ public class ChatService {
     }
   }
 
-  private void doSendMessage(Message message) {
+  private void doSendMessage(Message message, String timeZone) {
     // 发送端只上送 id/uid/type，昵称/头像由后端按缓存/DB 补齐（不信任前端值）
     if (message.getFrom() != null) {
       User sender = userCache.getUser(message.getFrom().getUid());
@@ -134,7 +135,7 @@ public class ChatService {
 
     // AI 回复放推送分支前：消息列回复也能触发；先同步预判（纯内存），空间提前取出（@Async 线程无 ThreadLocal）
     if (aiBot.involvesBot(message)) {
-      aiBot.triggerReply(message, SpaceContext.current());
+      aiBot.triggerReply(message, SpaceContext.current(), timeZone);
     }
 
     // 发送给自己（更新消息ID，更新状态）

@@ -6,6 +6,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.hallo.api.common.dto.response.HttpResponse;
@@ -36,8 +37,9 @@ public class BatchJobAdminController {
    * 任务列表（定义表任务 + 调度器中动态加入的任务）
    */
   @GetMapping("/list")
-  public HttpResponse list() {
-    List<BatchJobAdminResponse> jobs = batchJobAdminService.listJobs();
+  public HttpResponse list(
+      @RequestParam(required = false, defaultValue = "false") boolean includeUserTask) {
+    List<BatchJobAdminResponse> jobs = batchJobAdminService.listJobs(includeUserTask);
     return HttpResponse.success(jobs);
   }
 

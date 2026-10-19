@@ -1,5 +1,8 @@
 package com.hallo.api.schedule.mapper.parameter;
 
+import com.hallo.api.common.enums.UserScheduledTaskStatus;
+import com.hallo.api.common.enums.UserType;
+
 import lombok.Data;
 import lombok.experimental.Accessors;
 
@@ -13,6 +16,9 @@ import lombok.experimental.Accessors;
 @Accessors(chain = true)
 public class UserScheduledTaskParam {
   private Long id;
-  private Long userId;
-  private String status;
+  private Long spaceId;
+  private Long ownerId;
+  private UserScheduledTaskStatus status;
+  private UserType chatType;
+  private Long targetId;
 }

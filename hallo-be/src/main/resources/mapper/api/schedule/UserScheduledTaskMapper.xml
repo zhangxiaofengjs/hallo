@@ -3,7 +3,11 @@
 <mapper namespace="com.hallo.api.schedule.mapper.UserScheduledTaskMapper">
   <resultMap id="userScheduledTaskResultMap" type="com.hallo.api.schedule.mapper.model.UserScheduledTaskModel">
     <id column="c_id" property="id" />
-    <result column="c_user_id" property="userId" />
+    <result column="c_space_id" property="spaceId" />
+    <result column="c_owner_id" property="ownerId" />
+    <result column="c_chat_type" property="chatType" />
+    <result column="c_target_id" property="targetId" />
+    <result column="c_time_zone" property="timeZone" />
     <result column="c_requirement" property="requirement" />
     <result column="c_cron_expression" property="cronExpression" />
     <result column="c_status" property="status" />
@@ -15,14 +19,22 @@
 
   <insert id="add" parameterType="com.hallo.api.schedule.mapper.model.UserScheduledTaskModel" useGeneratedKeys="true" keyProperty="id">
     INSERT INTO t_user_scheduled_task (
-      c_user_id,
+      c_space_id,
+      c_owner_id,
+      c_chat_type,
+      c_target_id,
+      c_time_zone,
       c_requirement,
       c_cron_expression,
       c_status,
       c_created_user_id,
       c_updated_user_id
     ) VALUES (
-      #{userId},
+      #{spaceId},
+      #{ownerId},
+      #{chatType},
+      #{targetId},
+      #{timeZone},
       #{requirement},
       #{cronExpression},
       #{status},
@@ -34,7 +46,11 @@
   <select id="getList" resultMap="userScheduledTaskResultMap">
     SELECT
       c_id,
-      c_user_id,
+      c_space_id,
+      c_owner_id,
+      c_chat_type,
+      c_target_id,
+      c_time_zone,
       c_requirement,
       c_cron_expression,
       c_status,
@@ -45,9 +61,12 @@
     FROM
       t_user_scheduled_task
     <where>
+      <if test="spaceId != null">AND c_space_id = #{spaceId}</if>
       <if test="id != null">AND c_id = #{id}</if>
-      <if test="userId != null">AND c_user_id = #{userId}</if>
+      <if test="ownerId != null">AND c_owner_id = #{ownerId}</if>
       <if test="status != null">AND c_status = #{status}</if>
+      <if test="chatType != null">AND c_chat_type = #{chatType}</if>
+      <if test="targetId != null">AND c_target_id = #{targetId}</if>
     </where>
     ORDER BY c_id
   </select>
@@ -55,11 +74,21 @@
   <update id="update" parameterType="com.hallo.api.schedule.mapper.model.UserScheduledTaskModel">
     UPDATE t_user_scheduled_task
     SET
+      c_chat_type = #{chatType},
+      c_target_id = #{targetId},
+      c_time_zone = #{timeZone},
       c_requirement = #{requirement},
       c_cron_expression = #{cronExpression},
       c_status = #{status},
       c_updated_user_id = #{updatedUserId},
       c_updated_time = CURRENT_TIMESTAMP
     WHERE c_id = #{id}
+      AND c_space_id = #{spaceId}
   </update>
+
+  <delete id="delete">
+    DELETE FROM t_user_scheduled_task
+    WHERE c_id = #{id}
+      AND c_space_id = #{spaceId}
+  </delete>
 </mapper>

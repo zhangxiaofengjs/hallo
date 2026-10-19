@@ -8,6 +8,7 @@ import org.quartz.SchedulerException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.hallo.api.common.HalloConstants;
 import com.hallo.api.system.batch.controller.response.BatchJobAdminResponse;
 import com.hallo.api.system.batch.controller.response.BatchJobExecutionInfo;
 import com.hallo.batch.job.BaseBatchJob;
@@ -43,8 +44,10 @@ public class BatchJobAdminService {
 
   /**
    * 获取后台任务列表：定义表任务 + 调度器中动态加入的任务
+   *
+   * @param includeUserTask 是否包含用户计划任务（USER_TASK 分组的动态作业）
    */
-  public List<BatchJobAdminResponse> listJobs() {
+  public List<BatchJobAdminResponse> listJobs(boolean includeUserTask) {
     SecurityContext.requireAdmin();
     List<RegisteredJobInfo> registeredJobs;
     try {
@@ -74,6 +77,10 @@ public class BatchJobAdminService {
 
     // 2. 调度器中已注册任务——若与定义表匹配则补充调度信息，否则作为动态任务
     for (RegisteredJobInfo info : registeredJobs) {
+      // 用户计划任务（api/schedule）直接注册在 USER_TASK 分组下，默认不在后台任务管理里显示
+      if (!includeUserTask && HalloConstants.USER_TASK_JOB_GROUP.equals(info.getJobGroup())) {
+        continue;
+      }
       BatchJobAdminResponse response = list.stream()
               .filter(r -> Objects.equals(r.getJobName(), info.getJobName())
                       && Objects.equals(r.getJobGroup(), info.getJobGroup()))
@@ -102,15 +109,16 @@ public class BatchJobAdminService {
       }
     }
 
-    // 统一加载最近执行记录
+    // 一次取回全部作业的最近一次执行（每个作业一条），在内存里回填，避免逐个作业查一次
+    List<BatchJobExecutionLogModel> latestLogs =
+        batchJobExecutionLogRepository.getList(new BatchJobExecutionLogParam());
     for (BatchJobAdminResponse response : list) {
-      BatchJobExecutionLogParam parameter = new BatchJobExecutionLogParam();
-      parameter.setJobName(response.getJobName());
-      parameter.setJobGroup(response.getJobGroup());
-      parameter.setLimit(1);
-      List<BatchJobExecutionLogModel> logs = batchJobExecutionLogRepository.getList(parameter);
-      if (!logs.isEmpty()) {
-        BatchJobExecutionLogModel logModel = logs.get(0);
+      BatchJobExecutionLogModel logModel = latestLogs.stream()
+              .filter(log -> Objects.equals(log.getJobName(), response.getJobName())
+                      && Objects.equals(log.getJobGroup(), response.getJobGroup()))
+              .findFirst()
+              .orElse(null);
+      if (logModel != null) {
         response.setLastExecution(BatchJobExecutionInfo.builder()
                 .status(logModel.getStatus())
                 .resultMessage(logModel.getResultMessage())

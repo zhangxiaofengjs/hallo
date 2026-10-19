@@ -1,5 +1,6 @@
 package com.hallo.batch.scheduler;
 
+import java.text.ParseException;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -7,10 +8,11 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Set;
+import java.util.TimeZone;
 
+import org.quartz.CronExpression;
 import org.quartz.CronScheduleBuilder;
 import org.quartz.CronTrigger;
-import org.quartz.impl.matchers.GroupMatcher;
 import org.quartz.JobBuilder;
 import org.quartz.JobDataMap;
 import org.quartz.JobDetail;
@@ -20,6 +22,7 @@ import org.quartz.SchedulerException;
 import org.quartz.Trigger;
 import org.quartz.TriggerBuilder;
 import org.quartz.TriggerKey;
+import org.quartz.impl.matchers.GroupMatcher;
 import org.springframework.stereotype.Component;
 
 import com.hallo.batch.job.BaseBatchJob;
@@ -79,15 +82,15 @@ public class BatchSchedulerManager {
     Class<? extends BaseBatchJob<?>> jobClass = loadJobClass(def.getJobClass());
 
     JobDetail jobDetail = JobBuilder.newJob(jobClass)
-            .withIdentity(def.getJobName(), def.getJobGroup())
-            .withDescription(def.getDescription())
-            .usingJobData(buildJobDataMap(def))
-            .storeDurably(true)
-            .build();
+        .withIdentity(def.getJobName(), def.getJobGroup())
+        .withDescription(def.getDescription())
+        .usingJobData(buildJobDataMap(def))
+        .storeDurably(true)
+        .build();
 
     if (hasCron(def)) {
       scheduler.scheduleJob(jobDetail,
-              buildCronTrigger(def.getJobName(), def.getJobGroup(), def.getCronExpression()));
+          buildCronTrigger(def.getJobName(), def.getJobGroup(), def.getCronExpression(), null));
     } else {
       scheduler.addJob(jobDetail, true);
     }
@@ -102,19 +105,20 @@ public class BatchSchedulerManager {
    * @param jobClass       作业类
    * @param cronExpression Cron 表达式
    * @param dataMap        作业数据
+   * @param timeZone       触发时区（IANA）；空则用服务器默认时区
    */
   public void registerByCron(String jobName, String jobGroup, Class<? extends BaseBatchJob<?>> jobClass,
-          String cronExpression, JobDataMap dataMap) throws SchedulerException {
+      String cronExpression, JobDataMap dataMap, String timeZone) throws SchedulerException {
     JobKey key = new JobKey(jobName, jobGroup);
     if (scheduler.checkExists(key)) {
       scheduler.deleteJob(key);
     }
     JobDetail jobDetail = JobBuilder.newJob(jobClass)
-            .withIdentity(jobName, jobGroup)
-            .usingJobData(dataMap)
-            .storeDurably(true)
-            .build();
-    scheduler.scheduleJob(jobDetail, buildCronTrigger(jobName, jobGroup, cronExpression));
+        .withIdentity(jobName, jobGroup)
+        .usingJobData(dataMap)
+        .storeDurably(true)
+        .build();
+    scheduler.scheduleJob(jobDetail, buildCronTrigger(jobName, jobGroup, cronExpression, timeZone));
   }
 
   // ==================== 触发器操作 ====================
@@ -188,6 +192,13 @@ public class BatchSchedulerManager {
   }
 
   /**
+   * 从调度器中删除作业（通过 jobName + jobGroup）
+   */
+  public void deleteJob(String jobName, String jobGroup) throws SchedulerException {
+    scheduler.deleteJob(new JobKey(jobName, jobGroup));
+  }
+
+  /**
    * 手动触发已注册的作业（通过 jobName + jobGroup），用于后台任务管理
    */
   public void triggerRegisteredJob(String jobName, String jobGroup) throws SchedulerException {
@@ -244,10 +255,43 @@ public class BatchSchedulerManager {
       info.setCronExpression(cronTrigger.getCronExpression());
     }
     Date nextFireTime = trigger.getNextFireTime();
-    if (nextFireTime != null) {
-      info.setNextFireTime(LocalDateTime.ofInstant(Instant.ofEpochMilli(nextFireTime.getTime()), ZoneId.systemDefault()));
-    }
+    info.setNextFireTime(toLocalDateTime(nextFireTime, null));
     info.setPaused(scheduler.getTriggerState(trigger.getKey()) == Trigger.TriggerState.PAUSED);
+  }
+
+  /**
+   * 取作业的下一次触发时间（epoch 毫秒）；未注册、无触发器或无后续触发时返回 null
+   */
+  public Long getNextFireTimeMillis(String jobName, String jobGroup) throws SchedulerException {
+    List<? extends Trigger> triggers = scheduler.getTriggersOfJob(new JobKey(jobName, jobGroup));
+    if (triggers.isEmpty()) {
+      return null;
+    }
+    Date next = triggers.get(0).getNextFireTime();
+    return next == null ? null : next.getTime();
+  }
+
+  /**
+   * 计算 Cron 表达式接下来的触发时间，用于界面预览；表达式非法时抛 IllegalArgumentException。
+   *
+   * @param timeZone 触发时区（IANA）；空则用服务器默认时区，与触发器注册保持同一口径
+   */
+  public List<LocalDateTime> nextFireTimes(String cronExpression, int count, String timeZone) {
+    CronExpression expression;
+    try {
+      expression = new CronExpression(cronExpression);
+    } catch (ParseException e) {
+      throw new IllegalArgumentException("Cron 表达式不合法: " + cronExpression, e);
+    }
+    expression.setTimeZone(zoneOf(timeZone));
+
+    List<LocalDateTime> times = new ArrayList<>(count);
+    Date next = expression.getNextValidTimeAfter(new Date());
+    while (next != null && times.size() < count) {
+      times.add(toLocalDateTime(next, timeZone));
+      next = expression.getNextValidTimeAfter(next);
+    }
+    return times;
   }
 
   // ==================== 内部辅助 ====================
@@ -262,20 +306,33 @@ public class BatchSchedulerManager {
   }
 
   /**
-   * 构建 Cron 触发器
+   * 构建 Cron 触发器；timeZone 为空时用服务器默认时区
    */
-  private static Trigger buildCronTrigger(String jobName, String jobGroup, String cronExpression) {
+  private static Trigger buildCronTrigger(String jobName, String jobGroup, String cronExpression,
+      String timeZone) {
     return TriggerBuilder.newTrigger()
-            .withIdentity(jobName, jobGroup)
-            .withSchedule(CronScheduleBuilder.cronSchedule(cronExpression))
-            .build();
+        .withIdentity(jobName, jobGroup)
+        .withSchedule(CronScheduleBuilder.cronSchedule(cronExpression).inTimeZone(zoneOf(timeZone)))
+        .build();
   }
 
-  @SuppressWarnings("unchecked")
+  /** IANA 时区 id → TimeZone；空则服务器默认 */
+  private static TimeZone zoneOf(String timeZone) {
+    return timeZone == null || timeZone.isBlank()
+        ? TimeZone.getDefault()
+        : TimeZone.getTimeZone(ZoneId.of(timeZone));
+  }
+
+  /** Date → 指定时区的 LocalDateTime；入参为空时返回 null */
+  private static LocalDateTime toLocalDateTime(Date date, String timeZone) {
+    return date == null ? null
+        : LocalDateTime.ofInstant(Instant.ofEpochMilli(date.getTime()), zoneOf(timeZone).toZoneId());
+  }
+
   private Class<? extends BaseBatchJob<?>> loadJobClass(String className) {
     try {
       return (Class<? extends BaseBatchJob<?>>) Class.forName(className)
-              .asSubclass(BaseBatchJob.class);
+          .asSubclass(BaseBatchJob.class);
     } catch (ClassNotFoundException e) {
       throw new IllegalArgumentException("作业类不存在: " + className, e);
     } catch (ClassCastException e) {

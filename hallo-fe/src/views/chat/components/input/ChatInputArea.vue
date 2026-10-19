@@ -28,7 +28,7 @@
       <BottomToolbar
         :editor="editor"
         :chat-type="composer.chatType"
-        :peer-is-bot="peerIsBot"
+        :peer="peer"
         :is-code-block-active="isCodeBlockActive"
         :mention-panel-active="mentionPanelActive"
         :show-broadcast-toggle="showBroadcastToggle"
@@ -56,6 +56,7 @@
 
 <script lang="ts" setup>
   import type { MessageSegment } from '@/types/message'
+  import type { User } from '@/types/user'
   import BottomToolbar from '@/views/chat/components/input/ChatInputArea/BottomToolbar.vue'
   import TopFormatToolbar from '@/views/chat/components/input/ChatInputArea/TopFormatToolbar.vue'
   import TipTapInput from '@/views/chat/components/input/TipTapInput.vue'
@@ -73,10 +74,10 @@
       showBroadcastToggle?: boolean
       /** 广播勾选状态（v-model:broadcast） */
       broadcast?: boolean
-      peerIsBot?: boolean
+      /** 会话对方（群聊为群、单聊为人）：判断是否机器人、建计划任务时取会话 uid 都用它 */
+      peer?: User
     }>(),
     {
-      peerIsBot: false,
       showBroadcastToggle: false,
       broadcast: false,
     }
@@ -176,7 +177,7 @@
     /* 斜体 skew 的绘制溢出可能撑出横向滚动条，隐藏之 */
     overflow-x: hidden;
     padding-right: 16px;
-    font-size: 16px;
+    font-size: 14px;
     line-height: 1.5;
     white-space: pre-wrap;
     word-break: break-word;

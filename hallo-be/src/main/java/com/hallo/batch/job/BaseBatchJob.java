@@ -59,7 +59,10 @@ public abstract class BaseBatchJob<T extends BatchJobParam> implements Job {
       param = (T) new BatchJobParam();
     }
 
-    Long definitionId = dataMap.getLong(KEY_DEFINITION_ID);
+    // 定义ID：只有按定义表注册的作业才有这个 key；动态注册的（如用户定时任务）没有。
+    // Quartz 的 getLong 碰到缺失的 key 会抛 ClassCastException，所以按对象读、缺失就是 null
+    Object definitionIdValue = dataMap.get(KEY_DEFINITION_ID);
+    Long definitionId = definitionIdValue instanceof Number number ? number.longValue() : null;
     String triggeredBy = param.isManual() ? TRIGGERED_BY_MANUAL : TRIGGERED_BY_SCHEDULER;
 
     LocalDateTime startTime = LocalDateTime.now();
@@ -70,7 +73,7 @@ public abstract class BaseBatchJob<T extends BatchJobParam> implements Job {
 
     // 创建执行日志（状态=RUNNING）
     BatchJobExecutionLogModel executionLog = new BatchJobExecutionLogModel();
-    executionLog.setDefinitionId(definitionId > 0 ? definitionId : null);
+    executionLog.setDefinitionId(definitionId != null && definitionId > 0 ? definitionId : null);
     executionLog.setJobName(jobName);
     executionLog.setJobGroup(jobGroup);
     executionLog.setStartTime(startTime);

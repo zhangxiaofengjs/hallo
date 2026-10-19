@@ -1,7 +1,5 @@
 package com.hallo.api.components.ai;
 
-import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -22,7 +20,8 @@ import com.hallo.fw.util.FWLogUtil;
 import lombok.Getter;
 
 /**
- * 通用 API 工具回调：根据 SystemConfig 中的 ai.tools 配置动态执行 HTTP API 调用。
+ * HTTP 工具回调：根据 SystemConfig 中的 ai.tools 配置动态执行 HTTP API 调用；
+ * 声明了 {@code handler} 的工具改由 {@link AiLocalToolCallback} 执行。
  *
  * <p>{@code ai.tools} 配置值为 JSON 数组，每个元素对应一个工具：
  * <pre>{@code
@@ -45,16 +44,13 @@ import lombok.Getter;
  *
  * <p>LLM 调用时传入 JSON 参数，requestBody 中的 {@code ${param}} 占位符从 LLM 参数中提取。
  * 另有保留占位符（以 {@code __} 开头）由服务端解析：
- * {@code ${__userMail}}（触发用户邮箱）、{@code ${__today}}/昨天/明天/{@code
- * ${__date+N}}（默认日期），
- * 具体见 {@link #resolveField(String, Object, Map)}。
+ * {@code ${__CURRENT_USER_MAIL__}}（触发用户邮箱）、{@code ${__NOW__}}（今天日期），
+ * 见 {@link AiToolParams#resolveReserved}。参数声明里的 {@code default} 会先补上
+ * 模型没给的值，再解析 requestBody。
  *
  * @author zhangxiaofeng
  */
-public class AiToolCallback implements ToolCallback {
-
-  /** 工具上下文：触发用户邮箱 */
-  public static final String CTX_USER_MAIL = "_TOOL_CONTEXT_userMail";
+public class AiHttpToolCallback implements ToolCallback {
 
   private static final ObjectMapper MAPPER = new ObjectMapper();
   private static final TypeReference<Map<String, Object>> MAP_TYPE = new TypeReference<>() {
@@ -69,9 +65,11 @@ public class AiToolCallback implements ToolCallback {
   private final Map<String, Object> requestBody;
   private final List<String> resultFields;
   private final List<AiToolRegistry.ParamConfig> parameters;
+  private final AiToolParams aiToolParams;
 
-  public AiToolCallback(AiToolRegistry.ToolConfig config) {
+  public AiHttpToolCallback(AiToolRegistry.ToolConfig config, AiToolParams aiToolParams) {
     this.parameters = config.getParameters() != null ? config.getParameters() : List.of();
+    this.aiToolParams = aiToolParams;
     this.toolDefinition = DefaultToolDefinition.builder()
         .name(config.getName())
         .description(config.getDescription())
@@ -85,37 +83,10 @@ public class AiToolCallback implements ToolCallback {
   }
 
   /**
-   * 动态生成 LLM 可见的 JSON Schema：无参数时给一个默认 string 参数；
-   * 有 parameters 声明时按声明生成各自类型与必填属性。
+   * 按参数声明生成 LLM 可见的 JSON Schema：参数类型/描述/必填，字面量默认值也一并给出。
    */
   private String buildInputSchema() {
-    try {
-      Map<String, Object> properties = new LinkedHashMap<>();
-      List<String> required = new ArrayList<>();
-      if (parameters.isEmpty()) {
-        properties.put("keyword", Map.of(
-            "type", "string",
-            "description", "搜索关键词"));
-        required.add("keyword");
-      } else {
-        for (AiToolRegistry.ParamConfig p : parameters) {
-          properties.put(p.getName(), Map.of(
-              "type", p.getType() == null ? "string" : p.getType(),
-              "description", p.getDescription() == null ? "" : p.getDescription()));
-          if (p.isRequired()) {
-            required.add(p.getName());
-          }
-        }
-      }
-      Map<String, Object> schema = new LinkedHashMap<>();
-      schema.put("type", "object");
-      schema.put("properties", properties);
-      schema.put("required", required);
-      return MAPPER.writeValueAsString(schema);
-    } catch (Exception e) {
-      FWLogUtil.warn("工具参数 schema 生成失败: " + e.getMessage());
-      return "{ \"type\": \"object\", \"properties\": { \"keyword\": { \"type\": \"string\" } }, \"required\": [\"keyword\"] }";
-    }
+    return AiToolSchema.build(parameters);
   }
 
   @Override
@@ -129,7 +100,8 @@ public class AiToolCallback implements ToolCallback {
         ? Map.of()
         : toolContext.getContext();
     try {
-      Map<String, Object> input = MAPPER.readValue(toolInput, MAP_TYPE);
+      Map<String, Object> input = aiToolParams.applyDefaults(parameters,
+          MAPPER.readValue(toolInput, MAP_TYPE), ctx);
       Map<String, Object> body = resolveBody(input, ctx);
       String queryLabel = buildQueryLabel(input);
 
@@ -159,7 +131,7 @@ public class AiToolCallback implements ToolCallback {
   }
 
   /**
-   * 解析出用于错误提示的查询关键词（取第一个字符串参数的原始值）。
+   * 解析出用于错误提示的查询关键词（取第一个有值的声明参数的原始值）。
    */
   private String buildQueryLabel(Map<String, Object> input) {
     for (AiToolRegistry.ParamConfig p : parameters) {
@@ -167,9 +139,6 @@ public class AiToolCallback implements ToolCallback {
       if (v != null) {
         return String.valueOf(v);
       }
-    }
-    if (input.containsKey("keyword")) {
-      return String.valueOf(input.get("keyword"));
     }
     return "";
   }
@@ -180,44 +149,24 @@ public class AiToolCallback implements ToolCallback {
       for (AiToolRegistry.ParamConfig p : parameters) {
         fallback.put(p.getName(), input.getOrDefault(p.getName(), ""));
       }
-      if (fallback.isEmpty()) {
-        fallback.put("keyword", input.getOrDefault("keyword", ""));
-      }
       return fallback;
     }
     Map<String, Object> resolved = new LinkedHashMap<>();
-    requestBody.forEach((key, value) -> resolved.put(key, resolveField(key, value, input, ctx)));
+
+    // 解析AI设定的tool所需要的参数
+    requestBody.forEach((key, value) -> resolved.put(key, resolveField(value, input, ctx)));
     return resolved;
   }
 
   /**
-   * 解析 requestBody 单个字段。支持保留占位符（以 __ 开头）：
-   * <ul>
-   * <li>{@code ${__CURRENT_USER_MAIL__}} — 恒定取触发用户邮箱</li>
-   * <li>{@code ${__DEFAULT_TODAY__}} — 未设定的日期取今天</li>
-   * <li>{@code ${__TODAY__}} — 今天日期</li>
-   * </ul>
-   * 其余占位符按 LLM 参数解析（缺失时保留原占位符）。
+   * 解析 requestBody 单个字段。保留占位符（{@code ${__CURRENT_USER_MAIL__}}、
+   * {@code ${__NOW__}}）由服务端解析；其余占位符按模型参数解析（缺失时保留原占位符）。
    */
-  private Object resolveField(String key, Object value, Map<String, Object> input, Map<String, Object> ctx) {
+  private Object resolveField(Object value, Map<String, Object> input, Map<String, Object> ctx) {
     if (value instanceof String s && s.startsWith("${") && s.endsWith("}")) {
       String varName = s.substring(2, s.length() - 1);
-
-      // 处理系统支持的参数
-      switch (varName) {
-        case "__CURRENT_USER_MAIL__":
-          Object mail = ctx.get(CTX_USER_MAIL);
-          return mail == null ? "" : String.valueOf(mail);
-        case "__DEFAULT_TODAY__":
-          Object llmDate = input.get(key);
-          if (llmDate != null && !String.valueOf(llmDate).isBlank() &&
-              String.valueOf(llmDate).matches("\\d{4}-\\d{2}-\\d{2}")) {
-            // 如果大模型找到日期就返回
-            return llmDate;
-          }
-          return LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE);
-        case "__TODAY__":
-          return LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE);
+      if (AiToolParams.isReserved(varName)) {
+        return aiToolParams.resolveReserved(varName, ctx);
       }
     }
 

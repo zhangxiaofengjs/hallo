@@ -67,7 +67,7 @@
         v-model="messageInput"
         v-model:broadcast="broadcastReply"
         :composer="composer"
-        :peer-is-bot="isBotPeer"
+        :peer="user"
         @send="composer.send"
         @file-add="composer.addPendingFiles"
         @start-voice-call="handleStartVoiceCall"
@@ -94,7 +94,6 @@
   import ConfirmPopover from '@/components/ConfirmPopover.vue'
   import ContactOverviewDialog from '@/components/ContactOverviewDialog.vue'
   import ImageLightbox from '@/components/ImageLightbox.vue'
-  import { UserEnum } from '@/enums/userEnum'
   import { useLoginUserStore } from '@/stores/loginUserStore'
   import { useScreenShareStore } from '@/stores/screenShareStore'
   import { useVoiceCallStore } from '@/stores/voiceCallStore'
@@ -124,7 +123,6 @@
   const handleStartScreenShare = () => {
     if (props.user) screenShareStore.startShare(props.user)
   }
-  const isBotPeer = computed(() => props.user?.type === UserEnum.USER && props.user?.isBot === true)
   const loginUserStore = useLoginUserStore()
   const { user: loginUser } = storeToRefs(loginUserStore)
 

@@ -74,6 +74,18 @@
       @click="$emit('start-screen-share')"
     />
 
+    <!-- 计划任务列表按钮（机器人单聊 / 群聊）：打开「我的计划任务」一览画面 -->
+    <v-btn
+      v-if="chatType === UserEnum.GROUP || peerIsBot"
+      icon="mdi-calendar-clock"
+      density="comfortable"
+      variant="text"
+      color="grey-darken-1"
+      class="toolbar-btn ml-1 icon-hover-primary"
+      title="任务提醒"
+      @click="openScheduledTaskList"
+    />
+
     <!-- 同时发送到主会话（仅消息列回复输入区显示） -->
     <v-checkbox
       v-if="showBroadcastToggle"
@@ -111,6 +123,8 @@
 <script lang="ts" setup>
   import EmojiPicker from '@/components/EmojiPickerDialog.vue'
   import { UserEnum } from '@/enums/userEnum'
+  import { useScheduledTaskStore } from '@/stores/scheduledTaskStore'
+  import type { User } from '@/types/user'
   import type { Editor } from '@tiptap/vue-3'
   import { computed, ref } from 'vue'
 
@@ -118,7 +132,8 @@
     defineProps<{
       editor: Editor | undefined
       chatType: UserEnum
-      peerIsBot?: boolean
+      /** 会话对方（群聊为群、单聊为人）：判断是否机器人、建计划任务时取会话 uid 都用它 */
+      peer?: User
       /** @ 按钮禁用：光标位于代码块内 */
       isCodeBlockActive: boolean
       /** @ 按钮激活态：@ 选择面板打开 */
@@ -132,7 +147,6 @@
     }>(),
     {
       chatType: UserEnum.USER,
-      peerIsBot: false,
       showBroadcastToggle: false,
       broadcast: false,
     }
@@ -152,6 +166,21 @@
     get: () => props.broadcast,
     set: (value: boolean) => emit('update:broadcast', value),
   })
+
+  // 会话对方是不是机器人（机器人单聊隐藏语音/屏幕分享、显示计划任务入口）
+  const peerIsBot = computed(() => props.peer?.type === UserEnum.USER && props.peer?.isBot === true)
+
+  // 计划任务一览：弹窗挂在 MainLayoutView 的 ScheduledTaskHost，这里只按开关（见 scheduledTaskStore）
+  const scheduledTaskStore = useScheduledTaskStore()
+
+  // 打开一览时带上当前会话：一览只显示提醒到这个会话的任务（群聊按群 c_target_id 过滤）
+  const openScheduledTaskList = () => {
+    const inGroup = props.chatType === UserEnum.GROUP
+    scheduledTaskStore.openList(
+      inGroup ? 'GROUP' : 'USER',
+      inGroup ? (props.peer?.uid ?? '') : null
+    )
+  }
 
   // ========== 文件选择器 ==========
   const fileInputRef = ref<HTMLInputElement>()

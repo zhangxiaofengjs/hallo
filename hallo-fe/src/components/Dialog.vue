@@ -44,10 +44,11 @@
       :ref="setDialogCardRef"
       :height="height || undefined"
       :class="{ 'd-flex flex-column': !!height }"
+      class="dialog-card"
     >
       <v-card-title
         :ref="setTitleRef"
-        class="d-flex align-center text-subtitle-1"
+        class="d-flex align-center"
         style="cursor: move; user-select: none"
       >
         {{ title }}
@@ -132,6 +133,32 @@
 </script>
 
 <style scoped>
+  /* 对话框字号统一 14px：标题、正文、按钮同一基准，随内容继承 */
+  .dialog-card {
+    font-size: 14px;
+  }
+
+  /* :deep 提高优先级，压过 Vuetify .v-card-title 自带的 1.25rem */
+  .dialog-card :deep(.v-card-title) {
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 20px;
+  }
+
+  /* Vuetify 表单控件默认 16px（.v-label 管 radio/checkbox/输入框标签，.v-field 管输入文字），
+     对话框里统一压到 14；浮起标签是 0.75em，会跟着缩。
+     .v-input 一并压：selection control 的圆点/方框图标是 1em 跟着它走，否则 16px 的圈配 14px 的字显大 */
+  .dialog-card :deep(.v-label),
+  .dialog-card :deep(.v-field),
+  .dialog-card :deep(.v-input) {
+    font-size: 14px;
+  }
+
+  /* 下拉选项/列表项标题默认 16px（body-1），同样压到 14（副标题本来就是 14） */
+  .dialog-card :deep(.v-list-item-title) {
+    font-size: 14px;
+  }
+
   .dialog-body {
     min-height: 0;
     overflow-y: auto;

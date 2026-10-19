@@ -2,6 +2,7 @@ package com.hallo.api.chat.controller;
 
 import java.security.Principal;
 
+import org.springframework.messaging.handler.annotation.Header;
 import org.springframework.messaging.handler.annotation.MessageMapping;
 import org.springframework.messaging.handler.annotation.Payload;
 import org.springframework.stereotype.Controller;
@@ -24,8 +25,9 @@ public class ChatController {
   private final ChatService chatService;
 
   @MessageMapping("/send-message")
-  public void sendMessage(@Payload Message message) {
-    chatService.sendMessage(message);
+  public void sendMessage(@Payload Message message,
+      @Header(name = "timeZone", required = false) String timeZone) {
+    chatService.sendMessage(message, timeZone);
   }
 
   @MessageMapping("/chat.read")

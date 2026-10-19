@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.Set;
 
 import org.springframework.beans.BeanUtils;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -23,6 +24,7 @@ import com.hallo.api.common.enums.MessageStatus;
 import com.hallo.api.common.enums.UserEventType;
 import com.hallo.api.common.enums.UserStatus;
 import com.hallo.api.common.enums.UserType;
+import com.hallo.api.common.event.GroupDeletedEvent;
 import com.hallo.api.common.vo.AnnouncementSegment;
 import com.hallo.api.common.vo.MessageSegment;
 import com.hallo.api.common.vo.NoticeSegment;
@@ -76,6 +78,7 @@ public class GroupService {
   private final UserCache userCache;
   private final WsMessageSender wsMessageSender;
   private final GroupMessageInfoMapper groupMessageInfoMapper;
+  private final ApplicationEventPublisher eventPublisher;
 
   /**
    * 根据uid查询群组及判断群组是否存在
@@ -283,6 +286,8 @@ public class GroupService {
     if (FWList.isEmpty(remaining)) {
       groupRepository.deleteGroup(group.getId());
       groupDeleted = true;
+      // 群没了：让其它业务层清掉指向该群的数据（如发到群里的计划任务）
+      eventPublisher.publishEvent(new GroupDeletedEvent(group.getId()));
     }
 
     Set<String> notifyUids = new LinkedHashSet<>();

@@ -31,9 +31,10 @@ export interface BatchJobAdminResponse {
 
 class SystemBatchService {
   /** 任务列表（定义表任务 + 调度器中动态加入的任务） */
-  listJobs = async (): Promise<BatchJobAdminResponse[]> => {
+  listJobs = async (includeUserTask = false): Promise<BatchJobAdminResponse[]> => {
     const response = await httpService.get<HttpResponse<BatchJobAdminResponse[]>>(
-      '/system/batch/job/list'
+      '/system/batch/job/list',
+      { params: { includeUserTask } }
     )
     if (!response.success) return BizError.error(response.message)
     return response.data

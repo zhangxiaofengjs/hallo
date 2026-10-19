@@ -15,7 +15,7 @@ import com.hallo.batch.mapper.parameter.BatchJobExecutionLogParam;
  */
 @Mapper
 public interface BatchJobExecutionLogMapper {
-  /** 动态条件查询执行日志 */
+  /** 动态条件查询执行日志，每个作业（作业名 + 分组）只取最近一次 */
   List<BatchJobExecutionLogModel> getList(BatchJobExecutionLogParam param);
 
   /** 插入执行日志，回填自增主键 */

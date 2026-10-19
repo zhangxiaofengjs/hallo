@@ -1,9 +1,79 @@
-export function formatDate(date: string | Date, strFormat: string): string {
-  let dateObj = date || new Date()
+/** 客户端 IANA 时区（如 Asia/Tokyo）：计划任务的时刻按创建者所在时区解释 */
+export function clientTimeZone(): string {
+  return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Shanghai'
+}
 
-  if (typeof dateObj === 'string') {
-    dateObj = new Date(dateObj)
+// 常见时区的口语化名称；未列到的用 Intl 中文全称兜底（如「日本标准时间」）
+const TIME_ZONE_LABELS: Record<string, string> = {
+  'Asia/Shanghai': '北京时间',
+  'Asia/Chongqing': '北京时间',
+  'Asia/Harbin': '北京时间',
+  'Asia/Urumqi': '乌鲁木齐时间',
+  'Asia/Hong_Kong': '香港时间',
+  'Asia/Macau': '澳门时间',
+  'Asia/Taipei': '台北时间',
+  'Asia/Tokyo': '日本时间',
+  'Asia/Seoul': '韩国时间',
+  'Asia/Singapore': '新加坡时间',
+  'Asia/Bangkok': '曼谷时间',
+  'Asia/Kolkata': '印度时间',
+  'Asia/Dubai': '迪拜时间',
+  'Europe/London': '伦敦时间',
+  'Europe/Paris': '巴黎时间',
+  'Europe/Berlin': '柏林时间',
+  'Europe/Moscow': '莫斯科时间',
+  'America/New_York': '纽约时间',
+  'America/Chicago': '芝加哥时间',
+  'America/Denver': '丹佛时间',
+  'America/Los_Angeles': '洛杉矶时间',
+  'America/Sao_Paulo': '圣保罗时间',
+  'Australia/Sydney': '悉尼时间',
+  'Australia/Perth': '珀斯时间',
+  'Pacific/Auckland': '奥克兰时间',
+  UTC: 'UTC',
+  'Etc/UTC': 'UTC',
+}
+
+/** 时区的口语化名称（如 Asia/Shanghai → 北京时间）；无效时区原样返回 */
+export function timeZoneLabel(timeZone?: string | null): string {
+  const zone = timeZone || clientTimeZone()
+  const label = TIME_ZONE_LABELS[zone]
+  if (label) return label
+  try {
+    const parts = new Intl.DateTimeFormat('zh-CN', {
+      timeZone: zone,
+      timeZoneName: 'long',
+    }).formatToParts(new Date())
+    return parts.find((part) => part.type === 'timeZoneName')?.value || zone
+  } catch {
+    return zone
   }
+}
+
+/** 'yyyy-MM-dd' 转成本地零点的 Date；不合法（含不存在的日期）返回 null */
+export function parseDateText(text: string): Date | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec((text || '').trim())
+  if (!match) return null
+  const year = Number(match[1])
+  const month = Number(match[2])
+  const day = Number(match[3])
+  if (month < 1 || month > 12 || day < 1 || day > 31) return null
+  const date = new Date(year, month - 1, day)
+  return date.getMonth() === month - 1 && date.getDate() === day ? date : null
+}
+
+export function formatDate(
+  date: string | Date | number | null | undefined,
+  strFormat: string
+): string {
+  if (date === null || date === undefined) return ''
+  if (typeof date === 'string' && date.trim() === '') return ''
+
+  // 兼容后端返回的 long（epoch 毫秒）：调用方不用再自己 new Date()
+  const dateObj =
+    typeof date === 'number' ? new Date(date) : typeof date === 'string' ? new Date(date) : date
+  if (Number.isNaN(dateObj.getTime())) return ''
+
   let strDate = strFormat || 'yyyyMMdd'
 
   // 年份

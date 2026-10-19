@@ -50,7 +50,7 @@
   </insert>
 
   <select id="getList" resultMap="BaseResultMap">
-    SELECT
+    SELECT DISTINCT ON (c_job_name, c_job_group)
       c_id,
       c_definition_id,
       c_job_name,
@@ -73,9 +73,14 @@
       <if test="jobName != null">AND c_job_name = #{jobName}</if>
       <if test="jobGroup != null">AND c_job_group = #{jobGroup}</if>
       <if test="status != null">AND c_status = #{status}</if>
+      <if test="jobNames != null and jobNames.size() > 0">
+        AND c_job_name IN
+        <foreach collection="jobNames" item="jobName" open="(" separator="," close=")">
+          #{jobName}
+        </foreach>
+      </if>
     </where>
-    ORDER BY c_start_time DESC
-    <if test="limit != null">LIMIT #{limit}</if>
+    ORDER BY c_job_name, c_job_group, c_start_time DESC
   </select>
 
   <update id="update" parameterType="com.hallo.batch.mapper.model.BatchJobExecutionLogModel">

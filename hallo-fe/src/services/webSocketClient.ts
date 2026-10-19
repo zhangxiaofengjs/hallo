@@ -262,13 +262,14 @@ class WebSocketClient {
   }
 
   /** 返回是否真正提交到 STOMP client，避免连接失效时静默丢消息 */
-  public send(destination: string, body: object): boolean {
+  public send(destination: string, body: object, headers?: Record<string, string>): boolean {
     if (!this.stompClient?.connected) {
       return false
     }
     this.stompClient.publish({
       destination,
       body: JSON.stringify(body),
+      headers,
     })
     return true
   }

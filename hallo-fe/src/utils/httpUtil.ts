@@ -74,7 +74,7 @@ class HttpUtil {
   }
 
   // GET请求
-  public get<T = any>(url: string, config?: InternalAxiosRequestConfig): Promise<T> {
+  public get<T = any>(url: string, config?: AxiosRequestConfig): Promise<T> {
     try {
       // 默认加上当前用户
       return this.instance
@@ -101,7 +101,7 @@ class HttpUtil {
   }
 
   // DELETE请求
-  public delete<T = any>(url: string, config?: InternalAxiosRequestConfig): Promise<T> {
+  public delete<T = any>(url: string, config?: AxiosRequestConfig): Promise<T> {
     return this.instance.delete<T>(url, config).then((response) => response.data)
   }
 

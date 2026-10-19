@@ -8,6 +8,7 @@ import type { Message, MessageRecallRequest } from '@/types/message'
 import type { ShareSignalEvent, ShareSignalRequest } from '@/types/screenShare'
 import type { User } from '@/types/user'
 import type { VoiceCallEvent, VoiceSignalRequest } from '@/types/voiceCall'
+import { clientTimeZone } from '@/utils/dateUtil'
 import logService from '@/utils/logUtil'
 import notificationUtil from '@/utils/notificationUtil'
 import { defineStore } from 'pinia'
@@ -399,19 +400,24 @@ export const useWebSocketStore = defineStore('websocket', () => {
     if (connectionStatus.value !== ConnectionStatus.CONNECTED) {
       throw new Error('WebSocket 未连接')
     }
-    const sent = webSocketClient.send('/server/send-message', {
-      uid: message.uid,
-      from: {
-        id: message.from.id,
-        uid: message.from.uid,
-        type: message.from.type,
+    const sent = webSocketClient.send(
+      '/server/send-message',
+      {
+        uid: message.uid,
+        from: {
+          id: message.from.id,
+          uid: message.from.uid,
+          type: message.from.type,
+        },
+        to: { id: message.to.id, uid: message.to.uid, type: message.to.type },
+        content: message.content,
+        // 消息列回复：threadId 指向根消息；broadcast 决定推送范围
+        threadId: message.threadId,
+        broadcast: message.broadcast,
       },
-      to: { id: message.to.id, uid: message.to.uid, type: message.to.type },
-      content: message.content,
-      // 消息列回复：threadId 指向根消息；broadcast 决定推送范围
-      threadId: message.threadId,
-      broadcast: message.broadcast,
-    })
+      // 客户端时区：机器人提示里的「现在是」按它算，任务时刻也按它解释
+      { timeZone: clientTimeZone() }
+    )
     if (!sent) {
       throw new Error('WebSocket 连接不可用')
     }

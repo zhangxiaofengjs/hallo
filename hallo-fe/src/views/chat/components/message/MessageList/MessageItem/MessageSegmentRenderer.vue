@@ -252,12 +252,9 @@
     color: #ffb74d;
   }
 
-  /* ── Markdown 单段文本（行内模式）───────────────────── */
+  /* ── Markdown 单段文本（行内模式） */
   .message-md-inline {
-    /* 与块级 .message-markdown 同基线：气泡内 15px。
-       white-space 用 normal（非 pre-wrap）：marked 的行内换行是 <br>+字面\n，pre-wrap 会把字面 \n 也渲染成换行
-       造成双倍行距；normal 折叠字面 \n，只留 <br>。多空格折叠本就是 markdown 语义。 */
-    font-size: 15px !important;
+    font-size: 14px !important;
     white-space: normal;
     word-break: break-word;
     vertical-align: baseline;

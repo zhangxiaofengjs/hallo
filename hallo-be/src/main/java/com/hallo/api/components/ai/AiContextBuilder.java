@@ -1,10 +1,12 @@
 package com.hallo.api.components.ai;
 
-import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.Message;
@@ -55,17 +57,14 @@ public class AiContextBuilder {
    * @param speakerId    待归因的说话人ID（群聊=触发人ID，单聊=null）
    * @param speakerUid   说话人UID（单聊=null）
    * @param maxMessages  最多携带的历史消息条数（用户与机器人消息都计入）
-   * @param systemPrompt 系统提示词，空白则不插入
+   * @param systemPrompt 系统提示词，空白则只带时间行
    * @return Spring AI 消息列表（升序）
    */
   public List<Message> build(UserType chatType, Long peerId, Long botId, Long speakerId, String speakerUid,
-      int maxMessages, String systemPrompt) {
+      int maxMessages, String systemPrompt, String timeZone) {
     List<MessageRepositoryModel> models = loadRecent(chatType, peerId, botId, speakerId, speakerUid, maxMessages);
     List<Message> messages = new ArrayList<>();
-    if (systemPrompt != null && !systemPrompt.isBlank()) {
-      String today = LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE);
-      messages.add(new SystemMessage(systemPrompt + "\n今天是 " + today + "，涉及'昨天'、'今天'、'近期'等相对日期时以此日期为准。"));
-    }
+    messages.add(new SystemMessage(buildSystemPrompt(systemPrompt, timeZone)));
     for (MessageRepositoryModel model : models) {
       if (model.getStatus() == null || model.getStatus().intValue() != MessageStatus.NORMAL.getValue()) {
         continue;
@@ -82,6 +81,31 @@ public class AiContextBuilder {
           : new UserMessage(text));
     }
     return messages;
+  }
+
+  /**
+   * 拼系统提示词：末尾追加服务端当前时刻（按客户端时区）。模型没有时钟，每轮都要告诉它「现在」，
+   * 相对时间（昨天/明天）和用户问「几点」都以这一行为准；提示词为空时只带时间行。
+   */
+  static String buildSystemPrompt(String systemPrompt, String timeZone) {
+    ZoneId zone = zoneOf(timeZone);
+    String now = ZonedDateTime.now(zone)
+        .format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss", Locale.CHINA));
+    String timeLine = "现在是 " + now + "（" + zone.getId()
+        + "），涉及'昨天'、'今天'、'明天'、'几点'等相对时间时以此为准。";
+    return systemPrompt == null || systemPrompt.isBlank() ? timeLine : systemPrompt + "\n" + timeLine;
+  }
+
+  /** 客户端时区；空或非法时退回服务器时区（AI 回复不能因为时区参数挂掉） */
+  private static ZoneId zoneOf(String timeZone) {
+    if (timeZone == null || timeZone.isBlank()) {
+      return ZoneId.systemDefault();
+    }
+    try {
+      return ZoneId.of(timeZone);
+    } catch (Exception e) {
+      return ZoneId.systemDefault();
+    }
   }
 
   /**

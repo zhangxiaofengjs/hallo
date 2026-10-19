@@ -1,5 +1,7 @@
 package com.hallo.batch.mapper.parameter;
 
+import java.util.List;
+
 import lombok.Data;
 import lombok.experimental.Accessors;
 
@@ -16,5 +18,6 @@ public class BatchJobExecutionLogParam {
   private String jobName;
   private String jobGroup;
   private String status;
-  private Integer limit;
+  /** 批量按作业名过滤（如用户定时任务列表一次取回自己那几个作业） */
+  private List<String> jobNames;
 }

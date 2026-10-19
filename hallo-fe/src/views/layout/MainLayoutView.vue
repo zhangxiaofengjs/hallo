@@ -74,6 +74,9 @@
     <!-- 修改密码 -->
     <ChangePasswordDialog v-model="passwordDialogVisible" />
 
+    <!-- 计划任务（机器人聊天里触发：新建 / 一览） -->
+    <ScheduledTaskHost />
+
     <!-- 语音通话（来电 / 呼叫中 / 通话中小窗） -->
     <VoiceCallDialog />
 
@@ -97,6 +100,7 @@
   import PersonalProfileDialog from '@/views/user/components/PersonalProfileDialog.vue'
   import UserCardDialog from '@/views/user/components/UserCardDialog.vue'
   import SignatureDialog from '@/views/user/components/SignatureDialog.vue'
+  import ScheduledTaskHost from '@/views/schedule/ScheduledTaskHost.vue'
   import VoiceCallDialog from '@/views/layout/components/VoiceCallDialog.vue'
   import ScreenShareDialog from '@/views/layout/components/ScreenShareDialog.vue'
   import { storeToRefs } from 'pinia'

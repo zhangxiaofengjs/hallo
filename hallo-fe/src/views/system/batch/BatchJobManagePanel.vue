@@ -8,15 +8,21 @@
     <!-- 查询区 -->
     <v-card rounded="0" elevation="0" class="mb-4">
       <v-card-text class="px-4 py-5">
-        <v-row align="center">
-          <v-col cols="12" md="3" class="d-flex">
-            <SearchField v-model="keywordInput" placeholder="搜索任务名称" />
-          </v-col>
-          <v-col cols="12" md="6" class="d-flex align-center ga-2">
-            <v-btn color="primary" prepend-icon="mdi-refresh" @click="loadJobs">刷新</v-btn>
-            <v-spacer />
-          </v-col>
-        </v-row>
+        <div class="d-flex align-center ga-3">
+          <SearchField
+            v-model="keywordInput"
+            placeholder="搜索任务名称"
+            class="query-search-field"
+          />
+          <v-checkbox
+            v-model="includeUserTask"
+            label="显示用户任务"
+            density="compact"
+            hide-details
+            color="primary"
+          />
+          <v-btn color="primary" prepend-icon="mdi-refresh" @click="loadJobs">刷新</v-btn>
+        </div>
       </v-card-text>
     </v-card>
 
@@ -125,7 +131,7 @@
     <!-- Cron 编辑对话框 -->
     <v-dialog v-model="cronDialogVisible" max-width="440" persistent>
       <v-card>
-        <v-card-title class="text-subtitle-1 font-weight-bold">编辑 Cron 表达式</v-card-title>
+        <v-card-title class="text-body-2 font-weight-bold">编辑 Cron 表达式</v-card-title>
         <v-card-text class="pt-4">
           <v-text-field
             v-model="cronInput"
@@ -154,12 +160,14 @@
   import systemBatchService from '@/services/systemBatchService'
   import type BizError from '@/utils/bizErrorUtil'
   import '@styles/common.less'
-  import { computed, onMounted, ref } from 'vue'
+  import { computed, onMounted, ref, watch } from 'vue'
   import type { DataTableHeader } from 'vuetify'
 
   const jobs = ref<BatchJobAdminResponse[]>([])
   const loading = ref(false)
   const keywordInput = ref('')
+  // 用户计划任务（USER_TASK 分组）默认不显示，勾上才一起拉
+  const includeUserTask = ref(false)
 
   // 按任务名称本地过滤（不区分大小写子串匹配）
   const filteredJobs = computed(() => {
@@ -185,7 +193,7 @@
   const loadJobs = async () => {
     loading.value = true
     try {
-      jobs.value = await systemBatchService.listJobs()
+      jobs.value = await systemBatchService.listJobs(includeUserTask.value)
     } catch (err) {
       const error = err as BizError
       toast.error(error.message)
@@ -193,6 +201,11 @@
       loading.value = false
     }
   }
+
+  // 切换「显示用户任务」后重新拉取
+  watch(includeUserTask, () => {
+    void loadJobs()
+  })
 
   // 启用/停用
   const onToggleEnabled = async (item: BatchJobAdminResponse, val: boolean) => {
@@ -292,6 +305,11 @@
     flex-direction: column;
     height: calc(100% - 24px);
     min-height: 0;
+  }
+
+  /* 查询区：搜索框定宽，其余按顺序排布 */
+  .query-search-field {
+    max-width: 280px;
   }
 
   .table-card {

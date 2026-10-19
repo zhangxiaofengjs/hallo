@@ -3,6 +3,7 @@ package com.hallo.api.schedule.mapper;
 import java.util.List;
 
 import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
 
 import com.hallo.api.schedule.mapper.model.UserScheduledTaskModel;
 import com.hallo.api.schedule.mapper.parameter.UserScheduledTaskParam;
@@ -21,6 +22,9 @@ public interface UserScheduledTaskMapper {
   /** 插入用户定时任务，回填自增主键 */
   int add(UserScheduledTaskModel model);
 
-  /** 按 id 更新用户定时任务 */
+  /** 按 id 更新用户定时任务（限定本空间） */
   int update(UserScheduledTaskModel model);
+
+  /** 按 id 删除用户定时任务（限定本空间） */
+  int delete(@Param("id") Long id, @Param("spaceId") Long spaceId);
 }

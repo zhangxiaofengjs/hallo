@@ -26,5 +26,7 @@ public enum UserEventType {
   AI_STREAM_PART, // ha-bot的流式中...
   AI_STREAM_END, // ha-bot的流式结束
   MESSAGE_REACTION, // 消息的表情点赞
-  SPACE_UNREAD // 跨空间未读计数（{spaceUid, unread}，无内容）
+  SPACE_UNREAD, // 跨空间未读计数（{spaceUid, unread}，无内容）
+  SCHEDULED_TASK_FORM_OPEN, // 机器人打开计划任务新建画面（{requirement, cronExpression} 为预填值）
+  SCHEDULED_TASK_LIST_OPEN // 机器人打开计划任务一览画面（{chatType, targetUid} 为当前会话范围）
 }
