@@ -1,32 +1,34 @@
 <template>
   <div v-if="items.length > 0" class="announcement-banner">
-    <div v-for="item in items" :key="item.id" class="announcement-banner-inner" @click="$emit('view', item.id)">
+    <div
+      v-for="item in items"
+      :key="item.id"
+      class="announcement-banner-inner"
+      @click="$emit('view', item.id)"
+    >
       <div class="announcement-icon-box">
         <v-icon icon="mdi-bullhorn" size="16" />
       </div>
       <span class="announcement-text text-truncate">{{ item.content }}</span>
-      <v-btn
-        class="announcement-close-btn"
-        icon="mdi-close"
-        size="x-small"
-        variant="plain"
-        density="compact"
-        @click.stop="$emit('read', item.id)"
-      />
+    </div>
+    <div v-if="totalCount > 3" class="announcement-banner-more" @click="$emit('list')">
+      <span class="text-truncate">还有 {{ totalCount - 3 }} 条未读 ></span>
     </div>
   </div>
 </template>
 
 <script lang="ts" setup>
   import type { Announcement } from '@/types/announcement'
+  import { defineEmits, defineProps } from 'vue'
 
   defineProps<{
     items: Announcement[]
+    totalCount: number
   }>()
 
   defineEmits<{
     view: [id: number]
-    read: [id: number]
+    list: []
   }>()
 </script>
 
@@ -78,14 +80,20 @@
     user-select: none;
   }
 
-  .announcement-close-btn {
-    flex-shrink: 0;
-    opacity: 0.45;
-    transition: opacity 0.15s;
+  .announcement-banner-more {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin: 0 -12px;
+    padding: 5px 12px;
+    border-top: 1px solid rgba(249, 168, 37, 0.12);
+    font-size: 12px;
+    color: #f9a825;
+    cursor: pointer;
   }
 
-  .announcement-close-btn:hover {
-    opacity: 0.8;
+  .announcement-banner-more:hover {
+    background: rgba(249, 168, 37, 0.08);
   }
 
   /* 黑天模式：琥珀浅底横幅改暗色 */
@@ -95,6 +103,9 @@
     border-bottom: 1px solid rgba(249, 168, 37, 0.2);
   }
   .v-theme--dark .announcement-text {
+    color: #ffd54f;
+  }
+  .v-theme--dark .announcement-banner-more {
     color: #ffd54f;
   }
 </style>

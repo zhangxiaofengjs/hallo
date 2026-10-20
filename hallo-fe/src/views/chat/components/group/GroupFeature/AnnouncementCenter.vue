@@ -2,8 +2,9 @@
   <!-- 群公告横幅 -->
   <AnnouncementBanner
     :items="displayUnreadAnnouncements"
+    :total-count="unreadAnnouncements.length"
     @view="handleViewAnnouncement"
-    @read="handleReadAnnouncement"
+    @list="openAnnouncementListDialog(true)"
   />
   <!-- 单条公告查看对话框 -->
   <AnnouncementDetailDialog
@@ -17,6 +18,7 @@
   <AnnouncementListDialog
     v-model="showAnnouncementListDialog"
     :items="announcements"
+    :show-unread-only="listShowUnreadOnly"
     @create-click="handleCreateClick"
     @update="handleUpdateAnnouncement"
     @delete="handleDeleteAnnouncement"
@@ -49,7 +51,7 @@
   import InputDialog from '@/components/InputDialog.vue'
   import { useToast } from '@/composables/useToast'
   import { UserEventTypeEnum } from '@/enums/eventTypeEnum'
-  import groupService from '@/services/groupService'
+  import announcementService from '@/services/announcementService'
   import type { Announcement } from '@/types/announcement'
   import AnnouncementBanner from '@/views/chat/components/group/GroupFeature/AnnouncementCenter/AnnouncementBanner.vue'
   import AnnouncementDetailDialog from '@/views/chat/components/group/GroupFeature/AnnouncementCenter/AnnouncementDetailDialog.vue'
@@ -67,6 +69,7 @@
   // ===== 公告功能逻辑（原 useAnnouncements，唯一消费者即本组件，已并入）=====
 
   const showAnnouncementListDialog = ref(false)
+  const listShowUnreadOnly = ref(false)
   const showAnnouncementDetailDialog = ref(false)
   const selectedAnnouncement = ref<Announcement | null>(null)
   const unreadAnnouncements = ref<Announcement[]>([])
@@ -95,7 +98,7 @@
     const uid = props.groupUid
     if (!uid) return
     try {
-      unreadAnnouncements.value = await groupService.getUnreadAnnouncements(uid)
+      unreadAnnouncements.value = await announcementService.getUnreadAnnouncements(uid)
     } catch (error: any) {
       showError(error)
     }
@@ -109,7 +112,7 @@
     const uid = props.groupUid
     if (!uid) return
     try {
-      announcements.value = await groupService.getAnnouncements(uid)
+      announcements.value = await announcementService.getAnnouncements(uid)
     } catch (error: any) {
       showError(error)
     }
@@ -149,7 +152,7 @@
     const uid = props.groupUid
     if (!uid) return
     try {
-      await groupService.markAnnouncementAsRead(uid, id)
+      await announcementService.markAnnouncementAsRead(uid, id)
       unreadAnnouncements.value = unreadAnnouncements.value.filter((a) => a.id !== id)
       announcements.value = announcements.value.map((a) => {
         if (a.id !== id || a.read === 1) return a
@@ -157,7 +160,7 @@
       })
       // 横幅未读数不足时补充
       if (unreadAnnouncements.value.length < 3) {
-        const more = await groupService.getUnreadAnnouncements(uid)
+        const more = await announcementService.getUnreadAnnouncements(uid)
         unreadAnnouncements.value = more
       }
     } catch (error: any) {
@@ -167,8 +170,10 @@
 
   /**
    * 打开群公告列表对话框
+   * @param unreadOnly 是否只显示未读公告
    */
-  async function openAnnouncementListDialog() {
+  async function openAnnouncementListDialog(unreadOnly = false) {
+    listShowUnreadOnly.value = unreadOnly
     await loadAllAnnouncements()
     showAnnouncementListDialog.value = true
   }
@@ -188,7 +193,7 @@
     const uid = props.groupUid
     if (!uid) return
     try {
-      await groupService.markAllAnnouncementsAsRead(uid)
+      await announcementService.markAllAnnouncementsAsRead(uid)
       await refreshAnnouncements()
     } catch (error: any) {
       showError(error)
@@ -212,9 +217,9 @@
     if (!uid) return
     creatingAnnouncement.value = true
     try {
-      await groupService.createAnnouncement(uid, content)
-      showCreateDialog.value = false
+      await announcementService.createAnnouncement(uid, content)
       await refreshAnnouncements()
+      showCreateDialog.value = false
     } catch (error: any) {
       showError(error)
     } finally {
@@ -232,7 +237,7 @@
     const uid = props.groupUid
     if (!uid) return
     try {
-      await groupService.updateAnnouncement(uid, id, content)
+      await announcementService.updateAnnouncement(uid, id, content)
       await refreshAnnouncements()
       // 如果当前详情弹窗展示的是被编辑的公告，同步刷新
       syncSelectedAnnouncement(id)
@@ -250,7 +255,7 @@
     const uid = props.groupUid
     if (!uid) return
     try {
-      await groupService.deleteAnnouncement(uid, id)
+      await announcementService.deleteAnnouncement(uid, id)
       await refreshAnnouncements()
     } catch (error: any) {
       showError(error)
@@ -266,7 +271,7 @@
     const uid = props.groupUid
     if (!uid) return
     try {
-      await groupService.togglePinAnnouncement(uid, id)
+      await announcementService.togglePinAnnouncement(uid, id)
       await refreshAnnouncements()
       syncSelectedAnnouncement(id)
     } catch (error: any) {

@@ -65,7 +65,6 @@
   import Avatar from '@/components/Avatar.vue'
   import Dialog from '@/components/Dialog.vue'
   import { UserEventTypeEnum } from '@/enums/eventTypeEnum'
-  import groupService from '@/services/groupService'
   import { useWebSocketStore } from '@/stores/websocketStore'
   import type { AnnouncementReadStatus } from '@/types/announcement'
   import { formatDate } from '@/utils/dateUtil'
@@ -98,7 +97,8 @@
   const loadStatus = async () => {
     loading.value = true
     try {
-      status.value = await groupService.getAnnouncementReadStatus(
+      const { default: announcementService } = await import('@/services/announcementService')
+      status.value = await announcementService.getAnnouncementReadStatus(
         props.groupUid,
         props.announcementId
       )

@@ -1,5 +1,5 @@
 <template>
-  <Dialog v-model="visible" title="群公告" :max-width="600" persistent :show-close="false">
+  <Dialog v-model="visible" :title="showUnreadOnly ? '未读群公告' : '群公告'" :max-width="600" persistent :show-close="false">
     <template #title-actions>
       <v-btn
         color="grey"
@@ -31,7 +31,7 @@
     </div>
     <v-card-text class="pt-1 pb-2 announcement-list">
       <div v-if="localItems.length === 0" class="text-center text-medium-emphasis py-4">
-        暂无公告
+        {{ showUnreadOnly ? '暂无未读公告' : '暂无公告' }}
       </div>
       <div v-for="item in localItems" :key="item.id" class="announcement-item">
         <div class="d-flex align-start">
@@ -186,6 +186,7 @@
   const props = defineProps<{
     modelValue: boolean
     items: Announcement[]
+    showUnreadOnly?: boolean
   }>()
 
   const emit = defineEmits<{
@@ -215,9 +216,9 @@
 
   const localItems = ref<Announcement[]>([])
   watch(
-    () => props.items,
-    (val) => {
-      localItems.value = [...val]
+    [() => props.items, () => props.showUnreadOnly],
+    ([items, unreadOnly]) => {
+      localItems.value = unreadOnly ? items.filter((a) => a.read === 0) : [...items]
     },
     { immediate: true }
   )
