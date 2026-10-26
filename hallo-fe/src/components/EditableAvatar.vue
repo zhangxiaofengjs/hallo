@@ -44,8 +44,8 @@
     text?: string
     size?: number | string
     disabled?: boolean
-    /** 头像归属：上传时后端据此定路径并验权限；USER 取当前登录用户，无需 ownerUid */
-    ownerType?: 'USER' | 'SPACE' | 'GROUP'
+    /** 头像归属：上传时后端据此定路径并验权限；USER/BOT 无需 ownerUid */
+    ownerType?: 'USER' | 'BOT' | 'SPACE' | 'GROUP'
     ownerUid?: string
   }
 

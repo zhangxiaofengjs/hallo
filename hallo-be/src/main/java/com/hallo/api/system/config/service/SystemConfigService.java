@@ -193,6 +193,7 @@ public class SystemConfigService {
    * 更新系统机器人头像（默认头像文件名或自定义上传的 URL），改完清缓存并广播好友即时生效
    */
   public void updateBotAvatar(String avatar) {
+    SecurityContext.requireAdmin();
     if (avatar == null || avatar.trim().isEmpty()) {
       BizException.throwException("头像不能为空");
     }

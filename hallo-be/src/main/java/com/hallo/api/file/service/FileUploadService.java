@@ -8,6 +8,7 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
+import com.hallo.api.common.HalloConstants;
 import com.hallo.api.common.enums.GroupRoleType;
 import com.hallo.api.components.file.LocalFileStorageService;
 import com.hallo.api.file.dto.FileInfo;
@@ -15,12 +16,14 @@ import com.hallo.api.shared.mapper.model.FileRepositoryModel;
 import com.hallo.api.shared.mapper.model.GroupRepositoryModel;
 import com.hallo.api.shared.mapper.model.SpaceRepositoryModel;
 import com.hallo.api.shared.mapper.model.UserGroupRepositoryModel;
+import com.hallo.api.shared.mapper.model.UserRepositoryModel;
 import com.hallo.api.shared.mapper.parameter.GroupRepositoryParam;
 import com.hallo.api.shared.mapper.parameter.UserGroupRepositoryParam;
 import com.hallo.api.shared.repository.FileRepository;
 import com.hallo.api.shared.repository.GroupRepository;
 import com.hallo.api.shared.repository.SpaceRepository;
 import com.hallo.api.shared.repository.UserGroupRepository;
+import com.hallo.api.shared.repository.UserRepository;
 import com.hallo.fw.config.system.FileConfig;
 import com.hallo.fw.context.SecurityContext;
 import com.hallo.fw.context.SpaceContext;
@@ -47,6 +50,7 @@ public class FileUploadService {
   private final SpaceRepository spaceRepository;
   private final GroupRepository groupRepository;
   private final UserGroupRepository userGroupRepository;
+  private final UserRepository userRepository;
 
   /** 头像上限 5MB：与通用文件上传区分，避免头像走 100MB 默认 cap */
   private static final long AVATAR_MAX_SIZE = 5L * 1024 * 1024;
@@ -82,11 +86,11 @@ public class FileUploadService {
   }
 
   /**
-   * 头像上传（用户/空间/群组）：扩展名白名单 + 5MB 上限；定路径覆盖写盘（同归属重传直接覆盖，
+   * 头像上传（用户/机器人/空间/群组）：扩展名白名单 + 5MB 上限；定路径覆盖写盘（同归属重传直接覆盖，
    * 不堆孤儿文件），不写文件表（公开资料，不计入空间用量）。
    *
    * <p>
-   * 归属与权限由后端推导：USER 取当前登录用户；SPACE 仅全局 admin；GROUP 须为该群 owner/admin。
+   * 归属与权限由后端推导：USER 取当前登录用户；BOT/SPACE 仅全局 admin；GROUP 须为该群 owner/admin。
    */
   public FileInfo uploadAvatar(MultipartFile file, String ownerType, String ownerUid) {
     if (file == null || file.isEmpty()) {
@@ -119,6 +123,15 @@ public class FileUploadService {
     if ("USER".equalsIgnoreCase(ownerType)) {
       // 个人头像只能改自己：归属 uid 取自登录态，忽略入参
       return SecurityContext.getUserUid();
+    }
+    if ("BOT".equalsIgnoreCase(ownerType)) {
+      SecurityContext.requireAdmin();
+      UserRepositoryModel bot = userRepository
+          .getUserByAccount(HalloConstants.SYSTEM_BOT_ACCOUNT);
+      if (bot == null || FWString.isNullOrEmpty(bot.getUid())) {
+        BizException.throwException("聊天机器人未初始化");
+      }
+      return bot.getUid();
     }
     if (FWString.isNullOrEmpty(ownerUid)) {
       BizException.throwException("头像归属不能为空");
