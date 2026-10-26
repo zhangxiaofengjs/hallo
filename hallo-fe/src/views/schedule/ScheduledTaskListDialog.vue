@@ -91,7 +91,7 @@
 
 <script setup lang="ts">
   import Dialog from '@/components/Dialog.vue'
-  import { useShowYesNoDialog } from '@/composables/useComDialog'
+  import { useComDialog } from '@/composables/useComDialog'
   import { useToast } from '@/composables/useToast'
   import { ScheduledTaskStatusEnum } from '@/enums/scheduledTaskEnum'
   import scheduledTaskService from '@/services/scheduledTaskService'
@@ -125,7 +125,7 @@
     edit: [task: ScheduledTask]
   }>()
 
-  const dialog = useShowYesNoDialog()
+  const dialog = useComDialog()
   const toast = useToast()
 
   const tasks = ref<ScheduledTask[]>([])
@@ -191,9 +191,9 @@
   }
 
   const confirmDelete = (task: ScheduledTask) => {
-    dialog.useShowYesNoDialog({
+    dialog.showYesNo({
       title: '提示',
-      message: `确认删除提醒「${task.requirement}」吗？`,
+      text: `确认删除提醒「${task.requirement}」吗？`,
       onConfirm: () => {
         void deleteTask(task.id)
       },

@@ -154,7 +154,7 @@
 
 <script setup lang="ts">
   import SearchField from '@/components/SearchField.vue'
-  import { useShowYesNoDialog } from '@/composables/useComDialog'
+  import { useComDialog } from '@/composables/useComDialog'
   import { useToast } from '@/composables/useToast'
   import type { BatchJobAdminResponse } from '@/services/systemBatchService'
   import systemBatchService from '@/services/systemBatchService'
@@ -186,7 +186,7 @@
     { title: '操作', key: 'actions', sortable: false, width: 140 },
   ]
 
-  const dialog = useShowYesNoDialog()
+  const dialog = useComDialog()
   const toast = useToast()
 
   // 加载任务列表
@@ -224,9 +224,9 @@
 
   // 立即执行
   const confirmTrigger = (item: BatchJobAdminResponse) => {
-    dialog.useShowYesNoDialog({
+    dialog.showYesNo({
       title: '提示',
-      message: `确认立即执行任务「${item.jobName}」吗？`,
+      text: `确认立即执行任务「${item.jobName}」吗？`,
       onConfirm: () => {
         void triggerNow(item)
       },
