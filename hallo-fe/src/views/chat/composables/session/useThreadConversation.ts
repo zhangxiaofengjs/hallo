@@ -8,19 +8,14 @@ import threadService from '@/services/threadService'
 import { useLoginUserStore } from '@/stores/loginUserStore'
 import { useSecondaryPanelStore } from '@/stores/secondaryPanelStore'
 import { useWebSocketStore } from '@/stores/websocketStore'
-import type { Message, MessageSegment } from '@/types/message'
-import { isImage } from '@/utils/fileUtil'
+import type { Message } from '@/types/message'
 import { buildThreadTitleSuffix, truncateThreadTitleName } from '@/utils/threadUtil'
-import toolService from '@/utils/toolUtil'
-import { useFileUpload } from '@/views/chat/composables/file/useFileUpload'
 import { useUsers as useGroupUsers } from '@/views/chat/composables/group/useUsers'
-import { composeSendContent } from '@/views/chat/composables/message/composeSendContent'
-import { sendTextAsFile } from '@/views/chat/composables/message/sendTextFile'
 import { useMessageDisplay } from '@/views/chat/composables/message/useMessageDisplay'
 import { useMessageForward } from '@/views/chat/composables/message/useMessageForward'
 import { useMessageReaction } from '@/views/chat/composables/message/useMessageReaction'
 import { useMessageRecall } from '@/views/chat/composables/message/useMessageRecall'
-import { segmentsToEditableMarkdown } from '@/views/chat/domain/segmentsToEditableMarkdown'
+import { useSessionComposer } from '@/views/chat/composables/session/useSessionComposer'
 import type {
   ChatInputAreaLike,
   MessageListLike,
@@ -141,20 +136,6 @@ export function useThreadConversation(deps: ThreadDeps): ThreadSessionCtx {
 
   // ============ 输入草稿 / 广播勾选（按 Tab 标识独立） ============
   const draftKey = computed(() => (tab.value ? `${tab.value.chatType}:${tab.value.threadId}` : ''))
-  const messageInputs = ref<Record<string, string>>({})
-  const messageInput = computed({
-    get: () => (draftKey.value ? messageInputs.value[draftKey.value] || '' : ''),
-    set: (value: string) => {
-      if (draftKey.value) messageInputs.value[draftKey.value] = value
-    },
-  })
-  const broadcastReplies = ref<Record<string, boolean>>({})
-  const broadcastReply = computed({
-    get: () => (draftKey.value ? (broadcastReplies.value[draftKey.value] ?? false) : false),
-    set: (value: boolean) => {
-      if (draftKey.value) broadcastReplies.value[draftKey.value] = value
-    },
-  })
 
   // ============ 群成员（thread：根消息就绪后按群 UID 自行拉取） ============
   const {
@@ -166,23 +147,6 @@ export function useThreadConversation(deps: ThreadDeps): ThreadSessionCtx {
     showError: (error) => toast.error((error as Error)?.message || '群成员加载失败'),
   })
   const groupUsers = computed(() => threadGroupUsers.value)
-
-  // ============ 文件上传 / 添加 ============
-  const { uploading, uploadProgress, uploadSingleFile } = useFileUpload()
-  /** 图片/文件统一在光标处行内插入（附件栏已移除；图片显缩略图、文件显文件名 chip） */
-  const addPendingFiles = (files: FileList | File[]) => {
-    if (rootRecalled.value) {
-      toast.error('根消息已撤回，无法回复')
-      return
-    }
-    for (const file of Array.from(files)) {
-      if (isImage(file.type)) {
-        chatInputAreaRef.value?.insertInlineImage(file)
-      } else {
-        chatInputAreaRef.value?.insertInlineFile(file)
-      }
-    }
-  }
 
   // ============ 已读游标推进 ============
   /** watching 或激活挂载回复加载完 → threadService.markRead，游标不前进则跳过请求 */
@@ -348,18 +312,6 @@ export function useThreadConversation(deps: ThreadDeps): ThreadSessionCtx {
     if (!root.value) return
     doRecall(message)
   }
-  /** 重新编辑：把存储段还原成 markdown 写回编辑器，再聚焦输入框 */
-  const reEditMessage = async (message: Message) => {
-    const ed = chatInputAreaRef.value?.editor
-    if (ed) {
-      const md = segmentsToEditableMarkdown(message.content ?? [], memberNameMap.value)
-      if (md) {
-        ed.commands.clearContent()
-        ed.commands.setContent(md, { contentType: 'markdown' })
-      }
-    }
-    nextTick(() => chatInputAreaRef.value?.focusInput())
-  }
   /** 回复：聚焦本面板输入框 */
   const handleItemReply = (_message: Message) => {
     focusInput()
@@ -444,89 +396,6 @@ export function useThreadConversation(deps: ThreadDeps): ThreadSessionCtx {
       isLoadingNewer.value = false
     }
   }
-
-  // ============ 发送回复 ============
-  const clearInput = () => {
-    messageInput.value = ''
-    chatInputAreaRef.value?.clearContent()
-    scrollBottom()
-  }
-
-  const sendSegments = async (segments: MessageSegment[]): Promise<boolean> => {
-    const to = root.value?.to
-    if (!to || !loginUser.value || segments.length === 0) {
-      throw new Error('当前消息列不可发送')
-    }
-    const message: Message = {
-      id: 0,
-      uid: toolService.getUuid(),
-      from: loginUser.value,
-      to,
-      content: segments,
-      timestamp: Date.now(),
-      sendStatus: SendStatus.SENDING,
-      threadId: root.value!.id,
-      broadcast: broadcastReply.value,
-    }
-    list.value.push(message)
-    appendMessage(message)
-    try {
-      await websocketStore.sendMessage(message)
-      followed.value = true
-      return true
-    } catch (error) {
-      message.sendStatus = SendStatus.SEND_FAIL
-      updateMessage(message)
-      throw error
-    }
-  }
-
-  const handleSend = async () => {
-    // 根消息尚未加载（初次打开未翻到最顶部）→ 发送前补加载（兼做懒校验，失败已自动关 Tab）
-    if (!root.value) {
-      await loadRootMessage()
-    }
-    if (rootRecalled.value) {
-      toast.error('根消息已撤回，无法回复')
-      return
-    }
-    const to = root.value?.to
-    if (!to) return
-    const segments = await composeSendContent({
-      getSegments: () => chatInputAreaRef.value?.getSegments() ?? [],
-      getText: () => chatInputAreaRef.value?.getText() ?? '',
-      uploading,
-      uploadProgress,
-      uploadSingleFile,
-      error: (message) => toast.error(message),
-    })
-    // 无内容或上传失败中止（原因已在 composeSendContent 内 toast）→ 不发送
-    if (segments.length === 0) return
-
-    try {
-      await sendSegments(segments)
-      clearInput()
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : '消息发送失败')
-    }
-  }
-
-  const sendTextFile = (text?: string) =>
-    sendTextAsFile(
-      {
-        getText: () => chatInputAreaRef.value?.getText() ?? '',
-        uploading,
-        uploadProgress,
-        uploadSingleFile,
-        sendContent: async (content) => {
-          await sendSegments(content)
-        },
-        clearInput,
-        error: (message) => toast.error(message),
-        success: (message) => toast.success(message),
-      },
-      text
-    )
 
   /** 用户头像变更（如机器人头像）：就地更新消息列内该用户的全部消息/根消息头像 */
   const applyUserAvatarUpdate = (userUid: string, avatar: string) => {
@@ -717,6 +586,35 @@ export function useThreadConversation(deps: ThreadDeps): ThreadSessionCtx {
     loadOlderMessages,
     loadNewerMessages,
   })
+  const { composer, messageInput, broadcastReply, reEditMessage } = useSessionComposer({
+    draftKey,
+    chatType,
+    disabled: rootRecalled,
+    mentionUsers: computed(() => (isGroup.value ? groupUsers.value : [])),
+    memberNameMap,
+    placeholder: computed(() => (rootRecalled.value ? '根消息已撤回，无法回复' : '输入回复')),
+    chatInputAreaRef,
+    prepareSend: async () => {
+      if (!root.value) await loadRootMessage()
+      if (rootRecalled.value || !root.value) return null
+      return {
+        to: root.value.to,
+        threadId: root.value.id,
+        broadcast: broadcastReply.value,
+      }
+    },
+    appendMessage: (message) => {
+      list.value.push(message)
+      appendMessage(message)
+    },
+    markSendFailed: updateMessage,
+    scrollBottom,
+    canAddFiles: () => !rootRecalled.value,
+    onFileAddRejected: () => toast.error('根消息已撤回，无法回复'),
+    onSent: () => {
+      followed.value = true
+    },
+  })
   const messageActions = reactive({
     canRecall,
     recallMessage,
@@ -726,18 +624,6 @@ export function useThreadConversation(deps: ThreadDeps): ThreadSessionCtx {
     openLightboxBySegment,
     handleAnnouncementClick: () => {},
     toggleReaction,
-  })
-  const composer = reactive({
-    draftKey: computed(() => (tab.value ? `${tab.value.chatType}:${tab.value.threadId}` : '')),
-    chatType,
-    disabled: rootRecalled,
-    mentionUsers: computed(() => (isGroup.value ? groupUsers.value : [])),
-    placeholder: computed(() => (rootRecalled.value ? '根消息已撤回，无法回复' : '输入回复')),
-    uploading,
-    uploadProgress,
-    send: handleSend,
-    sendTextFile,
-    addPendingFiles,
   })
   const modals = reactive({
     showLightbox,

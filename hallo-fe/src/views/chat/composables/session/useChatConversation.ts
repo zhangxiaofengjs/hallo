@@ -7,19 +7,14 @@ import messageService from '@/services/messageService'
 import { useLoginUserStore } from '@/stores/loginUserStore'
 import { useSecondaryPanelStore } from '@/stores/secondaryPanelStore'
 import { useWebSocketStore } from '@/stores/websocketStore'
-import type { Message, MessageSegment } from '@/types/message'
+import type { Message } from '@/types/message'
 import type { User } from '@/types/user'
 import { getAnnouncementSystemSegment } from '@/utils/announcementUtil'
-import { isImage } from '@/utils/fileUtil'
-import toolService from '@/utils/toolUtil'
-import { useFileUpload } from '@/views/chat/composables/file/useFileUpload'
-import { composeSendContent } from '@/views/chat/composables/message/composeSendContent'
-import { sendTextAsFile } from '@/views/chat/composables/message/sendTextFile'
 import { useMessageDisplay } from '@/views/chat/composables/message/useMessageDisplay'
 import { useMessageForward } from '@/views/chat/composables/message/useMessageForward'
 import { useMessageReaction } from '@/views/chat/composables/message/useMessageReaction'
 import { useMessageRecall } from '@/views/chat/composables/message/useMessageRecall'
-import { segmentsToEditableMarkdown } from '@/views/chat/domain/segmentsToEditableMarkdown'
+import { useSessionComposer } from '@/views/chat/composables/session/useSessionComposer'
 import type {
   ChatHeaderLike,
   ChatInputAreaLike,
@@ -116,20 +111,6 @@ export function useChatConversation(deps: ChatDeps): ChatSessionCtx {
 
   // ============ 输入草稿 / 广播勾选（按会话 UID 独立） ============
   const draftKey = computed(() => props.user?.uid ?? '')
-  const messageInputs = ref<Record<string, string>>({})
-  const messageInput = computed({
-    get: () => (draftKey.value ? messageInputs.value[draftKey.value] || '' : ''),
-    set: (value: string) => {
-      if (draftKey.value) messageInputs.value[draftKey.value] = value
-    },
-  })
-  const broadcastReplies = ref<Record<string, boolean>>({})
-  const broadcastReply = computed({
-    get: () => (draftKey.value ? (broadcastReplies.value[draftKey.value] ?? false) : false),
-    set: (value: boolean) => {
-      if (draftKey.value) broadcastReplies.value[draftKey.value] = value
-    },
-  })
 
   // ============ 群成员（chat：来自 ChatHeader 内群功能宿主 groupFeature） ============
   const groupUsers = computed<User[]>(() => chatHeaderRef.value?.groupFeature?.groupUsers ?? [])
@@ -137,19 +118,6 @@ export function useChatConversation(deps: ChatDeps): ChatSessionCtx {
   const memberNameMap = computed<Record<string, string>>(
     () => chatHeaderRef.value?.groupFeature?.memberNameMap ?? {}
   )
-
-  // ============ 文件上传 / 添加 ============
-  const { uploading, uploadProgress, uploadSingleFile } = useFileUpload()
-  /** 图片/文件统一在光标处行内插入 */
-  const addPendingFiles = (files: FileList | File[]) => {
-    for (const file of Array.from(files)) {
-      if (isImage(file.type)) {
-        chatInputAreaRef.value?.insertInlineImage(file)
-      } else {
-        chatInputAreaRef.value?.insertInlineFile(file)
-      }
-    }
-  }
 
   // ============ 已读回执（防抖 300ms） ============
   let readReceiptTimer: ReturnType<typeof setTimeout> | null = null
@@ -175,18 +143,6 @@ export function useChatConversation(deps: ChatDeps): ChatSessionCtx {
   const recallMessage = async (message: Message) => {
     if (!canRecall(message)) return
     doRecall(message)
-  }
-  /** 重新编辑：把存储段还原成 markdown 写回编辑器，再聚焦输入框 */
-  const reEditMessage = async (message: Message) => {
-    const ed = chatInputAreaRef.value?.editor
-    if (ed) {
-      const md = segmentsToEditableMarkdown(message.content ?? [], memberNameMap.value)
-      if (md) {
-        ed.commands.clearContent()
-        ed.commands.setContent(md, { contentType: 'markdown' })
-      }
-    }
-    nextTick(() => chatInputAreaRef.value?.focusInput())
   }
   /** 回复：打开消息列并请求聚焦副面板输入框 */
   const handleItemReply = (message: Message) => {
@@ -338,77 +294,6 @@ export function useChatConversation(deps: ChatDeps): ChatSessionCtx {
       isLoadingNewer.value = false
     }
   }
-
-  // ============ 发送 ============
-  const clearInput = () => {
-    messageInput.value = ''
-    chatInputAreaRef.value?.clearContent()
-    scrollBottom()
-  }
-
-  const sendSegments = async (segments: MessageSegment[]): Promise<boolean> => {
-    const to = props.user
-    if (!to || !loginUser.value || segments.length === 0) {
-      throw new Error('当前会话不可发送')
-    }
-    const message: Message = {
-      id: 0,
-      uid: toolService.getUuid(),
-      from: loginUser.value,
-      to,
-      content: segments,
-      timestamp: Date.now(),
-      sendStatus: SendStatus.SENDING,
-    }
-    list.value.push(message)
-    appendMessage(message)
-    try {
-      await websocketStore.sendMessage(message)
-      return true
-    } catch (error) {
-      message.sendStatus = SendStatus.SEND_FAIL
-      updateMessage(message)
-      throw error
-    }
-  }
-
-  const handleSend = async () => {
-    if (!props.user) return
-    const segments = await composeSendContent({
-      getSegments: () => chatInputAreaRef.value?.getSegments() ?? [],
-      getText: () => chatInputAreaRef.value?.getText() ?? '',
-      uploading,
-      uploadProgress,
-      uploadSingleFile,
-      error: (message) => toast.error(message),
-    })
-    // 无内容或上传失败中止（原因已在 composeSendContent 内 toast）→ 不发送
-    if (segments.length === 0) return
-
-    try {
-      await sendSegments(segments)
-      clearInput()
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : '消息发送失败')
-    }
-  }
-
-  const sendTextFile = (text?: string) =>
-    sendTextAsFile(
-      {
-        getText: () => chatInputAreaRef.value?.getText() ?? '',
-        uploading,
-        uploadProgress,
-        uploadSingleFile,
-        sendContent: async (content) => {
-          await sendSegments(content)
-        },
-        clearInput,
-        error: (message) => toast.error(message),
-        success: (message) => toast.success(message),
-      },
-      text
-    )
 
   // ============ WebSocket ============
   /** 会话消息：新消息追加 + 自己发送回显 + 撤回 + 回复数维护 */
@@ -699,6 +584,22 @@ export function useChatConversation(deps: ChatDeps): ChatSessionCtx {
     loadOlderMessages,
     loadNewerMessages,
   })
+  const { composer, messageInput, broadcastReply, reEditMessage } = useSessionComposer({
+    draftKey,
+    chatType,
+    disabled: computed(() => false),
+    mentionUsers: computed(() => (isGroup.value ? groupUsers.value : [])),
+    memberNameMap,
+    placeholder: computed(() => '请输入消息'),
+    chatInputAreaRef,
+    prepareSend: async () => (props.user ? { to: props.user } : null),
+    appendMessage: (message) => {
+      list.value.push(message)
+      appendMessage(message)
+    },
+    markSendFailed: updateMessage,
+    scrollBottom,
+  })
   const messageActions = reactive({
     canRecall,
     recallMessage,
@@ -708,18 +609,6 @@ export function useChatConversation(deps: ChatDeps): ChatSessionCtx {
     openLightboxBySegment,
     handleAnnouncementClick,
     toggleReaction,
-  })
-  const composer = reactive({
-    draftKey: computed(() => props.user?.uid ?? ''),
-    chatType,
-    disabled: false,
-    mentionUsers: computed(() => (isGroup.value ? groupUsers.value : [])),
-    placeholder: '请输入消息',
-    uploading,
-    uploadProgress,
-    send: handleSend,
-    sendTextFile,
-    addPendingFiles,
   })
   const modals = reactive({
     showLightbox,
