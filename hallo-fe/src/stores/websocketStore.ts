@@ -49,6 +49,8 @@ export const useWebSocketStore = defineStore('websocket', () => {
   const currentViewingUid = ref<string | null>(null)
   // 订阅者列表
   const subscribers = ref<Set<WsSubscriber>>(new Set())
+  // 同一消息可能因多会话重复投递，按稳定标识做幂等处理
+  const processedMessageKeys = new Set<string>()
 
   // ==================== 断线自动重连状态机 ====================
   // 由 webSocketClient 的 connectionClosedHandler 驱动，内置自动重连已关闭
@@ -69,9 +71,20 @@ export const useWebSocketStore = defineStore('websocket', () => {
     })
   }
 
+  const isDuplicateMessage = (message: Message): boolean => {
+    const identity = message.id > 0 ? `${message.to.type}:${message.id}` : message.uid
+    const key = `${identity}:${message.status ?? ''}:${message.read ?? ''}`
+    if (processedMessageKeys.has(key)) return true
+    processedMessageKeys.add(key)
+    return false
+  }
+
   // 聊天消息分发函数
   const messageHandler = (message: Message) => {
     logService.log('收到 WebSocket 消息:', message)
+    if (isDuplicateMessage(message)) {
+      return
+    }
 
     // 是否是自己发送
     const isSelf = message.from.uid === user.value?.uid
@@ -333,6 +346,7 @@ export const useWebSocketStore = defineStore('websocket', () => {
 
     if (user.value?.uid !== u.uid) {
       serverShutdown = false
+      processedMessageKeys.clear()
     }
 
     try {
@@ -392,6 +406,7 @@ export const useWebSocketStore = defineStore('websocket', () => {
       user.value = null
       connectionError.value = null
       connectedSpaceUid.value = null
+      processedMessageKeys.clear()
     }
   }
 
@@ -482,7 +497,10 @@ export const useWebSocketStore = defineStore('websocket', () => {
   watch(
     () => useLoginUserStore().activeSpaceUid,
     (spaceUid, previous) => {
-      if (previous && spaceUid !== previous) currentViewingUid.value = null
+      if (previous && spaceUid !== previous) {
+        currentViewingUid.value = null
+        processedMessageKeys.clear()
+      }
     }
   )
 
