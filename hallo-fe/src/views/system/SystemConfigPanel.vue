@@ -87,7 +87,14 @@
     type SystemConfigItem,
   } from '@/services/systemConfigService'
   import '@styles/common.less'
-  import { computed, onMounted, ref } from 'vue'
+  import { computed, onMounted, ref, watch } from 'vue'
+  import { useRoute, useRouter } from 'vue-router'
+
+  const route = useRoute()
+  const router = useRouter()
+
+  /** 当前子 Tab 的 URL query 键（父级菜单用的是 tab，这里用 configTab 区分） */
+  const CONFIG_TAB_QUERY_KEY = 'configTab'
 
   /** 图标映射 */
   const TAB_ICON_MAP: Record<string, string> = {
@@ -108,6 +115,26 @@
     const tab = tabData.value.find((t) => t.tabKey === activeTab.value)
     return tab?.items ?? []
   })
+
+  // Tab 切换 → 同步到 URL 参数（保留父级菜单的 tab 等其它参数）
+  watch(activeTab, (tab) => {
+    if (!tab || route.query[CONFIG_TAB_QUERY_KEY] === tab) return
+    router.replace({ query: { ...route.query, [CONFIG_TAB_QUERY_KEY]: tab } })
+  })
+
+  // URL 参数变化（浏览器前进/后退）→ 同步回 Tab
+  watch(
+    () => route.query[CONFIG_TAB_QUERY_KEY],
+    (tab) => {
+      if (
+        typeof tab === 'string' &&
+        tab !== activeTab.value &&
+        tabData.value.some((t) => t.tabKey === tab)
+      ) {
+        activeTab.value = tab
+      }
+    }
+  )
 
   const getFieldRules = (item: SystemConfigItem) => {
     if (item.editType === 'integer') return [(v: string) => !v || /^\d+$/.test(v) || '必须为整数']
@@ -147,8 +174,15 @@
         return
       }
       tabData.value = result
-      if (!activeTab.value && tabData.value.length > 0) {
-        activeTab.value = tabData.value[0].tabKey
+      // 优先取 URL 参数定位 Tab（刷新/回退/分享可还原）；缺失或非法时回退第一个 Tab 并归一化 URL
+      const queryTab = route.query[CONFIG_TAB_QUERY_KEY]
+      const initialTab =
+        typeof queryTab === 'string' && tabData.value.some((t) => t.tabKey === queryTab)
+          ? queryTab
+          : (tabData.value[0]?.tabKey ?? '')
+      activeTab.value = initialTab
+      if (initialTab && initialTab !== queryTab) {
+        router.replace({ query: { ...route.query, [CONFIG_TAB_QUERY_KEY]: initialTab } })
       }
     } catch (e: any) {
       toast.error(e?.message || '加载失败')
