@@ -1,5 +1,18 @@
 <template>
   <div class="chat-input-wrapper px-3 pb-3 pt-1">
+    <LongTextFileHint
+      v-if="showLongTextHint"
+      :count="hintCount"
+      :max="MAX_TEXT_LENGTH"
+      :oversize-paste="Boolean(pendingOversizeText)"
+      :reached-limit="hintReachedLimit"
+      :has-inline-media="hasInlineMedia"
+      :converting="composer.uploading"
+      :dismissible="Boolean(pendingOversizeText) || hasInlineMedia || !hintReachedLimit"
+      @convert="handleConvertToTextFile"
+      @dismiss="dismissLongTextHint"
+    />
+
     <v-sheet class="chat-input-card" rounded="lg" border>
       <!-- 文字样式工具栏：点击切换 加粗/斜体/删除线/下划线；可由底部开关隐藏 -->
       <!-- 用 v-if 而非 v-show：d-flex 带 !important，会盖过 v-show 的内联 display:none 导致默认隐藏失效 -->
@@ -22,6 +35,7 @@
         :placeholder="composer.placeholder"
         @update:model-value="$emit('update:modelValue', $event)"
         @send="$emit('send')"
+        @oversize-paste="handleOversizePaste"
       />
 
       <!-- 底部工具栏 -->
@@ -55,21 +69,24 @@
 </template>
 
 <script lang="ts" setup>
+  import { MessageSegmentType } from '@/enums/messageEnum'
+  import { MAX_TEXT_LENGTH, TEXT_FILE_HINT_LENGTH } from '@/editor/chatInputExtensions'
   import type { MessageSegment } from '@/types/message'
   import type { User } from '@/types/user'
   import BottomToolbar from '@/views/chat/components/input/ChatInputArea/BottomToolbar.vue'
+  import LongTextFileHint from '@/views/chat/components/input/ChatInputArea/LongTextFileHint.vue'
   import TopFormatToolbar from '@/views/chat/components/input/ChatInputArea/TopFormatToolbar.vue'
   import TipTapInput from '@/views/chat/components/input/TipTapInput.vue'
-  import type { ChatComposer } from '@/views/chat/types/session'
+  import type { SessionComposer } from '@/views/chat/types/session'
   import { Editor } from '@tiptap/vue-3'
-  import { computed, ref } from 'vue'
+  import { computed, ref, watch } from 'vue'
 
-  withDefaults(
+  const props = withDefaults(
     defineProps<{
       /** 输入草稿（v-model，会话 composable 侧 WritableComputedRef） */
       modelValue: string
       /** 输入态组：会话类型 / 可 @ 成员 / 待发附件 / 上传态 / 占位（会话 ctx reactive 打包整体下发） */
-      composer: ChatComposer
+      composer: SessionComposer
       /** 是否显示「同时发送到主会话」勾选框（消息列回复输入区专用） */
       showBroadcastToggle?: boolean
       /** 广播勾选状态（v-model:broadcast） */
@@ -100,15 +117,79 @@
   const tipTapInputRef = ref<InstanceType<typeof TipTapInput>>()
 
   const editor = computed(() => tipTapInputRef.value?.editor ?? undefined)
+  const characterCount = computed(() => tipTapInputRef.value?.characterCount ?? 0)
   const isCodeBlockActive = computed(() => tipTapInputRef.value?.isCodeBlockActive ?? false)
   const selectionHasProtectedNode = computed(
     () => tipTapInputRef.value?.selectionHasProtectedNode ?? false
   )
   const mentionPanelActive = computed(() => tipTapInputRef.value?.mentionPanel ?? false)
+  const hasInlineMedia = computed(() => {
+    void props.modelValue
+    return (tipTapInputRef.value?.getSegments() ?? []).some(
+      (segment) =>
+        segment.type === MessageSegmentType.IMAGE || segment.type === MessageSegmentType.FILE
+    )
+  })
   const toggleCodeBlock = () => tipTapInputRef.value?.toggleCodeBlock()
 
   // ========== 上方文字样式工具栏显隐（底部"文本"开关控制，组件内展示） ==========
   const showFormatToolbar = ref(false)
+
+  // ========== 长文本转文件 ==========
+  const longTextHintDismissed = ref(false)
+  const pendingOversizeText = ref<string | null>(null)
+  let pendingOversizeSnapshot = ''
+
+  const hintCount = computed(() => pendingOversizeText.value?.length ?? characterCount.value)
+  const hintReachedLimit = computed(() => hintCount.value >= MAX_TEXT_LENGTH)
+  const showLongTextHint = computed(
+    () =>
+      pendingOversizeText.value !== null ||
+      hintReachedLimit.value ||
+      (characterCount.value >= TEXT_FILE_HINT_LENGTH && !longTextHintDismissed.value)
+  )
+
+  const dismissLongTextHint = () => {
+    if (pendingOversizeText.value !== null) {
+      pendingOversizeText.value = null
+      pendingOversizeSnapshot = ''
+      return
+    }
+    longTextHintDismissed.value = true
+  }
+
+  const handleOversizePaste = (_pastedText: string, combinedText: string) => {
+    pendingOversizeText.value = combinedText
+    pendingOversizeSnapshot = props.modelValue
+  }
+
+  const handleConvertToTextFile = async () => {
+    const converted = await props.composer.sendTextFile(pendingOversizeText.value ?? undefined)
+    if (converted) {
+      pendingOversizeText.value = null
+      pendingOversizeSnapshot = ''
+      longTextHintDismissed.value = false
+    }
+  }
+
+  watch(
+    () => props.composer.draftKey,
+    () => {
+      longTextHintDismissed.value = false
+      pendingOversizeText.value = null
+      pendingOversizeSnapshot = ''
+    }
+  )
+
+  watch(
+    () => props.modelValue,
+    (value) => {
+      if (pendingOversizeText.value !== null && value !== pendingOversizeSnapshot) {
+        pendingOversizeText.value = null
+        pendingOversizeSnapshot = ''
+      }
+    }
+  )
 
   // ========== 对外契约（ChatInputAreaLike）保持不变，仅转发到编辑器表面 ==========
   defineExpose<{

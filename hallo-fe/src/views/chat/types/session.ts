@@ -114,6 +114,8 @@ export interface MessageActions {
 
 /** ChatInputArea 输入态：会话类型 + 可 @ 成员 + 上传态 + 占位（v-model 内容在壳侧另行绑定） */
 export interface ChatComposer {
+  /** 当前草稿标识：会话切换时用于重置输入区瞬时提示 */
+  draftKey: string
   chatType: UserEnum
   disabled: boolean
   /** 可 @ 成员列表（群：成员；单聊/私聊消息列：空数组） */
@@ -127,6 +129,8 @@ export interface ChatComposer {
 /** 输入区全组：在 ChatComposer 之上追加发送/加附件动作（壳绑定 @send/@file-add 等事件用） */
 export interface SessionComposer extends ChatComposer {
   send: () => Promise<void>
+  /** 当前草稿转成 .txt 并发送；可传入超限粘贴后的完整文本 */
+  sendTextFile: (text?: string) => Promise<boolean>
   /** 图片/文件统一走光标处行内插入（附件栏已移除，无待发列表） */
   addPendingFiles: (files: FileList | File[]) => void
 }

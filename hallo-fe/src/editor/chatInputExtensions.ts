@@ -1,8 +1,8 @@
 import { InlineFile } from '@/editor/extensions/inlineFileExtension'
 import { InlineImage } from '@/editor/extensions/inlineImageExtension'
 import { LinkWithPasteRespect } from '@/editor/extensions/linkWithPasteRespect'
-import { MENTION_ALL_ID, MENTION_ALL_TEXT } from '@/utils/mentionUtil'
 import type { User } from '@/types/user'
+import { MENTION_ALL_ID, MENTION_ALL_TEXT } from '@/utils/mentionUtil'
 import { Extension, markInputRule } from '@tiptap/core'
 import CharacterCount from '@tiptap/extension-character-count'
 import Mention from '@tiptap/extension-mention'
@@ -14,6 +14,7 @@ import StarterKit from '@tiptap/starter-kit'
 import type { Ref } from 'vue'
 
 export const MAX_TEXT_LENGTH = 5000
+export const TEXT_FILE_HINT_LENGTH = 1000
 
 export interface MentionListItem {
   id: string

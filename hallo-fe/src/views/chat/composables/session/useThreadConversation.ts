@@ -8,13 +8,14 @@ import threadService from '@/services/threadService'
 import { useLoginUserStore } from '@/stores/loginUserStore'
 import { useSecondaryPanelStore } from '@/stores/secondaryPanelStore'
 import { useWebSocketStore } from '@/stores/websocketStore'
-import type { Message } from '@/types/message'
+import type { Message, MessageSegment } from '@/types/message'
 import { isImage } from '@/utils/fileUtil'
 import { buildThreadTitleSuffix, truncateThreadTitleName } from '@/utils/threadUtil'
 import toolService from '@/utils/toolUtil'
 import { useFileUpload } from '@/views/chat/composables/file/useFileUpload'
 import { useUsers as useGroupUsers } from '@/views/chat/composables/group/useUsers'
 import { composeSendContent } from '@/views/chat/composables/message/composeSendContent'
+import { sendTextAsFile } from '@/views/chat/composables/message/sendTextFile'
 import { useMessageDisplay } from '@/views/chat/composables/message/useMessageDisplay'
 import { useMessageForward } from '@/views/chat/composables/message/useMessageForward'
 import { useMessageReaction } from '@/views/chat/composables/message/useMessageReaction'
@@ -445,6 +446,41 @@ export function useThreadConversation(deps: ThreadDeps): ThreadSessionCtx {
   }
 
   // ============ 发送回复 ============
+  const clearInput = () => {
+    messageInput.value = ''
+    chatInputAreaRef.value?.clearContent()
+    scrollBottom()
+  }
+
+  const sendSegments = async (segments: MessageSegment[]): Promise<boolean> => {
+    const to = root.value?.to
+    if (!to || !loginUser.value || segments.length === 0) {
+      throw new Error('当前消息列不可发送')
+    }
+    const message: Message = {
+      id: 0,
+      uid: toolService.getUuid(),
+      from: loginUser.value,
+      to,
+      content: segments,
+      timestamp: Date.now(),
+      sendStatus: SendStatus.SENDING,
+      threadId: root.value!.id,
+      broadcast: broadcastReply.value,
+    }
+    list.value.push(message)
+    appendMessage(message)
+    try {
+      await websocketStore.sendMessage(message)
+      followed.value = true
+      return true
+    } catch (error) {
+      message.sendStatus = SendStatus.SEND_FAIL
+      updateMessage(message)
+      throw error
+    }
+  }
+
   const handleSend = async () => {
     // 根消息尚未加载（初次打开未翻到最顶部）→ 发送前补加载（兼做懒校验，失败已自动关 Tab）
     if (!root.value) {
@@ -467,30 +503,30 @@ export function useThreadConversation(deps: ThreadDeps): ThreadSessionCtx {
     // 无内容或上传失败中止（原因已在 composeSendContent 内 toast）→ 不发送
     if (segments.length === 0) return
 
-    const message: Message = {
-      id: 0,
-      uid: toolService.getUuid(),
-      from: loginUser.value!,
-      to,
-      content: segments,
-      timestamp: Date.now(),
-      sendStatus: SendStatus.SENDING,
-      ...(root.value ? { threadId: root.value.id, broadcast: broadcastReply.value } : {}),
-    }
-    list.value.push(message)
-    appendMessage(message)
     try {
-      await websocketStore.sendMessage(message)
-      // 发送回复后自动成为关注者（后端 upsert），本地同步按钮状态
-      followed.value = true
+      await sendSegments(segments)
+      clearInput()
     } catch (e) {
       toast.error(e instanceof Error ? e.message : '消息发送失败')
     }
-    messageInput.value = ''
-    chatInputAreaRef.value?.clearContent()
-    // scrollToBottom 内部会同步置贴底标记
-    scrollBottom()
   }
+
+  const sendTextFile = (text?: string) =>
+    sendTextAsFile(
+      {
+        getText: () => chatInputAreaRef.value?.getText() ?? '',
+        uploading,
+        uploadProgress,
+        uploadSingleFile,
+        sendContent: async (content) => {
+          await sendSegments(content)
+        },
+        clearInput,
+        error: (message) => toast.error(message),
+        success: (message) => toast.success(message),
+      },
+      text
+    )
 
   /** 用户头像变更（如机器人头像）：就地更新消息列内该用户的全部消息/根消息头像 */
   const applyUserAvatarUpdate = (userUid: string, avatar: string) => {
@@ -692,6 +728,7 @@ export function useThreadConversation(deps: ThreadDeps): ThreadSessionCtx {
     toggleReaction,
   })
   const composer = reactive({
+    draftKey: computed(() => (tab.value ? `${tab.value.chatType}:${tab.value.threadId}` : '')),
     chatType,
     disabled: rootRecalled,
     mentionUsers: computed(() => (isGroup.value ? groupUsers.value : [])),
@@ -699,6 +736,7 @@ export function useThreadConversation(deps: ThreadDeps): ThreadSessionCtx {
     uploading,
     uploadProgress,
     send: handleSend,
+    sendTextFile,
     addPendingFiles,
   })
   const modals = reactive({

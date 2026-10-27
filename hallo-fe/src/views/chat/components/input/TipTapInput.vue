@@ -7,6 +7,9 @@
     :placeholder="placeholder"
     @update:model-value="$emit('update:modelValue', $event)"
     @send="$emit('send')"
+    @oversize-paste="
+      (pastedText, combinedText) => $emit('oversize-paste', pastedText, combinedText)
+    "
   />
 </template>
 
@@ -33,6 +36,7 @@
   defineEmits<{
     'update:modelValue': [value: string]
     send: []
+    'oversize-paste': [pastedText: string, combinedText: string]
   }>()
 
   const editorRef = ref<InstanceType<typeof TipTapEditor>>()
@@ -58,6 +62,7 @@
     mentionPanel: boolean
     isCodeBlockActive: boolean
     selectionHasProtectedNode: boolean
+    characterCount: number
     toggleCodeBlock: () => void
   }>({
     getSegments,
@@ -78,6 +83,9 @@
     },
     get selectionHasProtectedNode() {
       return editorRef.value?.selectionHasProtectedNode ?? false
+    },
+    get characterCount() {
+      return editorRef.value?.characterCount ?? 0
     },
     toggleCodeBlock,
   })

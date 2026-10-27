@@ -7,13 +7,14 @@ import messageService from '@/services/messageService'
 import { useLoginUserStore } from '@/stores/loginUserStore'
 import { useSecondaryPanelStore } from '@/stores/secondaryPanelStore'
 import { useWebSocketStore } from '@/stores/websocketStore'
-import type { Message } from '@/types/message'
+import type { Message, MessageSegment } from '@/types/message'
 import type { User } from '@/types/user'
 import { getAnnouncementSystemSegment } from '@/utils/announcementUtil'
 import { isImage } from '@/utils/fileUtil'
 import toolService from '@/utils/toolUtil'
 import { useFileUpload } from '@/views/chat/composables/file/useFileUpload'
 import { composeSendContent } from '@/views/chat/composables/message/composeSendContent'
+import { sendTextAsFile } from '@/views/chat/composables/message/sendTextFile'
 import { useMessageDisplay } from '@/views/chat/composables/message/useMessageDisplay'
 import { useMessageForward } from '@/views/chat/composables/message/useMessageForward'
 import { useMessageReaction } from '@/views/chat/composables/message/useMessageReaction'
@@ -339,9 +340,40 @@ export function useChatConversation(deps: ChatDeps): ChatSessionCtx {
   }
 
   // ============ 发送 ============
-  const handleSend = async () => {
+  const clearInput = () => {
+    messageInput.value = ''
+    chatInputAreaRef.value?.clearContent()
+    scrollBottom()
+  }
+
+  const sendSegments = async (segments: MessageSegment[]): Promise<boolean> => {
     const to = props.user
-    if (!to) return
+    if (!to || !loginUser.value || segments.length === 0) {
+      throw new Error('当前会话不可发送')
+    }
+    const message: Message = {
+      id: 0,
+      uid: toolService.getUuid(),
+      from: loginUser.value,
+      to,
+      content: segments,
+      timestamp: Date.now(),
+      sendStatus: SendStatus.SENDING,
+    }
+    list.value.push(message)
+    appendMessage(message)
+    try {
+      await websocketStore.sendMessage(message)
+      return true
+    } catch (error) {
+      message.sendStatus = SendStatus.SEND_FAIL
+      updateMessage(message)
+      throw error
+    }
+  }
+
+  const handleSend = async () => {
+    if (!props.user) return
     const segments = await composeSendContent({
       getSegments: () => chatInputAreaRef.value?.getSegments() ?? [],
       getText: () => chatInputAreaRef.value?.getText() ?? '',
@@ -353,27 +385,30 @@ export function useChatConversation(deps: ChatDeps): ChatSessionCtx {
     // 无内容或上传失败中止（原因已在 composeSendContent 内 toast）→ 不发送
     if (segments.length === 0) return
 
-    const message: Message = {
-      id: 0,
-      uid: toolService.getUuid(),
-      from: loginUser.value!,
-      to,
-      content: segments,
-      timestamp: Date.now(),
-      sendStatus: SendStatus.SENDING,
-    }
-    list.value.push(message)
-    appendMessage(message)
     try {
-      await websocketStore.sendMessage(message)
+      await sendSegments(segments)
+      clearInput()
     } catch (e) {
       toast.error(e instanceof Error ? e.message : '消息发送失败')
     }
-    messageInput.value = ''
-    chatInputAreaRef.value?.clearContent()
-    // scrollToBottom 内部会同步置贴底标记
-    scrollBottom()
   }
+
+  const sendTextFile = (text?: string) =>
+    sendTextAsFile(
+      {
+        getText: () => chatInputAreaRef.value?.getText() ?? '',
+        uploading,
+        uploadProgress,
+        uploadSingleFile,
+        sendContent: async (content) => {
+          await sendSegments(content)
+        },
+        clearInput,
+        error: (message) => toast.error(message),
+        success: (message) => toast.success(message),
+      },
+      text
+    )
 
   // ============ WebSocket ============
   /** 会话消息：新消息追加 + 自己发送回显 + 撤回 + 回复数维护 */
@@ -675,6 +710,7 @@ export function useChatConversation(deps: ChatDeps): ChatSessionCtx {
     toggleReaction,
   })
   const composer = reactive({
+    draftKey: computed(() => props.user?.uid ?? ''),
     chatType,
     disabled: false,
     mentionUsers: computed(() => (isGroup.value ? groupUsers.value : [])),
@@ -682,6 +718,7 @@ export function useChatConversation(deps: ChatDeps): ChatSessionCtx {
     uploading,
     uploadProgress,
     send: handleSend,
+    sendTextFile,
     addPendingFiles,
   })
   const modals = reactive({

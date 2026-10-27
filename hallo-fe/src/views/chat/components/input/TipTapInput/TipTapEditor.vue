@@ -81,6 +81,7 @@
   const emit = defineEmits<{
     'update:modelValue': [value: string]
     send: []
+    'oversize-paste': [pastedText: string, combinedText: string]
   }>()
 
   const mentionPanel = ref(false)
@@ -224,6 +225,7 @@
 
   const {
     editor,
+    characterCount,
     paste: { applyMarkdownPaste },
     commands: { toggleCodeBlock, isCodeBlockActive, selectionHasProtectedNode },
   } = useChatInputEditor({
@@ -240,6 +242,7 @@
     onMentionExit: closeMention,
     onMentionKeyDown: handleMentionKeyDown,
     onMarkdownPasteDetected: () => markdownPasteHintRef.value?.show(),
+    onOversizePaste: (pastedText, combinedText) => emit('oversize-paste', pastedText, combinedText),
   })
 
   const getSegments = (): MessageSegment[] => {
@@ -546,6 +549,9 @@
     },
     get selectionHasProtectedNode() {
       return selectionHasProtectedNode.value
+    },
+    get characterCount() {
+      return characterCount.value
     },
     get toggleCodeBlock() {
       return () => toggleCodeBlock()

@@ -17,7 +17,7 @@ import { useLoginUserStore } from '@/stores/loginUserStore'
 import type { User } from '@/types/user'
 import { useEditor } from '@tiptap/vue-3'
 import { storeToRefs } from 'pinia'
-import { computed, onBeforeUnmount, onMounted, type Ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, type Ref } from 'vue'
 
 interface PendingMarkdownPaste {
   from: number
@@ -37,6 +37,7 @@ export interface UseChatInputEditorOptions {
   onMentionExit: () => void
   onMentionKeyDown: (event: KeyboardEvent) => boolean
   onMarkdownPasteDetected?: () => void
+  onOversizePaste?: (pastedText: string, combinedText: string) => void
 }
 
 export function useChatInputEditor(options: UseChatInputEditorOptions) {
@@ -52,10 +53,17 @@ export function useChatInputEditor(options: UseChatInputEditorOptions) {
     onMentionExit,
     onMentionKeyDown,
     onMarkdownPasteDetected,
+    onOversizePaste,
   } = options
 
   const { user: loginUser } = storeToRefs(useLoginUserStore())
+  const characterCount = ref(0)
   let pendingMarkdownPaste: PendingMarkdownPaste | null = null
+
+  const readCharacterCount = (ed = editor.value): number => {
+    const storage = ed?.storage as { characterCount?: { characters?: () => number } } | undefined
+    return storage?.characterCount?.characters?.() ?? ed?.getText().length ?? 0
+  }
 
   const clearPendingMarkdownPaste = () => {
     pendingMarkdownPaste = null
@@ -84,18 +92,19 @@ export function useChatInputEditor(options: UseChatInputEditorOptions) {
     if (!text || !ed) return false
 
     text = normalizePasteText(text)
-    const charCount = (
-      ed.storage as unknown as {
-        characterCount?: { characters?: () => number }
-      }
-    ).characterCount
-    const currentChars = charCount?.characters ? charCount.characters() : ed.getText().length
+    const currentChars = readCharacterCount(ed)
     const { from, to } = ed.state.selection
     const selectedLen =
       from === to ? 0 : (ed.state.doc.textBetween(from, to, void 0, ' ') ?? '').length
     if (currentChars - selectedLen + text.length <= MAX_TEXT_LENGTH) return false
 
     event.preventDefault()
+    if (onOversizePaste) {
+      const before = ed.state.doc.textBetween(0, from, '\n', '\n')
+      const after = ed.state.doc.textBetween(to, ed.state.doc.content.size, '\n', '\n')
+      onOversizePaste(text, `${before}${text}${after}`)
+      return true
+    }
     const keep = Math.max(0, MAX_TEXT_LENGTH - currentChars + selectedLen)
     const truncated = keep > 0 ? text.slice(0, keep) : ''
     if (truncated) {
@@ -226,11 +235,7 @@ export function useChatInputEditor(options: UseChatInputEditorOptions) {
         return true
       },
       clipboardTextParser: (text, context, _plainText, view) => {
-        return createPlainTextSlice(
-          normalizePasteText(text),
-          view.state.schema,
-          context.marks()
-        )
+        return createPlainTextSlice(normalizePasteText(text), view.state.schema, context.marks())
       },
       transformPasted: (slice) => sanitizePastedSlice(slice),
       handleTextInput: (view, from, to, text) => {
@@ -318,7 +323,10 @@ export function useChatInputEditor(options: UseChatInputEditorOptions) {
   }
 
   onMounted(() => {
-    editor.value?.on('transaction', ({ transaction }) => {
+    const ed = editor.value
+    characterCount.value = readCharacterCount(ed)
+    ed?.on('transaction', ({ transaction }) => {
+      characterCount.value = readCharacterCount(ed)
       if (pendingMarkdownPaste && transaction.docChanged) clearPendingMarkdownPaste()
     })
   })
@@ -327,6 +335,7 @@ export function useChatInputEditor(options: UseChatInputEditorOptions) {
 
   return {
     editor,
+    characterCount,
     paste: { applyMarkdownPaste },
     commands: { toggleCodeBlock, isCodeBlockActive, selectionHasProtectedNode },
   }
