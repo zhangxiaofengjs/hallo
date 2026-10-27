@@ -184,9 +184,11 @@ export function useMessageDisplay() {
     to?: User,
     content?: string
   ) {
+    const streamKey = `stream-${streamId}`
     if (phase === 'start') {
       if (!from || !to) return
       activeStreamId = streamId
+      if (displayItems.value.some((item) => item.key === streamKey)) return
       const msg: Message = {
         id: 0,
         uid: `stream-${streamId}`,
@@ -208,8 +210,10 @@ export function useMessageDisplay() {
         timestamp: Date.now(),
       }
       displayItems.value = [
-        ...displayItems.value,
-        { type: 'message', message: msg, key: `stream-${streamId}` },
+        ...displayItems.value.filter(
+          (item) => item.type !== 'message' || item.message.uid?.startsWith('stream-') !== true
+        ),
+        { type: 'message', message: msg, key: streamKey },
       ]
     } else if (phase === 'part') {
       if (streamId !== activeStreamId) return
@@ -223,12 +227,7 @@ export function useMessageDisplay() {
       }
     } else if (phase === 'end') {
       if (streamId !== activeStreamId) return
-      const items = displayItems.value
-      const idx = items.findIndex((i) => i.key === `stream-${streamId}`)
-      if (idx >= 0) {
-        items.splice(idx, 1)
-        displayItems.value = [...items]
-      }
+      displayItems.value = displayItems.value.filter((item) => item.key !== streamKey)
       activeStreamId = null
     }
   }

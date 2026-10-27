@@ -89,7 +89,12 @@ class WebSocketClient {
     return this.clientId
   }
 
-  public init(userUid: string, token: string, spaceUid: string, handler: WsHandler): Promise<void> {
+  public async init(
+    userUid: string,
+    token: string,
+    spaceUid: string,
+    handler: WsHandler
+  ): Promise<void> {
     const generation = ++this.generation
     this.userUid = userUid
     this.token = token
@@ -105,7 +110,10 @@ class WebSocketClient {
     if (previous) {
       previous.onWebSocketClose = () => {}
       previous.onWebSocketError = () => {}
-      void previous.deactivate({ force: true })
+      await previous.deactivate({ force: true })
+    }
+    if (generation !== this.generation) {
+      return
     }
 
     return new Promise((resolve, reject) => {
