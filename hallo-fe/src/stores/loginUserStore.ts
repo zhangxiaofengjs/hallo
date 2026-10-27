@@ -17,6 +17,8 @@ export const useLoginUserStore = defineStore('login-user', () => {
   // 当前所有有效会话 uid 集合（好友 + 群组，用于导航守卫校验）
   // null = 当前空间尚未加载；localStorage 有缓存则刷新后立即可用，消除闪白
   const sessionUids = ref<Set<string> | null>(null)
+  /** 主动退出到登录页的过渡期：期间忽略后台请求取消产生的错误提示 */
+  const isLoggingOut = ref(false)
   // 好友 uid 集合（仅好友，不含群组），用于个人档案判断群成员是否已是好友
   const friendUids = ref<Set<string>>(new Set())
   // 从联系人列表点击进入聊天时缓存的 User 对象，ChatView 优先使用以避免多余的 getUser API 调用
@@ -34,6 +36,7 @@ export const useLoginUserStore = defineStore('login-user', () => {
   }
 
   const setLoginToken = (token: string) => {
+    isLoggingOut.value = false
     loginToken.value = token
     localStorage.setItem(KEY_LOGIN_TOKEN, token)
   }
@@ -112,8 +115,10 @@ export const useLoginUserStore = defineStore('login-user', () => {
 
   // 完整登出：清除用户、token 及所有持久化登录态
   const logout = () => {
-    user.value = undefined
+    // 先清 Token，后续受保护请求会在请求拦截器直接取消。
+    isLoggingOut.value = true
     loginToken.value = undefined
+    user.value = undefined
     sessionUids.value = null
     friendUids.value = new Set()
     activeSpaceUid.value = undefined
@@ -123,6 +128,10 @@ export const useLoginUserStore = defineStore('login-user', () => {
     Object.keys(localStorage)
       .filter((key) => key.startsWith(KEY_SESSION_UIDS_PREFIX))
       .forEach((key) => localStorage.removeItem(key))
+  }
+
+  const finishLogout = () => {
+    isLoggingOut.value = false
   }
 
   const setCurrentChatUser = (u: User | null) => {
@@ -167,6 +176,7 @@ export const useLoginUserStore = defineStore('login-user', () => {
     loginToken,
     activeSpaceUid,
     sessionUids,
+    isLoggingOut,
     friendUids,
     currentChatUser,
     // 方法
@@ -174,6 +184,7 @@ export const useLoginUserStore = defineStore('login-user', () => {
     setLoginToken,
     applySpaces,
     logout,
+    finishLogout,
     setSessionUids,
     setFriendUids,
     setCurrentChatUser,

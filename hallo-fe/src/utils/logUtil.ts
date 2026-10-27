@@ -30,16 +30,6 @@ class LogUtil {
       console.info(`[信息] ${message}`, ...args)
     }
   }
-
-  /**
-   * 系统错误
-   * @param error
-   */
-  public sysError(error: any): never {
-    console.error('系统错误!' + error)
-    //TODO 系统错误不抛出，使用vue错误边界处理
-    throw new Error('系统错误!' + error)
-  }
 }
 
 export default new LogUtil()

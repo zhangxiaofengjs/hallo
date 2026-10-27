@@ -128,7 +128,6 @@
 
   const handleLogout = () => {
     loginUserStore.logout()
-    router.push('/login')
   }
 </script>
 

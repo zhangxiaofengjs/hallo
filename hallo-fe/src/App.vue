@@ -72,11 +72,11 @@
         websocketStore.disconnect()
         // 跳转到登录页面
         logService.log('跳转到登录页面')
-        router.push('/login')
+        void router.push('/login').finally(() => loginUserStore.finishLogout())
       } else if (!newUser) {
         // 没有用户登录，跳转到登录页面
         logService.log('没有用户登录，跳转到登录页面')
-        router.push('/login')
+        void router.push('/login').finally(() => loginUserStore.finishLogout())
       }
     },
     { immediate: true }

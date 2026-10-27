@@ -8,7 +8,6 @@ import axios, {
   type InternalAxiosRequestConfig,
   AxiosError,
 } from 'axios'
-import errorService from './logUtil'
 
 class HttpUtil {
   private instance: AxiosInstance
@@ -31,6 +30,13 @@ class HttpUtil {
     this.instance.interceptors.request.use(
       (config: InternalAxiosRequestConfig) => {
         const loginUserStore = useLoginUserStore()
+        const url = config.url ?? ''
+        const isPublicRequest =
+          ['/login', '/register', '/register-allow'].includes(url) ||
+          url.startsWith('/webhook/event/')
+        if (!loginUserStore.loginToken && !isPublicRequest) {
+          return Promise.reject(new axios.CanceledError('登录状态已结束'))
+        }
         if (loginUserStore.loginToken) {
           config.headers = config.headers || {}
           // 追加token身份
@@ -58,12 +64,18 @@ class HttpUtil {
         return response
       },
       (error: AxiosError) => {
+        if (error.code === 'ERR_CANCELED') return Promise.reject(error)
         // 401：身份失效，或被移出当前空间——后端把这两种情况统一成 401（见 JwtInterceptor）。
         // 两者处理方式相同：清除本地登录态，App.vue 监听到 user 变化后断开 WebSocket 并跳转登录页。
         // 不再读响应体的 code 去分辨二者，一律提示重新登录。
         if (error.response?.status === 401) {
-          globalToast.error('请重新登录')
-          useLoginUserStore().logout()
+          const loginUserStore = useLoginUserStore()
+          // 主动登出后，在途请求可能并发返回 401；Token 已清空时静默结束，避免重复提示。
+          if (loginUserStore.loginToken) {
+            globalToast.error('请重新登录')
+            loginUserStore.logout()
+          }
+          return Promise.reject(error)
         }
         // 调试日志（保留原始错误信息）
         console.error('[请求错误]', error)
@@ -75,19 +87,7 @@ class HttpUtil {
 
   // GET请求
   public get<T = any>(url: string, config?: AxiosRequestConfig): Promise<T> {
-    try {
-      // 默认加上当前用户
-      return this.instance
-        .get<T>(url, config)
-        .then((response) => response.data)
-        .catch((error) => {
-          // 系统错误
-          return errorService.sysError(error)
-        })
-    } catch (error: any) {
-      // 系统错误
-      return errorService.sysError(error)
-    }
+    return this.instance.get<T>(url, config).then((response) => response.data)
   }
 
   // POST请求

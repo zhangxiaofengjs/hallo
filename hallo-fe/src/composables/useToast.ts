@@ -1,4 +1,5 @@
 import Toast from '@/components/ToastComponent.vue'
+import { useLoginUserStore } from '@/stores/loginUserStore'
 import { createVNode, getCurrentInstance, render, type AppContext } from 'vue'
 
 // 轻量级消息提示（非阻断，顶部 snackbar）
@@ -33,6 +34,7 @@ function createToast(
   type: ToastType,
   duration?: number
 ): ToastHandle | void {
+  if (type === 'error' && useLoginUserStore().isLoggingOut) return
   const appRoot = document.getElementById('app')
   if (!appRoot) {
     console.error('未找到 #app，无法显示 Toast')
