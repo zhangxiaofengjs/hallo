@@ -60,6 +60,11 @@ class SystemSpaceServiceTest {
     spaceCache = mock(SpaceCache.class);
     systemSpaceMapper = mock(SystemSpaceMapper.class);
     systemConfigRepository = mock(SystemConfigRepository.class);
+    // 生产环境 getValue 缺失时返回默认值；mock 需显式给出，避免拆箱 NPE
+    when(systemConfigRepository.getValue(SystemConfigKey.SPACE_QUOTA_WARN_PERCENT.getKey(), 90))
+        .thenReturn(90);
+    when(systemConfigRepository.getValue(SystemConfigKey.SPACE_DEFAULT_QUOTA_BYTES.getKey(),
+        10L * 1024 * 1024 * 1024)).thenReturn(10L * 1024 * 1024 * 1024);
     service = new SystemSpaceService(spaceRepository, userSpaceRepository, userRepository,
         spaceCache, systemSpaceMapper, systemConfigRepository);
   }
@@ -108,6 +113,8 @@ class SystemSpaceServiceTest {
     when(spaceRepository.getList(any())).thenReturn(List.of(space(7L, "S7", "空间A")));
     when(systemSpaceMapper.countMembers(7L)).thenReturn(5);
     when(userSpaceRepository.getList(any())).thenReturn(new ArrayList<>());
+    when(systemConfigRepository.getValue(SystemConfigKey.SPACE_QUOTA_WARN_PERCENT.getKey(), 90))
+        .thenReturn(90);
 
     List<SystemSpaceResponse> result = service.getSpaceList("");
 
@@ -118,7 +125,32 @@ class SystemSpaceServiceTest {
     assertEquals(10L, first.getQuotaBytes());
     assertEquals(20L, first.getUsedFileBytes());
     assertEquals(30L, first.getUsedDbBytes());
+    // 用量 = 20 + 30 = 50，配额 10 → 500%
+    assertEquals(500, first.getUsagePercent());
+    assertEquals(true, first.getQuotaWarning());
     assertEquals(false, first.getLocked());
+  }
+
+  @Test
+  void admin_listFallsBackToDefaultQuotaAndWarnThreshold() {
+    loginAs(1L, "ADMIN", UserRoleType.ADMIN);
+    SpaceRepositoryModel noQuota = space(8L, "S8", "空间B");
+    noQuota.setQuotaBytes(null);
+    noQuota.setUsedFileBytes(10L);
+    noQuota.setUsedDbBytes(10L);
+    when(spaceRepository.getList(any())).thenReturn(List.of(noQuota));
+    when(systemSpaceMapper.countMembers(8L)).thenReturn(1);
+    when(userSpaceRepository.getList(any())).thenReturn(new ArrayList<>());
+    // 配额为空时按全局默认 100 字节计算，10+10 用量 → 20%，未达阈值
+    when(systemConfigRepository.getValue(SystemConfigKey.SPACE_DEFAULT_QUOTA_BYTES.getKey(),
+        10L * 1024 * 1024 * 1024)).thenReturn(100L);
+    when(systemConfigRepository.getValue(SystemConfigKey.SPACE_QUOTA_WARN_PERCENT.getKey(), 90))
+        .thenReturn(90);
+
+    SystemSpaceResponse first = service.getSpaceList("").get(0);
+
+    assertEquals(20, first.getUsagePercent());
+    assertEquals(false, first.getQuotaWarning());
   }
 
   @Test

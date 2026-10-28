@@ -1,4 +1,4 @@
-package com.hallo.api.common;
+package com.hallo.api.common.constants;
 
 /**
  * 

@@ -8,6 +8,7 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.hallo.api.common.constants.SystemConfigDefault;
 import com.hallo.api.common.enums.SpaceRoleType;
 import com.hallo.api.common.enums.SystemConfigKey;
 import com.hallo.api.components.space.SpaceCache;
@@ -62,6 +63,12 @@ public class SystemSpaceService {
       param.setNameLike(name.trim());
     }
     List<SpaceRepositoryModel> spaces = spaceRepository.getList(param);
+    // 配置在循环外读一次：缓存命中，避免每个空间都解析一遍
+    int warnPercent = systemConfigRepository.getValue(SystemConfigKey.SPACE_QUOTA_WARN_PERCENT.getKey(),
+        SystemConfigDefault.SPACE_QUOTA_WARN_PERCENT);
+    long defaultQuotaBytes = systemConfigRepository.getValue(
+        SystemConfigKey.SPACE_DEFAULT_QUOTA_BYTES.getKey(),
+        SystemConfigDefault.SPACE_DEFAULT_QUOTA_BYTES);
     Long operatorId = SecurityContext.getUserId();
     List<SystemSpaceResponse> result = new ArrayList<>(spaces.size());
     for (SpaceRepositoryModel space : spaces) {
@@ -76,6 +83,16 @@ public class SystemSpaceService {
           myRole = mine.getRole();
         }
       }
+      long usedFileBytes = space.getUsedFileBytes() == null ? 0L : space.getUsedFileBytes();
+      long usedDbBytes = space.getUsedDbBytes() == null ? 0L : space.getUsedDbBytes();
+      long usedBytes = usedFileBytes + usedDbBytes;
+      // 单空间配额为空（或非正数）时按全局默认配额计算，与创建空间时的兜底口径一致
+      long quotaBytes = space.getQuotaBytes() != null && space.getQuotaBytes() > 0
+          ? space.getQuotaBytes()
+          : defaultQuotaBytes;
+      Integer usagePercent = quotaBytes > 0
+          ? (int) Math.round(usedBytes * 100.0 / quotaBytes)
+          : null;
       result.add(new SystemSpaceResponse()
           .setSpaceId(space.getId())
           .setSpaceUid(space.getUid())
@@ -83,8 +100,10 @@ public class SystemSpaceService {
           .setAvatar(space.getAvatar())
           .setDescription(space.getDescription())
           .setQuotaBytes(space.getQuotaBytes())
-          .setUsedFileBytes(space.getUsedFileBytes() == null ? 0L : space.getUsedFileBytes())
-          .setUsedDbBytes(space.getUsedDbBytes() == null ? 0L : space.getUsedDbBytes())
+          .setUsedFileBytes(usedFileBytes)
+          .setUsedDbBytes(usedDbBytes)
+          .setUsagePercent(usagePercent)
+          .setQuotaWarning(usagePercent != null && usagePercent >= warnPercent)
           .setLocked(Boolean.TRUE.equals(space.getLocked()))
           .setMemberCount(memberCount)
           .setMyRole(myRole));
@@ -109,7 +128,7 @@ public class SystemSpaceService {
     // 未指定配额时直接落全局默认值（与 SystemConfigKey 默认口径一致），后续改全局配置不影响已建空间
     space.setQuotaBytes(request.getQuotaBytes() != null ? request.getQuotaBytes()
         : systemConfigRepository.getValue(SystemConfigKey.SPACE_DEFAULT_QUOTA_BYTES.getKey(),
-            10L * 1024 * 1024 * 1024));
+            SystemConfigDefault.SPACE_DEFAULT_QUOTA_BYTES));
     space.setCreatedUserId(operatorId);
     space.setUpdatedUserId(operatorId);
     Long spaceId = spaceRepository.insert(space);

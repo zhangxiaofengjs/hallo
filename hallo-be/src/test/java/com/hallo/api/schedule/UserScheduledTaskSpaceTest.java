@@ -31,13 +31,13 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
-import com.hallo.api.common.HalloConstants;
+import com.hallo.api.common.constants.HalloConstants;
 import com.hallo.api.common.dto.User;
 import com.hallo.api.common.enums.GroupRoleType;
 import com.hallo.api.common.enums.UserScheduledTaskStatus;
 import com.hallo.api.common.enums.UserType;
 import com.hallo.api.schedule.dto.request.AddScheduledTaskRequest;
-import com.hallo.api.schedule.job.UserScheduledTaskJobParam;
+import com.hallo.api.schedule.job.UserScheduledTaskDispatchJobParam;
 import com.hallo.api.schedule.mapper.UserScheduledTaskMapper;
 import com.hallo.api.schedule.mapper.model.UserScheduledTaskModel;
 import com.hallo.api.schedule.mapper.parameter.UserScheduledTaskParam;
@@ -304,7 +304,7 @@ class UserScheduledTaskSpaceTest {
         eq("Asia/Tokyo"));
     JobDataMap dataMap = captor.getValue();
     assertEquals(1, dataMap.size());
-    UserScheduledTaskJobParam param = (UserScheduledTaskJobParam) dataMap.get(BaseBatchJob.KEY_PARAM);
+    UserScheduledTaskDispatchJobParam param = (UserScheduledTaskDispatchJobParam) dataMap.get(BaseBatchJob.KEY_PARAM);
     assertEquals(Long.valueOf(TASK_ID), param.getTaskId());
     assertEquals(Long.valueOf(SPACE_ID), param.getSpaceId());
   }

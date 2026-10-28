@@ -1,0 +1,167 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hallo.api.schedule.mapper.SpaceUsageStatMapper">
+  <!--
+    全量重算空间用量：
+      文件占用 = SUM(t_file.c_file_size) 按空间聚合；
+      表占用   = 各空间行数 / 该表总行数 × pg_total_relation_size（含索引与 TOAST）。
+    t_file 不参与表占用，避免与文件占用重复计量；t_user / t_space / t_user_space 等全局表不参与。
+    每张表只扫一次：GROUPING SETS 同时得到“按空间行数”和“总行数”。
+  -->
+  <update id="refreshSpaceUsage">
+    WITH counts AS (
+      SELECT 't_user_friend' AS table_name, c_space_id, COUNT(*) AS row_count
+      FROM t_user_friend
+      GROUP BY GROUPING SETS ((c_space_id), ())
+      UNION ALL
+      SELECT 't_group', c_space_id, COUNT(*)
+      FROM t_group
+      GROUP BY GROUPING SETS ((c_space_id), ())
+      UNION ALL
+      SELECT 't_user_group', c_space_id, COUNT(*)
+      FROM t_user_group
+      GROUP BY GROUPING SETS ((c_space_id), ())
+      UNION ALL
+      SELECT 't_user_message', c_space_id, COUNT(*)
+      FROM t_user_message
+      GROUP BY GROUPING SETS ((c_space_id), ())
+      UNION ALL
+      SELECT 't_group_message', c_space_id, COUNT(*)
+      FROM t_group_message
+      GROUP BY GROUPING SETS ((c_space_id), ())
+      UNION ALL
+      SELECT 't_group_announcement', c_space_id, COUNT(*)
+      FROM t_group_announcement
+      GROUP BY GROUPING SETS ((c_space_id), ())
+      UNION ALL
+      SELECT 't_group_announcement_read', c_space_id, COUNT(*)
+      FROM t_group_announcement_read
+      GROUP BY GROUPING SETS ((c_space_id), ())
+      UNION ALL
+      SELECT 't_group_message_read', c_space_id, COUNT(*)
+      FROM t_group_message_read
+      GROUP BY GROUPING SETS ((c_space_id), ())
+      UNION ALL
+      SELECT 't_thread_follow', c_space_id, COUNT(*)
+      FROM t_thread_follow
+      GROUP BY GROUPING SETS ((c_space_id), ())
+      UNION ALL
+      SELECT 't_user_opening_thread', c_space_id, COUNT(*)
+      FROM t_user_opening_thread
+      GROUP BY GROUPING SETS ((c_space_id), ())
+      UNION ALL
+      SELECT 't_message_reaction', c_space_id, COUNT(*)
+      FROM t_message_reaction
+      GROUP BY GROUPING SETS ((c_space_id), ())
+      UNION ALL
+      SELECT 't_voice_call', c_space_id, COUNT(*)
+      FROM t_voice_call
+      GROUP BY GROUPING SETS ((c_space_id), ())
+      UNION ALL
+      SELECT 't_screen_share', c_space_id, COUNT(*)
+      FROM t_screen_share
+      GROUP BY GROUPING SETS ((c_space_id), ())
+      UNION ALL
+      SELECT 't_user_scheduled_task', c_space_id, COUNT(*)
+      FROM t_user_scheduled_task
+      GROUP BY GROUPING SETS ((c_space_id), ())
+    ),
+    table_sizes AS (
+      SELECT 't_user_friend' AS table_name, pg_total_relation_size('t_user_friend'::regclass) AS total_bytes
+      UNION ALL
+      SELECT 't_group', pg_total_relation_size('t_group'::regclass)
+      UNION ALL
+      SELECT 't_user_group', pg_total_relation_size('t_user_group'::regclass)
+      UNION ALL
+      SELECT 't_user_message', pg_total_relation_size('t_user_message'::regclass)
+      UNION ALL
+      SELECT 't_group_message', pg_total_relation_size('t_group_message'::regclass)
+      UNION ALL
+      SELECT 't_group_announcement', pg_total_relation_size('t_group_announcement'::regclass)
+      UNION ALL
+      SELECT 't_group_announcement_read', pg_total_relation_size('t_group_announcement_read'::regclass)
+      UNION ALL
+      SELECT 't_group_message_read', pg_total_relation_size('t_group_message_read'::regclass)
+      UNION ALL
+      SELECT 't_thread_follow', pg_total_relation_size('t_thread_follow'::regclass)
+      UNION ALL
+      SELECT 't_user_opening_thread', pg_total_relation_size('t_user_opening_thread'::regclass)
+      UNION ALL
+      SELECT 't_message_reaction', pg_total_relation_size('t_message_reaction'::regclass)
+      UNION ALL
+      SELECT 't_voice_call', pg_total_relation_size('t_voice_call'::regclass)
+      UNION ALL
+      SELECT 't_screen_share', pg_total_relation_size('t_screen_share'::regclass)
+      UNION ALL
+      SELECT 't_user_scheduled_task', pg_total_relation_size('t_user_scheduled_task'::regclass)
+    ),
+    totals AS (
+      SELECT table_name, row_count AS total_rows
+      FROM counts
+      WHERE c_space_id IS NULL
+    ),
+    space_rows AS (
+      SELECT table_name, c_space_id, row_count
+      FROM counts
+      WHERE c_space_id IS NOT NULL
+    ),
+    db_usage AS (
+      SELECT r.c_space_id AS space_id,
+        SUM(s.total_bytes::numeric * r.row_count / NULLIF(t.total_rows, 0))::BIGINT AS used_bytes
+      FROM space_rows r
+      JOIN totals t ON t.table_name = r.table_name
+      JOIN table_sizes s ON s.table_name = r.table_name
+      GROUP BY r.c_space_id
+    ),
+    file_usage AS (
+      SELECT c_space_id AS space_id, SUM(c_file_size) AS used_bytes
+      FROM t_file
+      GROUP BY c_space_id
+    )
+    UPDATE t_space t
+    SET c_used_file_bytes = COALESCE(f.used_bytes, 0),
+      c_used_db_bytes = COALESCE(d.used_bytes, 0),
+      c_updated_user_id = 0,
+      c_updated_time = CURRENT_TIMESTAMP
+    FROM (SELECT c_id FROM t_space) a
+    LEFT JOIN file_usage f ON f.space_id = a.c_id
+    LEFT JOIN db_usage d ON d.space_id = a.c_id
+    WHERE t.c_id = a.c_id
+  </update>
+
+  <!-- 用量 = 文件 + 表；配额为空/为 0 时按全局默认配额计算，与后台列表口径一致 -->
+  <select id="getQuotaWarnings" resultType="com.hallo.api.schedule.mapper.model.SpaceQuotaWarningModel">
+    WITH space_usage AS (
+      SELECT c_id,
+        c_uid,
+        c_name,
+        COALESCE(c_used_file_bytes, 0) + COALESCE(c_used_db_bytes, 0) AS used_bytes,
+        COALESCE(NULLIF(c_quota_bytes, 0), #{defaultQuotaBytes}) AS quota_bytes
+      FROM t_space
+    )
+    SELECT c_id AS spaceId,
+      c_uid AS spaceUid,
+      c_name AS name,
+      used_bytes AS usedBytes,
+      quota_bytes AS quotaBytes,
+      ROUND(used_bytes * 100.0 / quota_bytes)::INTEGER AS usagePercent
+    FROM space_usage
+    WHERE quota_bytes > 0
+      AND used_bytes * 100 >= #{warnPercent}::BIGINT * quota_bytes
+    ORDER BY c_id
+  </select>
+
+  <!--
+    接收人：空间拥有者(2)/管理员(1) + 全局管理员(1)，排除已注销(4)。
+    只取该空间的成员：消息按 c_space_id 隔离，非成员（含非成员的全局管理员）看不到私聊，
+    这部分人通过后台「空间管理」页的用量告警列查看。
+  -->
+  <select id="getNotifyUsers" resultType="com.hallo.api.schedule.mapper.model.SpaceNotifyUserModel">
+    SELECT DISTINCT u.c_id AS userId
+    FROM t_user u
+    INNER JOIN t_user_space us ON us.c_user_id = u.c_id AND us.c_space_id = #{spaceId}
+    WHERE (us.c_role IN (1, 2) OR u.c_role = 1)
+      AND u.c_status &lt;&gt; 4
+    ORDER BY u.c_id
+  </select>
+</mapper>

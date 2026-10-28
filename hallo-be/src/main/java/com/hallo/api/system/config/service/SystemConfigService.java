@@ -11,7 +11,7 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.hallo.api.common.HalloConstants;
+import com.hallo.api.common.constants.HalloConstants;
 import com.hallo.api.common.enums.SystemConfigCategory;
 import com.hallo.api.common.enums.SystemConfigKey;
 import com.hallo.api.common.enums.UserEventType;

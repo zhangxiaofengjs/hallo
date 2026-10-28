@@ -8,7 +8,7 @@ import org.quartz.SchedulerException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.hallo.api.common.HalloConstants;
+import com.hallo.api.common.constants.HalloConstants;
 import com.hallo.api.system.batch.controller.response.BatchJobAdminResponse;
 import com.hallo.api.system.batch.controller.response.BatchJobExecutionInfo;
 import com.hallo.batch.job.BaseBatchJob;

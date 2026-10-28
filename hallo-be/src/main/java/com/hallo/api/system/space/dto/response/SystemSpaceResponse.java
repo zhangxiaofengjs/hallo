@@ -19,6 +19,10 @@ public class SystemSpaceResponse {
   private Long usedFileBytes;
   /** 占用表空间估算(字节)，定时任务回填，非实时 */
   private Long usedDbBytes;
+  /** 用量百分比（文件+表）/ 配额，配额为空或 0 时为 null */
+  private Integer usagePercent;
+  /** 是否达到空间用量告警阈值 */
+  private Boolean quotaWarning;
   private Boolean locked;
   /** 关联人员数目 */
   private Integer memberCount;

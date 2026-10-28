@@ -24,12 +24,12 @@ import org.quartz.JobKey;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.test.util.ReflectionTestUtils;
 
-import com.hallo.api.common.HalloConstants;
+import com.hallo.api.common.constants.HalloConstants;
 import com.hallo.api.common.enums.UserScheduledTaskStatus;
 import com.hallo.api.common.enums.UserType;
 import com.hallo.api.schedule.mapper.model.UserScheduledTaskModel;
 import com.hallo.api.schedule.mapper.parameter.UserScheduledTaskParam;
-import com.hallo.api.schedule.notify.ScheduledTaskNotifier;
+import com.hallo.api.schedule.notify.UserScheduledTaskNotifier;
 import com.hallo.api.schedule.repository.UserScheduledTaskRepository;
 import com.hallo.api.schedule.service.UserScheduledTaskScheduler;
 import com.hallo.api.shared.mapper.model.SpaceRepositoryModel;
@@ -52,7 +52,7 @@ class UserScheduledTaskDispatchJobSpaceTest {
 
   private UserScheduledTaskRepository taskRepository;
   private SpaceRepository spaceRepository;
-  private ScheduledTaskNotifier notifier;
+  private UserScheduledTaskNotifier notifier;
   private UserScheduledTaskScheduler scheduler;
   private UserScheduledTaskDispatchJob job;
 
@@ -60,13 +60,13 @@ class UserScheduledTaskDispatchJobSpaceTest {
   void setUp() {
     taskRepository = mock(UserScheduledTaskRepository.class);
     spaceRepository = mock(SpaceRepository.class);
-    notifier = mock(ScheduledTaskNotifier.class);
+    notifier = mock(UserScheduledTaskNotifier.class);
     scheduler = mock(UserScheduledTaskScheduler.class);
 
     job = new UserScheduledTaskDispatchJob();
     ReflectionTestUtils.setField(job, "userScheduledTaskRepository", taskRepository);
     ReflectionTestUtils.setField(job, "spaceRepository", spaceRepository);
-    ReflectionTestUtils.setField(job, "scheduledTaskNotifier", notifier);
+    ReflectionTestUtils.setField(job, "userScheduledTaskNotifier", notifier);
     ReflectionTestUtils.setField(job, "userScheduledTaskScheduler", scheduler);
 
     when(spaceRepository.getSpace(SPACE_ID)).thenReturn(space());
@@ -92,8 +92,7 @@ class UserScheduledTaskDispatchJobSpaceTest {
     assertEquals(new SpaceScope(SPACE_ID, SPACE_UID), scopeDuringQuery.get());
     assertNull(SpaceContext.current());
     // 回查任务时按空间限定，不会读到别的空间的同 id 任务
-    ArgumentCaptor<UserScheduledTaskParam> queryCaptor =
-        ArgumentCaptor.forClass(UserScheduledTaskParam.class);
+    ArgumentCaptor<UserScheduledTaskParam> queryCaptor = ArgumentCaptor.forClass(UserScheduledTaskParam.class);
     verify(taskRepository).getList(queryCaptor.capture());
     assertEquals(Long.valueOf(SPACE_ID), queryCaptor.getValue().getSpaceId());
     verify(notifier).sendToTarget(any());
@@ -108,8 +107,7 @@ class UserScheduledTaskDispatchJobSpaceTest {
 
     job.doExecute(context, jobParam());
 
-    ArgumentCaptor<UserScheduledTaskModel> captor =
-        ArgumentCaptor.forClass(UserScheduledTaskModel.class);
+    ArgumentCaptor<UserScheduledTaskModel> captor = ArgumentCaptor.forClass(UserScheduledTaskModel.class);
     verify(taskRepository).update(captor.capture());
     assertEquals(UserScheduledTaskStatus.EXPIRED, captor.getValue().getStatus());
     assertEquals(Long.valueOf(0L), captor.getValue().getUpdatedUserId());
@@ -168,8 +166,7 @@ class UserScheduledTaskDispatchJobSpaceTest {
 
     job.execute(context(jobDataMap()));
 
-    ArgumentCaptor<BatchJobExecutionLogModel> logCaptor =
-        ArgumentCaptor.forClass(BatchJobExecutionLogModel.class);
+    ArgumentCaptor<BatchJobExecutionLogModel> logCaptor = ArgumentCaptor.forClass(BatchJobExecutionLogModel.class);
     verify(logRepository).add(logCaptor.capture());
     assertNull(logCaptor.getValue().getDefinitionId());
     verify(notifier).sendToTarget(any());
@@ -188,8 +185,8 @@ class UserScheduledTaskDispatchJobSpaceTest {
     return space;
   }
 
-  private UserScheduledTaskJobParam jobParam() {
-    return new UserScheduledTaskJobParam().setTaskId(TASK_ID).setSpaceId(SPACE_ID);
+  private UserScheduledTaskDispatchJobParam jobParam() {
+    return new UserScheduledTaskDispatchJobParam().setTaskId(TASK_ID).setSpaceId(SPACE_ID);
   }
 
   private JobDataMap jobDataMap() {

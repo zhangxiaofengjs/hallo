@@ -8,7 +8,8 @@ public enum SystemConfigCategory {
       SystemConfigKey.REGISTER_ALLOW,
       SystemConfigKey.MESSAGE_REACTIONS,
       SystemConfigKey.SPACE_MAX_USER_CREATED,
-      SystemConfigKey.SPACE_DEFAULT_QUOTA_BYTES),
+      SystemConfigKey.SPACE_DEFAULT_QUOTA_BYTES,
+      SystemConfigKey.SPACE_QUOTA_WARN_PERCENT),
 
   STORAGE("存储设置",
       SystemConfigKey.FILE_UPLOAD_DIR,

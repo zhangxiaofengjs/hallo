@@ -9,7 +9,7 @@ import org.springframework.stereotype.Component;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.hallo.api.common.HalloConstants;
+import com.hallo.api.common.constants.HalloConstants;
 import com.hallo.api.common.enums.WebhookMessageType;
 import com.hallo.api.shared.mapper.model.GroupRepositoryModel;
 import com.hallo.api.shared.mapper.model.UserRepositoryModel;

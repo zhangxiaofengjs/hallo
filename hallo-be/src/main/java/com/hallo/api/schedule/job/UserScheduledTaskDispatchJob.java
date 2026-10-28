@@ -9,7 +9,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import com.hallo.api.common.enums.UserScheduledTaskStatus;
 import com.hallo.api.schedule.mapper.model.UserScheduledTaskModel;
 import com.hallo.api.schedule.mapper.parameter.UserScheduledTaskParam;
-import com.hallo.api.schedule.notify.ScheduledTaskNotifier;
+import com.hallo.api.schedule.notify.UserScheduledTaskNotifier;
 import com.hallo.api.schedule.repository.UserScheduledTaskRepository;
 import com.hallo.api.schedule.service.UserScheduledTaskScheduler;
 import com.hallo.api.shared.mapper.model.SpaceRepositoryModel;
@@ -28,7 +28,7 @@ import com.hallo.fw.context.SpaceScope;
  * @author zhangxiaofeng
  * @create 2026年10月16日
  */
-public class UserScheduledTaskDispatchJob extends BaseBatchJob<UserScheduledTaskJobParam> {
+public class UserScheduledTaskDispatchJob extends BaseBatchJob<UserScheduledTaskDispatchJobParam> {
 
   @Autowired
   private UserScheduledTaskRepository userScheduledTaskRepository;
@@ -37,13 +37,13 @@ public class UserScheduledTaskDispatchJob extends BaseBatchJob<UserScheduledTask
   private SpaceRepository spaceRepository;
 
   @Autowired
-  private ScheduledTaskNotifier scheduledTaskNotifier;
+  private UserScheduledTaskNotifier userScheduledTaskNotifier;
 
   @Autowired
   private UserScheduledTaskScheduler userScheduledTaskScheduler;
 
   @Override
-  protected void doExecute(JobExecutionContext context, UserScheduledTaskJobParam param) {
+  protected void doExecute(JobExecutionContext context, UserScheduledTaskDispatchJobParam param) {
     String jobName = context.getJobDetail().getKey().getName();
     // 任务ID与空间ID 都随作业参数进来（KEY_PARAM），不用翻 JobDataMap
     Long taskId = param.getTaskId();
@@ -85,7 +85,7 @@ public class UserScheduledTaskDispatchJob extends BaseBatchJob<UserScheduledTask
       return;
     }
 
-    scheduledTaskNotifier.sendToTarget(task);
+    userScheduledTaskNotifier.sendToTarget(task);
     if (lastFire) {
       // 一次性提醒已执行完：状态置为已失效，并从调度器摘除作业
       task.setStatus(UserScheduledTaskStatus.EXPIRED).setUpdatedUserId(0L);

@@ -1,43 +1,31 @@
 package com.hallo.api.components.ai;
 
-import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.stream.Collectors;
 
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
 import com.hallo.api.common.dto.Message;
-import com.hallo.api.common.dto.MessageUserRef;
 import com.hallo.api.common.dto.User;
-import com.hallo.api.common.enums.MessageReadStatus;
-import com.hallo.api.common.enums.MessageStatus;
 import com.hallo.api.common.enums.UserEventType;
 import com.hallo.api.common.enums.UserType;
 import com.hallo.api.common.vo.MarkdownSegment;
 import com.hallo.api.common.vo.MentionSegment;
 import com.hallo.api.common.vo.MessageSegment;
+import com.hallo.api.components.bot.HalloBotMessageSender;
 import com.hallo.api.components.ws.WsMessageSender;
-import com.hallo.api.shared.mapper.model.MessageRepositoryModel;
-import com.hallo.api.shared.mapper.model.UserGroupRepositoryModel;
-import com.hallo.api.shared.mapper.model.UserRepositoryModel;
 import com.hallo.api.shared.mapper.parameter.UserGroupRepositoryParam;
-import com.hallo.api.shared.repository.GroupMessageRepository;
 import com.hallo.api.shared.repository.UserGroupRepository;
-import com.hallo.api.shared.repository.UserMessageRepository;
-import com.hallo.api.shared.repository.UserRepository;
 import com.hallo.fw.config.system.AiConfig;
 import com.hallo.fw.context.SpaceContext;
 import com.hallo.fw.context.SpaceScope;
 import com.hallo.fw.context.UserCache;
-import com.hallo.fw.util.FWDate;
 import com.hallo.fw.util.FWLogUtil;
 
 import lombok.RequiredArgsConstructor;
@@ -52,12 +40,10 @@ public class AiBot {
   private final AiConfig aiConfig;
   private final AiChatClientFactory aiChatClientFactory;
   private final AiContextBuilder aiContextBuilder;
-  private final UserRepository userRepository;
   private final UserGroupRepository userGroupRepository;
-  private final UserMessageRepository userMessageRepository;
-  private final GroupMessageRepository groupMessageRepository;
   private final WsMessageSender wsMessageSender;
   private final UserCache userCache;
+  private final HalloBotMessageSender halloBotMessageSender;
 
   private final ConcurrentHashMap<String, Object> conversationLocks = new ConcurrentHashMap<>();
 
@@ -95,7 +81,10 @@ public class AiBot {
       return false;
     }
     if (message.getTo().getType() == UserType.GROUP) {
-      return hasMentionOfBot(message, bot);
+      // 群聊：内容里 @ 了机器人才算涉及
+      return message.getContent() != null && message.getContent().stream()
+          .anyMatch(segment -> segment instanceof MentionSegment mention
+              && bot.getUid().equals(mention.getUserUid()));
     }
     return bot.getUid().equals(message.getTo().getUid());
   }
@@ -109,15 +98,14 @@ public class AiBot {
       User bot = userCache.requireHalloBot();
       UserType chatType;
       Long peerId;
-      List<Long> memberUserIds = null;
       String conversationKey;
       if (message.getTo().getType() == UserType.GROUP) {
         peerId = message.getTo().getId();
         UserGroupRepositoryParam ugParam = new UserGroupRepositoryParam();
         ugParam.setGroupId(peerId);
-        memberUserIds = userGroupRepository.getUserGroupList(ugParam).stream()
-            .map(UserGroupRepositoryModel::getUserId).collect(Collectors.toList());
-        if (!memberUserIds.contains(bot.getId())) {
+        // 机器人不在群里就不回复（群成员查询同时兼作后续投递的成员校验）
+        if (userGroupRepository.getUserGroupList(ugParam).stream()
+            .noneMatch(member -> bot.getId().equals(member.getUserId()))) {
           return;
         }
         chatType = UserType.GROUP;
@@ -130,7 +118,7 @@ public class AiBot {
 
       Object lock = conversationLocks.computeIfAbsent(conversationKey, k -> new Object());
       synchronized (lock) {
-        doReply(chatType, peerId, memberUserIds, bot, message, timeZone);
+        doReply(chatType, peerId, bot, message, timeZone);
       }
     } catch (Exception e) {
       FWLogUtil.warn("AI 机器人回复异常，已跳过");
@@ -138,8 +126,7 @@ public class AiBot {
     }
   }
 
-  private void doReply(UserType chatType, Long peerId, List<Long> memberUserIds, User bot, Message trigger,
-      String timeZone) {
+  private void doReply(UserType chatType, Long peerId, User bot, Message trigger, String timeZone) {
     ChatClient client = aiChatClientFactory.getChatClient();
     if (client == null) {
       return;
@@ -159,44 +146,10 @@ public class AiBot {
       return;
     }
 
-    MessageRepositoryModel model = new MessageRepositoryModel()
-        .setFromId(bot.getId())
-        .setToId(peerId)
-        .setContent(segments)
-        .setStatus(MessageStatus.NORMAL.getValue())
-        .setThreadId(null)
-        .setRead(MessageReadStatus.UNREAD.getValue())
-        .setTimestamp(LocalDateTime.now())
-        .setCreatedUserId(bot.getId())
-        .setUpdatedUserId(bot.getId());
-
+    // 投递复用 hallobot 共通层：落库与推送统一由它处理（from/to/id/timestamp 由它生成）
     Message reply = new Message();
-    reply.setFrom(MessageUserRef.of(bot));
-    reply.setTo(chatType == UserType.GROUP
-        ? trigger.getTo()
-        : MessageUserRef.of(userRepository.getUserById(peerId)));
     reply.setContent(segments);
-    reply.setThreadId(null);
-    reply.setStatus(MessageStatus.NORMAL.getValue());
-    reply.setRead(MessageReadStatus.UNREAD.getValue());
-
-    if (chatType == UserType.GROUP) {
-      groupMessageRepository.add(model);
-      reply.setId(model.getId());
-      reply.setTimestamp(FWDate.toEpochMs(model.getTimestamp()));
-      // 推送给群全体成员（排除机器人自身，避免回声）
-      List<String> memberUids = memberUserIds == null || memberUserIds.isEmpty()
-          ? Collections.emptyList()
-          : userRepository.getUserListByIds(memberUserIds).stream()
-              .filter(u -> !bot.getUid().equals(u.getUid()))
-              .map(UserRepositoryModel::getUid).collect(Collectors.toList());
-      wsMessageSender.sendMessageEvent(memberUids, reply);
-    } else {
-      userMessageRepository.add(model);
-      reply.setId(model.getId());
-      reply.setTimestamp(FWDate.toEpochMs(model.getTimestamp()));
-      wsMessageSender.sendMessageEvent(trigger.getFrom().getUid(), reply);
-    }
+    halloBotMessageSender.send(chatType, peerId, reply);
   }
 
   /**
@@ -294,17 +247,5 @@ public class AiBot {
     payload.put("eventType", UserEventType.AI_STREAM_END.name());
     payload.put("streamId", streamId);
     return payload;
-  }
-
-  private boolean hasMentionOfBot(Message message, User bot) {
-    if (message.getContent() == null) {
-      return false;
-    }
-    for (MessageSegment segment : message.getContent()) {
-      if (segment instanceof MentionSegment mention && bot.getUid().equals(mention.getUserUid())) {
-        return true;
-      }
-    }
-    return false;
   }
 }

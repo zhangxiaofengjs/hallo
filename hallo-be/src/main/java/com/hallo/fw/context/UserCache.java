@@ -8,7 +8,7 @@ import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Component;
 
-import com.hallo.api.common.HalloConstants;
+import com.hallo.api.common.constants.HalloConstants;
 import com.hallo.api.common.dto.User;
 import com.hallo.api.common.enums.UserStatus;
 import com.hallo.api.shared.mapper.model.UserRepositoryModel;

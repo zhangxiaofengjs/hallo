@@ -30,6 +30,10 @@ export interface AdminSpace {
   usedFileBytes: number
   /** 占用表空间估算(字节)，非实时 */
   usedDbBytes: number
+  /** 用量百分比（文件+表）/ 配额，配额为空时为 null */
+  usagePercent?: number | null
+  /** 是否达到空间用量告警阈值 */
+  quotaWarning?: boolean
   locked: boolean
   /** 关联人员数目 */
   memberCount: number

@@ -1,7 +1,7 @@
 package com.hallo.api.common.dto;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.hallo.api.common.HalloConstants;
+import com.hallo.api.common.constants.HalloConstants;
 import com.hallo.api.common.enums.UserRoleType;
 import com.hallo.api.common.enums.UserStatus;
 import com.hallo.api.common.enums.UserType;

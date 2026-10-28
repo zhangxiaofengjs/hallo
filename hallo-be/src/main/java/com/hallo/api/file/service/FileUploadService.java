@@ -8,7 +8,7 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
-import com.hallo.api.common.HalloConstants;
+import com.hallo.api.common.constants.HalloConstants;
 import com.hallo.api.common.enums.GroupRoleType;
 import com.hallo.api.components.file.LocalFileStorageService;
 import com.hallo.api.file.dto.FileInfo;

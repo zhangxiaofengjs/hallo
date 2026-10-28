@@ -24,7 +24,8 @@ public enum SystemConfigKey {
   AI_BOT_AVATAR("ai.bot-avatar", "机器人头像", SystemConfigKey.EDIT_TYPE_AVATAR),
   MESSAGE_REACTIONS("message.reactions", "消息可配置的表情反应集合(逗号分隔)", SystemConfigKey.EDIT_TYPE_TEXT),
   SPACE_MAX_USER_CREATED("space.max-user-created", "单个用户最多可自建空间数", SystemConfigKey.EDIT_TYPE_INTEGER),
-  SPACE_DEFAULT_QUOTA_BYTES("space.default-quota-bytes", "空间默认分配大小(默认10GB)", SystemConfigKey.EDIT_TYPE_FILE_SIZE);
+  SPACE_DEFAULT_QUOTA_BYTES("space.default-quota-bytes", "空间默认分配大小(默认10GB)", SystemConfigKey.EDIT_TYPE_FILE_SIZE),
+  SPACE_QUOTA_WARN_PERCENT("space.quota-warn-percent", "空间用量告警阈值(百分比，默认90)", SystemConfigKey.EDIT_TYPE_INTEGER);
 
   public static final String EDIT_TYPE_BOOLEAN = "boolean";
   public static final String EDIT_TYPE_INTEGER = "integer";
