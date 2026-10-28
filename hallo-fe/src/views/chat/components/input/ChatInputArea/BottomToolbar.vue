@@ -51,6 +51,18 @@
       @click="insertMentionChar"
     />
 
+    <!-- 发起群签到（仅群聊主输入区；消息列回复输入区不提供） -->
+    <v-btn
+      v-if="chatType === UserEnum.GROUP && !showBroadcastToggle"
+      icon="mdi-clipboard-text-outline"
+      density="comfortable"
+      variant="text"
+      color="grey-darken-1"
+      class="toolbar-btn ml-1 icon-hover-primary"
+      title="发起群签到"
+      @click="$emit('create-checkin')"
+    />
+
     <!-- 语音通话按钮（仅单聊） -->
     <v-btn
       v-if="chatType !== UserEnum.GROUP && !peerIsBot"
@@ -155,6 +167,7 @@
   const emit = defineEmits<{
     'file-add': [files: FileList | File[]]
     send: []
+    'create-checkin': []
     'start-voice-call': []
     'start-screen-share': []
     'update:broadcast': [value: boolean]

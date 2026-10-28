@@ -13,6 +13,7 @@ public enum MessageSegmentType {
   MENTION("mention"),
   MENTION_ALL("mention-all"),
   ANNOUNCEMENT("announcement"),
+  CHECKIN("checkin"),
   NOTICE("notice"),
   MARKDOWN("markdown");
 

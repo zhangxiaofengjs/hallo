@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hallo.api.group.mapper.GroupCheckinMapper">
+  <resultMap id="checkinResultMap" type="com.hallo.api.group.mapper.model.GroupCheckinModel">
+    <id column="c_id" property="id" />
+    <result column="c_space_id" property="spaceId" />
+    <result column="c_group_id" property="groupId" />
+    <result column="c_title" property="title" />
+    <result column="c_description" property="description" />
+    <result column="c_deadline" property="deadline" />
+    <result column="c_status" property="status" />
+    <result column="c_created_user_id" property="createdUserId" />
+    <result column="creator_uid" property="createdUserUid" />
+    <result column="creator_nickname" property="createdUserNickname" />
+    <result column="creator_avatar" property="createdUserAvatar" />
+    <result column="completed_count" property="completedCount" />
+    <result column="total_count" property="totalCount" />
+    <result column="joined" property="joined" />
+  </resultMap>
+
+  <select id="getCheckins" resultMap="checkinResultMap">
+    SELECT
+      c.c_id,
+      c.c_group_id,
+      c.c_title,
+      c.c_description,
+      c.c_deadline,
+      c.c_status,
+      c.c_created_user_id,
+      u.c_uid AS creator_uid,
+      u.c_nickname AS creator_nickname,
+       u.c_avatar AS creator_avatar,
+       (SELECT COUNT(*) FROM t_group_checkin_record s
+         INNER JOIN t_user_group ug ON s.c_user_id = ug.c_user_id AND ug.c_group_id = c.c_group_id AND s.c_space_id = #{spaceId} AND ug.c_space_id = #{spaceId}
+        WHERE s.c_checkin_id = c.c_id) AS completed_count,
+      (SELECT COUNT(*) FROM t_user_group ug WHERE ug.c_group_id = c.c_group_id AND ug.c_space_id = #{spaceId}) AS total_count,
+      CASE WHEN EXISTS (
+        SELECT 1 FROM t_group_checkin_record s
+        WHERE s.c_checkin_id = c.c_id AND s.c_user_id = #{userId} AND s.c_space_id = #{spaceId}
+      ) THEN 1 ELSE 0 END AS joined
+    FROM t_group_checkin c
+    LEFT JOIN t_user u ON c.c_created_user_id = u.c_id
+    <where>
+      <if test="id != null"> c.c_id = #{id} </if>
+      <if test="spaceId != null"> AND c.c_space_id = #{spaceId} </if>
+      <if test="groupId != null"> AND c.c_group_id = #{groupId}</if>
+      <if test="status != null"> AND c.c_status = #{status}</if>
+    </where>
+    <choose>
+      <when test="status != null and status == 0">
+        ORDER BY c.c_deadline NULLS LAST, c.c_id DESC
+      </when>
+      <otherwise>
+        ORDER BY c.c_status ASC, c.c_created_time DESC, c.c_id DESC
+      </otherwise>
+    </choose>
+    <if test="limit != null">LIMIT #{limit} OFFSET #{offset}</if>
+  </select>
+
+  <insert id="add" useGeneratedKeys="true" keyProperty="id" parameterType="com.hallo.api.group.mapper.model.GroupCheckinModel">
+    INSERT INTO t_group_checkin (
+      c_group_id,
+      c_space_id,
+      c_title,
+      c_description,
+      c_deadline,
+      c_status,
+      c_created_user_id,
+      c_updated_user_id
+    ) VALUES (
+      #{groupId},
+      #{spaceId},
+      #{title},
+      #{description},
+      #{deadline},
+      0,
+      #{createdUserId},
+      #{updatedUserId}
+    )
+  </insert>
+
+  <update id="updateStatus">
+    UPDATE t_group_checkin
+    SET c_status = #{status}, c_updated_user_id = #{updatedUserId}
+    WHERE c_id = #{id} AND c_status = 0 AND c_space_id = #{spaceId}
+  </update>
+
+  <insert id="addRecord">
+    INSERT INTO t_group_checkin_record (
+      c_checkin_id,
+      c_user_id,
+      c_space_id,
+      c_created_user_id,
+      c_updated_user_id
+    ) VALUES (
+      #{checkinId},
+      #{userId},
+      #{spaceId},
+      #{userId},
+      #{userId})
+    ON CONFLICT (c_space_id, c_checkin_id, c_user_id) DO NOTHING
+  </insert>
+
+  <resultMap id="checkinUserResultMap" type="com.hallo.api.group.mapper.model.GroupCheckinRecordModel">
+    <result column="user_id" property="userId" />
+    <result column="uid" property="uid" />
+    <result column="nickname" property="nickname" />
+    <result column="avatar" property="avatar" />
+    <result column="checkin_time" property="checkinTime" />
+  </resultMap>
+
+  <select id="getUsersByCheckinId" resultMap="checkinUserResultMap">
+    SELECT
+      ug.c_user_id AS user_id,
+      u.c_uid AS uid,
+      u.c_nickname AS nickname,
+      u.c_avatar AS avatar,
+      s.c_created_time AS checkin_time
+    FROM t_user_group ug
+    INNER JOIN t_user u ON ug.c_user_id = u.c_id
+    LEFT JOIN t_group_checkin_record s
+      ON s.c_checkin_id = #{checkinId} AND s.c_user_id = ug.c_user_id AND s.c_space_id = #{spaceId}
+    WHERE ug.c_group_id = #{groupId}
+      AND ug.c_space_id = #{spaceId}
+    ORDER BY s.c_created_time ASC NULLS LAST, u.c_id ASC
+  </select>
+</mapper>

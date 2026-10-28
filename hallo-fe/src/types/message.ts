@@ -1,4 +1,5 @@
 import { MessageSegmentType, SendStatus } from '@/enums/messageEnum'
+import type { CheckinUser } from './checkin'
 import type { HttpResponse } from '.'
 import type { User } from './user'
 
@@ -81,6 +82,26 @@ export interface AnnouncementSegment {
   deleted?: number
 }
 
+export interface CheckinSegment {
+  type: MessageSegmentType.CHECKIN
+  /** 关联的签到ID */
+  checkinId?: number
+  /** 签到标题 */
+  title?: string
+  /** 说明（选填） */
+  description?: string | null
+  /** 截止时间（epoch 毫秒，可空） */
+  deadline?: number | null
+  /** 0-进行中 1-已结束 */
+  status?: number
+  /** 已完成人数（进行中为占位，结束为终态快照） */
+  completedCount?: number
+  /** 群成员总数（分母，动态） */
+  totalCount?: number
+  /** 已签到成员（前端缓存：卡片可见时详情拉取写入，供卡片下方头像行渲染） */
+  signedUsers?: CheckinUser[]
+}
+
 /** 系统通知消息片段（由发布方生成展示文案，居中渲染为系统提示） */
 export interface NoticeSegment {
   type: MessageSegmentType.NOTICE
@@ -98,6 +119,7 @@ export type MessageSegment =
   | CodeSegment
   | LinkSegment
   | AnnouncementSegment
+  | CheckinSegment
   | NoticeSegment
 
 // ── 后端交互返回值定义 ──────────────────────────────────

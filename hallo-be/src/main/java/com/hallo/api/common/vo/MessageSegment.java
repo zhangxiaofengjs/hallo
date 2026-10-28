@@ -18,6 +18,7 @@ import com.hallo.api.common.enums.MessageSegmentType;
     @JsonSubTypes.Type(value = MentionSegment.class, name = "mention"),
     @JsonSubTypes.Type(value = MentionAllSegment.class, name = "mention-all"),
     @JsonSubTypes.Type(value = AnnouncementSegment.class, name = "announcement"),
+    @JsonSubTypes.Type(value = CheckinSegment.class, name = "checkin"),
     @JsonSubTypes.Type(value = NoticeSegment.class, name = "notice"),
     @JsonSubTypes.Type(value = MarkdownSegment.class, name = "markdown"),
 })

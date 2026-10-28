@@ -123,6 +123,7 @@ public class UserService {
       u.setUnread(info != null ? info.getUnread() : 0);
       u.setMentionUnread(info != null && info.getMentionUnread() != null ? info.getMentionUnread() : 0);
       u.setAnnouncementUnread(info != null && info.getAnnouncementUnread() != null ? info.getAnnouncementUnread() : 0);
+      u.setCheckinUnread(info != null && info.getCheckinUnread() != null ? info.getCheckinUnread() : 0);
       u.setLastMessageTime(info != null && info.getLastMessageTime() != null
           ? info.getLastMessageTime().atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
           : null);

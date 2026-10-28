@@ -30,6 +30,14 @@ public class SchedulerConfig {
   }
 
   @Bean
+  public ThreadPoolTaskScheduler groupCheckinTaskScheduler() {
+    ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler();
+    scheduler.setPoolSize(1);
+    scheduler.setThreadNamePrefix("group-checkin-sched-");
+    return scheduler;
+  }
+
+  @Bean
   public ThreadPoolTaskScheduler webSocketHeartbeatTaskScheduler() {
     ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler();
     scheduler.setPoolSize(1);

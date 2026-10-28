@@ -21,7 +21,7 @@
         <div class="bubble-row bubble-row--sent">
           <!-- 表情添加按钮（自己消息在气泡左侧）：鼠标悬停即打开表情选择器（点击保留兼容触屏） -->
           <MessageReactionAddBtn :show="isHovered" @mouseenter="openReactionPicker" />
-          <!-- 消息气泡：公告可点击，普通走右键菜单（内容在内部按公告段分支） -->
+          <!-- 消息气泡：公告/签到可点击，普通走右键菜单（内容在内部按段类型分支） -->
           <v-card
             flat
             class="message-card message-sent h-scrollbar"
@@ -36,12 +36,18 @@
                 :message="message"
                 @announcement-click="handleAnnouncementClick"
               />
+              <CheckinMessageCard
+                v-else-if="checkinSegment"
+                :message="message"
+                @checkin-detail="(checkinId: number) => emit('checkin-detail', checkinId)"
+              />
               <MessageSegmentRenderer
                 v-else
                 :segments="message.content ?? []"
                 :member-name-map="memberNameMap"
                 @lightbox="(imageKey: string) => emit('lightbox', message, imageKey)"
                 @image-loaded="() => emit('image-loaded')"
+                @checkin-detail="(checkinId: number) => emit('checkin-detail', checkinId)"
               >
                 <template v-if="message.sendStatus !== undefined" #trailing>
                   <v-icon
@@ -60,6 +66,34 @@
               </MessageSegmentRenderer>
             </v-card-text>
           </v-card>
+        </div>
+        <!-- 签到计数行（卡片下方，与消息列回复行同款，点击 → 详情） -->
+        <div
+          v-if="showThreadInfo && checkinSegment"
+          class="checkin-count-row"
+          @click="openCheckinDetail"
+        >
+          <div v-if="checkinAvatars !== null" class="checkin-count-avatars">
+            <v-avatar
+              v-if="checkinAvatars.length === 0"
+              icon="mdi-account-outline"
+              size="20"
+              class="checkin-count-avatar checkin-count-avatar--empty"
+            />
+            <v-avatar
+              v-for="(u, i) in checkinAvatars"
+              :key="u.uid"
+              :color="toolService.getAvatarColor(u.uid)"
+              :text="u.nickname?.substring(0, 1) || ''"
+              :image="resolveAvatarUrl(u.avatar)"
+              size="20"
+              class="checkin-count-avatar"
+              :style="{ marginLeft: i > 0 ? '-8px' : '0' }"
+            />
+          </div>
+          <span class="checkin-count-text">
+            {{ checkinSegment.completedCount ?? 0 }}/{{ checkinSegment.totalCount ?? 0 }} 已签到
+          </span>
         </div>
         <!-- 底部信息行：thread 回复信息 + 点赞徽标同行显示（thread 在前），自右对齐 -->
         <div v-if="hasMetaInfo" class="meta-row">
@@ -103,7 +137,7 @@
         <!-- 顶部信息行：显示发送者昵称和时间 -->
         <MessageTimeRow :message="message" />
         <div class="bubble-row">
-          <!-- 消息气泡：公告可点击，普通走右键菜单（内容在内部按公告段分支） -->
+          <!-- 消息气泡：公告/签到可点击，普通走右键菜单（内容在内部按段类型分支） -->
           <v-card
             flat
             class="message-card message-received h-scrollbar"
@@ -118,6 +152,11 @@
                 :message="message"
                 @announcement-click="handleAnnouncementClick"
               />
+              <CheckinMessageCard
+                v-else-if="checkinSegment"
+                :message="message"
+                @checkin-detail="(checkinId: number) => emit('checkin-detail', checkinId)"
+              />
               <MessageSegmentRenderer
                 v-else
                 :segments="message.content ?? []"
@@ -125,11 +164,40 @@
                 :thinking="isStreamingBubble"
                 @lightbox="(imageKey: string) => emit('lightbox', message, imageKey)"
                 @image-loaded="() => emit('image-loaded')"
+                @checkin-detail="(checkinId: number) => emit('checkin-detail', checkinId)"
               />
             </v-card-text>
           </v-card>
           <!-- 表情添加按钮（对方消息在气泡右侧）：鼠标悬停即打开表情选择器（点击保留兼容触屏） -->
           <MessageReactionAddBtn :show="isHovered" @mouseenter="openReactionPicker" />
+        </div>
+        <!-- 签到计数行（卡片下方，与消息列回复行同款，点击 → 详情） -->
+        <div
+          v-if="showThreadInfo && checkinSegment"
+          class="checkin-count-row"
+          @click="openCheckinDetail"
+        >
+          <div v-if="checkinAvatars !== null" class="checkin-count-avatars">
+            <v-avatar
+              v-if="checkinAvatars.length === 0"
+              icon="mdi-account-outline"
+              size="20"
+              class="checkin-count-avatar checkin-count-avatar--empty"
+            />
+            <v-avatar
+              v-for="(u, i) in checkinAvatars"
+              :key="u.uid"
+              :color="toolService.getAvatarColor(u.uid)"
+              :text="u.nickname?.substring(0, 1) || ''"
+              :image="resolveAvatarUrl(u.avatar)"
+              size="20"
+              class="checkin-count-avatar"
+              :style="{ marginLeft: i > 0 ? '-8px' : '0' }"
+            />
+          </div>
+          <span class="checkin-count-text">
+            {{ checkinSegment.completedCount ?? 0 }}/{{ checkinSegment.totalCount ?? 0 }} 已签到
+          </span>
         </div>
         <!-- 底部信息行：thread 回复信息 + 点赞徽标同行显示（thread 在前），自左对齐 -->
         <div v-if="hasMetaInfo" class="meta-row">
@@ -154,6 +222,10 @@
   import { useUserCardStore } from '@/stores/userCardStore'
   import type { Message } from '@/types/message'
   import { announcementCardClass, getAnnouncementSystemSegment } from '@/utils/announcementUtil'
+  import { resolveAvatarUrl } from '@/utils/avatarUtil'
+  import { getCheckinSegment } from '@/utils/checkinUtil'
+  import toolService from '@/utils/toolUtil'
+  import CheckinMessageCard from '@/views/chat/components/group/GroupFeature/CheckinCenter/CheckinMessageCard.vue'
   import GroupAnnouncementMessageCard from '@/views/chat/components/message/MessageList/MessageItem/AnnouncementMessageCard.vue'
   import MessageReactionAddBtn from '@/views/chat/components/message/MessageList/MessageItem/MessageReactionAddBtn.vue'
   import MessageReactionBar from '@/views/chat/components/message/MessageList/MessageItem/MessageReactionBar.vue'
@@ -185,6 +257,8 @@
     /** imageKey 用于灯箱定位：IMAGE 段传 fileUid、markdown 内嵌图传 <img> src；message 兜底定位 */
     lightbox: [message: Message, imageKey: string]
     'announcement-click': [announcementId: number]
+    /** 点击签到卡片标题/详情 → 打开签到详情 */
+    'checkin-detail': [checkinId: number]
     'image-loaded': []
     /** 切换表情反应（已点→取消，未点→添加） */
     'toggle-reaction': [message: Message, reaction: string]
@@ -219,14 +293,34 @@
     emit('open-reaction-picker', props.message, event.currentTarget as HTMLElement)
   }
 
+  // 签到消息片段（走宽版签到卡片分支）
+  const checkinSegment = computed(() => getCheckinSegment(props.message))
+
+  /** 卡片下方签到计数行点击 → 打开签到详情 */
+  const openCheckinDetail = () => {
+    const id = checkinSegment.value?.checkinId
+    if (id) emit('checkin-detail', id)
+  }
+
+  /** 计数行头像：有已签成员 → 真实头像（前 3）；0 人 → 空数组（渲染占位头像，保持行布局稳定）；
+   * 计数 > 0 但详情未拉取 → null（暂不显示头像区） */
+  const checkinAvatars = computed(() => {
+    const seg = checkinSegment.value
+    if (!seg) return null
+    const signed = seg.signedUsers ?? []
+    if (signed.length > 0) return signed.slice(0, 3)
+    if ((seg.completedCount ?? 0) === 0) return []
+    return null
+  })
+
   /** 点击公告卡片（guard 在 AnnouncementMessageCard 内完成）→ 转发给 MessageList 打开详情 */
   const handleAnnouncementClick = (announcementId: number) => {
     emit('announcement-click', announcementId)
   }
 
-  /** 气泡 @contextmenu：公告气泡不弹右键菜单；普通消息交给 MessageList 上的共享右键菜单 */
+  /** 气泡 @contextmenu：公告/签到气泡不弹右键菜单；普通消息交给 MessageList 上的共享右键菜单 */
   const onBubbleContextmenu = (event: MouseEvent) => {
-    if (announcementSegment.value) return
+    if (announcementSegment.value || checkinSegment.value) return
     openContextMenu(event)
   }
 
@@ -308,6 +402,46 @@
   .message-card.announcement-bubble {
     cursor: pointer;
   }
+
+  /* 签到计数行：卡片下方，与消息列回复行同款（点击 → 详情） */
+  .checkin-count-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 4px;
+    padding: 2px 8px 2px 0;
+    border-radius: 10px;
+    cursor: pointer;
+    font-size: 12px;
+    color: rgba(var(--v-theme-on-surface), 0.6);
+    width: fit-content;
+  }
+
+  .checkin-count-row:hover {
+    background: rgba(var(--v-theme-on-surface), 0.06);
+    color: rgb(var(--v-theme-primary));
+  }
+
+  .checkin-count-avatars {
+    display: flex;
+    align-items: center;
+    padding-left: 8px;
+  }
+
+  .checkin-count-avatar {
+    border: 1px solid rgb(var(--v-theme-surface));
+  }
+
+  /* 0 人占位头像：中性灰，弱于真实头像 */
+  .checkin-count-avatar--empty {
+    background: rgba(var(--v-theme-on-surface), 0.08);
+    color: rgba(var(--v-theme-on-surface), 0.4);
+  }
+
+  .checkin-count-text {
+    white-space: nowrap;
+  }
+
 
   .announcement-bubble--deleted {
     opacity: 0.55;

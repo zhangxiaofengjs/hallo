@@ -23,6 +23,8 @@ export interface User {
   mentionUnread?: number
   /** 未读消息中 群公告的条数，群聊列表红字提醒用 */
   announcementUnread?: number
+  /** 未读消息中 群签到的条数，群聊列表红字提醒用 */
+  checkinUnread?: number
   role?: UserRoleEnum
   isBot?: boolean
   /** 群内角色（群聊成员列表返回） */

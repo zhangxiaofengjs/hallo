@@ -10,6 +10,7 @@ import { useWebSocketStore } from '@/stores/websocketStore'
 import type { Message } from '@/types/message'
 import type { User } from '@/types/user'
 import { getAnnouncementSystemSegment } from '@/utils/announcementUtil'
+import { useCheckin } from '@/views/chat/composables/group/useCheckin'
 import { useMessageDisplay } from '@/views/chat/composables/message/useMessageDisplay'
 import { useMessageForward } from '@/views/chat/composables/message/useMessageForward'
 import { useMessageReaction } from '@/views/chat/composables/message/useMessageReaction'
@@ -19,6 +20,7 @@ import type {
   ChatHeaderLike,
   ChatInputAreaLike,
   ChatSessionCtx,
+  CheckinCenterLike,
   MessageListLike,
   SessionPanelProps,
 } from '@/views/chat/types/session'
@@ -33,6 +35,7 @@ interface ChatDeps {
   chatInputAreaRef: Ref<ChatInputAreaLike | undefined>
   messageListRef: Ref<MessageListLike | undefined>
   chatHeaderRef: Ref<ChatHeaderLike | undefined>
+  checkinCenterRef: Ref<CheckinCenterLike | undefined>
 }
 
 /**
@@ -41,7 +44,7 @@ interface ChatDeps {
  * 与 useThreadConversation 二选一实例化（mode 静态 ⇒ 每实例只运行一个 mode）。
  */
 export function useChatConversation(deps: ChatDeps): ChatSessionCtx {
-  const { props, chatInputAreaRef, messageListRef, chatHeaderRef } = deps
+  const { props, chatInputAreaRef, messageListRef, chatHeaderRef, checkinCenterRef } = deps
   const loginUserStore = useLoginUserStore()
   const { user: loginUser } = storeToRefs(loginUserStore)
   const websocketStore = useWebSocketStore()
@@ -80,6 +83,16 @@ export function useChatConversation(deps: ChatDeps): ChatSessionCtx {
     handleAiStream,
     resetAiStream,
   } = useMessageDisplay()
+
+  // 群签到：横幅/弹窗由 CheckinCenter 自持，此处补丁主会话流中的签到消息卡片
+  const { routeCheckinEvent } = useCheckin({
+    messages: list,
+    notifyChange,
+    isGroup,
+    groupUid: () => props.user?.uid,
+    getCheckinCenter: () => checkinCenterRef.value,
+  })
+
   const isLoadingMessage = ref(false)
   const hasMoreOlder = ref(true)
   const hasMoreNewer = ref(false)
@@ -406,6 +419,8 @@ export function useChatConversation(deps: ChatDeps): ChatSessionCtx {
       handleAiStreamEvent(event)
       return
     }
+    // 群签到领域事件：横幅/弹窗由 CheckinCenter 自持，此处补丁主会话流中的签到消息卡片
+    routeCheckinEvent(event)
   }
   const handleWsPayload = (type: string, data?: any) => {
     if (type === 'message') handleReceivedMessage(data as Message)
@@ -608,6 +623,7 @@ export function useChatConversation(deps: ChatDeps): ChatSessionCtx {
     handleForward,
     openLightboxBySegment,
     handleAnnouncementClick,
+    handleCheckinDetail: (checkinId: number) => checkinCenterRef.value?.openDetail(checkinId),
     toggleReaction,
   })
   const modals = reactive({

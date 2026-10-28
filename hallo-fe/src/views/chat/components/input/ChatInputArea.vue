@@ -50,6 +50,7 @@
         :show-format-toolbar="showFormatToolbar"
         @file-add="(files: FileList | File[]) => $emit('file-add', files)"
         @send="$emit('send')"
+        @create-checkin="$emit('create-checkin')"
         @start-voice-call="$emit('start-voice-call')"
         @start-screen-share="$emit('start-screen-share')"
         @update:broadcast="(value: boolean) => $emit('update:broadcast', value)"
@@ -103,6 +104,7 @@
   defineEmits<{
     'update:modelValue': [value: string]
     send: []
+    'create-checkin': []
     'file-add': [files: FileList | File[]]
     'start-voice-call': []
     'start-screen-share': []

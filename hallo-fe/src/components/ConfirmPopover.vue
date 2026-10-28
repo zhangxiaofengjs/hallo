@@ -1,14 +1,15 @@
 <!--
   ConfirmPopover — 气泡式确认弹窗
 
-  在触发器正上方弹出带箭头的气泡卡片，仿 Ant Design Popconfirm 样式。
+  在触发器上方/左侧弹出带箭头的气泡卡片（空间不足时自动翻转到下方/右侧），仿 Ant Design Popconfirm 样式。
 
   Props:
     title       标题文字，默认 "提示"
     message     正文内容（也可用默认插槽），默认 ""
     confirmText 确认按钮文字，默认 "确定"
     cancelText  取消按钮文字，默认 "取消"
-    placement   弹出方向，"top"（触发器上方，默认）/ "left"（触发器左侧）
+    placement   弹出方向，"top"（触发器上方，默认）/ "left"（触发器左侧）；
+               该方向空间不足时自动翻转为 bottom / right，并钳制在视口内
 
   Slots:
     default     正文区域，替代 message prop
@@ -37,12 +38,9 @@
       <Transition name="popover-zoom">
         <div
           v-if="visible"
+          ref="bubbleRef"
           class="confirm-popover-bubble"
-          :class="
-            props.placement === 'left'
-              ? 'confirm-popover-bubble--left'
-              : 'confirm-popover-bubble--top'
-          "
+          :class="`confirm-popover-bubble--${placement}`"
           :style="bubbleStyle"
         >
           <v-card class="confirm-popover-card" elevation="8" max-width="300" rounded="lg">
@@ -73,7 +71,7 @@
             </div>
           </v-card>
 
-          <div class="confirm-popover-arrow">
+          <div ref="arrowRef" class="confirm-popover-arrow">
             <span class="confirm-popover-arrow-content" />
           </div>
         </div>
@@ -96,7 +94,7 @@
       message?: string
       confirmText?: string
       cancelText?: string
-      /** 气泡弹出方向：top = 触发器正上方（默认）；left = 触发器左侧垂直居中 */
+      /** 气泡弹出方向：top = 触发器正上方（默认）；left = 触发器左侧垂直居中；该方向空间不足时自动翻转为 bottom / right */
       placement?: 'top' | 'left'
     }>(),
     {
@@ -114,17 +112,33 @@
   }>()
 
   const rootRef = ref<HTMLElement>()
+  const bubbleRef = ref<HTMLElement>()
+  const arrowRef = ref<HTMLElement>()
   const visible = ref(false)
+  /** 实际弹出方向：原方向空间不足时翻转为 bottom / right */
+  const placement = ref<'top' | 'left' | 'bottom' | 'right'>(props.placement)
 
   const bubbleStyle = reactive<Record<string, string>>({})
   const backdropStyle = reactive<Record<string, string>>({})
 
+  /** 视口安全边距 */
+  const MARGIN = 8
+  /** 气泡与触发器间距（与 CSS transform 里的 12px 一致） */
+  const ARROW_GAP = 12
+
+  const clamp = (v: number, min: number, max: number) => Math.min(Math.max(v, min), max)
+
   const calcPosition = () => {
     const root = rootRef.value
-    if (!root) return
+    const bubble = bubbleRef.value
+    if (!root || !bubble) return
     const trigger = root.firstElementChild
     if (!trigger) return
     const rect = trigger.getBoundingClientRect()
+    const bw = bubble.offsetWidth
+    const bh = bubble.offsetHeight
+    const vw = window.innerWidth
+    const vh = window.innerHeight
     // 气泡必须盖在最顶层可见 overlay（对话框）之上，否则嵌套对话框场景下会被压在后面点不到
     let maxZ = 2400
     document.querySelectorAll<HTMLElement>('.v-overlay').forEach((overlay) => {
@@ -134,23 +148,95 @@
     })
     backdropStyle.zIndex = `${maxZ + 1}`
     bubbleStyle.zIndex = `${maxZ + 2}`
+
+    // 原方向放不下 → 翻转（只翻同轴：top ↔ bottom，left ↔ right）
     if (props.placement === 'left') {
-      // 左侧弹出：气泡右缘贴触发器左缘，垂直居中
-      bubbleStyle.left = `${rect.left}px`
-      bubbleStyle.top = `${rect.top + rect.height / 2}px`
+      placement.value = rect.left - ARROW_GAP - bw >= MARGIN ? 'left' : 'right'
     } else {
-      // 上方弹出：气泡水平居中于触发器正上方
-      bubbleStyle.left = `${rect.left + rect.width / 2}px`
-      bubbleStyle.top = `${rect.top}px`
+      placement.value = rect.top - ARROW_GAP - bh >= MARGIN ? 'top' : 'bottom'
+    }
+
+    // 气泡目标位置（左上角）
+    let left: number
+    let top: number
+    if (placement.value === 'top') {
+      left = rect.left + rect.width / 2 - bw / 2
+      top = rect.top - ARROW_GAP - bh
+    } else if (placement.value === 'bottom') {
+      left = rect.left + rect.width / 2 - bw / 2
+      top = rect.top + rect.height + ARROW_GAP
+    } else if (placement.value === 'left') {
+      left = rect.left - ARROW_GAP - bw
+      top = rect.top + rect.height / 2 - bh / 2
+    } else {
+      left = rect.right + ARROW_GAP
+      top = rect.top + rect.height / 2 - bh / 2
+    }
+    // 钳制在视口内（距边缘留 MARGIN）
+    left = clamp(left, MARGIN, vw - bw - MARGIN)
+    top = clamp(top, MARGIN, vh - bh - MARGIN)
+
+    // 锚点即触发器边缘中点（top/bottom → 触发器上/下边缘中点，left/right → 左/右边缘中点）；
+    // CSS transform 从锚点偏移出气泡，这里把左上角换算回锚点坐标
+    if (placement.value === 'top') {
+      bubbleStyle.left = `${left + bw / 2}px`
+      bubbleStyle.top = `${top + ARROW_GAP + bh}px`
+    } else if (placement.value === 'bottom') {
+      bubbleStyle.left = `${left + bw / 2}px`
+      bubbleStyle.top = `${top - ARROW_GAP}px`
+    } else if (placement.value === 'left') {
+      bubbleStyle.left = `${left + ARROW_GAP + bw}px`
+      bubbleStyle.top = `${top + bh / 2}px`
+    } else {
+      bubbleStyle.left = `${left - ARROW_GAP}px`
+      bubbleStyle.top = `${top + bh / 2}px`
+    }
+
+    // 钳制后气泡中心可能偏离触发器：箭头偏移指向触发器
+    const arrow = arrowRef.value
+    if (arrow) {
+      arrow.style.left = ''
+      arrow.style.top = ''
+      arrow.style.transform = ''
+      if (placement.value === 'top' || placement.value === 'bottom') {
+        const ax = clamp(rect.left + rect.width / 2 - left - 8, 0, bw - 16)
+        arrow.style.left = `${ax}px`
+        arrow.style.transform = 'none'
+      } else {
+        const ay = clamp(rect.top + rect.height / 2 - top - 8, 0, bh - 16)
+        arrow.style.top = `${ay}px`
+        arrow.style.transform = 'none'
+      }
     }
   }
 
+  /** 打开期间滚动 / 窗口尺寸变化时跟随触发器 */
+  const onReposition = () => {
+    if (visible.value) calcPosition()
+  }
+  const startFollow = () => {
+    window.addEventListener('resize', onReposition)
+    window.addEventListener('scroll', onReposition, true)
+  }
+  const stopFollow = () => {
+    window.removeEventListener('resize', onReposition)
+    window.removeEventListener('scroll', onReposition, true)
+  }
+
   watch(visible, (val) => {
-    if (val) nextTick(calcPosition)
+    if (val) {
+      nextTick(() => {
+        calcPosition()
+        startFollow()
+      })
+    } else {
+      stopFollow()
+    }
   })
 
   /* 父组件卸载时（如对话框关闭），确保气泡一起消失 */
   onBeforeUnmount(() => {
+    stopFollow()
     close()
   })
 
@@ -213,6 +299,16 @@
     transform: translate(calc(-100% - 12px), -50%);
   }
 
+  /* 下方弹出（上方空间不足翻转）：水平居中、向下平移一个箭头距 */
+  .confirm-popover-bubble--bottom {
+    transform: translate(-50%, 12px);
+  }
+
+  /* 右侧弹出（左侧空间不足翻转）：左缘贴触发器、垂直居中、向右平移一个箭头距 */
+  .confirm-popover-bubble--right {
+    transform: translate(12px, -50%);
+  }
+
   .confirm-popover-card {
     /* 固定宽度：fixed 定位气泡 shrink-to-fit 时卡片会塌缩到 min-content，
      长文本被挤成一行一个词；定宽保证文字换行可读（< 模板 max-width 300） */
@@ -271,6 +367,36 @@
     transform: translate(-50%, -50%) rotate(45deg);
   }
 
+  /* 下方弹出：箭头盒在顶部居中，菱形朝上 */
+  .confirm-popover-bubble--bottom .confirm-popover-arrow {
+    top: -5px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 16px;
+    height: 8px;
+  }
+
+  .confirm-popover-bubble--bottom .confirm-popover-arrow-content {
+    left: 50%;
+    bottom: 0;
+    transform: translate(-50%, 50%) rotate(45deg);
+  }
+
+  /* 右侧弹出：箭头盒在左侧垂直居中，菱形朝左 */
+  .confirm-popover-bubble--right .confirm-popover-arrow {
+    left: -5px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 8px;
+    height: 16px;
+  }
+
+  .confirm-popover-bubble--right .confirm-popover-arrow-content {
+    top: 50%;
+    right: 0;
+    transform: translate(50%, -50%) rotate(45deg);
+  }
+
   .popover-title {
     font-size: 0.875rem;
     color: rgba(var(--v-theme-on-surface), 1);
@@ -307,5 +433,13 @@
   .confirm-popover-bubble--left.popover-zoom-enter-from,
   .confirm-popover-bubble--left.popover-zoom-leave-to {
     transform: translate(calc(-100% - 8px), -50%) scale(0.85);
+  }
+  .confirm-popover-bubble--bottom.popover-zoom-enter-from,
+  .confirm-popover-bubble--bottom.popover-zoom-leave-to {
+    transform: translate(-50%, 8px) scale(0.85);
+  }
+  .confirm-popover-bubble--right.popover-zoom-enter-from,
+  .confirm-popover-bubble--right.popover-zoom-leave-to {
+    transform: translate(8px, -50%) scale(0.85);
   }
 </style>

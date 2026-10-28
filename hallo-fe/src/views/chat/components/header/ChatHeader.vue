@@ -27,6 +27,7 @@
     :count-target="groupCountSlot"
     @announcement-updated="$emit('announcement-updated', $event)"
     @announcement-deleted="$emit('announcement-deleted', $event)"
+    @checkin-history="$emit('checkin-history')"
   />
 </template>
 
@@ -44,6 +45,7 @@
   defineEmits<{
     'announcement-updated': [oldMessageId: number]
     'announcement-deleted': [announcementId: number]
+    'checkin-history': []
   }>()
 
   const isGroup = computed(() => props.user?.type === UserEnum.GROUP)

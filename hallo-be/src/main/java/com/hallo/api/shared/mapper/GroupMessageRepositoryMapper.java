@@ -43,6 +43,12 @@ public interface GroupMessageRepositoryMapper {
   Long getAnnouncementMessageId(@Param("groupId") Long groupId, @Param("announcementId") Long announcementId,
       @Param("spaceId") Long spaceId);
 
+  /**
+   * 查询群内某条签到对应的签到消息ID
+   */
+  Long getCheckinMessageId(@Param("groupId") Long groupId, @Param("checkinId") Long checkinId,
+      @Param("spaceId") Long spaceId);
+
   /** 按群分页查询消息列表（forward=false 时从最新端倒序取） */
   List<MessageRepositoryModel> getMessageList(GroupMessageRepositoryParam parameter);
 

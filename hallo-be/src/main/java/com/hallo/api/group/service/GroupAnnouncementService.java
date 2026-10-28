@@ -10,8 +10,6 @@ import java.util.Set;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import com.hallo.api.common.constants.HalloConstants;
 import com.hallo.api.common.dto.Message;
@@ -46,6 +44,7 @@ import com.hallo.fw.context.SpaceContext;
 import com.hallo.fw.exception.BizException;
 import com.hallo.fw.util.FWDate;
 import com.hallo.fw.util.FWList;
+import com.hallo.fw.util.TxUtil;
 
 import lombok.RequiredArgsConstructor;
 
@@ -490,25 +489,6 @@ public class GroupAnnouncementService {
   }
 
   /**
-   * 事务提交后执行指定动作；无活动事务时立即执行。
-   * 用于把 WebSocket 广播推迟到事务提交之后，避免客户端收到事务未提交或回滚的数据
-   *
-   * @param action
-   */
-  private void runAfterCommit(Runnable action) {
-    if (TransactionSynchronizationManager.isSynchronizationActive()) {
-      TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-        @Override
-        public void afterCommit() {
-          action.run();
-        }
-      });
-    } else {
-      action.run();
-    }
-  }
-
-  /**
    * 发布群公告时：落库一条群公告消息进群消息流，并广播给所有群成员
    *
    * @param group
@@ -558,7 +538,7 @@ public class GroupAnnouncementService {
 
     // 推送给所有群成员
     List<GroupUserModel> users = groupUserMapper.getUsersByGroupId(group.getId(), SpaceContext.requireSpaceId());
-    runAfterCommit(() -> {
+    TxUtil.runAfterCommit(() -> {
       for (GroupUserModel user : users) {
         wsMessageSender.sendMessageEvent(user.getUid(), message);
       }
@@ -574,7 +554,7 @@ public class GroupAnnouncementService {
    */
   private void broadcastAnnouncementEvent(Map<String, Object> payload, Long groupId, Long excludeUid) {
     List<GroupUserModel> users = groupUserMapper.getUsersByGroupId(groupId, SpaceContext.requireSpaceId());
-    runAfterCommit(() -> {
+    TxUtil.runAfterCommit(() -> {
       for (GroupUserModel user : users) {
         if (excludeUid != null && user.getId().equals(excludeUid)) {
           continue;

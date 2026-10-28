@@ -85,6 +85,14 @@
                     [新公告]
                   </span>
                 </transition>
+                <transition name="badge-pop">
+                  <span
+                    v-if="userGroup.type === 'group' && (user.checkinUnread ?? 0) > 0"
+                    class="checkin-reminder"
+                  >
+                    [新签到]
+                  </span>
+                </transition>
                 <v-tooltip
                   v-if="user.personalStatus"
                   :text="user.personalSignature || ''"
@@ -347,6 +355,18 @@
         }
       }
     }
+    // 群签到发起
+    if (message.eventType === UserEventTypeEnum.CHECKIN_CREATED) {
+      for (const group of userGroups.value) {
+        if (group.type === UserGroupEnum.GROUP) {
+          const g = group.users.find((u) => u.uid === message.groupUid)
+          if (g) {
+            g.checkinUnread = g.uid === activeChatUid.value ? 0 : message.checkinUnread
+            break
+          }
+        }
+      }
+    }
   }
 
   // 接收到消息时更新未读数和排序
@@ -502,6 +522,7 @@
               g.unread = 0
               g.mentionUnread = 0
               g.announcementUnread = 0
+              g.checkinUnread = 0
               break
             }
           }
@@ -684,6 +705,13 @@
   }
 
   .announcement-reminder {
+    margin-left: 4px;
+    font-size: 12px;
+    color: #f3543e;
+    flex-shrink: 0;
+  }
+
+  .checkin-reminder {
     margin-left: 4px;
     font-size: 12px;
     color: #f3543e;

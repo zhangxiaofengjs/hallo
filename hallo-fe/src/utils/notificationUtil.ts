@@ -93,13 +93,16 @@ class NotificationUtil {
     const isAnnouncement = (message.content ?? []).some(
       (s) => s.type === MessageSegmentType.ANNOUNCEMENT
     )
+    const isCheckin = (message.content ?? []).some((s) => s.type === MessageSegmentType.CHECKIN)
     const finalBody = isRecalled
       ? body
       : isAnnouncement
         ? `【公告】${body}`
-        : isMentioned
-          ? `【提到你】${body}`
-          : body
+        : isCheckin
+          ? `【签到】${body}`
+          : isMentioned
+            ? `【提到你】${body}`
+            : body
     const icon = await this.generateIcon(sender)
 
     let notification: Notification
@@ -136,11 +139,7 @@ class NotificationUtil {
    * 系统事件类桌面通知（群成员变动等，不走消息体）
    * 仅弹系统通知，不闪标签页图标（避免移出/拉群后图标一直闪）
    */
-  async showEvent(
-    title: string,
-    body: string,
-    onClick?: () => void
-  ): Promise<void> {
+  async showEvent(title: string, body: string, onClick?: () => void): Promise<void> {
     const pageHidden = document.visibilityState !== 'visible' || !document.hasFocus()
 
     // 前台只靠 Toast 即可，避免与 Toast 叠两层
@@ -349,6 +348,8 @@ class NotificationUtil {
     for (const seg of segments) {
       if (seg.type === MessageSegmentType.ANNOUNCEMENT) {
         parts.push(seg.content || '')
+      } else if (seg.type === MessageSegmentType.CHECKIN) {
+        parts.push(seg.title || '')
       } else if (seg.type === MessageSegmentType.FILE) {
         parts.push('[文件]')
       } else if (seg.type === MessageSegmentType.MENTION) {

@@ -26,6 +26,11 @@
           AND gm.c_content @> jsonb_build_array(jsonb_build_object('type', 'announcement'))
           AND NOT COALESCE(gm.c_content @> CAST('[{"type":"announcement","deleted":1}]' AS jsonb), false)
       ) AS announcementUnread,
+      COUNT(gm.c_id) FILTER (
+        WHERE gm.c_status = 0
+          AND gm.c_id <![CDATA[ > ]]> COALESCE(gmr.c_last_read_message_id, 0)
+          AND gm.c_content @> jsonb_build_array(jsonb_build_object('type', 'checkin'))
+      ) AS checkinUnread,
       MAX(gm.c_created_time) AS lastMessageTime
     FROM t_group_message gm
     LEFT JOIN t_group_message_read gmr

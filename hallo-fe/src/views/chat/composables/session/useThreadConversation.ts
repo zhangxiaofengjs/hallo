@@ -623,6 +623,7 @@ export function useThreadConversation(deps: ThreadDeps): ThreadSessionCtx {
     handleForward,
     openLightboxBySegment,
     handleAnnouncementClick: () => {},
+    handleCheckinDetail: () => {},
     toggleReaction,
   })
   const modals = reactive({

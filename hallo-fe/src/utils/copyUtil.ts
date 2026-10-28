@@ -45,6 +45,8 @@ const segmentToCopyMarkdown = (segment: MessageSegment): string => {
       return ''
     case MessageSegmentType.ANNOUNCEMENT:
       return `[公告]${segment.content ? ` ${segment.content}` : ''}`
+    case MessageSegmentType.CHECKIN:
+      return `[签到]${segment.title ? ` ${segment.title}` : ''}`
     case MessageSegmentType.NOTICE:
       return segment.content
   }
@@ -70,6 +72,8 @@ const segmentToCopyText = (segment: MessageSegment): string => {
       return ''
     case MessageSegmentType.ANNOUNCEMENT:
       return `[公告]${segment.content ? ` ${segment.content}` : ''}`
+    case MessageSegmentType.CHECKIN:
+      return `[签到]${segment.title ? ` ${segment.title}` : ''}`
     case MessageSegmentType.NOTICE:
       return segment.content
   }
@@ -94,6 +98,7 @@ const segmentToCopyHtml = (segment: MessageSegment): string => {
     case MessageSegmentType.FILE:
       return ''
     case MessageSegmentType.ANNOUNCEMENT:
+    case MessageSegmentType.CHECKIN:
     case MessageSegmentType.NOTICE:
       return `<p>${escapeHtml(segmentToCopyText(segment))}</p>`
   }

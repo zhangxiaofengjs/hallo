@@ -5,9 +5,10 @@
       <ChatHeader
         v-if="chatMode"
         ref="chatHeaderRef"
-        :user="user"
+        :user="props.user"
         @announcement-updated="handleAnnouncementUpdated"
         @announcement-deleted="markAnnouncementMessagesDeleted"
+        @checkin-history="checkinCenterRef?.openHistory()"
       />
       <template v-else>
         <v-card-title class="pa-2 d-flex align-center flex-wrap flex-grow-0 min-w-0">
@@ -51,6 +52,13 @@
         <v-divider></v-divider>
       </template>
 
+      <!-- 群签到横幅 + 弹窗（仅群聊主会话） -->
+      <CheckinCenter
+        v-if="chatMode && isGroup && props.user?.uid"
+        ref="checkinCenterRef"
+        :group-uid="props.user.uid"
+      />
+
       <!-- 消息区：两模式共用 MessageList（feed/paging/messageActions 三组；滚动/分页/置顶根消息
            锚定由组件自持，模式差异已内化在各组的构造值里，壳无需再按 chatMode 逐项换算） -->
       <MessageList
@@ -68,10 +76,12 @@
         v-model:broadcast="broadcastReply"
         :composer="composer"
         :peer="user"
+        :show-broadcast-toggle="!chatMode"
         @send="composer.send"
         @file-add="composer.addPendingFiles"
         @start-voice-call="handleStartVoiceCall"
         @start-screen-share="handleStartScreenShare"
+        @create-checkin="checkinCenterRef?.openCreate()"
       />
       <div v-else class="thread-recall-disabled">根消息已撤回，无法回复</div>
     </v-card>
@@ -98,6 +108,7 @@
   import { useScreenShareStore } from '@/stores/screenShareStore'
   import { useVoiceCallStore } from '@/stores/voiceCallStore'
   import FileDragDropZone from '@/views/chat/components/file/FileDragDropZone.vue'
+  import CheckinCenter from '@/views/chat/components/group/GroupFeature/CheckinCenter.vue'
   import ChatHeader from '@/views/chat/components/header/ChatHeader.vue'
   import ChatInputArea from '@/views/chat/components/input/ChatInputArea.vue'
   import MessageList from '@/views/chat/components/message/MessageList.vue'
@@ -113,6 +124,7 @@
   // 各自持有本模式的 feed/草稿/分页状态与 watcher，互不串扰。
   const props = defineProps<SessionPanelProps>()
   const chatMode = computed(() => props.mode === 'chat')
+  const isGroup = computed(() => props.user?.type === UserEnum.GROUP)
 
   // 语音通话 / 屏幕分享（chat 单聊；thread 无 props.user，事件到达即空操作）
   const voiceCallStore = useVoiceCallStore()
@@ -131,11 +143,12 @@
   const chatInputAreaRef = ref<InstanceType<typeof ChatInputArea>>()
   const messageListRef = ref<InstanceType<typeof MessageList>>()
   const chatHeaderRef = ref<InstanceType<typeof ChatHeader>>()
+  const checkinCenterRef = ref<InstanceType<typeof CheckinCenter>>()
 
   // 二选一实例化：未激活模式对应的 composable 不创建 ⇒ 不注册其 watcher/WS 订阅/副作用
   const chatCtx =
     props.mode === 'chat'
-      ? useChatConversation({ props, chatInputAreaRef, messageListRef, chatHeaderRef })
+      ? useChatConversation({ props, chatInputAreaRef, messageListRef, chatHeaderRef, checkinCenterRef })
       : null
   const threadCtx =
     props.mode === 'thread'

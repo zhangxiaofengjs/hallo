@@ -12,8 +12,6 @@ import org.springframework.beans.BeanUtils;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import com.hallo.api.common.dto.Message;
 import com.hallo.api.common.dto.MessageUserRef;
@@ -50,6 +48,7 @@ import com.hallo.fw.context.UserCache;
 import com.hallo.fw.exception.BizException;
 import com.hallo.fw.util.FWDate;
 import com.hallo.fw.util.FWList;
+import com.hallo.fw.util.TxUtil;
 
 import lombok.RequiredArgsConstructor;
 
@@ -314,7 +313,7 @@ public class GroupService {
    * 向指定用户推送 WebSocket 事件
    */
   private void sendEventToUsers(Set<String> userUids, Map<String, Object> payload) {
-    runAfterCommit(() -> {
+    TxUtil.runAfterCommit(() -> {
       for (String uid : userUids) {
         wsMessageSender.sendUserEvent(uid, payload);
       }
@@ -366,7 +365,7 @@ public class GroupService {
 
     List<GroupUserModel> users = groupUserMapper.getUsersByGroupId(group.getId(), SpaceContext.requireSpaceId());
     List<String> uids = users.stream().map(GroupUserModel::getUid).toList();
-    runAfterCommit(() -> wsMessageSender.sendMessageEvent(uids, message));
+    TxUtil.runAfterCommit(() -> wsMessageSender.sendMessageEvent(uids, message));
   }
 
   /**
@@ -541,7 +540,7 @@ public class GroupService {
    */
   private void broadcastGroupEvent(Map<String, Object> payload, Long groupId) {
     List<GroupUserModel> users = groupUserMapper.getUsersByGroupId(groupId, SpaceContext.requireSpaceId());
-    runAfterCommit(() -> {
+    TxUtil.runAfterCommit(() -> {
       for (GroupUserModel user : users) {
         wsMessageSender.sendUserEvent(user.getUid(), payload);
       }
@@ -560,25 +559,6 @@ public class GroupService {
     response.setPersonalStatus(user.getPersonalStatus());
     response.setGroupRole(user.getGroupRole());
     return response;
-  }
-
-  /**
-   * 事务提交后执行指定动作；无活动事务时立即执行。
-   * 用于把 WebSocket 广播推迟到事务提交之后，避免客户端收到事务未提交或回滚的数据
-   *
-   * @param action
-   */
-  private void runAfterCommit(Runnable action) {
-    if (TransactionSynchronizationManager.isSynchronizationActive()) {
-      TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-        @Override
-        public void afterCommit() {
-          action.run();
-        }
-      });
-    } else {
-      action.run();
-    }
   }
 
 }

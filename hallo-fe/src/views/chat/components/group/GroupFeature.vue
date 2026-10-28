@@ -18,6 +18,24 @@
       title="群公告"
       @click="openAnnouncements()"
     />
+    <!-- 更多操作（⋮） -->
+    <v-menu v-model="historyMenuOpen" location="bottom end" :close-on-content-click="true">
+      <template #activator="{ props: menuProps }">
+        <v-btn
+          v-bind="menuProps"
+          icon="mdi-dots-vertical"
+          color="primary"
+          variant="text"
+          title="更多"
+        />
+      </template>
+      <div class="topbar-menu">
+        <button type="button" class="topbar-menu-item" @click="openCheckinHistory">
+          <v-icon icon="mdi-clipboard-text-clock-outline" size="15" class="topbar-menu-icon" />
+          <span>群签到记录</span>
+        </button>
+      </div>
+    </v-menu>
   </Teleport>
   <!-- 群公告 -->
   <AnnouncementCenter ref="announcementCenterRef" :group-uid="groupUid" />
@@ -63,6 +81,8 @@
     'announcement-updated': [oldMessageId: number]
     /** 公告删除 → 父级置灰对应卡片 */
     'announcement-deleted': [announcementId: number]
+    /** 「群签到记录」菜单 → 打开签到记录 */
+    'checkin-history': []
   }>()
 
   const toast = useToast()
@@ -94,6 +114,7 @@
 
   const announcementCenterRef = ref<InstanceType<typeof AnnouncementCenter>>()
   const manageCenterRef = ref<InstanceType<typeof GroupManageCenter>>()
+  const historyMenuOpen = ref(false)
 
   // ========== 群领域事件（WebSocket 自订阅） ==========
   /** 处理群 WebSocket 事件（上下线/公告/群信息/成员变更） */
@@ -175,6 +196,11 @@
   /** 打开群公告列表 */
   function openAnnouncements() {
     announcementCenterRef.value?.openList()
+  }
+  /** 「群签到记录」菜单→ 通知父级打开历史弹窗 */
+  function openCheckinHistory() {
+    historyMenuOpen.value = false
+    emit('checkin-history')
   }
 
   // 暴露给父级驱动（openManage/openAnnouncements 仅被内部 Teleport 按钮调用，不外露）

@@ -107,6 +107,17 @@
     LIMIT 1
   </select>
 
+  <select id="getCheckinMessageId" resultType="java.lang.Long">
+    SELECT c_id
+    FROM t_group_message
+    WHERE c_to_id = #{groupId}
+       AND c_content @> CAST('[{"type":"checkin","checkinId":'
+        || #{checkinId} || '}]' AS jsonb)
+       AND c_space_id = #{spaceId}
+    ORDER BY c_id DESC
+    LIMIT 1
+  </select>
+
   <select id="getMessageList" resultMap="messageResultMap">
     SELECT
       gm.c_id,

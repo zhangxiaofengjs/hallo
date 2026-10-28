@@ -96,6 +96,18 @@ public class GroupMessageRepository {
   }
 
   /**
+   * 查询群内某条签到对应的签到消息ID
+   *
+   * @param groupId
+   * @param checkinId
+   * @return
+   */
+  public Long getCheckinMessageId(Long groupId, Long checkinId) {
+    return groupMessageRepositoryMapper.getCheckinMessageId(groupId, checkinId,
+        SpaceContext.requireSpaceId());
+  }
+
+  /**
    * 根据ID获取消息
    *
    * @param id

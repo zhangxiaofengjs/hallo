@@ -46,6 +46,9 @@ public class User {
   /** 未读消息中 群公告 的条数 */
   private Integer announcementUnread;
 
+  /** 未读消息中 群签到 的条数 */
+  private Integer checkinUnread;
+
   private Long lastMessageTime;
 
   public static User from(UserModel user) {

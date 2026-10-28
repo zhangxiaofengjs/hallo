@@ -138,9 +138,16 @@ function replaceUnderline(part: string): string {
 
 /** 消毒：默认白名单 + 显式放行 <u>（下划线映射产物）与 tabindex/target。
  *  target 不在 DOMPurify 默认允许属性里（会被剥掉），放行后链接的 target="_blank" 才能保留，
- *  气泡链接点击才会新开标签页（rel="noopener noreferrer" 由 renderer 生成、默认即放行）。 */
+ *  气泡链接点击才会新开标签页（rel="noopener noreferrer" 由 renderer 生成、默认即放行）。
+ *  ALLOWED_URI_REGEXP：默认正则不识别应用内 hallo:// 协议（href 会被整体剥掉，
+ *  催办消息「去签到」链接点击失效），把 hallo 加入 scheme 白名单。 */
 function sanitizeHtml(html: string): string {
-  return DOMPurify.sanitize(html, { ADD_TAGS: ['u'], ADD_ATTR: ['target', 'tabindex'] })
+  return DOMPurify.sanitize(html, {
+    ADD_TAGS: ['u'],
+    ADD_ATTR: ['target', 'tabindex'],
+    ALLOWED_URI_REGEXP:
+      /^(?:(?:(?:f|ht)tps?|mailto|tel|callto|cid|xmpp|hallo):|[^a-z]|[a-z+.\-]+(?:[^a-z+.\-:]|$))/i,
+  })
 }
 
 function wrapTables(html: string): string {

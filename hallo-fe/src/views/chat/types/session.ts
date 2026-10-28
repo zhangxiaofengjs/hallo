@@ -59,6 +59,14 @@ export interface ChatHeaderLike {
   groupFeature?: GroupFeatureLike | undefined
 }
 
+/** CheckinCenter（群签到中心）最小结构契约：横幅/弹窗自持，会话侧只驱动事件与开弹窗 */
+export interface CheckinCenterLike {
+  handleEvent: (event: any) => void
+  openDetail: (checkinId: number) => void
+  openCreate: () => void
+  openHistory: () => void
+}
+
 // ── 按子组件关注面划分的分组类型 ──────────────────────────
 // 会话 ctx 把 30+ 个扁平成员按「消息流 / 分页 / 消息操作 / 输入区 / 弹窗」拆成几组
 // 对象，壳只解构这几组再整体下发给子组件——模板绑定数随之收敛。组由 reactive() 打包
@@ -108,6 +116,8 @@ export interface MessageActions {
   openLightboxBySegment: (message: Message, imageKey: string) => void
   /** 公告卡片点击（thread 无公告，走空操作） */
   handleAnnouncementClick: (announcementId: number) => void
+  /** 签到卡片/催办「去签到」点击 → 打开签到详情（thread 无签到，走空操作） */
+  handleCheckinDetail: (checkinId: number) => void
   /** 切换表情反应（已点→取消，未点→添加） */
   toggleReaction: (message: Message, reaction: string) => Promise<void>
 }

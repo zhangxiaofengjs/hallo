@@ -21,7 +21,7 @@
         @所有人
       </span>
       <!-- Markdown 单段文本（恰好一个 <p>，如人类消息文本流）：行内渲染，与图片/@ 流式同排。
-           v-html 注入的 <img>/代码无法直接绑事件：点击/加载/失败统一在容器上做委托（.message-markdown 同理） -->
+            v-html 注入的 <img>/代码无法直接绑事件：点击/加载/失败统一在容器上做委托（.message-markdown 同理） -->
       <span
         v-else-if="seg.type === MessageSegmentType.MARKDOWN && markdownInfo(asMarkdown(seg)).inline"
         class="message-md-inline"
@@ -66,6 +66,7 @@
     MentionSegment,
     MessageSegment,
   } from '@/types/message'
+  import { CHECKIN_LINK_PREFIX } from '@/utils/checkinUtil'
   import { writeClipboardText } from '@/utils/copyUtil'
   import { expandDisplaySegments } from '@/utils/markdownMediaUtil'
   import { renderMarkdownInfo } from '@/utils/markdownRenderer'
@@ -85,6 +86,7 @@
     /** imageKey：markdown 内嵌图点击时传渲染后 <img> 的 src（解码后与收集条目 url 一致） */
     lightbox: [imageKey: string]
     imageLoaded: []
+    checkinDetail: [checkinId: number]
   }>()
 
   // 类型守卫
@@ -121,7 +123,8 @@
   /**
    * markdown 容器上的点击委托：
    * 1. 内嵌图 → 打开灯箱（阻止其外层 <a> 的默认跳转，保证与灯箱图集一致）；
-   * 2. 代码块「复制」：触发器是 v-html 注入的 span，无法直接绑事件，改在块容器上事件委托。
+   * 2. 应用内跳转链接（hallo://checkin/{id}）→ 拦截后打开签到详情弹窗（不新标签页）；
+   * 3. 代码块「复制」：触发器是 v-html 注入的 span，无法直接绑事件，改在块容器上事件委托。
    * 注：文件不再在此处理 —— markdown 里的 /file/ 链接已在显示层拆成独立 FILE 段，
    *    下载交互由 MessageFileCard 自带下载按钮负责。
    */
@@ -137,6 +140,16 @@
         emit('lightbox', key)
       }
       return
+    }
+    const link = target.closest?.('a') as HTMLAnchorElement | null
+    if (link && root.contains(link)) {
+      const href = link.getAttribute('href') || ''
+      if (href.startsWith(CHECKIN_LINK_PREFIX)) {
+        e.preventDefault()
+        const checkinId = Number(href.slice(CHECKIN_LINK_PREFIX.length))
+        if (Number.isFinite(checkinId)) emit('checkinDetail', checkinId)
+        return
+      }
     }
     const copyBtn = target.closest?.('[data-md-copy]') as HTMLElement | null
     if (!copyBtn || !root.contains(copyBtn)) return
