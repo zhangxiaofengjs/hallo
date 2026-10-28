@@ -54,8 +54,8 @@ export const useLoginUserStore = defineStore('login-user', () => {
    * - 登录/刷新时不传显式空间，则优先沿用 localStorage 记住的上次空间，无记忆才落到列表第一个；
    * - 指定空间不存在于列表（被移出）时回落到列表第一个，不能激活一个无权访问的空间。
    *
-   * 调用约定：必须在 setUser 之后**同步**调用。setUser 会触发 App.vue 的 watch 去建 WS 连接，
-   * 而 watch 默认在微任务里才执行，同步调用可保证建连时 activeSpaceUid 已经就绪。
+   * 调用约定：必须在 setUser 之后**同步**调用。setUser 会触发 App.vue 的 watch 按路由同步 WS，
+   * 而 watch 默认在微任务里才执行，同步调用可保证主应用建连时 activeSpaceUid 已经就绪。
    */
   const applySpaces = (spaces: UserSpace[], targetSpaceUid?: string) => {
     if (user.value) {

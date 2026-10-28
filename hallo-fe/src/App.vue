@@ -46,21 +46,29 @@
   watch(() => websocketStore.connectionStatus, syncUserOnlineStatus)
   watch(() => loginUserStore.user, syncUserOnlineStatus)
 
+  const isChatWorkspace = () =>
+    router.currentRoute.value.matched.some((record) => record.name === 'main')
+
+  // 聊天 WS 只在主应用路由中建立；后台管理等纯 HTTP 页面不接收个人消息
+  const syncWebSocketWithRoute = () => {
+    const current = loginUserStore.user
+    if (!current) return
+
+    if (isChatWorkspace() && (current.spaces?.length ?? 0) > 0) {
+      websocketStore.connect(current)
+    } else {
+      websocketStore.disconnect()
+    }
+  }
+
   // 监听用户登录状态变化
   watch(
     () => loginUserStore.user,
     (newUser, oldUser) => {
       if (newUser && newUser.uid !== oldUser?.uid) {
-        // 用户登录，初始化 WebSocket 连接
-        // 按 uid 判断而非对象引用：在线状态翻转（同一用户新对象）不触发重连，避免 WebSocket 双连接
-        logService.log('用户登录，初始化 WebSocket 连接')
-        // 零空间用户不建连：握手同样要求 X-Space-Uid，建了也会被拒。
-        // 等其被分配空间、切过去时由 SpaceSwitcher 统一建连
-        if ((newUser.spaces?.length ?? 0) > 0) {
-          websocketStore.connect(newUser)
-        } else {
-          logService.log('用户无空间，暂不建立 WebSocket 连接')
-        }
+        // 按 uid 判断，避免在线状态翻转导致重复建连
+        logService.log('用户登录，按当前路由同步 WebSocket 连接')
+        syncWebSocketWithRoute()
         // 消息列 Tab 由登录流程显式加载：手动登录（LoginView）仅加载不展开；
         // 自动登录成功（onMounted）按本标签页会话状态恢复
       } else if (!newUser && oldUser) {
@@ -80,6 +88,12 @@
       }
     },
     { immediate: true }
+  )
+
+  // 主应用与后台管理之间切换时，同步建立或断开聊天 WebSocket
+  watch(
+    () => router.currentRoute.value.matched.some((record) => record.name === 'main'),
+    syncWebSocketWithRoute
   )
 
   // 应用启动时检查是否有已登录用户

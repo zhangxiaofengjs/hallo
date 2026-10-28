@@ -114,6 +114,11 @@ class NotificationUtil {
 
     notification.onclick = () => {
       window.focus()
+      // 后台管理页不响应通知导航，避免旧通知把管理页面切走
+      if (router.currentRoute.value.name === 'system') {
+        notification.close()
+        return
+      }
       // 消息列回复通知（含广播，broadcast 为运行时标志不落库）：只打开对应消息列面板
       // （Tab 不存在则新建，标题在根消息加载后校正），不跳转主会话
       if (message.threadId != null) {
@@ -152,6 +157,10 @@ class NotificationUtil {
 
     notification.onclick = () => {
       window.focus()
+      if (router.currentRoute.value.name === 'system') {
+        notification.close()
+        return
+      }
       onClick?.()
       notification.close()
     }
