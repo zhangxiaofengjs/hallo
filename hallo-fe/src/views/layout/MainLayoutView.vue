@@ -56,9 +56,7 @@
       </v-main>
     </v-layout>
 
-    <!-- 个人档案：自己 → 可编辑 PersonalProfileDialog；别人 → 只读 UserCardDialog -->
-    <PersonalProfileDialog v-if="isSelfCard" v-model="cardVisible" />
-    <UserCardDialog v-else v-model="cardVisible" :user="cardUser" :source="cardSource" />
+    <UserProfileDialog v-model="cardVisible" :user="cardUser" :source="cardSource" />
 
     <!-- 心情 / 个性签名编辑 -->
     <SignatureDialog
@@ -97,14 +95,13 @@
   import SecondaryPanelView from '@/views/layout/components/SecondaryPanelView.vue'
   import ThemeDialog from '@/views/layout/components/ThemeDialog.vue'
   import ChangePasswordDialog from '@/views/user/components/ChangePasswordDialog.vue'
-  import PersonalProfileDialog from '@/views/user/components/PersonalProfileDialog.vue'
-  import UserCardDialog from '@/views/user/components/UserCardDialog.vue'
+  import UserProfileDialog from '@/views/user/components/UserProfileDialog.vue'
   import SignatureDialog from '@/views/user/components/SignatureDialog.vue'
   import ScheduledTaskHost from '@/views/schedule/ScheduledTaskHost.vue'
   import VoiceCallDialog from '@/views/layout/components/VoiceCallDialog.vue'
   import ScreenShareDialog from '@/views/layout/components/ScreenShareDialog.vue'
   import { storeToRefs } from 'pinia'
-  import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+  import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 
   const secondaryPanelStore = useSecondaryPanelStore()
   const loginUserStore = useLoginUserStore()
@@ -112,9 +109,6 @@
   const userCardStore = useUserCardStore()
   const { cardVisible, cardUser, cardSource } = storeToRefs(userCardStore)
   const toast = useToast()
-
-  // 点击的是否是自己：cardUser 是当前登录用户 → 可编辑档案；否则只读名片
-  const isSelfCard = computed(() => cardUser.value?.uid === loginUser.value?.uid)
 
   // 顶部栏打开个人档案：把自己作为名片打开
   const openProfile = () => {

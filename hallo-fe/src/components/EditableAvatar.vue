@@ -22,7 +22,7 @@
     :class="{ 'avatar-field-wrap--clickable': !disabled }"
     @click="!disabled && (pickerVisible = true)"
   >
-    <Avatar :size="size" :text="text" :avatar="avatar" class="avatar-field-box">
+    <Avatar :size="size" :text="text" :avatar="avatar" class="avatar-field-box text-h6">
       <div v-if="!disabled" class="avatar-field-mask">
         <v-icon icon="mdi-camera" size="20" color="white" />
       </div>

@@ -7,7 +7,7 @@ import type { User } from '@/types/user'
  *
  * 消息头像、通讯录头像等深层组件点击后统一从这里打开，弹窗本体挂在
  * MainLayoutView，避免沿组件树层层传递事件。自己/别人统一由 open(user, source)
- * 记录用户；是否自己由 MainLayoutView 通过 cardUser.uid 与当前登录用户对比得出。
+ * 记录用户；是否本人由档案弹窗通过 cardUser.uid 与当前登录用户对比得出。
  */
 
 /** 头像点击来源：联系人列表 / 私聊 / 群聊 */
