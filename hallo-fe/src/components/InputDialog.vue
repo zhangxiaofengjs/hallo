@@ -6,6 +6,7 @@
     title        标题文字
     label        输入框上方标签，可空
     placeholder  输入框占位
+    text         打开时的初始值，默认空（如重命名场景回填原名）
     rows         输入框行数，默认 1；>1 时用 textarea 多行显示
     confirmText  确定按钮文字，默认 "确定"
     required     是否必填，默认 true（空值红字提示，不 emit）
@@ -79,6 +80,7 @@
     title: string
     label?: string
     placeholder?: string
+    text?: string
     rows?: number
     confirmText?: string
     required?: boolean
@@ -89,6 +91,7 @@
   const props = withDefaults(defineProps<Props>(), {
     label: '',
     placeholder: '',
+    text: '',
     rows: 1,
     confirmText: '确定',
     required: true,
@@ -111,7 +114,7 @@
 
   watch(visible, (val) => {
     if (val) {
-      input.value = ''
+      input.value = props.text
       errorMsg.value = ''
     }
   })

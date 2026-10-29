@@ -151,6 +151,10 @@
           v-show="panelStore.isTabActive(tab.key)"
           :tab="tab"
         />
+        <FileLibraryPanel
+          v-else-if="tab.kind === 'files'"
+          v-show="panelStore.isTabActive(tab.key)"
+        />
       </template>
     </div>
   </div>
@@ -164,6 +168,7 @@
 } from '@/stores/secondaryPanelStore'
 import ConversationPanel from '@/views/chat/ConversationPanel.vue'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import FileLibraryPanel from '@/views/files/FileLibraryPanel.vue'
 import SearchPanelView from '@/views/layout/components/SecondaryPanelView/SearchPanelView.vue'
 
   const panelStore = useSecondaryPanelStore()

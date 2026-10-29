@@ -133,9 +133,21 @@ src/
 - **路由守卫**：`router.beforeEach` 根据 `sessionUids`（有效会话列表）校验聊天路由，对已失效的 URL 重定向到 `/`。
 - **状态持久化**：登录用户、token 和会话 uid 列表持久化到 localStorage，刷新后立即可用。
 - **组件自动导入**：`unplugin-vue-components` 和 `unplugin-auto-import`（自动导入 Vue、Vue Router、Pinia API），无需手动 import。
+- **弹窗状态**：弹窗开关属于 UI 状态——能由领域状态派生的不存（通话、屏幕分享由 `state` 计算），否则放进该弹窗操作的领域 store，开关字段统一叫 `dialogVisible`，打开方法按有无载荷命名（`openDialog()` / `open(user, source)`，如 `themeStore`、`userCardStore`）；没有对应领域 store 的（修改密码、心情/签名）才单独建 `xxxDialogStore`，暴露 `visible` + `open()`。弹窗实例统一在 `MainLayoutView` 渲染，关闭由 `v-model` 写回。
+- **确认弹窗**：删除、移除这类阻断式确认统一用 `useShowYesNoDialog`（`composables/useComDialog`），不在模板里手写 `v-dialog`；`danger` 让确认按钮用 error 色，`onConfirm` 返回 Promise 时按钮进入 loading、成功后才关闭，抛错则保持打开（提示由调用方给出）。它命令式挂到 `#app`，不适用上一条的渲染位置约定。
 
 ### 规格文档
 
 hallo-docs/db - 数据库DDL（`table.sql` 为全量建表脚本）
 hallo-docs/db/upgrade - 按日期（`YYYYMMDD`）归档的数据库升级脚本
 hallo-docs/ops - 发布用脚本
+
+## 注释规范
+
+注释只解释**当前**代码「做什么、为什么」，不承载改动历史。
+
+- 该写：非直观的原因、不变量与约束、调用方约定、易踩的坑、外部依赖的限制。
+- 不该写：原来的实现、某次重构或修复的来龙去脉、评审与提交上下文、未来计划（「以后可能…」）。
+- 不复述代码（`// 把 visible 置为 true`），也不用注释弥补糟糕的命名。
+- 历史信息交给 git commit message 和 PR 描述，不进源码。
+- Java、TypeScript、Vue、XML、SQL 一视同仁；注释简短，一两句说清即可。

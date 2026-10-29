@@ -3,12 +3,7 @@
     <NotificationBanner />
     <WebSocketStatusBanner />
     <!-- ===== 全宽顶部栏 ===== -->
-    <GlobalTopBar
-      @open-profile="openProfile"
-      @open-mood="signatureDialogVisible = true"
-      @open-theme="themeDialogVisible = true"
-      @open-password="passwordDialogVisible = true"
-    />
+    <GlobalTopBar />
 
     <!-- ===== 主体：侧边栏 + 聊天区 ===== -->
     <v-layout class="flex-grow-1">
@@ -60,17 +55,17 @@
 
     <!-- 心情 / 个性签名编辑 -->
     <SignatureDialog
-      v-model="signatureDialogVisible"
+      v-model="signatureVisible"
       :current-signature="loginUser?.personalSignature"
       :current-personal-status="loginUser?.personalStatus"
       @success="handleProfileUpdated"
     />
 
     <!-- 主题（白天/黑天 + 主题色） -->
-    <ThemeDialog v-model="themeDialogVisible" />
+    <ThemeDialog v-model="themeVisible" />
 
     <!-- 修改密码 -->
-    <ChangePasswordDialog v-model="passwordDialogVisible" />
+    <ChangePasswordDialog v-model="passwordVisible" />
 
     <!-- 计划任务（机器人聊天里触发：新建 / 一览） -->
     <ScheduledTaskHost />
@@ -86,7 +81,10 @@
 <script lang="ts" setup>
   import { useToast } from '@/composables/useToast'
   import { useLoginUserStore } from '@/stores/loginUserStore'
+  import { usePasswordDialogStore } from '@/stores/passwordDialogStore'
   import { useSecondaryPanelStore } from '@/stores/secondaryPanelStore'
+  import { useSignatureDialogStore } from '@/stores/signatureDialogStore'
+  import { useThemeStore } from '@/stores/themeStore'
   import { useUserCardStore } from '@/stores/userCardStore'
   import type { User } from '@/types/user'
   import GlobalTopBar from '@/views/layout/components/GlobalTopBar.vue'
@@ -107,13 +105,11 @@
   const loginUserStore = useLoginUserStore()
   const { user: loginUser } = storeToRefs(loginUserStore)
   const userCardStore = useUserCardStore()
-  const { cardVisible, cardUser, cardSource } = storeToRefs(userCardStore)
+  const { dialogVisible: cardVisible, cardUser, cardSource } = storeToRefs(userCardStore)
+  const { visible: passwordVisible } = storeToRefs(usePasswordDialogStore())
+  const { visible: signatureVisible } = storeToRefs(useSignatureDialogStore())
+  const { dialogVisible: themeVisible } = storeToRefs(useThemeStore())
   const toast = useToast()
-
-  // 顶部栏打开个人档案：把自己作为名片打开
-  const openProfile = () => {
-    if (loginUser.value) userCardStore.open(loginUser.value)
-  }
 
   const PANEL_MIN_WIDTH = 280
 
@@ -274,10 +270,6 @@
     }
     clampPanelWidth()
   }
-
-  const themeDialogVisible = ref(false)
-  const passwordDialogVisible = ref(false)
-  const signatureDialogVisible = ref(false)
 
   // ===== 个人档案保存处理 =====
   // 心情保存成功后刷新 store

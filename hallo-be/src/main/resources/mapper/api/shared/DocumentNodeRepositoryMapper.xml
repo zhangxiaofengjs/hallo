@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hallo.api.shared.mapper.DocumentNodeRepositoryMapper">
+
+    <resultMap id="documentNodeResultMap" type="com.hallo.api.shared.mapper.model.DocumentNodeRepositoryModel">
+        <id column="c_id" property="id" />
+        <result column="c_uid" property="uid" />
+        <result column="c_space_id" property="spaceId" />
+        <result column="c_type" property="type" />
+        <result column="c_parent_id" property="parentId" />
+        <result column="c_path" property="path" />
+        <result column="c_name" property="name" />
+        <result column="c_file_id" property="fileId" />
+        <result column="c_public" property="publicVisible" />
+        <result column="c_deleted_batch" property="deletedBatch" />
+        <result column="c_deleted_time" property="deletedTime" />
+        <result column="c_created_user_id" property="createdUserId" />
+        <result column="c_updated_user_id" property="updatedUserId" />
+        <result column="c_created_time" property="createdTime" />
+        <result column="c_updated_time" property="updatedTime" />
+    </resultMap>
+
+    <select id="getList" resultMap="documentNodeResultMap">
+        SELECT c_id,
+               c_uid,
+               c_space_id,
+               c_type,
+               c_parent_id,
+               c_path,
+               c_name,
+               c_file_id,
+               c_public,
+               c_deleted_batch,
+               c_deleted_time,
+               c_created_user_id,
+               c_updated_user_id,
+               c_created_time,
+               c_updated_time
+        FROM t_document_node
+        <where>
+            <if test="spaceId != null">
+                c_space_id = #{spaceId}
+            </if>
+            <if test="id != null">
+                AND c_id = #{id}
+            </if>
+            <if test="uid != null and uid != ''">
+                AND c_uid = #{uid}
+            </if>
+            <if test="uids != null and uids.size() > 0">
+                AND c_uid IN
+                <foreach collection="uids" item="item" open="(" separator="," close=")">
+                    #{item}
+                </foreach>
+            </if>
+            <if test="parentId != null">
+                AND c_parent_id = #{parentId}
+            </if>
+            <if test="rootOnly != null and rootOnly">
+                AND c_parent_id IS NULL
+            </if>
+            <if test="fileId != null">
+                AND c_file_id = #{fileId}
+            </if>
+            <if test="deleted != null">
+                <choose>
+                    <when test="deleted">AND c_deleted_batch IS NOT NULL</when>
+                    <otherwise>AND c_deleted_batch IS NULL</otherwise>
+                </choose>
+            </if>
+            <if test="name != null and name != ''">
+                AND LOWER(c_name) = LOWER(#{name})
+            </if>
+            <if test="nameLike != null and nameLike != ''">
+                AND LOWER(c_name) LIKE '%' || LOWER(#{nameLike}) || '%'
+            </if>
+            <if test="pathPrefix != null and pathPrefix != ''">
+                AND (c_path = #{pathPrefix} OR c_path LIKE #{pathPrefix} || '/%')
+            </if>
+            <if test="batch != null and batch != ''">
+                AND c_deleted_batch = #{batch}
+            </if>
+        </where>
+        ORDER BY c_type ASC, LOWER(c_name) ASC
+    </select>
+
+    <insert id="add" parameterType="com.hallo.api.shared.mapper.model.DocumentNodeRepositoryModel"
+        useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO t_document_node (
+            c_space_id, c_uid, c_type, c_parent_id, c_path, c_name, c_file_id,
+            c_public, c_created_user_id, c_updated_user_id
+        ) VALUES (
+            #{spaceId}, #{uid}, #{type}, #{parentId}, #{path}, #{name}, #{fileId},
+            COALESCE(#{publicVisible}, TRUE), #{createdUserId}, #{updatedUserId}
+        )
+    </insert>
+
+    <update id="update" parameterType="com.hallo.api.shared.mapper.model.DocumentNodeRepositoryModel">
+        UPDATE t_document_node
+        SET c_name = #{name},
+            c_parent_id = #{parentId},
+            c_path = #{path},
+            c_file_id = #{fileId},
+            c_public = #{publicVisible},
+            c_deleted_batch = #{deletedBatch},
+            c_deleted_time = #{deletedTime},
+            c_updated_user_id = #{updatedUserId},
+            c_updated_time = CURRENT_TIMESTAMP
+        WHERE c_id = #{id} AND c_space_id = #{spaceId}
+    </update>
+
+    <delete id="delete">
+        DELETE FROM t_document_node
+        WHERE c_id IN
+        <foreach collection="ids" item="item" open="(" separator="," close=")">
+            #{item}
+        </foreach>
+    </delete>
+
+</mapper>

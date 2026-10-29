@@ -35,6 +35,15 @@
             <if test="spaceId != null">
                 c_space_id = #{spaceId}
             </if>
+            <if test="id != null">
+                AND c_id = #{id}
+            </if>
+            <if test="ids != null and ids.size() > 0">
+                AND c_id IN
+                <foreach collection="ids" item="item" open="(" separator="," close=")">
+                    #{item}
+                </foreach>
+            </if>
             <if test="uids != null and uids.size() > 0">
                 AND c_uid IN
                 <foreach collection="uids" item="uid" open="(" separator="," close=")">

@@ -16,7 +16,7 @@ export type CardSource = 'contact' | 'dm' | 'group'
 export const useUserCardStore = defineStore('user-card', () => {
   // 当前名片对应的用户（自己或别人）
   const cardUser = ref<User | null>(null)
-  const cardVisible = ref(false)
+  const dialogVisible = ref(false)
   // 来源：群聊里的他人可显示「发消息 / 添加联系人」按钮
   const cardSource = ref<CardSource>('dm')
 
@@ -24,8 +24,8 @@ export const useUserCardStore = defineStore('user-card', () => {
   function open(user: User, source: CardSource = 'dm') {
     cardUser.value = user
     cardSource.value = source
-    cardVisible.value = true
+    dialogVisible.value = true
   }
 
-  return { cardUser, cardVisible, cardSource, open }
+  return { cardUser, dialogVisible, cardSource, open }
 })

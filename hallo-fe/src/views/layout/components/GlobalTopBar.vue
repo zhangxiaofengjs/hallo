@@ -15,15 +15,15 @@
       <TopBarNotification />
 
       <!-- 用户卡片：头像 + 昵称 + 心情 -->
-      <div class="topbar-user" @click="emit('open-profile')" title="个人档案">
-        <div class="topbar-avatar-wrap" @click.stop="emit('open-profile')" title="个人档案">
+      <div class="topbar-user" @click="openProfile" title="个人档案">
+        <div class="topbar-avatar-wrap" @click.stop="openProfile" title="个人档案">
           <v-badge dot :color="selfStatusColor" location="bottom right" offset-x="-2" offset-y="0">
             <Avatar size="36" :text="loginUser?.nickname" :avatar="loginUser?.avatar" />
           </v-badge>
         </div>
         <div class="topbar-user-meta">
           <div class="topbar-user-name">{{ loginUser?.nickname }}</div>
-          <div class="topbar-user-status" title="设置心情" @click.stop="emit('open-mood')">
+          <div class="topbar-user-status" title="设置心情" @click.stop="signatureDialogStore.open()">
             <span v-if="loginUser?.personalStatus" class="topbar-user-status-emoji">
               {{ loginUser.personalStatus }}
             </span>
@@ -45,90 +45,39 @@
       <div class="topbar-sep"></div>
 
       <!-- 齿轮菜单 -->
-      <v-menu location="bottom end" :close-on-content-click="true">
-        <template v-slot:activator="{ props: menuProps }">
-          <v-btn
-            v-bind="menuProps"
-            icon="mdi-dots-vertical"
-            size="34"
-            variant="text"
-            density="comfortable"
-            class="topbar-btn"
-            title="菜单"
-          ></v-btn>
-        </template>
-        <div class="topbar-menu">
-          <button type="button" class="topbar-menu-item" @click="secondaryPanelStore.openPanel()">
-            <v-icon icon="mdi-dock-right" size="15" class="topbar-menu-icon" />
-            <span>打开侧面板</span>
-          </button>
-          <button type="button" class="topbar-menu-item" @click="emit('open-theme')">
-            <v-icon icon="mdi-theme-light-dark" size="15" class="topbar-menu-icon" />
-            <span>主题</span>
-          </button>
-          <button
-            v-if="loginUser?.role === UserRoleEnum.ADMIN"
-            type="button"
-            class="topbar-menu-item"
-            @click="handleGoSystem"
-          >
-            <v-icon icon="mdi-shield-account" size="15" class="topbar-menu-icon" />
-            <span>后台管理</span>
-          </button>
-          <button type="button" class="topbar-menu-item" @click="emit('open-password')">
-            <v-icon icon="mdi-lock-reset" size="15" class="topbar-menu-icon" />
-            <span>修改密码</span>
-          </button>
-          <button type="button" class="topbar-menu-item" @click="handleLogout">
-            <v-icon icon="mdi-logout" size="15" class="topbar-menu-icon" />
-            <span>退出登录</span>
-          </button>
-        </div>
-      </v-menu>
+      <TopBarMenu />
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-  import SpaceSwitcher from '@/components/SpaceSwitcher.vue'
-  import { UserRoleEnum } from '@/enums/userEnum'
-  import { useLoginUserStore } from '@/stores/loginUserStore'
-  import { useSecondaryPanelStore } from '@/stores/secondaryPanelStore'
   import Avatar from '@/components/Avatar.vue'
+  import SpaceSwitcher from '@/components/SpaceSwitcher.vue'
+  import { useLoginUserStore } from '@/stores/loginUserStore'
+  import { useSignatureDialogStore } from '@/stores/signatureDialogStore'
+  import { useUserCardStore } from '@/stores/userCardStore'
   import colorService from '@/utils/toolUtil'
+  import TopBarMenu from '@/views/layout/components/GlobalTopBar/TopBarMenu.vue'
   import TopbarSearch from '@/views/layout/components/GlobalTopBar/TopbarSearch.vue'
   import TopBarNotification from '@/views/layout/components/TopBarNotification.vue'
   import { storeToRefs } from 'pinia'
   import { computed } from 'vue'
-  import { useRouter } from 'vue-router'
-
-  const emit = defineEmits<{
-    'open-profile': []
-    'open-mood': []
-    'open-theme': []
-    'open-password': []
-  }>()
 
   const loginUserStore = useLoginUserStore()
   const { user: loginUser } = storeToRefs(loginUserStore)
-  const secondaryPanelStore = useSecondaryPanelStore()
-  const router = useRouter()
+  const userCardStore = useUserCardStore()
+  const signatureDialogStore = useSignatureDialogStore()
+
+  /** 个人档案：点自己 → 把自己作为名片打开（弹窗实例在 MainLayoutView） */
+  const openProfile = () => {
+    if (loginUser.value) userCardStore.open(loginUser.value)
+  }
 
   // 右上角头像状态点颜色：与通讯录/会话列表一致（基于用户状态）
   const selfStatusColor = computed(() => {
     if (!loginUser.value) return '#a1a1a1'
     return colorService.getStatusColor(loginUser.value)
   })
-
-  // ===== 用户操作 =====
-  const handleGoSystem = () => {
-    const route = router.resolve('/system')
-    window.open(route.href, '_blank')
-  }
-
-  const handleLogout = () => {
-    loginUserStore.logout()
-  }
 </script>
 
 <style lang="less" scoped>
@@ -175,21 +124,6 @@
   }
 
   // ---- 右侧 ----
-  // 主题色 / 设置 图标始终显示为主题色，hover 时轻微降低透明度作为反馈
-  .topbar-btn {
-    flex-shrink: 0;
-    color: rgb(var(--v-theme-primary)) !important;
-
-    &:hover {
-      opacity: 0.85;
-    }
-  }
-
-  // 鲜艳模式（关闭混色）：纯主题色底，图标反色保证可见
-  html.theme-vivid:not(.theme-dark) .global-topbar .topbar-btn {
-    color: rgb(var(--theme-vivid-on-surface)) !important;
-  }
-
   // 鲜艳模式：中间搜索框 / 左侧会话切换胶囊为浅色底，内部文字需局部翻转回深色（否则整树反白后白字白底）
   html.theme-vivid:not(.theme-dark) .global-topbar .topbar-search,
   html.theme-vivid:not(.theme-dark) .global-topbar .topbar-mode-switch {
@@ -198,44 +132,6 @@
 
   html.theme-vivid .global-topbar .topbar-user:hover {
     background: rgba(255, 255, 255, 0.12);
-  }
-
-  // ---- 设置菜单（自定义实现：不用 v-list，字号/间距/图标颜色完全可控）----
-  .topbar-menu {
-    min-width: 120px;
-    padding: 4px 0;
-    background: rgb(var(--v-theme-surface));
-    border: 1px solid rgba(var(--v-theme-on-surface), 0.1);
-    border-radius: 8px;
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
-    overflow: hidden;
-  }
-
-  .topbar-menu-item {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    width: 100%;
-    padding: 7px 12px;
-    border: none;
-    background: transparent;
-    font-size: 13px;
-    line-height: 1.2;
-    color: rgba(var(--v-theme-on-surface), 0.85);
-    font-family: inherit;
-    text-align: left;
-    cursor: pointer;
-    user-select: none;
-    transition: background-color 0.15s;
-
-    &:hover {
-      background: rgba(var(--v-theme-on-surface), 0.08);
-    }
-  }
-
-  .topbar-menu-icon {
-    flex-shrink: 0;
-    color: rgb(var(--v-theme-primary));
   }
 
   .topbar-sep {

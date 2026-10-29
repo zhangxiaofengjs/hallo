@@ -101,5 +101,9 @@ EXECUTE FUNCTION set_updated_time();
 -- t_user_scheduled_task
 CREATE TRIGGER trg_t_user_scheduled_task_set_updated_time
 BEFORE UPDATE ON t_user_scheduled_task
+
+-- t_document_node
+CREATE TRIGGER trg_t_document_node_set_updated_time
+BEFORE UPDATE ON t_document_node
 FOR EACH ROW
 EXECUTE FUNCTION set_updated_time();

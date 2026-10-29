@@ -12,7 +12,8 @@ import lombok.RequiredArgsConstructor;
 
 /**
  * 文件下载路由：业务处理在 {@link FileDownloadService}，
- * 鉴权由 {@code FileAuthInterceptor}（登录态 cookie）+ 服务内空间成员校验完成。
+ * 鉴权由 {@code FileAuthInterceptor}（登录态 cookie）+ 服务内空间成员校验完成；
+ * 文件库节点引用的物理文件再按节点可见性判定。
  */
 @RestController
 @RequiredArgsConstructor

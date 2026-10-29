@@ -14,6 +14,8 @@ import lombok.experimental.Accessors;
 @Data
 @Accessors(chain = true)
 public class FileRepositoryParam {
+  private Long id;
+  private List<Long> ids;
   private List<String> uids;
   private Long userId;
   private String relativePath;

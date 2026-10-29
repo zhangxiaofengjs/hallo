@@ -1,6 +1,7 @@
 import { computed, ref } from 'vue'
 import { useTheme as useVuetifyTheme } from 'vuetify'
 import { defineStore } from 'pinia'
+import { deriveDarkAccent, getContrastText } from '@/utils/colorUtil'
 
 /** 主题色本地存储 key */
 const KEY = 'hallo-theme-color'
@@ -8,74 +9,14 @@ const KEY = 'hallo-theme-color'
 const MODE_KEY = 'hallo-theme-mode'
 /** 混色开关本地存储 key */
 const MIX_KEY = 'hallo-theme-mix'
-/** 默认主题色：取预设色板中的「窃蓝」（色板内可直接选中/回退；旧默认 #6199dd 不在色板中） */
+/** 默认主题色：预设色板中的「窃蓝」 */
 const DEFAULT_COLOR = '#58A1B5'
 /** 默认明暗模式 */
 const DEFAULT_MODE: 'light' | 'dark' = 'light'
 /** 默认混色：开启（面板底色掺灰，偏淡雅） */
 const DEFAULT_MIX = true
 
-// ---- 颜色纯函数（模块级导出，供组件复用） ----
-
-/** sRGB 单通道线性化（WCAG 相对亮度计算用）。 */
-function linearizeChannel(c: number): number {
-  const s = c / 255
-  return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4
-}
-
-/** WCAG 相对亮度（0~1，按 D65 系数加权线性 RGB）。 */
-export function relativeLuminance(hex: string): number {
-  const r = linearizeChannel(parseInt(hex.slice(1, 3), 16))
-  const g = linearizeChannel(parseInt(hex.slice(3, 5), 16))
-  const b = linearizeChannel(parseInt(hex.slice(5, 7), 16))
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b
-}
-
-/** WCAG 对比率（1~21），越大约可读性越好。 */
-export function contrastRatio(hexA: string, hexB: string): number {
-  const la = relativeLuminance(hexA)
-  const lb = relativeLuminance(hexB)
-  const [hi, lo] = la >= lb ? [la, lb] : [lb, la]
-  return (hi + 0.05) / (lo + 0.05)
-}
-
-/**
- * 按 WCAG 对比率取可读的反色文字（浅底黑字 / 深底白字），供纯色面板底文本使用。
- * 黑/白两色分别与底色算对比率、取更高者——即二选一下的全局最高对比，
- * 对自选的中等亮度颜色也比旧「加权亮度阈值 150」判定更准确。
- */
-export function getContrastText(hex: string): string {
-  return contrastRatio(hex, '#ffffff') >= contrastRatio(hex, '#212121')
-    ? '#ffffff'
-    : '#212121'
-}
-
-/** 暗色模式下深色主题的提亮目标亮度（约 0.2，对近黑 #121212 底约 4.5:1，见 deriveDarkAccent）。 */
-export const DARK_ACCENT_LUMINANCE = 0.2
-
-/** sRGB 单通道线性值编码回 8bit。 */
-function delinearizeChannel(lin: number): number {
-  const s = lin <= 0.0031308 ? lin * 12.92 : 1.055 * lin ** (1 / 2.4) - 0.055
-  return Math.round(Math.min(255, Math.max(0, s * 255)))
-}
-
-/**
- * 暗色模式用的主题强调色：主题色太深（玄色/胭脂等接近黑）时在近黑面板上不可见，
- * 于是在线性空间内向白色提亮到 DARK_ACCENT_LUMINANCE，让深色主题在黑天模式下的
- * 链接/@提及/图标/按钮等强调元素自动可读——取代旧的 html.theme-deep 逐个打补丁。
- * 本身够亮的主题色原样返回。
- */
-export function deriveDarkAccent(hex: string): string {
-  const L = relativeLuminance(hex)
-  if (L >= DARK_ACCENT_LUMINANCE) return hex
-  const t = (DARK_ACCENT_LUMINANCE - L) / (1 - L)
-  const chan = (lin: number) => delinearizeChannel(lin * (1 - t) + t)
-  const p = (n: number) => n.toString(16).padStart(2, '0')
-  const r = chan(linearizeChannel(parseInt(hex.slice(1, 3), 16)))
-  const g = chan(linearizeChannel(parseInt(hex.slice(3, 5), 16)))
-  const b = chan(linearizeChannel(parseInt(hex.slice(5, 7), 16)))
-  return `#${p(r)}${p(g)}${p(b)}`
-}
+// ---- 预设色板 ----
 
 /** 预设主题色板（亮色，已混入灰调降低艳丽感），value 为主题色，name 为颜色名称 */
 export const THEME_COLORS = [
@@ -119,7 +60,7 @@ function normalizeStoredColor(raw: string | null): string {
  * - 明暗模式：切换 Vuetify 全局主题名（light / dark），黑天模式下
  *   聊天面板、顶栏、侧边栏变黑，字体/对话框/按钮通过 on-surface/surface 变量自适应。
  * - 文字颜色：鲜艳面板的纯色底文字通过 --theme-vivid-on-surface 整树翻转；
- *   黑天下深色主题不再单独打补丁——dark 主题的 primary 会自动提亮（deriveDarkAccent），
+ *   黑天下 dark 主题的 primary 会自动提亮（deriveDarkAccent），
  *   链接/@提及/工具栏图标等强调元素在黑底上自然可读。
  * - 持久化：三态写入 localStorage；监听 window storage 事件，其它标签页改动时同步（跨标签一致）。
  */
@@ -137,6 +78,12 @@ export const useThemeStore = defineStore('theme', () => {
       : DEFAULT_MIX
   )
   const isDark = computed(() => themeMode.value === 'dark')
+
+  // UI 状态：主题弹窗开关。触发点在顶栏菜单，需要跨组件共享；弹窗实例由 MainLayoutView 渲染。
+  const dialogVisible = ref(false)
+  const openDialog = () => {
+    dialogVisible.value = true
+  }
 
   // 鲜艳模式（不混色）下纯色底面板的「反色字」：
   // 黑天模式下面板底色固定为近黑（v-theme-background），文字恒为白色；
@@ -222,9 +169,11 @@ export const useThemeStore = defineStore('theme', () => {
     themeMode,
     themeMix,
     isDark,
+    dialogVisible,
     setPrimaryColor: applyColor,
     setThemeMode,
     setThemeMix,
     initTheme: restoreFromStorage,
+    openDialog,
   }
 })

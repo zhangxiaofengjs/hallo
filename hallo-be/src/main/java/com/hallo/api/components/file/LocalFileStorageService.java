@@ -78,6 +78,23 @@ public class LocalFileStorageService {
     return fullPath;
   }
 
+  /** 删除物理文件（彻底删除节点、覆盖旧版本时清理） */
+  public void delete(String relativePath) {
+    if (relativePath == null || relativePath.isBlank()) {
+      return;
+    }
+    Path fullPath = resolvePath(relativePath);
+    if (fullPath == null) {
+      return;
+    }
+    try {
+      Files.deleteIfExists(fullPath);
+    } catch (IOException e) {
+      FWLogUtil.error(String.format("文件删除失败: %s", fullPath));
+      FWLogUtil.error(e);
+    }
+  }
+
   public Path resolveAvatarPath(String userUid) {
     if (userUid == null || userUid.isEmpty()) {
       return null;

@@ -17,10 +17,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
 import com.hallo.api.components.file.LocalFileStorageService;
-import com.hallo.api.components.space.SpaceCache;
 import com.hallo.api.shared.mapper.model.FileRepositoryModel;
 import com.hallo.api.shared.repository.FileRepository;
-import com.hallo.fw.context.SecurityContext;
 
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.AllArgsConstructor;
@@ -28,40 +26,41 @@ import lombok.Data;
 import lombok.RequiredArgsConstructor;
 
 /**
- * 文件下载：查记录 + 空间成员校验 + 内容类型判定 + 发字节（磁盘路径解析委托
- * {@link LocalFileStorageService}）。
+ * 文件下载：查记录 + 鉴权（委托 {@link FileAccessService}）+ 内容类型判定 + 发字节
+ * （磁盘路径解析委托 {@link LocalFileStorageService}）。
  *
  * <p>
- * 解析失败（无记录、路径越界、非空间成员）一律 404 —— uid 不可构造，不区分失败原因防探测。
+ * 解析失败（无记录、无权、路径越界）一律 404 —— uid 不可构造，不区分失败原因防探测。
  */
 @Service
 @RequiredArgsConstructor
 public class FileDownloadService {
 
   private final FileRepository fileRepository;
-  private final SpaceCache spaceCache;
   private final LocalFileStorageService fileStorageService;
+  private final FileAccessService fileAccessService;
 
   /**
    * 普通文件下载：{@code /file/{uid}}，uid 全局唯一且不可构造。
-   * 落表记录（含历史头像记录）要求请求者是文件所在空间的成员。
+   * 鉴权（空间成员 + 文件库节点可见性）统一由 {@link FileAccessService#canView} 判定。
    */
   public ResponseEntity<?> serveFile(String fileUid, HttpServletRequest request) {
     if (fileUid == null || fileUid.isEmpty() || fileUid.contains("..")) {
+      return ResponseEntity.notFound().build();
+    }
+    if (!fileAccessService.canView(fileUid)) {
       return ResponseEntity.notFound().build();
     }
     FileRepositoryModel record = fileRepository.getFile(fileUid);
     if (record == null) {
       return ResponseEntity.notFound().build();
     }
-    if (!spaceCache.hasMembership(SecurityContext.getUserUid(), record.getSpaceId())) {
-      return ResponseEntity.notFound().build();
-    }
     Path fullPath = fileStorageService.resolvePath(record.getRelativePath());
     if (fullPath == null) {
       return ResponseEntity.notFound().build();
     }
-    return serve(new FileDownload(fullPath, parseMediaType(record.getMimeType()), record.getFileName()), request);
+    return serve(new FileDownload(fullPath, parseMediaType(record.getMimeType()), record.getFileName()),
+        request);
   }
 
   /**

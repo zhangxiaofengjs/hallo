@@ -11,8 +11,8 @@ import { defineStore } from 'pinia'
 import { computed, nextTick, ref, watch } from 'vue'
 
 // ── 类型 ──────────────────────────────────────────────────
-/** Tab 类型框架：消息列本轮实现；搜索/第二会话为预留（枚举 + 标题映射占位） */
-export type PanelTabKind = 'thread' | 'search' | 'second-conversation'
+/** Tab 类型框架：消息列 / 搜索 / 文件库；第二会话为预留（枚举 + 标题映射占位） */
+export type PanelTabKind = 'thread' | 'search' | 'second-conversation' | 'files'
 
 export interface PanelTab {
   /** 稳定唯一标识（替代旧 tabKey(chatType, threadId) 查找）：thread → `thread:{chatType}:{threadId}` */
@@ -73,6 +73,9 @@ const KEY_PANEL_WIDTH = 'secondary-panel-width'
 /** 搜索 Tab key 前缀：锁定后新搜索另开 Tab，用自增序号保证唯一（搜索 Tab 仅本地、不持久化） */
 const SEARCH_TAB_PREFIX = 'search:results'
 
+/** 文件库 Tab 固定 key：单例，重复打开只激活不新建（仅本地、不持久化） */
+const FILES_TAB_KEY = 'files:library'
+
 export const useSecondaryPanelStore = defineStore('secondary-panel', () => {
   // ── 状态 ────────────────────────────────────────────────
   const tabs = ref<PanelTab[]>([])
@@ -115,6 +118,8 @@ export const useSecondaryPanelStore = defineStore('secondary-panel', () => {
         return '消息列'
       case 'search':
         return '搜索'
+      case 'files':
+        return '文件库'
       case 'second-conversation':
         return tab.title
       default:
@@ -132,6 +137,8 @@ export const useSecondaryPanelStore = defineStore('secondary-panel', () => {
         return 'mdi-message-reply-text-outline'
       case 'search':
         return 'mdi-text-search-variant'
+      case 'files':
+        return 'mdi-folder-multiple-outline'
       case 'second-conversation':
         return ''
       default:
@@ -524,6 +531,32 @@ export const useSecondaryPanelStore = defineStore('secondary-panel', () => {
     if (tab && tab.kind === 'search') tab.locked = locked
   }
 
+  /**
+   * 打开文件库 Tab（单例：已打开则激活，不重复新建）。
+   * 仅本地存在、不写 DB；文件库是空间维度数据，切空间时 clear() 会连同清空，
+   * 需要用户再从顶部菜单打开属于新空间的 Tab。
+   */
+  const openFiles = () => {
+    if (findTab(FILES_TAB_KEY)) {
+      activate(FILES_TAB_KEY)
+      requestActiveTabScroll()
+      return
+    }
+    const tab: PanelTab = {
+      key: FILES_TAB_KEY,
+      kind: 'files',
+      id: 0,
+      chatType: 'user',
+      threadId: 0,
+      title: '文件库',
+      titleSuffix: '',
+      unreadDot: false,
+    }
+    tabs.value.push(tab)
+    activate(tab.key)
+    requestActiveTabScroll()
+  }
+
   /** 打开「新回复」悬停列表中的未打开条目（乐观标题 = 接口返回的会话名，根消息加载后校正） */
   const openFollowedUnread = (key: string) => {
     const item = followedUnread.value[key]
@@ -708,6 +741,7 @@ export const useSecondaryPanelStore = defineStore('secondary-panel', () => {
     loadTabs,
     openThread,
     openSearch,
+    openFiles,
     setSearchLocked,
     closeTab,
     closeAllTabs,

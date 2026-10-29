@@ -113,7 +113,8 @@
 
 <script lang="ts" setup>
   import Dialog from '@/components/Dialog.vue'
-  import { getContrastText, THEME_COLORS as themeColors, useThemeStore } from '@/stores/themeStore'
+  import { THEME_COLORS as themeColors, useThemeStore } from '@/stores/themeStore'
+  import { getContrastText } from '@/utils/colorUtil'
   import { storeToRefs } from 'pinia'
   import { computed } from 'vue'
 

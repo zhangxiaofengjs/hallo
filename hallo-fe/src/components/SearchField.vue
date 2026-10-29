@@ -94,3 +94,17 @@
 
   onUnmounted(clearTimer)
 </script>
+
+<style scoped>
+  /* compact outlined 默认 40px；压到 36px，上下各留 6px 让文字居中 */
+  :deep(.v-field) {
+    --v-input-control-height: 36px;
+  }
+
+  :deep(.v-field__input) {
+    min-height: 36px;
+    padding-top: 6px;
+    padding-bottom: 6px;
+    font-size: 14px;
+  }
+</style>
