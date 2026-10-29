@@ -16,7 +16,7 @@ export function useComDialog() {
   function renderDialog(options: {
     title: string
     text: string
-    buttons?: ("Yes" | "No" | "Copy")[]
+    buttons?: ('Yes' | 'No' | 'Copy')[]
     onConfirm?: () => void
     onCancel?: () => void
   }) {

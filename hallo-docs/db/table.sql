@@ -763,8 +763,8 @@ COMMENT ON COLUMN t_user_scheduled_task.c_updated_time IS '更新时间';
 CREATE INDEX IF NOT EXISTS idx_ust_owner ON t_user_scheduled_task(c_space_id, c_owner_id);
 CREATE INDEX IF NOT EXISTS idx_ust_status ON t_user_scheduled_task(c_space_id, c_status);
 CREATE INDEX IF NOT EXISTS idx_ust_target ON t_user_scheduled_task(c_space_id, c_chat_type, c_target_id);
-
 -- 24. 文档节点表 (t_document_node)
+
 --     文件夹(c_type=0)与文件条目(c_type=1)同表，一个空间一个文件库
 --     c_parent_id 指向父节点（根节点为 NULL），c_path 为冗余物化路径
 -- ============================================================
