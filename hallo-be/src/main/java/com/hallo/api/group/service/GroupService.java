@@ -896,9 +896,6 @@ public class GroupService {
     if (announcement == null) {
       BizException.throwException("公告不存在");
     }
-    if (!announcement.getCreatedUserId().equals(SecurityContext.getUserId())) {
-      BizException.throwException("只有公告创建者可以查看已读状态");
-    }
 
     // 查询群公告已读状态
     List<GroupAnnouncementReadModel> allUsers = announcementMapper.getReadStatusByAnnouncementId(group.getId(),

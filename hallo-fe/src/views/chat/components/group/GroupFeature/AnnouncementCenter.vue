@@ -151,7 +151,10 @@
     try {
       await groupService.markAnnouncementAsRead(uid, id)
       unreadAnnouncements.value = unreadAnnouncements.value.filter((a) => a.id !== id)
-      announcements.value = announcements.value.map((a) => (a.id === id ? { ...a, read: 1 } : a))
+      announcements.value = announcements.value.map((a) => {
+        if (a.id !== id || a.read === 1) return a
+        return { ...a, read: 1, readCount: Math.min(a.readCount + 1, a.userCount) }
+      })
       // 横幅未读数不足时补充
       if (unreadAnnouncements.value.length < 3) {
         const more = await groupService.getUnreadAnnouncements(uid)

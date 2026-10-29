@@ -72,9 +72,7 @@
                 <span class="text-body-2 text-medium-emphasis">
                   {{ formatDate(item.updatedTime, 'yyyy-MM-dd HH:mm') }}
                 </span>
-                <!-- 创建者：显示已读人数 -->
                 <v-chip
-                  v-if="item.editable === 1"
                   size="small"
                   :color="item.readCount === item.userCount ? 'success' : 'primary'"
                   variant="tonal"
@@ -83,13 +81,6 @@
                 >
                   {{ item.readCount }}/{{ item.userCount }}人已读
                 </v-chip>
-                <!-- 非创建者：显示自己已读/未读 -->
-                <template v-else>
-                  <v-chip v-if="item.read === 1" size="small" color="success" variant="tonal">
-                    已读
-                  </v-chip>
-                  <v-chip v-else size="small" color="grey" variant="tonal">未读</v-chip>
-                </template>
                 <v-spacer />
                 <div class="d-flex ga-1">
                   <v-tooltip text="查看详情" color="primary">
