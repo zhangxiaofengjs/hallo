@@ -9,6 +9,11 @@
         <div class="search-summary text-truncate">
           搜索「{{ keyword }}」 · {{ results.length }} 条结果
         </div>
+        <SearchTimeRangeDialog
+          :initial-start-time="appliedStartTime"
+          :initial-end-time="appliedEndTime"
+          @apply="applyDateRange"
+        />
         <v-icon
           :icon="locked ? 'mdi-lock' : 'mdi-lock-open-outline'"
           size="16"
@@ -81,6 +86,7 @@
   import type { PanelTab } from '@/stores/secondaryPanelStore'
   import type { Message } from '@/types/message'
   import Avatar from '@/components/Avatar.vue'
+  import SearchTimeRangeDialog from './SearchTimeRangeDialog.vue'
   import { formatMessageTime } from '@/utils/chatTimeUtil'
   import { highlightKeyword, segmentToPlainText } from '@/utils/messageTextUtil'
 
@@ -95,6 +101,15 @@
   const keyword = computed(() => props.tab.searchKeyword ?? '')
   const results = ref<Message[]>([])
   const loading = ref(false)
+  const appliedStartTime = ref<string>()
+  const appliedEndTime = ref<string>()
+  let searchSeq = 0
+
+  const applyDateRange = (startTime?: string, endTime?: string) => {
+    appliedStartTime.value = startTime
+    appliedEndTime.value = endTime
+    void doSearch()
+  }
 
   // 锁定态：锁定后该 Tab 结果保留，后续新搜索会另开结果 Tab 而非覆盖本 Tab
   const locked = computed(() => props.tab.locked === true)
@@ -129,18 +144,26 @@
 
   const doSearch = async () => {
     const kw = keyword.value.trim()
+    const seq = ++searchSeq
     collapsed.value = {} // 新一次搜索重置折叠状态
     if (!kw) {
       results.value = []
+      loading.value = false
       return
     }
     loading.value = true
     try {
-      results.value = await messageService.searchMessages(kw, undefined, ALL_LIMIT)
+      const result = await messageService.searchMessages({
+        keyword: kw,
+        limit: ALL_LIMIT,
+        startTime: appliedStartTime.value,
+        endTime: appliedEndTime.value,
+      })
+      if (seq === searchSeq) results.value = result
     } catch {
-      results.value = []
+      if (seq === searchSeq) results.value = []
     } finally {
-      loading.value = false
+      if (seq === searchSeq) loading.value = false
     }
   }
 

@@ -259,7 +259,7 @@
     const seq = ++searchSeq
     loading.value = true
     try {
-      const result = await messageService.searchMessages(kw, undefined, limit)
+      const result = await messageService.searchMessages({ keyword: kw, limit })
       if (seq === searchSeq) messages.value = result
     } catch {
       if (seq === searchSeq) messages.value = []

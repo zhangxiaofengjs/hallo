@@ -1,5 +1,6 @@
 package com.hallo.api.message.mapper;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 import org.apache.ibatis.annotations.Mapper;
@@ -21,6 +22,8 @@ public interface UserMessageMapper {
   List<MessageModel> searchByKeyword(@Param("keyword") String keyword,
       @Param("loginUserId") Long loginUserId,
       @Param("fromId") Long fromId,
+      @Param("startTime") LocalDateTime startTime,
+      @Param("endTime") LocalDateTime endTime,
       @Param("limit") int limit,
       @Param("spaceId") Long spaceId);
 

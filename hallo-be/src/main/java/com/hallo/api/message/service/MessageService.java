@@ -253,6 +253,10 @@ public class MessageService {
     }
     keyword = escapeLike(keyword.trim());
     Long loginUserId = SecurityContext.getUserId();
+    if (request.getStartTime() != null && request.getEndTime() != null
+        && !request.getStartTime().isBefore(request.getEndTime())) {
+      return BizException.throwException("搜索时间范围不合法");
+    }
 
     Long fromId = null;
     if (request.getFromUid() != null && !request.getFromUid().trim().isEmpty()) {
@@ -265,9 +269,11 @@ public class MessageService {
 
     int limit = request.getLimit() > 0 ? request.getLimit() : 20;
 
-    List<MessageModel> userRows = userMessageMapper.searchByKeyword(keyword, loginUserId, fromId, limit,
+    List<MessageModel> userRows = userMessageMapper.searchByKeyword(
+        keyword, loginUserId, fromId, request.getStartTime(), request.getEndTime(), limit,
         SpaceContext.requireSpaceId());
-    List<MessageModel> groupRows = groupMessageMapper.searchByKeyword(keyword, loginUserId, fromId, limit,
+    List<MessageModel> groupRows = groupMessageMapper.searchByKeyword(
+        keyword, loginUserId, fromId, request.getStartTime(), request.getEndTime(), limit,
         SpaceContext.requireSpaceId());
 
     // 搜索结果也附带表情反应（按会话类型分别批量补，避免 USER/GROUP 消息 id 冲突）

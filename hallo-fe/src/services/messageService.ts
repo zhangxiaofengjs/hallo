@@ -1,4 +1,9 @@
-import type { Message, MessageRequest, MessageResponse } from '@/types/message'
+import type {
+  Message,
+  MessageRequest,
+  MessageResponse,
+  MessageSearchRequest,
+} from '@/types/message'
 import type { HttpResponse } from '@/types'
 import httpService from '@/utils/httpUtil'
 import BizError from '@/utils/bizErrorUtil'
@@ -74,11 +79,19 @@ class MessageService {
   /**
    * 跨会话关键词搜索消息（包含消息列回复，可选按发送者过滤）
    */
-  searchMessages = async (keyword: string, fromUid?: string, limit = 20): Promise<Message[]> => {
+  searchMessages = async ({
+    keyword,
+    fromUid,
+    limit = 20,
+    startTime,
+    endTime,
+  }: MessageSearchRequest): Promise<Message[]> => {
     const response = await httpService.post<MessageResponse>(`/message/search`, {
       keyword,
       fromUid: fromUid || null,
       limit,
+      startTime: startTime || null,
+      endTime: endTime || null,
     })
     if (!response.success) {
       return BizError.error(response.message)

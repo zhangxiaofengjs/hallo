@@ -1,5 +1,7 @@
 package com.hallo.api.message.dto.request;
 
+import java.time.LocalDateTime;
+
 import lombok.Data;
 
 /**
@@ -15,4 +17,8 @@ public class MessageSearchRequest {
 
   /** 返回条数，默认 20 */
   private int limit;
+
+  private LocalDateTime startTime;
+
+  private LocalDateTime endTime;
 }

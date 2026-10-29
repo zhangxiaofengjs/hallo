@@ -113,6 +113,14 @@ export interface MessageReaction {
 
 export type MessageResponse = HttpResponse<Message[]>
 
+export interface MessageSearchRequest {
+  keyword: string
+  fromUid?: string
+  limit?: number
+  startTime?: string
+  endTime?: string
+}
+
 // 消息请求参数
 export interface MessageRequest {
   uid: string

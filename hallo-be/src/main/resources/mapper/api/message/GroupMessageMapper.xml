@@ -119,6 +119,12 @@
       <if test="fromId != null">
         AND gm.c_from_id = #{fromId}
       </if>
+      <if test="startTime != null">
+        AND gm.c_created_time <![CDATA[>=]]> #{startTime}
+      </if>
+      <if test="endTime != null">
+        AND gm.c_created_time <![CDATA[<]]> #{endTime}
+      </if>
     </where>
     ORDER BY gm.c_id DESC
     LIMIT #{limit}
