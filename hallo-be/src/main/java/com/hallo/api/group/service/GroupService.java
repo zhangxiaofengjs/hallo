@@ -16,7 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
-import com.hallo.api.common.HalloConstants;
+import com.hallo.api.common.constants.HalloConstants;
 import com.hallo.api.common.dto.Message;
 import com.hallo.api.common.dto.MessageUserRef;
 import com.hallo.api.common.dto.User;
@@ -147,7 +147,8 @@ public class GroupService {
     }
 
     // 添加前的成员（用于通知）
-    List<GroupUserModel> existingMembers = groupUserMapper.getUsersByGroupId(group.getId(), SpaceContext.requireSpaceId());
+    List<GroupUserModel> existingMembers = groupUserMapper.getUsersByGroupId(group.getId(),
+        SpaceContext.requireSpaceId());
     List<String> addedUids = new ArrayList<>();
     List<String> addedNicknames = new ArrayList<>();
 
@@ -256,7 +257,8 @@ public class GroupService {
     }
 
     // 移除前的成员（含被移除者，用于通知）
-    List<GroupUserModel> membersBefore = groupUserMapper.getUsersByGroupId(group.getId(), SpaceContext.requireSpaceId());
+    List<GroupUserModel> membersBefore = groupUserMapper.getUsersByGroupId(group.getId(),
+        SpaceContext.requireSpaceId());
 
     // 删除该用户在群内所有公告的已读记录
     announcementMapper.deleteReadByUserInGroup(group.getId(), user.getId(), SpaceContext.requireSpaceId());
@@ -1064,8 +1066,8 @@ public class GroupService {
           continue;
         }
         Map<String, Object> userPayload = new HashMap<>(payload);
-          List<GroupMessageInfo> infos = groupMessageInfoMapper.getGroupMessageInfoList(user.getId(), List.of(groupId),
-              user.getUid(), SpaceContext.requireSpaceId());
+        List<GroupMessageInfo> infos = groupMessageInfoMapper.getGroupMessageInfoList(user.getId(), List.of(groupId),
+            user.getUid(), SpaceContext.requireSpaceId());
         GroupMessageInfo info = (infos == null || infos.isEmpty()) ? null : infos.get(0);
         userPayload.put("unread", info != null && info.getUnread() != null ? info.getUnread() : 0);
         userPayload.put("announcementUnread",
