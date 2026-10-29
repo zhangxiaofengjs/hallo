@@ -34,6 +34,7 @@
     placeholder="请输入公告内容..."
     :rows="10"
     confirm-text="发布"
+    :loading="creatingAnnouncement"
     @confirm="handleCreateAnnouncement"
   />
   <!-- 已读状态明细弹窗 -->
@@ -73,6 +74,7 @@
   const displayUnreadAnnouncements = computed(() => unreadAnnouncements.value.slice(0, 3))
   const announcements = ref<Announcement[]>([])
   const showCreateDialog = ref(false)
+  const creatingAnnouncement = ref(false)
   const showReadStatusDialog = ref(false)
   const readStatusAnnouncementId = ref(0)
 
@@ -205,11 +207,15 @@
   async function handleCreateAnnouncement(content: string) {
     const uid = props.groupUid
     if (!uid) return
+    creatingAnnouncement.value = true
     try {
       await groupService.createAnnouncement(uid, content)
+      showCreateDialog.value = false
       await refreshAnnouncements()
     } catch (error: any) {
       showError(error)
+    } finally {
+      creatingAnnouncement.value = false
     }
   }
 

@@ -16,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+import com.hallo.api.common.HalloConstants;
 import com.hallo.api.common.dto.Message;
 import com.hallo.api.common.dto.MessageUserRef;
 import com.hallo.api.common.dto.User;
@@ -621,6 +622,7 @@ public class GroupService {
 
     // 创建者自动已读
     announcementMapper.addRead(announcement.getId(), SecurityContext.getUserId(), SpaceContext.requireSpaceId());
+    markBotMembersAsRead(group.getId(), announcement.getId());
 
     // 查询刚创建的群公告
     GroupAnnouncementModel model = announcementMapper.getAnnouncementById(announcement.getId(),
@@ -637,6 +639,14 @@ public class GroupService {
     broadcastAnnouncementEvent(payload, group.getId(), SecurityContext.getUserId());
 
     return toGroupAnnouncementResponse(model);
+  }
+
+  private void markBotMembersAsRead(Long groupId, Long announcementId) {
+    Long spaceId = SpaceContext.requireSpaceId();
+    groupUserMapper.getUsersByGroupId(groupId, spaceId).stream()
+        .filter(user -> HalloConstants.SYSTEM_BOT_ACCOUNT.equals(user.getAccount()))
+        .filter(user -> announcementMapper.hasRead(announcementId, user.getId(), spaceId) == 0)
+        .forEach(user -> announcementMapper.addRead(announcementId, user.getId(), spaceId));
   }
 
   /**
@@ -674,6 +684,7 @@ public class GroupService {
 
     // 创建者自动已读
     announcementMapper.addRead(announcementId, SecurityContext.getUserId(), SpaceContext.requireSpaceId());
+    markBotMembersAsRead(group.getId(), announcementId);
 
     // 同步内容为更新后的值，避免推送事件携带修改前的旧内容
     announcementModel.setContent(request.getContent().trim());
