@@ -7,18 +7,13 @@ import org.apache.ibatis.annotations.Param;
 
 import com.hallo.api.group.mapper.model.GroupAnnouncementModel;
 import com.hallo.api.group.mapper.model.GroupAnnouncementReadModel;
+import com.hallo.api.group.mapper.parameter.GroupAnnouncementQueryParam;
+import com.hallo.api.group.mapper.parameter.GroupAnnouncementReadParam;
 
-//TODO 动态参数可以解决的问题不要开放那么多SQL
 @Mapper
 public interface GroupAnnouncementMapper {
-  List<GroupAnnouncementModel> getAnnouncementsByGroupId(@Param("groupId") Long groupId, @Param("userId") Long userId,
-      @Param("spaceId") Long spaceId);
-
-  List<GroupAnnouncementModel> getUnreadAnnouncementsByGroupId(@Param("groupId") Long groupId,
-      @Param("userId") Long userId, @Param("spaceId") Long spaceId);
-
-  GroupAnnouncementModel getAnnouncementById(@Param("id") Long id, @Param("userId") Long userId,
-      @Param("spaceId") Long spaceId);
+  // 群公告主体
+  List<GroupAnnouncementModel> getAnnouncements(GroupAnnouncementQueryParam param);
 
   int add(GroupAnnouncementModel announcement);
 
@@ -27,24 +22,15 @@ public interface GroupAnnouncementMapper {
 
   int delete(@Param("id") Long id, @Param("spaceId") Long spaceId);
 
+  int togglePin(@Param("id") Long id, @Param("spaceId") Long spaceId);
+
+  // 群公告已读记录
   int deleteReadByAnnouncementId(@Param("announcementId") Long announcementId, @Param("spaceId") Long spaceId);
 
   int deleteReadByUserInGroup(@Param("groupId") Long groupId, @Param("userId") Long userId,
       @Param("spaceId") Long spaceId);
 
-  int togglePin(@Param("id") Long id, @Param("spaceId") Long spaceId);
-
-  int addRead(@Param("announcementId") Long announcementId, @Param("userId") Long userId,
-      @Param("spaceId") Long spaceId);
-
-  int hasRead(@Param("announcementId") Long announcementId, @Param("userId") Long userId,
-      @Param("spaceId") Long spaceId);
-
-  int addReadBatch(@Param("groupId") Long groupId, @Param("userId") Long userId,
-      @Param("spaceId") Long spaceId);
-
-  int addReadBatchForOwnAnnouncements(@Param("groupId") Long groupId, @Param("userId") Long userId,
-      @Param("spaceId") Long spaceId);
+  int addRead(GroupAnnouncementReadParam param);
 
   List<GroupAnnouncementReadModel> getReadStatusByAnnouncementId(@Param("groupId") Long groupId,
       @Param("announcementId") Long announcementId, @Param("spaceId") Long spaceId);

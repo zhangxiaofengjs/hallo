@@ -20,7 +20,15 @@
     <result column="user_count" property="userCount" />
   </resultMap>
 
-  <select id="getAnnouncementsByGroupId" resultMap="announcementResultMap">
+  <resultMap id="readUserResultMap" type="com.hallo.api.group.mapper.model.GroupAnnouncementReadModel">
+    <result column="uid" property="uid" />
+    <result column="nickname" property="nickname" />
+    <result column="avatar" property="avatar" />
+    <result column="read_time" property="readTime" />
+  </resultMap>
+
+  <!-- 群公告主体 -->
+  <select id="getAnnouncements" resultMap="announcementResultMap">
     SELECT
       a.c_id,
       a.c_group_id,
@@ -41,62 +49,17 @@
     INNER JOIN t_group g ON a.c_group_id = g.c_id AND g.c_space_id = #{spaceId}
     LEFT JOIN t_user u ON a.c_created_user_id = u.c_id
     LEFT JOIN t_group_announcement_read r ON r.c_announcement_id = a.c_id AND r.c_user_id = #{userId} AND r.c_space_id = #{spaceId}
-    WHERE a.c_group_id = #{groupId}
-      AND a.c_space_id = #{spaceId}
+    WHERE a.c_space_id = #{spaceId}
+      <if test="groupId != null">
+        AND a.c_group_id = #{groupId}
+      </if>
+      <if test="announcementId != null">
+        AND a.c_id = #{announcementId}
+      </if>
+      <if test="unreadOnly">
+        AND r.c_id IS NULL
+      </if>
     ORDER BY a.c_pinned DESC, a.c_updated_time DESC
-  </select>
-
-  <select id="getUnreadAnnouncementsByGroupId" resultMap="announcementResultMap">
-    SELECT
-      a.c_id,
-      a.c_group_id,
-      a.c_content,
-      a.c_pinned,
-      g.c_uid AS group_uid,
-      a.c_created_user_id,
-      u.c_uid AS creator_uid,
-      u.c_nickname AS creator_nickname,
-      u.c_avatar AS creator_avatar,
-      a.c_created_time,
-      a.c_updated_time,
-      0 AS has_read,
-      CASE WHEN a.c_created_user_id = #{userId} THEN 1 ELSE 0 END AS is_editable,
-      (SELECT COUNT(*) FROM t_group_announcement_read r2 INNER JOIN t_user_group ug2 ON r2.c_user_id = ug2.c_user_id AND ug2.c_group_id = a.c_group_id AND r2.c_space_id = #{spaceId} AND ug2.c_space_id = #{spaceId} WHERE r2.c_announcement_id = a.c_id) AS read_count,
-      (SELECT COUNT(*) FROM t_user_group ug WHERE ug.c_group_id = a.c_group_id AND ug.c_space_id = #{spaceId}) AS user_count
-    FROM t_group_announcement a
-    INNER JOIN t_group g ON a.c_group_id = g.c_id AND g.c_space_id = #{spaceId}
-    LEFT JOIN t_user u ON a.c_created_user_id = u.c_id
-    WHERE a.c_group_id = #{groupId}
-      AND a.c_space_id = #{spaceId}
-      AND a.c_id NOT IN (
-        SELECT r.c_announcement_id FROM t_group_announcement_read r WHERE r.c_user_id = #{userId} AND r.c_space_id = #{spaceId}
-      )
-    ORDER BY a.c_pinned DESC, a.c_updated_time DESC
-  </select>
-
-  <select id="getAnnouncementById" resultMap="announcementResultMap">
-    SELECT
-      a.c_id,
-      a.c_group_id,
-      a.c_content,
-      a.c_pinned,
-      g.c_uid AS group_uid,
-      a.c_created_user_id,
-      u.c_uid AS creator_uid,
-      u.c_nickname AS creator_nickname,
-      u.c_avatar AS creator_avatar,
-      a.c_created_time,
-      a.c_updated_time,
-      CASE WHEN r.c_id IS NOT NULL THEN 1 ELSE 0 END AS has_read,
-      CASE WHEN a.c_created_user_id = #{userId} THEN 1 ELSE 0 END AS is_editable,
-      (SELECT COUNT(*) FROM t_group_announcement_read r2 INNER JOIN t_user_group ug2 ON r2.c_user_id = ug2.c_user_id AND ug2.c_group_id = a.c_group_id AND r2.c_space_id = #{spaceId} AND ug2.c_space_id = #{spaceId} WHERE r2.c_announcement_id = a.c_id) AS read_count,
-      (SELECT COUNT(*) FROM t_user_group ug WHERE ug.c_group_id = a.c_group_id AND ug.c_space_id = #{spaceId}) AS user_count
-    FROM t_group_announcement a
-    INNER JOIN t_group g ON a.c_group_id = g.c_id AND g.c_space_id = #{spaceId}
-    LEFT JOIN t_user u ON a.c_created_user_id = u.c_id
-    LEFT JOIN t_group_announcement_read r ON r.c_announcement_id = a.c_id AND r.c_user_id = #{userId} AND r.c_space_id = #{spaceId}
-    WHERE a.c_id = #{id}
-      AND a.c_space_id = #{spaceId}
   </select>
 
   <insert id="add" useGeneratedKeys="true" keyProperty="id" parameterType="com.hallo.api.group.mapper.model.GroupAnnouncementModel">
@@ -129,6 +92,14 @@
       AND c_space_id = #{spaceId}
   </delete>
 
+  <update id="togglePin">
+    UPDATE t_group_announcement
+    SET c_pinned = CASE WHEN c_pinned = 1 THEN 0 ELSE 1 END
+    WHERE c_id = #{id}
+      AND c_space_id = #{spaceId}
+  </update>
+
+  <!-- 群公告已读记录 -->
   <delete id="deleteReadByAnnouncementId">
     DELETE FROM t_group_announcement_read
     WHERE c_announcement_id = #{announcementId}
@@ -144,13 +115,6 @@
       )
   </delete>
 
-  <update id="togglePin">
-    UPDATE t_group_announcement
-    SET c_pinned = CASE WHEN c_pinned = 1 THEN 0 ELSE 1 END
-    WHERE c_id = #{id}
-      AND c_space_id = #{spaceId}
-  </update>
-
   <insert id="addRead">
     INSERT INTO t_group_announcement_read (
       c_announcement_id,
@@ -158,27 +122,7 @@
       c_created_user_id,
       c_updated_user_id,
       c_space_id
-    ) VALUES (
-      #{announcementId},
-      #{userId},
-      #{userId},
-      #{userId},
-      #{spaceId})
-  </insert>
-
-  <select id="hasRead" resultType="int">
-    SELECT COUNT(*) FROM t_group_announcement_read
-    WHERE c_announcement_id = #{announcementId} AND c_user_id = #{userId}
-      AND c_space_id = #{spaceId}
-  </select>
-
-  <insert id="addReadBatch">
-    INSERT INTO t_group_announcement_read (
-      c_announcement_id,
-      c_user_id,
-      c_created_user_id,
-      c_updated_user_id,
-      c_space_id )
+    )
     SELECT
       a.c_id,
       #{userId},
@@ -188,41 +132,14 @@
     FROM t_group_announcement a
     WHERE a.c_group_id = #{groupId}
       AND a.c_space_id = #{spaceId}
+      <if test="announcementId != null">
+        AND a.c_id = #{announcementId}
+      </if>
       AND NOT EXISTS (
         SELECT 1 FROM t_group_announcement_read r
         WHERE r.c_announcement_id = a.c_id AND r.c_user_id = #{userId} AND r.c_space_id = #{spaceId}
       )
   </insert>
-
-  <insert id="addReadBatchForOwnAnnouncements">
-    INSERT INTO t_group_announcement_read (
-      c_announcement_id,
-      c_user_id,
-      c_created_user_id,
-      c_updated_user_id,
-      c_space_id )
-    SELECT
-      a.c_id,
-      #{userId},
-      #{userId},
-      #{userId},
-      #{spaceId}
-    FROM t_group_announcement a
-    WHERE a.c_group_id = #{groupId}
-      AND a.c_space_id = #{spaceId}
-      AND a.c_created_user_id = #{userId}
-      AND NOT EXISTS (
-        SELECT 1 FROM t_group_announcement_read r
-        WHERE r.c_announcement_id = a.c_id AND r.c_user_id = #{userId} AND r.c_space_id = #{spaceId}
-      )
-  </insert>
-
-  <resultMap id="readUserResultMap" type="com.hallo.api.group.mapper.model.GroupAnnouncementReadModel">
-    <result column="uid" property="uid" />
-    <result column="nickname" property="nickname" />
-    <result column="avatar" property="avatar" />
-    <result column="read_time" property="readTime" />
-  </resultMap>
 
   <select id="getReadStatusByAnnouncementId" resultMap="readUserResultMap">
     SELECT

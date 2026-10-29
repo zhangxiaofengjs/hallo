@@ -46,6 +46,8 @@ import com.hallo.api.group.mapper.GroupUserMapper;
 import com.hallo.api.group.mapper.model.GroupAnnouncementModel;
 import com.hallo.api.group.mapper.model.GroupAnnouncementReadModel;
 import com.hallo.api.group.mapper.model.GroupUserModel;
+import com.hallo.api.group.mapper.parameter.GroupAnnouncementQueryParam;
+import com.hallo.api.group.mapper.parameter.GroupAnnouncementReadParam;
 import com.hallo.api.shared.mapper.model.GroupRepositoryModel;
 import com.hallo.api.shared.mapper.model.MessageRepositoryModel;
 import com.hallo.api.shared.mapper.model.UserGroupRepositoryModel;
@@ -340,7 +342,8 @@ public class GroupService {
    * 新成员入群：历史主会话消息与群公告视为已读；入群后的普通消息正常计未读，系统 notice 不计未读。
    */
   private void initNewMemberReadState(Long groupId, Long userId) {
-    announcementMapper.addReadBatch(groupId, userId, SpaceContext.requireSpaceId());
+    announcementMapper.addRead(GroupAnnouncementReadParam.of(groupId, null, userId,
+        SpaceContext.requireSpaceId()));
     Long maxMessageId = groupMessageRepository.getMaxMessageId(groupId);
     if (maxMessageId != null && maxMessageId > 0) {
       groupMessageRepository.addLastRead(groupId, userId, maxMessageId);
@@ -574,8 +577,9 @@ public class GroupService {
     GroupRepositoryModel group = getGroup(groupUid);
 
     // 查询群公告
-    List<GroupAnnouncementModel> models = announcementMapper.getAnnouncementsByGroupId(group.getId(),
-        SecurityContext.getUserId(), SpaceContext.requireSpaceId());
+    List<GroupAnnouncementModel> models = announcementMapper
+        .getAnnouncements(GroupAnnouncementQueryParam.ofGroup(group.getId(), SecurityContext.getUserId(),
+            SpaceContext.requireSpaceId(), false));
     return models.stream().map(this::toGroupAnnouncementResponse).toList();
   }
 
@@ -590,8 +594,9 @@ public class GroupService {
     GroupRepositoryModel group = getGroup(groupUid);
 
     // 查询未读群公告
-    List<GroupAnnouncementModel> models = announcementMapper.getUnreadAnnouncementsByGroupId(group.getId(),
-        SecurityContext.getUserId(), SpaceContext.requireSpaceId());
+    List<GroupAnnouncementModel> models = announcementMapper
+        .getAnnouncements(GroupAnnouncementQueryParam.ofGroup(group.getId(), SecurityContext.getUserId(),
+            SpaceContext.requireSpaceId(), true));
     return models.stream().map(this::toGroupAnnouncementResponse).toList();
   }
 
@@ -621,12 +626,13 @@ public class GroupService {
     announcementMapper.add(announcement);
 
     // 创建者自动已读
-    announcementMapper.addRead(announcement.getId(), SecurityContext.getUserId(), SpaceContext.requireSpaceId());
+    announcementMapper.addRead(GroupAnnouncementReadParam.of(group.getId(), announcement.getId(),
+        SecurityContext.getUserId(), SpaceContext.requireSpaceId()));
     markBotMembersAsRead(group.getId(), announcement.getId());
 
     // 查询刚创建的群公告
-    GroupAnnouncementModel model = announcementMapper.getAnnouncementById(announcement.getId(),
-        SecurityContext.getUserId(), SpaceContext.requireSpaceId());
+    GroupAnnouncementModel model = findAnnouncement(group.getId(), announcement.getId(),
+        SecurityContext.getUserId());
 
     // 落库一条群公告消息进群消息流，并广播给所有群成员
     broadcastAnnouncementMessage(group, model);
@@ -645,8 +651,15 @@ public class GroupService {
     Long spaceId = SpaceContext.requireSpaceId();
     groupUserMapper.getUsersByGroupId(groupId, spaceId).stream()
         .filter(user -> HalloConstants.SYSTEM_BOT_ACCOUNT.equals(user.getAccount()))
-        .filter(user -> announcementMapper.hasRead(announcementId, user.getId(), spaceId) == 0)
-        .forEach(user -> announcementMapper.addRead(announcementId, user.getId(), spaceId));
+        .forEach(user -> announcementMapper.addRead(GroupAnnouncementReadParam.of(groupId, announcementId,
+            user.getId(), spaceId)));
+  }
+
+  private GroupAnnouncementModel findAnnouncement(Long groupId, Long announcementId, Long userId) {
+    List<GroupAnnouncementModel> models = announcementMapper
+        .getAnnouncements(GroupAnnouncementQueryParam.ofAnnouncement(groupId, announcementId, userId,
+            SpaceContext.requireSpaceId()));
+    return models.isEmpty() ? null : models.get(0);
   }
 
   /**
@@ -666,8 +679,8 @@ public class GroupService {
     GroupRepositoryModel group = getGroup(groupUid);
 
     // 查询群公告
-    GroupAnnouncementModel announcementModel = announcementMapper.getAnnouncementById(announcementId,
-        SecurityContext.getUserId(), SpaceContext.requireSpaceId());
+    GroupAnnouncementModel announcementModel = findAnnouncement(group.getId(), announcementId,
+        SecurityContext.getUserId());
     if (announcementModel == null) {
       BizException.throwException("公告不存在");
     }
@@ -683,7 +696,8 @@ public class GroupService {
     announcementMapper.deleteReadByAnnouncementId(announcementId, SpaceContext.requireSpaceId());
 
     // 创建者自动已读
-    announcementMapper.addRead(announcementId, SecurityContext.getUserId(), SpaceContext.requireSpaceId());
+    announcementMapper.addRead(GroupAnnouncementReadParam.of(group.getId(), announcementId,
+        SecurityContext.getUserId(), SpaceContext.requireSpaceId()));
     markBotMembersAsRead(group.getId(), announcementId);
 
     // 同步内容为更新后的值，避免推送事件携带修改前的旧内容
@@ -718,8 +732,8 @@ public class GroupService {
     GroupRepositoryModel group = getGroup(groupUid);
 
     // 查询群公告
-    GroupAnnouncementModel announcementModel = announcementMapper.getAnnouncementById(announcementId,
-        SecurityContext.getUserId(), SpaceContext.requireSpaceId());
+    GroupAnnouncementModel announcementModel = findAnnouncement(group.getId(), announcementId,
+        SecurityContext.getUserId());
     if (announcementModel == null) {
       BizException.throwException("公告不存在");
     }
@@ -796,15 +810,11 @@ public class GroupService {
     GroupRepositoryModel group = getGroup(groupUid);
     Long loginUserId = SecurityContext.getUserId();
 
-    // 当前用户是否已读该群公告
-    int count = announcementMapper.hasRead(announcementId, loginUserId, SpaceContext.requireSpaceId());
-    if (count == 0) {
-      // 当前用户已读该群公告
-      announcementMapper.addRead(announcementId, loginUserId, SpaceContext.requireSpaceId());
-
+    int added = announcementMapper.addRead(GroupAnnouncementReadParam.of(group.getId(), announcementId,
+        loginUserId, SpaceContext.requireSpaceId()));
+    if (added > 0) {
       // 推送公告已读事件给公告创建者
-      GroupAnnouncementModel model = announcementMapper.getAnnouncementById(announcementId, loginUserId,
-          SpaceContext.requireSpaceId());
+      GroupAnnouncementModel model = findAnnouncement(group.getId(), announcementId, loginUserId);
       if (model != null && !model.getCreatedUserId().equals(loginUserId)) {
         sendAnnouncementReadEvent(group.getUid(), model);
       }
@@ -823,18 +833,22 @@ public class GroupService {
     Long loginUserId = SecurityContext.getUserId();
 
     // 查询该用户在本群的未读公告 ID
-    List<Long> unreadIds = announcementMapper.getUnreadAnnouncementsByGroupId(group.getId(), loginUserId,
-        SpaceContext.requireSpaceId()).stream()
+    List<Long> unreadIds = announcementMapper
+        .getAnnouncements(GroupAnnouncementQueryParam.ofGroup(group.getId(), loginUserId,
+            SpaceContext.requireSpaceId(), true))
+        .stream()
         .map(GroupAnnouncementModel::getId).toList();
 
     // 当前用户已读全部群公告
-    announcementMapper.addReadBatch(group.getId(), loginUserId, SpaceContext.requireSpaceId());
+    announcementMapper.addRead(GroupAnnouncementReadParam.of(group.getId(), null, loginUserId,
+        SpaceContext.requireSpaceId()));
 
     // 推送公告已读事件给公告创建者
     if (!unreadIds.isEmpty()) {
       Set<Long> changedIds = new HashSet<>(unreadIds);
-      List<GroupAnnouncementModel> models = announcementMapper.getAnnouncementsByGroupId(group.getId(), loginUserId,
-          SpaceContext.requireSpaceId());
+      List<GroupAnnouncementModel> models = announcementMapper
+          .getAnnouncements(GroupAnnouncementQueryParam.ofGroup(group.getId(), loginUserId,
+              SpaceContext.requireSpaceId(), false));
       for (GroupAnnouncementModel model : models) {
         if (changedIds.contains(model.getId()) && !model.getCreatedUserId().equals(loginUserId)) {
           sendAnnouncementReadEvent(group.getUid(), model);
@@ -852,11 +866,11 @@ public class GroupService {
   @Transactional(rollbackFor = Exception.class)
   public void togglePin(String groupUid, Long announcementId) {
     // 判断当前群组是否存在
-    getGroup(groupUid);
+    GroupRepositoryModel group = getGroup(groupUid);
 
     // 查询群公告
-    GroupAnnouncementModel announcementModel = announcementMapper.getAnnouncementById(announcementId,
-        SecurityContext.getUserId(), SpaceContext.requireSpaceId());
+    GroupAnnouncementModel announcementModel = findAnnouncement(group.getId(), announcementId,
+        SecurityContext.getUserId());
     if (announcementModel == null) {
       BizException.throwException("公告不存在");
     }
@@ -868,7 +882,7 @@ public class GroupService {
     announcementMapper.togglePin(announcementId, SpaceContext.requireSpaceId());
 
     // 重新查询，获取置顶后的新状态
-    announcementModel = announcementMapper.getAnnouncementById(announcementId, SecurityContext.getUserId(), SpaceContext.requireSpaceId());
+    announcementModel = findAnnouncement(group.getId(), announcementId, SecurityContext.getUserId());
 
     // 推送群公告置顶事件给群内其他成员
     Map<String, Object> payload = new HashMap<>();
@@ -891,8 +905,8 @@ public class GroupService {
     GroupRepositoryModel group = getGroup(groupUid);
 
     // 查询群公告
-    GroupAnnouncementModel announcement = announcementMapper.getAnnouncementById(announcementId,
-        SecurityContext.getUserId(), SpaceContext.requireSpaceId());
+    GroupAnnouncementModel announcement = findAnnouncement(group.getId(), announcementId,
+        SecurityContext.getUserId());
     if (announcement == null) {
       BizException.throwException("公告不存在");
     }
