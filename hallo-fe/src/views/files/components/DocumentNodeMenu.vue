@@ -13,11 +13,7 @@
     <div class="node-menu">
       <template v-if="trashMode">
         <button type="button" class="node-menu__item" @click="restore">还原</button>
-        <button
-          type="button"
-          class="node-menu__item node-menu__item--danger"
-          @click="askPurge"
-        >
+        <button type="button" class="node-menu__item node-menu__item--danger" @click="askPurge">
           彻底删除
         </button>
       </template>
@@ -36,7 +32,7 @@
 </template>
 
 <script lang="ts" setup>
-  import { useShowYesNoDialog } from '@/composables/useComDialog'
+  import { useComDialog } from '@/composables/useComDialog'
   import { useToast } from '@/composables/useToast'
   import documentService from '@/services/documentService'
   import { DocumentNodeTypeEnum, type DocumentNode } from '@/types/document'
@@ -58,18 +54,16 @@
 
   const toast = useToast()
   const { download } = useDocumentDownload()
-  const { useShowYesNoDialog: showConfirm } = useShowYesNoDialog()
+  const { showYesNo } = useComDialog()
 
   const isFolder = computed(() => props.node.type === DocumentNodeTypeEnum.FOLDER)
 
   const askDelete = () => {
-    showConfirm({
+    showYesNo({
       title: '删除',
-      message: isFolder.value
+      text: isFolder.value
         ? `「${props.node.name}」及其中的全部内容会移入回收站。`
         : `「${props.node.name}」会移入回收站。`,
-      confirmText: '删除',
-      danger: true,
       onConfirm: async () => {
         try {
           await documentService.remove(props.node.uid)
@@ -101,11 +95,9 @@
     if (!props.node.deletedBatch) {
       return
     }
-    showConfirm({
+    showYesNo({
       title: '彻底删除',
-      message: `「${props.node.name}」所在的这批内容将被永久删除，无法恢复。`,
-      confirmText: '彻底删除',
-      danger: true,
+      text: `「${props.node.name}」所在的这批内容将被永久删除，无法恢复。`,
       onConfirm: async () => {
         try {
           await documentService.purge(props.node.deletedBatch as string)
