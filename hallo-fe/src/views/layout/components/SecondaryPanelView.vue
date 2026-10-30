@@ -140,21 +140,23 @@
         v-for="tab in panelStore.tabs"
         :key="tab.key"
       >
-        <ConversationPanel
-          v-if="tab.kind === 'thread'"
+        <div
           v-show="panelStore.isTabActive(tab.key)"
-          mode="thread"
-          :tab="tab"
-        />
-        <SearchPanelView
-          v-else-if="tab.kind === 'search'"
-          v-show="panelStore.isTabActive(tab.key)"
-          :tab="tab"
-        />
-        <FileLibraryPanel
-          v-else-if="tab.kind === 'files'"
-          v-show="panelStore.isTabActive(tab.key)"
-        />
+          class="tab-pane"
+        >
+          <ConversationPanel
+            v-if="tab.kind === 'thread'"
+            mode="thread"
+            :tab="tab"
+          />
+          <SearchPanelView
+            v-else-if="tab.kind === 'search'"
+            :tab="tab"
+          />
+          <FileLibraryPanel
+            v-else-if="tab.kind === 'files'"
+          />
+        </div>
       </template>
     </div>
   </div>
@@ -657,6 +659,11 @@ import SearchPanelView from '@/views/layout/components/SecondaryPanelView/Search
   .tab-content {
     display: flex;
     flex-direction: column;
+  }
+
+  .tab-pane {
+    height: 100%;
+    min-height: 0;
   }
 
   // ===== 空状态（没有已打开的页面）：居中引导 =====
