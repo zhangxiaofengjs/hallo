@@ -56,6 +56,8 @@
     modelValue: boolean
     /** true 时以悬浮面板显示；默认对话框 */
     floating?: boolean
+    /** 是否允许按住 Shift 连续选择 */
+    allowMultiple?: boolean
     /** 悬浮模式下定位锚点（聊天输入框的 DOM 元素） */
     anchor?: HTMLElement | null
     /** 悬浮模式下定位点（视口坐标，如输入框内光标位置）；提供时面板在该点上方弹出，优先于内部光标测量 */
@@ -64,13 +66,15 @@
 
   const props = withDefaults(defineProps<Props>(), {
     floating: false,
+    allowMultiple: true,
     anchor: null,
     position: null,
   })
   const zhCN = computed(() => ({
     ...rawZhCN,
     loadingMessage: '',
-    searchLabel: props.floating ? '搜索(按住Shift可多选)' : rawZhCN.searchLabel,
+    searchLabel:
+      props.floating && props.allowMultiple ? '搜索(按住Shift可多选)' : rawZhCN.searchLabel,
   }))
 
   const emit = defineEmits<{
@@ -87,7 +91,7 @@
     const unicode = event.detail?.unicode
     if (unicode) {
       emit('select', unicode)
-      if (!shiftPressed) visible.value = false
+      if (!shiftPressed || !props.allowMultiple) visible.value = false
     }
   }
 

@@ -19,7 +19,6 @@ import com.hallo.api.common.dto.Message;
 import com.hallo.api.common.dto.MessageReaction;
 import com.hallo.api.common.dto.MessageUserRef;
 import com.hallo.api.common.dto.User;
-import com.hallo.api.common.enums.SystemConfigKey;
 import com.hallo.api.common.enums.UserEventType;
 import com.hallo.api.common.enums.UserType;
 import com.hallo.api.components.ws.WsMessageSender;
@@ -44,7 +43,6 @@ import com.hallo.api.shared.mapper.parameter.UserGroupRepositoryParam;
 import com.hallo.api.shared.repository.GroupMessageRepository;
 import com.hallo.api.shared.repository.GroupRepository;
 import com.hallo.api.shared.repository.MessageReactionRepository;
-import com.hallo.api.shared.repository.SystemConfigRepository;
 import com.hallo.api.shared.repository.UserGroupRepository;
 import com.hallo.api.shared.repository.UserMessageRepository;
 import com.hallo.api.shared.repository.UserRepository;
@@ -55,6 +53,7 @@ import com.hallo.fw.context.SpaceContext;
 import com.hallo.fw.exception.BizException;
 import com.hallo.fw.util.FWDate;
 import com.hallo.fw.util.FWList;
+import com.hallo.fw.util.FWString;
 
 import lombok.RequiredArgsConstructor;
 
@@ -79,8 +78,6 @@ public class MessageService {
   private final MessageReactionRepository messageReactionRepository;
 
   private final MessageReactionMapper messageReactionMapper;
-
-  private final SystemConfigRepository systemConfigRepository;
 
   private final WsMessageSender wsMessageSender;
 
@@ -595,9 +592,8 @@ public class MessageService {
    * @return 更新后的消息（含 reactions）
    */
   public Message addReaction(Long messageId, UserType type, String reaction) {
-    List<String> allowed = systemConfigRepository.getValue(SystemConfigKey.MESSAGE_REACTIONS.getKey(), List.of());
-    if (!allowed.contains(reaction)) {
-      return BizException.throwException("无效的表情反应");
+    if (FWString.isNullOrEmpty(reaction)) {
+      return BizException.throwException("请选择有效的表情");
     }
     Message root = getMessageById(messageId, type);
     if (root == null) {
@@ -624,9 +620,8 @@ public class MessageService {
    * @return 更新后的消息（含 reactions）
    */
   public Message removeReaction(Long messageId, UserType type, String reaction) {
-    List<String> allowed = systemConfigRepository.getValue(SystemConfigKey.MESSAGE_REACTIONS.getKey(), List.of());
-    if (!allowed.contains(reaction)) {
-      return BizException.throwException("无效的表情反应");
+    if (FWString.isNullOrEmpty(reaction)) {
+      return BizException.throwException("请选择有效的表情");
     }
     Message root = getMessageById(messageId, type);
     if (root == null) {
