@@ -61,8 +61,10 @@
   import ConfirmPopover from '@/components/ConfirmPopover.vue'
   import { useToast } from '@/composables/useToast'
   import checkinService from '@/services/checkinService'
+  import { useLoginUserStore } from '@/stores/loginUserStore'
   import type { Message } from '@/types/message'
   import { formatDeadlineText, getCheckinSegment } from '@/utils/checkinUtil'
+  import { storeToRefs } from 'pinia'
   import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 
   const props = defineProps<{
@@ -77,6 +79,9 @@
   const toast = useToast()
   const showError = toast.errorFn('群签到操作失败')
 
+  const loginUserStore = useLoginUserStore()
+  const { user: loginUser } = storeToRefs(loginUserStore)
+
   /** 消息中的签到段（卡片唯一渲染源，字段由详情拉取/WS 事件就地刷新） */
   const seg = computed(() => getCheckinSegment(props.message))
   const active = computed(() => seg.value?.status === 0)
@@ -84,8 +89,12 @@
 
   const groupUid = computed(() => props.message.to.uid)
 
-  // 懒拉详情后取得的动作按钮状态
-  const joined = ref(false)
+  // 动作按钮状态：joined 由签到段 signedUsers 推导（详情拉取/WS 签到事件就地刷新，本人签到后立即变「已签到」）；editable 懒拉详情取得
+  const joined = computed(() => {
+    const uid = loginUser.value?.uid
+    if (!uid) return false
+    return (seg.value?.signedUsers ?? []).some((u) => u.uid === uid)
+  })
   const editable = ref(false)
   const detailLoaded = ref(false)
   const busy = ref(false)
@@ -112,7 +121,6 @@
         // 服务端已结束（本地快照落后，如跨端/重启后）：写回终态
         seg.value.status = 1
       }
-      joined.value = detail.joined
       editable.value = detail.editable
       detailLoaded.value = true
     } catch (error: any) {

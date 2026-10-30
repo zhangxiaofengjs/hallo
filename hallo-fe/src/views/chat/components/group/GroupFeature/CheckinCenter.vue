@@ -23,7 +23,6 @@
     v-model="showListDialog"
     :items="displayCheckins"
     @view="openDetail"
-    @join="handleJoinById"
   />
   <!-- 签到历史弹窗 -->
   <CheckinHistoryDialog
@@ -179,17 +178,6 @@
       await checkinService.joinCheckin(props.groupUid, detailCheckinId.value)
       toast.success('签到成功！')
       await loadDetail()
-      await loadActive()
-    } catch (error: any) {
-      showError(error)
-    }
-  }
-
-  const handleJoinById = async (checkinId: number) => {
-    if (!props.groupUid) return
-    try {
-      await checkinService.joinCheckin(props.groupUid, checkinId)
-      toast.success('签到成功！')
       await loadActive()
     } catch (error: any) {
       showError(error)

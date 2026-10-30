@@ -29,7 +29,7 @@ import com.hallo.api.group.mapper.GroupUserMapper;
 import com.hallo.api.group.mapper.model.GroupCheckinModel;
 import com.hallo.api.group.mapper.model.GroupCheckinRecordModel;
 import com.hallo.api.group.mapper.model.GroupUserModel;
-import com.hallo.api.group.mapper.parameter.GroupCheckinParameter;
+import com.hallo.api.group.mapper.parameter.GroupCheckinParam;
 import com.hallo.api.group.settle.GroupCheckinSettler;
 import com.hallo.api.shared.mapper.model.GroupRepositoryModel;
 import com.hallo.api.shared.mapper.model.MessageRepositoryModel;
@@ -64,7 +64,8 @@ public class GroupCheckinService {
   /**
    * 发起群签到。
    *
-   * <p>落库后向群广播一条签到卡片消息（含发起人本人），其余成员收到 CHECKIN_CREATED 事件刷新横幅；
+   * <p>
+   * 落库后向群广播一条签到卡片消息（含发起人本人），其余成员收到 CHECKIN_CREATED 事件刷新横幅；
    * 若设置了截止时间，则排定"截止前 1 小时自动提醒"与"截止自动结束"两个一次性定时任务。
    */
   @Transactional(rollbackFor = Exception.class)
@@ -113,7 +114,7 @@ public class GroupCheckinService {
       TxUtil.runAfterCommit(() -> checkinSettler.scheduleDeadlineTasks(group.getUid(), checkin.getId(), deadline));
     }
 
-    GroupCheckinModel created = FWList.first(checkinMapper.getCheckins(new GroupCheckinParameter()
+    GroupCheckinModel created = FWList.first(checkinMapper.getCheckins(new GroupCheckinParam()
         .setSpaceId(SpaceContext.requireSpaceId())
         .setId(checkin.getId())
         .setUserId(userId)));
@@ -128,7 +129,7 @@ public class GroupCheckinService {
     GroupRepositoryModel group = getGroup(groupUid);
     Long userId = SecurityContext.getUserId();
     assertGroupMember(group.getId(), userId);
-    GroupCheckinModel checkin = FWList.first(checkinMapper.getCheckins(new GroupCheckinParameter()
+    GroupCheckinModel checkin = FWList.first(checkinMapper.getCheckins(new GroupCheckinParam()
         .setSpaceId(SpaceContext.requireSpaceId())
         .setId(checkinId)
         .setUserId(userId)));
@@ -171,7 +172,7 @@ public class GroupCheckinService {
   public void closeCheckin(String groupUid, Long checkinId) {
     GroupRepositoryModel group = getGroup(groupUid);
     Long userId = SecurityContext.getUserId();
-    GroupCheckinModel checkin = FWList.first(checkinMapper.getCheckins(new GroupCheckinParameter()
+    GroupCheckinModel checkin = FWList.first(checkinMapper.getCheckins(new GroupCheckinParam()
         .setSpaceId(SpaceContext.requireSpaceId())
         .setId(checkinId)
         .setUserId(userId)));
@@ -194,7 +195,7 @@ public class GroupCheckinService {
   public void remindCheckin(String groupUid, Long checkinId) {
     GroupRepositoryModel group = getGroup(groupUid);
     Long userId = SecurityContext.getUserId();
-    GroupCheckinModel checkin = FWList.first(checkinMapper.getCheckins(new GroupCheckinParameter()
+    GroupCheckinModel checkin = FWList.first(checkinMapper.getCheckins(new GroupCheckinParam()
         .setSpaceId(SpaceContext.requireSpaceId())
         .setId(checkinId)
         .setUserId(userId)));
@@ -215,7 +216,7 @@ public class GroupCheckinService {
     GroupRepositoryModel group = getGroup(groupUid);
     Long userId = SecurityContext.getUserId();
     assertGroupMember(group.getId(), userId);
-    return checkinMapper.getCheckins(new GroupCheckinParameter()
+    return checkinMapper.getCheckins(new GroupCheckinParam()
         .setSpaceId(SpaceContext.requireSpaceId())
         .setGroupId(group.getId())
         .setStatus(0)
@@ -232,7 +233,7 @@ public class GroupCheckinService {
     int safePage = page > 0 ? page : 1;
     int safeSize = size > 0 ? size : 10;
     int offset = (safePage - 1) * safeSize;
-    return checkinMapper.getCheckins(new GroupCheckinParameter()
+    return checkinMapper.getCheckins(new GroupCheckinParam()
         .setSpaceId(SpaceContext.requireSpaceId())
         .setGroupId(group.getId())
         .setUserId(userId)
@@ -247,7 +248,7 @@ public class GroupCheckinService {
     GroupRepositoryModel group = getGroup(groupUid);
     Long userId = SecurityContext.getUserId();
     assertGroupMember(group.getId(), userId);
-    GroupCheckinModel checkin = FWList.first(checkinMapper.getCheckins(new GroupCheckinParameter()
+    GroupCheckinModel checkin = FWList.first(checkinMapper.getCheckins(new GroupCheckinParam()
         .setSpaceId(SpaceContext.requireSpaceId())
         .setId(checkinId)
         .setUserId(userId)));

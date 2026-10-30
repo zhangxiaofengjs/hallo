@@ -5,7 +5,7 @@ import lombok.experimental.Accessors;
 
 @Data
 @Accessors(chain = true)
-public class GroupCheckinParameter {
+public class GroupCheckinParam {
   private Long id;
   private Long spaceId;
   private Long groupId;

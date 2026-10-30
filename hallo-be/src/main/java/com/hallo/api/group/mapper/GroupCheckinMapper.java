@@ -7,13 +7,13 @@ import org.apache.ibatis.annotations.Param;
 
 import com.hallo.api.group.mapper.model.GroupCheckinModel;
 import com.hallo.api.group.mapper.model.GroupCheckinRecordModel;
-import com.hallo.api.group.mapper.parameter.GroupCheckinParameter;
+import com.hallo.api.group.mapper.parameter.GroupCheckinParam;
 
 @Mapper
 public interface GroupCheckinMapper {
 
   /** 查询签到 */
-  List<GroupCheckinModel> getCheckins(GroupCheckinParameter param);
+  List<GroupCheckinModel> getCheckins(GroupCheckinParam param);
 
   /** 添加签到 */
   int add(GroupCheckinModel checkin);

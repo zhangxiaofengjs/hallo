@@ -1,79 +1,75 @@
 <template>
-  <v-dialog v-model="visible" max-width="620" persistent>
-    <v-card :ref="setDialogCardRef">
-      <v-card-title
-        :ref="setTitleRef"
-        class="font-weight-bold d-flex align-center"
-        style="cursor: move; user-select: none"
-      >
-        <v-icon icon="mdi-clipboard-text-outline" size="20" class="mr-2 checkin-title-icon" />
-        <span class="text-truncate">{{ detail?.title || '群签到' }}</span>
-        <v-spacer />
-        <v-chip v-if="detail && detail.status === 0" size="small" color="primary" variant="tonal">
-          进行中
-        </v-chip>
-        <v-chip v-else size="small" color="grey" variant="tonal">已结束</v-chip>
-      </v-card-title>
-      <v-divider />
-      <v-card-text class="pt-3 pb-0">
-        <template v-if="detail">
-          <div v-if="detail.description" class="checkin-detail-desc h-scrollbar">
-            {{ detail.description }}
-          </div>
-          <div class="checkin-detail-meta">
-            <span v-if="deadlineText" class="checkin-deadline-inline">
-              <v-icon icon="mdi-clock-outline" size="15" class="mr-1" />
-              {{ deadlineText }} 截止
-            </span>
-            <span class="text-no-wrap">发起人：{{ detail.createdUserNickname }}</span>
-          </div>
-        </template>
-        <div v-else class="text-center text-medium-emphasis py-6">加载中...</div>
-      </v-card-text>
+  <Dialog
+    v-model="visible"
+    :title="detail?.title || '群签到'"
+    :max-width="620"
+    persistent
+    :show-close="false"
+  >
+    <template #title-actions>
+      <v-chip v-if="detail && detail.status === 0" size="small" color="primary" variant="tonal">
+        进行中
+      </v-chip>
+      <v-chip v-else size="small" color="grey" variant="tonal">已结束</v-chip>
+    </template>
+    <v-card-text class="pt-3 pb-0">
+      <template v-if="detail">
+        <div v-if="detail.description" class="checkin-detail-desc h-scrollbar">
+          {{ detail.description }}
+        </div>
+        <div class="checkin-detail-meta">
+          <span v-if="deadlineText" class="checkin-deadline-inline">
+            <v-icon icon="mdi-clock-outline" size="15" class="mr-1" />
+            {{ deadlineText }} 截止
+          </span>
+          <span class="text-no-wrap">发起人：{{ detail.createdUserNickname }}</span>
+        </div>
+      </template>
+      <div v-else class="text-center text-medium-emphasis py-6">加载中...</div>
+    </v-card-text>
 
-      <v-card-text v-if="detail" class="pt-2 pb-2">
-        <div class="checkin-lists">
-          <div class="checkin-col">
-            <div class="checkin-col-title">
-              已签到 ({{ detail.signedUsers.length }}/{{ detail.totalCount }})
-            </div>
-            <div class="checkin-col-body h-scrollbar">
-              <div v-for="u in detail.signedUsers" :key="u.uid" class="checkin-user-row">
-                <v-avatar
-                  :color="toolService.getAvatarColor(u.uid)"
-                  :text="u.nickname?.substring(0, 1) || '?'"
-                  :image="u.avatar"
-                  size="30"
-                  class="checkin-user-avatar text-subtitle-2"
-                />
-                <span class="text-truncate">{{ u.nickname }}</span>
-              </div>
-              <div v-if="detail.signedUsers.length === 0" class="checkin-col-empty">暂无</div>
-            </div>
+    <v-card-text v-if="detail" class="pt-2 pb-2">
+      <div class="checkin-lists">
+        <div class="checkin-col">
+          <div class="checkin-col-title">
+            已签到 ({{ detail.signedUsers.length }}/{{ detail.totalCount }})
           </div>
-          <div class="checkin-col">
-            <div class="checkin-col-title">未签到 ({{ detail.unsignedUsers.length }})</div>
-            <div class="checkin-col-body h-scrollbar">
-              <div
-                v-for="u in detail.unsignedUsers"
-                :key="u.uid"
-                class="checkin-user-row checkin-user-unsigned"
-              >
-                <v-avatar
-                  :color="toolService.getAvatarColor(u.uid)"
-                  :text="u.nickname?.substring(0, 1) || '?'"
-                  :image="u.avatar"
-                  size="30"
-                  class="checkin-user-avatar text-subtitle-2"
-                />
-                <span class="text-truncate">{{ u.nickname }}</span>
-              </div>
-              <div v-if="detail.unsignedUsers.length === 0" class="checkin-col-empty">全部完成</div>
+          <div class="checkin-col-body h-scrollbar">
+            <div v-for="u in detail.signedUsers" :key="u.uid" class="checkin-user-row">
+              <Avatar
+                :text="u.nickname"
+                :avatar="u.avatar"
+                size="30"
+                class="checkin-user-avatar text-subtitle-2"
+              />
+              <span class="text-truncate">{{ u.nickname }}</span>
             </div>
+            <div v-if="detail.signedUsers.length === 0" class="checkin-col-empty">暂无</div>
           </div>
         </div>
-      </v-card-text>
+        <div class="checkin-col">
+          <div class="checkin-col-title">未签到 ({{ detail.unsignedUsers.length }})</div>
+          <div class="checkin-col-body h-scrollbar">
+            <div
+              v-for="u in detail.unsignedUsers"
+              :key="u.uid"
+              class="checkin-user-row checkin-user-unsigned"
+            >
+              <Avatar
+                :text="u.nickname"
+                :avatar="u.avatar"
+                size="30"
+                class="checkin-user-avatar text-subtitle-2"
+              />
+              <span class="text-truncate">{{ u.nickname }}</span>
+            </div>
+            <div v-if="detail.unsignedUsers.length === 0" class="checkin-col-empty">全部完成</div>
+          </div>
+        </div>
+      </div>
+    </v-card-text>
 
+    <template #actions>
       <v-divider />
       <v-card-actions class="px-4 pb-3">
         <template v-if="detail && detail.status === 0">
@@ -117,16 +113,16 @@
           关闭
         </v-btn>
       </v-card-actions>
-    </v-card>
-  </v-dialog>
+    </template>
+  </Dialog>
 </template>
 
 <script lang="ts" setup>
+  import Avatar from '@/components/Avatar.vue'
   import ConfirmPopover from '@/components/ConfirmPopover.vue'
-  import { useDialogController } from '@/composables/useDialogController'
+  import Dialog from '@/components/Dialog.vue'
   import type { CheckinDetail } from '@/types/checkin'
   import { formatDeadlineText } from '@/utils/checkinUtil'
-  import toolService from '@/utils/toolUtil'
   import { computed, ref, watch } from 'vue'
 
   const props = defineProps<{
@@ -153,31 +149,9 @@
   })
 
   const deadlineText = computed(() => formatDeadlineText(props.detail?.deadline))
-
-  const dialogCardRef = ref<HTMLElement | null>(null)
-  const titleRef = ref<HTMLElement | null>(null)
-  function setDialogCardRef(el: any) {
-    dialogCardRef.value = el instanceof HTMLElement ? el : el?.$el || null
-  }
-  function setTitleRef(el: any) {
-    titleRef.value = el instanceof HTMLElement ? el : el?.$el || null
-  }
-
-  useDialogController({
-    dialogRef: dialogCardRef,
-    dragHandleRef: titleRef,
-    onClose: () => {
-      visible.value = false
-    },
-  })
 </script>
 
 <style scoped>
-  .checkin-title-icon {
-    color: rgb(var(--v-theme-primary));
-    transform: translateY(2px);
-  }
-
   .checkin-detail-desc {
     font-size: 14px;
     color: rgba(var(--v-theme-on-surface), 0.8);

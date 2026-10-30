@@ -80,12 +80,11 @@
               size="20"
               class="checkin-count-avatar checkin-count-avatar--empty"
             />
-            <v-avatar
+            <Avatar
               v-for="(u, i) in checkinAvatars"
               :key="u.uid"
-              :color="toolService.getAvatarColor(u.uid)"
-              :text="u.nickname?.substring(0, 1) || ''"
-              :image="resolveAvatarUrl(u.avatar)"
+              :text="u.nickname"
+              :avatar="u.avatar"
               size="20"
               class="checkin-count-avatar"
               :style="{ marginLeft: i > 0 ? '-8px' : '0' }"
@@ -184,12 +183,11 @@
               size="20"
               class="checkin-count-avatar checkin-count-avatar--empty"
             />
-            <v-avatar
+            <Avatar
               v-for="(u, i) in checkinAvatars"
               :key="u.uid"
-              :color="toolService.getAvatarColor(u.uid)"
-              :text="u.nickname?.substring(0, 1) || ''"
-              :image="resolveAvatarUrl(u.avatar)"
+              :text="u.nickname"
+              :avatar="u.avatar"
               size="20"
               class="checkin-count-avatar"
               :style="{ marginLeft: i > 0 ? '-8px' : '0' }"
@@ -222,9 +220,7 @@
   import { useUserCardStore } from '@/stores/userCardStore'
   import type { Message } from '@/types/message'
   import { announcementCardClass, getAnnouncementSystemSegment } from '@/utils/announcementUtil'
-  import { resolveAvatarUrl } from '@/utils/avatarUtil'
   import { getCheckinSegment } from '@/utils/checkinUtil'
-  import toolService from '@/utils/toolUtil'
   import CheckinMessageCard from '@/views/chat/components/group/GroupFeature/CheckinCenter/CheckinMessageCard.vue'
   import GroupAnnouncementMessageCard from '@/views/chat/components/message/MessageList/MessageItem/AnnouncementMessageCard.vue'
   import MessageReactionAddBtn from '@/views/chat/components/message/MessageList/MessageItem/MessageReactionAddBtn.vue'

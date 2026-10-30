@@ -6,12 +6,12 @@
         class="font-weight-bold"
         style="cursor: move; user-select: none"
       >
-        进行中的群签到（{{ items.length }}）
+        待处理的群签到（{{ items.length }}）
       </v-card-title>
       <v-divider />
       <v-card-text class="pt-2 pb-2 checkin-list h-scrollbar">
         <div v-if="items.length === 0" class="text-center text-medium-emphasis py-4">
-          暂无进行中的签到
+          暂无待处理的签到
         </div>
         <div
           v-for="item in items"
@@ -24,8 +24,8 @@
             <div class="text-truncate checkin-item-title">{{ item.title }}</div>
             <div class="checkin-item-meta">
               <span>{{ item.completedCount }}/{{ item.totalCount }} 已签到</span>
-              <span v-if="item.deadline">· {{ formatDeadlineText(item.deadline) }} 截止</span>
-              <span v-else>· 无截止时间</span>
+              <span v-if="item.deadline"> · {{ formatDeadlineText(item.deadline) }} 截止</span>
+              <span v-else> · 无截止时间</span>
             </div>
           </div>
           <span v-if="item.editable" class="checkin-item-owner">我发起的</span>
@@ -35,7 +35,7 @@
             color="primary"
             variant="flat"
             rounded
-            @click.stop="$emit('join', item.id)"
+            @click.stop="$emit('view', item.id)"
           >
             去签到
           </v-btn>
@@ -64,7 +64,6 @@
   const emit = defineEmits<{
     'update:modelValue': [value: boolean]
     view: [checkinId: number]
-    join: [checkinId: number]
   }>()
 
   const visible = ref(false)

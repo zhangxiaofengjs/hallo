@@ -42,7 +42,7 @@
       </v-btn>
     </div>
     <div v-if="overflowCount > 0" class="checkin-banner-more" @click="$emit('list')">
-      <span class="text-truncate">还有 {{ overflowCount }} 条进行中 ></span>
+      <span class="text-truncate">还有 {{ overflowCount }} 条待处理 ></span>
     </div>
   </div>
 </template>
@@ -62,7 +62,7 @@
     list: []
   }>()
 
-  // 横幅最多显示 3 条，超出部分通过「还有 N 条进行中」入口进列表弹窗
+  // 横幅最多显示 3 条，超出部分通过「还有 N 条待处理」入口进列表弹窗
   const displayItems = computed(() => props.items.slice(0, 3))
   const overflowCount = computed(() => Math.max(0, props.items.length - 3))
 </script>

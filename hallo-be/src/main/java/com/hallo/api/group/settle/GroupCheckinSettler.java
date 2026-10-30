@@ -32,7 +32,7 @@ import com.hallo.api.group.mapper.GroupUserMapper;
 import com.hallo.api.group.mapper.model.GroupCheckinModel;
 import com.hallo.api.group.mapper.model.GroupCheckinRecordModel;
 import com.hallo.api.group.mapper.model.GroupUserModel;
-import com.hallo.api.group.mapper.parameter.GroupCheckinParameter;
+import com.hallo.api.group.mapper.parameter.GroupCheckinParam;
 import com.hallo.api.shared.mapper.model.GroupRepositoryModel;
 import com.hallo.api.shared.mapper.model.MessageRepositoryModel;
 import com.hallo.api.shared.mapper.parameter.GroupRepositoryParam;
@@ -97,7 +97,7 @@ public class GroupCheckinSettler {
   public void settleCheckinsForCurrentSpace(LocalDateTime now) {
     Long spaceId = SpaceContext.requireSpaceId();
     Instant nowInstant = now.atZone(ZoneId.systemDefault()).toInstant();
-    for (GroupCheckinModel checkin : checkinMapper.getCheckins(new GroupCheckinParameter()
+    for (GroupCheckinModel checkin : checkinMapper.getCheckins(new GroupCheckinParam()
         .setSpaceId(spaceId)
         .setStatus(0))) {
       if (checkin.getDeadline() == null) {
@@ -155,7 +155,7 @@ public class GroupCheckinSettler {
     }
     if (closedSegment == null) {
       // 卡片消息缺失（异常兜底），仍广播一份终态段供客户端就地更新
-      GroupCheckinModel checkin = FWList.first(checkinMapper.getCheckins(new GroupCheckinParameter()
+      GroupCheckinModel checkin = FWList.first(checkinMapper.getCheckins(new GroupCheckinParam()
           .setSpaceId(SpaceContext.requireSpaceId())
           .setId(checkinId)));
       closedSegment = buildSegment(checkin, users);
@@ -281,7 +281,7 @@ public class GroupCheckinSettler {
     if (group == null) {
       return;
     }
-    GroupCheckinModel checkin = FWList.first(checkinMapper.getCheckins(new GroupCheckinParameter()
+    GroupCheckinModel checkin = FWList.first(checkinMapper.getCheckins(new GroupCheckinParam()
         .setSpaceId(SpaceContext.requireSpaceId())
         .setId(checkinId)));
     if (checkin == null || checkin.getStatus() == null || checkin.getStatus() != STATUS_ACTIVE) {
@@ -296,7 +296,7 @@ public class GroupCheckinSettler {
     if (group == null) {
       return;
     }
-    GroupCheckinModel checkin = FWList.first(checkinMapper.getCheckins(new GroupCheckinParameter()
+    GroupCheckinModel checkin = FWList.first(checkinMapper.getCheckins(new GroupCheckinParam()
         .setSpaceId(SpaceContext.requireSpaceId())
         .setId(checkinId)));
     if (checkin == null || checkin.getStatus() == null || checkin.getStatus() != STATUS_ACTIVE) {

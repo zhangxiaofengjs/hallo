@@ -1,56 +1,55 @@
 <template>
-  <v-dialog v-model="visible" max-width="480" persistent>
-    <v-card :ref="setDialogCardRef">
-      <v-card-title
-        :ref="setTitleRef"
-        class="font-weight-bold justify-center"
-        style="cursor: move; user-select: none"
-      >
-        发起群签到
-      </v-card-title>
+  <Dialog
+    v-model="visible"
+    title="发起群签到"
+    :max-width="480"
+    persistent
+    :show-close="false"
+    @confirm="handleConfirm"
+  >
+    <v-card-text class="pt-4">
+      <div class="checkin-field">
+        <div class="checkin-field-label">
+          标题
+          <span class="checkin-field-required">*</span>
+        </div>
+        <v-text-field
+          v-model="title"
+          variant="outlined"
+          density="compact"
+          placeholder="如：XXX任务签到"
+          maxlength="100"
+          hide-details="auto"
+        />
+      </div>
+      <div class="checkin-field">
+        <div class="checkin-field-label">说明（选填）</div>
+        <v-textarea
+          v-model="description"
+          variant="outlined"
+          density="compact"
+          placeholder="请大家完成后签到"
+          maxlength="200"
+          rows="3"
+          max-rows="3"
+          auto-grow
+          hide-details="auto"
+        />
+      </div>
+      <div class="checkin-field">
+        <div class="checkin-field-label">截止时间（选填；提前1小时提醒，到点自动结束）</div>
+        <v-text-field
+          v-model="deadline"
+          type="datetime-local"
+          variant="outlined"
+          density="compact"
+          hide-details="auto"
+        />
+      </div>
+    </v-card-text>
+    <template #actions>
       <v-divider />
-      <v-card-text class="pt-4">
-        <div class="checkin-field">
-          <div class="checkin-field-label">
-            标题
-            <span class="checkin-field-required">*</span>
-          </div>
-          <v-text-field
-            v-model="title"
-            variant="outlined"
-            density="compact"
-            placeholder="如：XXX任务签到"
-            maxlength="100"
-            hide-details="auto"
-          />
-        </div>
-        <div class="checkin-field">
-          <div class="checkin-field-label">说明（选填）</div>
-          <v-textarea
-            v-model="description"
-            variant="outlined"
-            density="compact"
-            placeholder="请大家完成后签到"
-            maxlength="200"
-            rows="3"
-            max-rows="3"
-            auto-grow
-            hide-details="auto"
-          />
-        </div>
-        <div class="checkin-field">
-          <div class="checkin-field-label">截止时间（选填；提前1小时提醒，到点自动结束）</div>
-          <v-text-field
-            v-model="deadline"
-            type="datetime-local"
-            variant="outlined"
-            density="compact"
-            hide-details="auto"
-          />
-        </div>
-      </v-card-text>
-      <v-divider />
-      <v-card-actions>
+      <v-card-actions class="pa-3">
         <v-spacer />
         <v-btn color="grey" variant="flat" size="small" @click="handleCancel">取消</v-btn>
         <v-btn
@@ -64,12 +63,12 @@
           发起签到
         </v-btn>
       </v-card-actions>
-    </v-card>
-  </v-dialog>
+    </template>
+  </Dialog>
 </template>
 
 <script lang="ts" setup>
-  import { useDialogController } from '@/composables/useDialogController'
+  import Dialog from '@/components/Dialog.vue'
   import { nextTick, ref, watch } from 'vue'
 
   const props = defineProps<{
@@ -101,15 +100,6 @@
     emit('update:modelValue', val)
   })
 
-  const dialogCardRef = ref<HTMLElement | null>(null)
-  const titleRef = ref<HTMLElement | null>(null)
-  function setDialogCardRef(el: any) {
-    dialogCardRef.value = el instanceof HTMLElement ? el : el?.$el || null
-  }
-  function setTitleRef(el: any) {
-    titleRef.value = el instanceof HTMLElement ? el : el?.$el || null
-  }
-
   const title = ref('')
   const description = ref('')
   const deadline = ref<string | null>(null)
@@ -133,13 +123,6 @@
   const handleCancel = () => {
     visible.value = false
   }
-
-  useDialogController({
-    dialogRef: dialogCardRef,
-    dragHandleRef: titleRef,
-    onClose: handleCancel,
-    onConfirm: handleConfirm,
-  })
 </script>
 
 <style scoped>
@@ -147,7 +130,7 @@
     margin-top: 14px;
   }
   .checkin-field-label {
-    font-size: 13px;
+    font-size: 14px;
     color: rgba(var(--v-theme-on-surface), 0.72);
     margin-bottom: 4px;
     padding-left: 4px;
