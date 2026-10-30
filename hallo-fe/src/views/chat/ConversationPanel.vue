@@ -104,6 +104,7 @@
   import ConfirmPopover from '@/components/ConfirmPopover.vue'
   import ContactOverviewDialog from '@/components/ContactOverviewDialog.vue'
   import ImageLightbox from '@/components/ImageLightbox.vue'
+  import { UserEnum } from '@/enums/userEnum'
   import { useLoginUserStore } from '@/stores/loginUserStore'
   import { useScreenShareStore } from '@/stores/screenShareStore'
   import { useVoiceCallStore } from '@/stores/voiceCallStore'
