@@ -53,7 +53,7 @@
 
     <!-- 发起群签到（仅群聊主输入区；消息列回复输入区不提供） -->
     <v-btn
-      v-if="chatType === UserEnum.GROUP && !showBroadcastToggle"
+      v-if="chatType === UserEnum.GROUP && !isThread"
       icon="mdi-clipboard-text-outline"
       density="comfortable"
       variant="text"
@@ -150,6 +150,8 @@
       isCodeBlockActive: boolean
       /** @ 按钮激活态：@ 选择面板打开 */
       mentionPanelActive: boolean
+      /** 是否消息列（thread）回复输入区：发起群签到等主会话专属入口在此隐藏 */
+      isThread?: boolean
       /** 是否显示「同时发送到主会话」勾选框（消息列回复输入区专用） */
       showBroadcastToggle?: boolean
       /** 广播勾选状态（v-model:broadcast） */
@@ -159,6 +161,7 @@
     }>(),
     {
       chatType: UserEnum.USER,
+      isThread: false,
       showBroadcastToggle: false,
       broadcast: false,
     }

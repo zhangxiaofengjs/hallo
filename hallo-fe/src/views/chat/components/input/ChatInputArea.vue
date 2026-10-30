@@ -45,6 +45,7 @@
         :peer="peer"
         :is-code-block-active="isCodeBlockActive"
         :mention-panel-active="mentionPanelActive"
+        :is-thread="isThread"
         :show-broadcast-toggle="showBroadcastToggle"
         :broadcast="broadcast"
         :show-format-toolbar="showFormatToolbar"
@@ -92,10 +93,13 @@
       showBroadcastToggle?: boolean
       /** 广播勾选状态（v-model:broadcast） */
       broadcast?: boolean
+      /** 是否消息列（thread）回复输入区：发起群签到等主会话专属入口在此隐藏 */
+      isThread?: boolean
       /** 会话对方（群聊为群、单聊为人）：判断是否机器人、建计划任务时取会话 uid 都用它 */
       peer?: User
     }>(),
     {
+      isThread: false,
       showBroadcastToggle: false,
       broadcast: false,
     }

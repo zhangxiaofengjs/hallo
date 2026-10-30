@@ -76,7 +76,7 @@
         v-model:broadcast="broadcastReply"
         :composer="composer"
         :peer="user"
-        :show-broadcast-toggle="!chatMode"
+        :is-thread="!chatMode"
         @send="composer.send"
         @file-add="composer.addPendingFiles"
         @start-voice-call="handleStartVoiceCall"
@@ -149,7 +149,13 @@
   // 二选一实例化：未激活模式对应的 composable 不创建 ⇒ 不注册其 watcher/WS 订阅/副作用
   const chatCtx =
     props.mode === 'chat'
-      ? useChatConversation({ props, chatInputAreaRef, messageListRef, chatHeaderRef, checkinCenterRef })
+      ? useChatConversation({
+          props,
+          chatInputAreaRef,
+          messageListRef,
+          chatHeaderRef,
+          checkinCenterRef,
+        })
       : null
   const threadCtx =
     props.mode === 'thread'
