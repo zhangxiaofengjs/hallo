@@ -134,9 +134,9 @@ export const useScreenShareStore = defineStore('screenShare', () => {
         cleanup()
         globalToast.error('无法访问屏幕')
       }
-    } catch (error: any) {
+    } catch (error) {
       peer.value = null
-      globalToast.error(error?.message || '发起分享失败')
+      globalToast.error(error instanceof Error && error.message ? error.message : '发起分享失败')
     }
   }
 
@@ -164,23 +164,36 @@ export const useScreenShareStore = defineStore('screenShare', () => {
   }
 
   // ===== 观看方：接受 =====
+  // 重入锁：state 要等 answer 创建完成才切 CONNECTING，这里同步占位挡住重复调用
+  // （UI 的 accepting 是第一道防线，store 自身也要能自保）。
+  let accepting = false
   const acceptShare = async () => {
+    if (accepting) return
     if (state.value !== ScreenShareState.INCOMING) return
     if (!incomingSdp) {
       logService.log('接受失败：邀请 offer SDP 缺失')
       globalToast.error('接受失败，请重试')
       return
     }
+    // 记录本次接受对应的分享：等待期间对方可能挂断/取消（cleanup 会把 shareUid 清空），
+    // 或立刻来了新邀请，此时旧的结果必须丢弃，不能误发 answer/reject、误报错误。
+    const acceptingShareUid = shareUid.value
+    accepting = true
     try {
       const sdp = await webRTC.handleIncomingOffer(incomingSdp)
+      if (shareUid.value !== acceptingShareUid) return
       watchConnection()
       sendSignal('answer', { sdp })
       state.value = ScreenShareState.CONNECTING
     } catch (error) {
+      // 分享已被结束/替换（cleanup 已复位状态）：静默丢弃这次失败
+      if (shareUid.value !== acceptingShareUid) return
       logService.error(error, false, '创建 answer 失败')
       sendSignal('reject')
       cleanup()
       globalToast.error('接受失败')
+    } finally {
+      accepting = false
     }
   }
 

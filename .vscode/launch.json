@@ -5,8 +5,7 @@
       "type": "java",
       "name": "启动后端SpringBoot",
       "request": "launch",
-      "mainClass": "com.hallo.App",
-      "projectName": "hallo-app"
+      "mainClass": "com.hallo.App"
     },
     {
       "type": "msedge",

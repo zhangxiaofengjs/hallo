@@ -13,8 +13,10 @@ const AUDIO_CONSTRAINTS = {
 // 注意：不要施加 frameRate/宽高约束——VBS/核显环境下强约束可导致桌面捕获停帧黑屏（原始无约束抓屏正常）。
 const DISPLAY_CONSTRAINTS: DisplayMediaStreamOptions = { audio: false }
 
-// ICE gathering 超时兜底（ms）：超时未 complete 则带当前已收集候选发出 SDP，避免 UI 悬挂
-const GATHERING_TIMEOUT_MS = 10000
+// ICE gathering 超时兜底（ms）：超时未 complete 则带当前已收集候选发出 SDP，避免 UI 悬挂。
+// 4s 足够覆盖 LAN 上可达的 STUN/TURN（实测毫秒级）；配置里若有跨网段不可达的服务器，
+// 不再等它走完浏览器内部重传（可达 10s），最多等这么久即发出 SDP。
+const GATHERING_TIMEOUT_MS = 4000
 
 // 内置默认 ICE 服务器（后端 /api/system/config/ice-config 取不到时的兜底）：
 // 公网 Google STUN，有外网时帮助收集 srflx 候选；够不着时只是不贡献候选。
@@ -48,17 +50,35 @@ const summarizeCandidate = (candidate: string): string => {
 // SDP 内嵌候选数（a=candidate: 行数）
 const countSdpCandidates = (sdp: string): number => (sdp.match(/a=candidate:/g) || []).length
 
+// pc.getStats() 的 RTCStatsReport 在 lib.dom 中的值类型是 any：这里按本文件实际读取的字段收窄，
+// 避免在调用点散落 any/断言。字段都可选，未命中的统计项自然得到 undefined。
+interface PeerStat {
+  id: string
+  type: string
+  /** RTP 统计（outbound/inbound-rtp） */
+  mediaType?: string
+  bytesSent?: number
+  framesSent?: number
+  bytesReceived?: number
+  framesReceived?: number
+  frameWidth?: number
+  frameHeight?: number
+  /** 候选与候选对统计 */
+  candidateType?: string
+  ip?: string
+  port?: number
+  nominated?: boolean
+  localCandidateId?: string
+  remoteCandidateId?: string
+}
+
 // 媒体流诊断：打印发送/接收侧的 rtp 统计，判断"黑屏"是没出帧(framesSent/Received=0)还是渲染问题
 const logMediaStats = async (pc: RTCPeerConnection, label: string): Promise<void> => {
   if (!ICE_DIAG) return
   try {
-    const stats: any = await pc.getStats()
-    const sender = [...stats.values()].find(
-      (s: any) => s.type === 'outbound-rtp' && s.mediaType === 'video'
-    )
-    const receiver = [...stats.values()].find(
-      (s: any) => s.type === 'inbound-rtp' && s.mediaType === 'video'
-    )
+    const stats = [...(await pc.getStats()).values()] as PeerStat[]
+    const sender = stats.find((s) => s.type === 'outbound-rtp' && s.mediaType === 'video')
+    const receiver = stats.find((s) => s.type === 'inbound-rtp' && s.mediaType === 'video')
     logService.log(
       `[MEDIA ${label}] sender=${sender ? `bytes=${sender.bytesSent} frames=${sender.framesSent}` : '无视频发送'}` +
         ` receiver=${receiver ? `bytes=${receiver.bytesReceived} frames=${receiver.framesReceived} 尺寸=${receiver.frameWidth}x${receiver.frameHeight}` : '无视频接收'}`
@@ -119,16 +139,14 @@ const attachDiagnostics = (pc: RTCPeerConnection) => {
 // 出现 relay 即证明媒体经过 TURN 中继（coturn）。fire-and-forget，不影响业务回调。
 const logSelectedCandidatePair = (pc: RTCPeerConnection) => {
   pc.getStats()
-    .then((stats: any) => {
-      const pair: any = [...stats.values()].find(
-        (s: any) => s.type === 'candidate-pair' && s.nominated
-      )
+    .then((report) => {
+      const stats = [...report.values()] as PeerStat[]
+      const pair = stats.find((s) => s.type === 'candidate-pair' && s.nominated)
       if (!pair) return
-      const byId = new Map<string, any>()
-      stats.forEach((s: any) => byId.set(s.id, s))
-      const fmt = (c: any) => (c ? `${c.candidateType}:${c.ip}:${c.port}` : '?')
-      const local = byId.get(pair.localCandidateId)
-      const remote = byId.get(pair.remoteCandidateId)
+      const byId = new Map(stats.map((s) => [s.id, s]))
+      const local = pair.localCandidateId ? byId.get(pair.localCandidateId) : undefined
+      const remote = pair.remoteCandidateId ? byId.get(pair.remoteCandidateId) : undefined
+      const fmt = (c?: PeerStat) => (c ? `${c.candidateType}:${c.ip}:${c.port}` : '?')
       logService.log(
         `[ICE ${diagNow()}] 选中候选对: local=${fmt(local)} remote=${fmt(remote)}` +
           `（relay=走 coturn 中继，srflx=公网直连，host=内网直连）`
@@ -192,9 +210,11 @@ export function useWebRTC() {
       track.onended = onTrackEnded
     }
     if (ICE_DIAG && track) {
+      // videoWidth 不是 MediaStreamTrack 的标准属性（仅 Chromium 的桌面采集轨可能带），用交叉类型读取
+      const videoWidth = (track as MediaStreamTrack & { videoWidth?: number }).videoWidth
       logService.log(
         `[MEDIA 采集] display track 状态=${track.readyState} enabled=${track.enabled} muted=${track.muted} ` +
-          `settings=${JSON.stringify(track.getSettings?.() ?? {})} videoWidth=${'videoWidth' in (track as any) ? (track as any).videoWidth : 'n/a'}`
+          `settings=${JSON.stringify(track.getSettings?.() ?? {})} videoWidth=${videoWidth ?? 'n/a'}`
       )
     }
     return stream

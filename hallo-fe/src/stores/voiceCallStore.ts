@@ -131,9 +131,9 @@ export const useVoiceCallStore = defineStore('voiceCall', () => {
         cleanup()
         globalToast.error('无法访问麦克风')
       }
-    } catch (error: any) {
+    } catch (error) {
       peer.value = null
-      globalToast.error(error?.message || '发起通话失败')
+      globalToast.error(error instanceof Error && error.message ? error.message : '发起通话失败')
     }
   }
 
@@ -166,15 +166,22 @@ export const useVoiceCallStore = defineStore('voiceCall', () => {
       globalToast.error('接听失败，请重试')
       return
     }
+    // 记录本次接听对应的通话：等待期间对方可能挂断/取消（cleanup 会把 callUid 清空），
+    // 或立刻来了新来电，此时旧的接听结果必须丢弃，不能误发 reject / 误报错误。
+    const acceptingCallUid = callUid.value
+    // 先同步切到"接通中"：UI 立刻提示接通中并移除接听按钮，
+    // 同时利用入口守卫挡住重复点击（必须在 await 之前，否则挡不住）。
+    // 待 ICE 连接建立后（onConnected）再转 CONNECTED。
+    state.value = VoiceCallState.CONNECTING
     try {
       await webRTC.acquireMicrophone()
       const sdp = await webRTC.handleIncomingOffer(incomingSdp)
+      if (callUid.value !== acceptingCallUid) return
       watchConnection()
       sendSignal('answer', { sdp })
-      // 切换为"接通中"状态：UI 提示接通中并禁用接听按钮，
-      // 待 ICE 连接建立后（onConnected）再转 CONNECTED。
-      state.value = VoiceCallState.CONNECTING
     } catch (error) {
+      // 通话已被结束/替换（cleanup 已复位状态）：静默丢弃这次失败
+      if (callUid.value !== acceptingCallUid) return
       logService.error(error, false, '获取麦克风/创建 answer 失败')
       sendSignal('reject')
       cleanup()
