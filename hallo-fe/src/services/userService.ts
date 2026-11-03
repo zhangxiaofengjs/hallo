@@ -72,11 +72,12 @@ class UserService {
   /**
    * 新增用户
    */
-  addUser = async (params: UserForm): Promise<void> => {
-    const response = await httpService.post<HttpResponse<null>>(`/system/user/add`, params)
+  addUser = async (params: UserForm): Promise<string> => {
+    const response = await httpService.post<HttpResponse<string>>(`/system/user/add`, params)
     if (!response.success) {
       return BizError.error(response.message)
     }
+    return response.data
   }
 
   /**

@@ -35,17 +35,44 @@
           :rules="[rules.email]"
           class="mb-3"
         />
+        <label v-if="!isEdit">空间</label>
+        <v-select
+          v-if="!isEdit"
+          v-model="formData.spaceUids"
+          :items="spaceOptions"
+          item-title="name"
+          item-value="spaceUid"
+          multiple
+          variant="outlined"
+          density="compact"
+          placeholder="请选择要加入的空间（可多选）"
+          class="mb-3"
+        />
         <label v-if="!isEdit">初始密码</label>
         <v-text-field
           v-if="!isEdit"
+          v-model="formData.password"
           variant="outlined"
           density="compact"
           type="text"
-          class="mb-3"
-          value="123"
-          disabled
           readonly
-        />
+          class="mb-3"
+        >
+          <template #append-inner>
+            <v-icon
+              class="cursor-pointer"
+              icon="mdi-refresh"
+              title="重新生成"
+              @click="generatePassword"
+            />
+            <v-icon
+              class="cursor-pointer"
+              icon="mdi-content-copy"
+              title="复制密码"
+              @click="copyPassword"
+            />
+          </template>
+        </v-text-field>
         <label>角色</label>
         <v-select
           v-model="formData.role"
@@ -90,11 +117,14 @@
 <script setup lang="ts">
   import { computed, ref, watch } from 'vue'
   import type { User, UserForm } from '@/types/user'
+  import type { AdminSpace } from '@/types/space'
   import { UserRoleEnum } from '@/enums/userEnum'
   import { USER_ROLE_LIST } from '@/constants/userConstant'
   import userService from '@/services/userService'
+  import systemSpaceService from '@/services/systemSpaceService'
   import type BizError from '@/utils/bizErrorUtil'
   import { useToast } from '@/composables/useToast'
+  import { useComDialog } from '@/composables/useComDialog'
   import Dialog from '@/components/Dialog.vue'
 
   //定义
@@ -103,6 +133,8 @@
   const submitting = ref(false)
   const isEdit = computed(() => !!props.user?.uid)
   const toast = useToast()
+  const dialog = useComDialog()
+  const spaceOptions = ref<AdminSpace[]>([])
 
   interface Props {
     user?: User | null
@@ -134,6 +166,8 @@
     nickname: '',
     mail: '',
     role: UserRoleEnum.USER,
+    spaceUids: [],
+    password: '',
   })
 
   const formData = ref<UserForm>(createDefaultFormData())
@@ -154,9 +188,43 @@
     formData.value = createDefaultFormData()
   }
 
+  const loadSpaces = async () => {
+    try {
+      spaceOptions.value = await systemSpaceService.getSpaceList()
+    } catch {
+      spaceOptions.value = []
+      toast.error('空间列表加载失败')
+    }
+  }
+
+  // 生成 6 位随机初始密码（小写字母 + 数字），与后端 PasswordPolicy 规则一致
+  const generatePassword = () => {
+    const chars = 'abcdefghijklmnopqrstuvwxyz0123456789'
+    const values = new Uint32Array(6)
+    crypto.getRandomValues(values)
+    let pwd = ''
+    for (let i = 0; i < 6; i++) {
+      pwd += chars[values[i] % chars.length]
+    }
+    formData.value.password = pwd
+  }
+
+  const copyPassword = async () => {
+    try {
+      await navigator.clipboard.writeText(formData.value.password ?? '')
+      toast.success('密码已复制')
+    } catch {
+      toast.error('复制失败')
+    }
+  }
+
   watch(visible, (currentVisible) => {
     if (currentVisible) {
       syncFormData(props.user)
+      if (!isEdit.value) {
+        void loadSpaces()
+        generatePassword()
+      }
     }
   })
 
@@ -168,15 +236,21 @@
     }
     submitting.value = true
     try {
+      let password: string | null = null
       if (isEdit.value) {
         await userService.updateUser(formData.value)
         toast.success('编辑成功')
       } else {
-        await userService.addUser(formData.value)
-        toast.success('新增成功')
+        password = await userService.addUser(formData.value)
       }
       visible.value = false
       emit('success')
+      if (password) {
+        dialog.showOK({
+          title: '新增成功，请保存初始密码',
+          text: password,
+        })
+      }
     } catch (err) {
       const error = err as BizError
       toast.error(error.message)

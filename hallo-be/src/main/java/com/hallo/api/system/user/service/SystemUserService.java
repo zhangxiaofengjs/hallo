@@ -1,6 +1,7 @@
 package com.hallo.api.system.user.service;
 
 import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -11,14 +12,18 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.hallo.api.common.constants.PasswordPolicy;
 import com.hallo.api.common.dto.request.UserRequest;
+import com.hallo.api.common.enums.SpaceRoleType;
 import com.hallo.api.common.enums.UserEventType;
 import com.hallo.api.common.enums.UserStatus;
 import com.hallo.api.components.ws.WsMessageSender;
 import com.hallo.api.shared.mapper.model.UserRepositoryModel;
+import com.hallo.api.shared.mapper.model.UserSpaceRepositoryModel;
 import com.hallo.api.shared.mapper.parameter.UserRepositoryParam;
+import com.hallo.api.shared.repository.SpaceRepository;
 import com.hallo.api.shared.repository.UserFriendRepository;
 import com.hallo.api.shared.repository.UserGroupRepository;
 import com.hallo.api.shared.repository.UserRepository;
+import com.hallo.api.shared.repository.UserSpaceRepository;
 import com.hallo.api.system.user.dto.request.UpdateUseRequest;
 import com.hallo.api.system.user.dto.response.SystemUserResponse;
 import com.hallo.fw.config.PasswordEncoder;
@@ -47,6 +52,10 @@ public class SystemUserService {
 
   private final UserCache userCache;
 
+  private final SpaceRepository spaceRepository;
+
+  private final UserSpaceRepository userSpaceRepository;
+
   // 取得所有用户
   public List<SystemUserResponse> getUserList(String nickname) {
     SecurityContext.requireAdmin();
@@ -68,7 +77,14 @@ public class SystemUserService {
     return targetList;
   }
 
-  public void addUser(UpdateUseRequest request) {
+  /**
+   * 新增用户：初始密码随机生成并返回明文（供管理员告知用户），可选加入若干空间。
+   *
+   * @param request
+   * @return 生成的初始密码明文
+   */
+  @Transactional(rollbackFor = Exception.class)
+  public String addUser(UpdateUseRequest request) {
     SecurityContext.requireAdmin();
     if (FWString.isNullOrEmpty(request.getAccount())) {
       BizException.throwException("账户不能为空");
@@ -94,18 +110,42 @@ public class SystemUserService {
       BizException.throwException("账户已存在:{}", account);
     }
 
+    String password;
+    if (!FWString.isNullOrEmpty(request.getPassword())) {
+      password = request.getPassword().trim();
+      if (!PasswordPolicy.isValidRandomPassword(password)) {
+        BizException.throwException("初始密码不符合规则（6位小写字母和数字）");
+      }
+    } else {
+      password = PasswordPolicy.generateRandomPassword();
+    }
+    Long operatorId = SecurityContext.getUserId();
     UserRepositoryModel user = new UserRepositoryModel();
     user.setAccount(account);
     user.setNickname(nickname);
     user.setMail(request.getMail());
-    user.setPassword(passwordEncoder.encode(PasswordPolicy.DEFAULT_PASSWORD));
+    user.setPassword(passwordEncoder.encode(password));
     user.setStatus(UserStatus.OFFLINE);
     user.setRole(request.getRole());
-    user.setCreatedUserId(SecurityContext.getUserId());
-    user.setUpdatedUserId(SecurityContext.getUserId());
+    user.setCreatedUserId(operatorId);
+    user.setUpdatedUserId(operatorId);
     user.setNicknameInitial(FWPinyinUtil.getNicknameInitial(nickname));
     user.setNicknameKey(FWPinyinUtil.getNicknameKey(nickname));
     userRepository.add(user);
+
+    // 将新用户加入所选空间（去重）
+    if (request.getSpaceUids() != null) {
+      for (String spaceUid : new LinkedHashSet<>(request.getSpaceUids())) {
+        if (FWString.isNullOrEmpty(spaceUid)) {
+          continue;
+        }
+        Long spaceId = spaceRepository.requireSpaceId(spaceUid);
+        userSpaceRepository.insert(new UserSpaceRepositoryModel()
+            .setUserId(user.getId()).setSpaceId(spaceId).setRole(SpaceRoleType.MEMBER)
+            .setCreatedUserId(operatorId).setUpdatedUserId(operatorId));
+      }
+    }
+    return password;
   }
 
   /**

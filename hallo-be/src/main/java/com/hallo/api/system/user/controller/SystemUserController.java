@@ -37,14 +37,14 @@ public class SystemUserController {
 
   /**
    * 新增用户
-   * 
+   *
    * @param request
    * @return
    */
   @PostMapping("/add")
   public HttpResponse addUser(@RequestBody UpdateUseRequest request) {
-    systemUserService.addUser(request);
-    return HttpResponse.success(null);
+    String password = systemUserService.addUser(request);
+    return HttpResponse.success(password);
   }
 
     /**

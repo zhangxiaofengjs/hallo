@@ -44,6 +44,10 @@ export interface UserForm {
   nickname: string
   mail: string
   role: UserRoleEnum
+  /** 新增用户时要加入的空间 uid 列表（仅新增生效） */
+  spaceUids?: string[]
+  /** 新增用户的初始密码（前端随机生成，仅新增生效） */
+  password?: string
 }
 
 // 联系人列表组
