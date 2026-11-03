@@ -1,5 +1,6 @@
 import { useToast } from '@/composables/useToast'
 import { SendStatus } from '@/enums/messageEnum'
+import { useChatDraftStore } from '@/stores/chatDraftStore'
 import { useLoginUserStore } from '@/stores/loginUserStore'
 import { useWebSocketStore } from '@/stores/websocketStore'
 import type { Message, MessageSegment } from '@/types/message'
@@ -48,6 +49,7 @@ interface UseSessionComposerResult {
 /** 主会话与消息列共用的草稿、附件和发送流程。 */
 export function useSessionComposer(options: UseSessionComposerOptions): UseSessionComposerResult {
   const toast = useToast()
+  const chatDraftStore = useChatDraftStore()
   const websocketStore = useWebSocketStore()
   const { user: loginUser } = storeToRefs(useLoginUserStore())
   const { uploading, uploadProgress, uploadSingleFile } = useFileUpload()
@@ -57,7 +59,11 @@ export function useSessionComposer(options: UseSessionComposerOptions): UseSessi
   const messageInput = computed({
     get: () => (options.draftKey.value ? messageInputs.value[options.draftKey.value] || '' : ''),
     set: (value: string) => {
-      if (options.draftKey.value) messageInputs.value[options.draftKey.value] = value
+      const key = options.draftKey.value
+      if (key) {
+        messageInputs.value[key] = value
+        chatDraftStore.setDraft(key, value)
+      }
     },
   })
   const broadcastReply = computed({
@@ -69,7 +75,10 @@ export function useSessionComposer(options: UseSessionComposerOptions): UseSessi
   })
 
   const clearInput = (key = options.draftKey.value) => {
-    if (key) messageInputs.value[key] = ''
+    if (key) {
+      messageInputs.value[key] = ''
+      chatDraftStore.clearDraft(key)
+    }
     if (key && key !== options.draftKey.value) return
     options.chatInputAreaRef.value?.clearContent()
     options.scrollBottom()

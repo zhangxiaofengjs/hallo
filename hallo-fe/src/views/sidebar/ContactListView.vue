@@ -130,6 +130,13 @@
                   {{ user.unread > 99 ? '99+' : user.unread }}
                 </span>
               </transition>
+              <v-icon
+                v-if="user.uid !== activeChatUid && chatDraftStore.hasDraft(user.uid)"
+                icon="mdi-pencil"
+                size="16"
+                title="草稿"
+                class="draft-indicator"
+              />
               <v-menu
                 v-if="userGroup.type === 'friend'"
                 location="end"
@@ -190,6 +197,7 @@
   import { UserEnum, UserGroupEnum, UserStatusEnum } from '@/enums/userEnum'
   import groupService from '@/services/groupService'
   import userService from '@/services/userService'
+  import { useChatDraftStore } from '@/stores/chatDraftStore'
   import { useLoginUserStore } from '@/stores/loginUserStore'
   import { useNotificationStore } from '@/stores/notificationStore'
   import { useUserCardStore } from '@/stores/userCardStore'
@@ -206,6 +214,7 @@
   const router = useRouter()
   const route = useRoute()
   const loginUserStore = useLoginUserStore()
+  const chatDraftStore = useChatDraftStore()
   const notificationStore = useNotificationStore()
   const { user: loginUser } = storeToRefs(loginUserStore)
   const websocketStore = useWebSocketStore()
@@ -702,6 +711,11 @@
     font-size: 12px;
     color: #f3543e;
     flex-shrink: 0;
+  }
+
+  .draft-indicator {
+    flex-shrink: 0;
+    color: rgba(var(--v-theme-on-surface), 0.55);
   }
 
   .announcement-reminder {
