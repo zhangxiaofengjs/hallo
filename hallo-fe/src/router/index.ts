@@ -1,3 +1,4 @@
+import { UserRoleEnum } from '@/enums/userEnum'
 import { useLoginUserStore } from '@/stores/loginUserStore'
 import MainLayout from '@/views/layout/MainLayoutView.vue'
 import { createRouter, createWebHistory } from 'vue-router'
@@ -47,7 +48,14 @@ const routes = [
     path: '/system',
     name: 'system',
     component: () => import('@/views/system/SystemView.vue'),
-    meta: { title: '后台管理' },
+    // 后台管理仅全局管理员可进：菜单里已隐藏入口，但直接输入 URL 也必须拦住
+    meta: { title: '后台管理', requiresAdmin: true },
+  },
+  {
+    path: '/403',
+    name: 'forbidden',
+    component: () => import('@/views/error/ForbiddenView.vue'),
+    meta: { title: '无权访问' },
   },
 ]
 
@@ -56,10 +64,23 @@ const router = createRouter({
   routes,
 })
 
-// 导航守卫：阻止跳转到已不存在的会话（被删除的好友/群组等）
+// 导航守卫：后台管理仅全局管理员可进；聊天路由阻止跳转到已不存在的会话（被删除的好友/群组等）
 // sessionUids 持久化到 localStorage，刷新后立即可用不闪白；首次登录为 null 则放行
 router.beforeEach((to, _from, next) => {
   const loginUserStore = useLoginUserStore()
+
+  if (to.meta.requiresAdmin) {
+    // 未登录（无 token）交给登录页处理；已登录但非管理员落到 403
+    if (!loginUserStore.loginToken) {
+      next({ path: '/login', replace: true })
+      return
+    }
+    if (loginUserStore.user?.role !== UserRoleEnum.ADMIN) {
+      next({ path: '/403', replace: true })
+      return
+    }
+  }
+
   if (to.name === 'chat') {
     const uid = to.params.uid as string | undefined
 
