@@ -128,6 +128,7 @@ public class LoginService {
           .setSpaceUid(space.getUid())
           .setName(space.getName())
           .setAvatar(space.getAvatar())
+          .setDescription(space.getDescription())
           .setRole(membership.getRole())
           .setUnread(unreadOf(userId, space.getId(), space.getUid())));
     }

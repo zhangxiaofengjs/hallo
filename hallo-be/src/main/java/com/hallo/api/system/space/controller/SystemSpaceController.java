@@ -58,6 +58,16 @@ public class SystemSpaceController {
     }
   }
 
+  @GetMapping("/detail")
+  public HttpResponse getSpaceDetail(@RequestParam String spaceUid) {
+    try {
+      SystemSpaceResponse space = systemSpaceService.getSpaceDetail(spaceUid);
+      return HttpResponse.success(space);
+    } catch (Exception e) {
+      return HttpResponse.error(e.getMessage());
+    }
+  }
+
   @GetMapping("/members")
   public HttpResponse listMembers(@RequestParam String spaceUid) {
     try {

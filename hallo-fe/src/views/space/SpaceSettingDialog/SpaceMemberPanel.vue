@@ -68,7 +68,7 @@
               <template #append>
                 <div class="d-flex align-center ga-1">
                   <v-btn
-                    v-if="m.role === SpaceRoleEnum.OWNER"
+                    v-if="m.role === SpaceRoleEnum.OWNER && canTransferOwner"
                     color="warning"
                     variant="tonal"
                     size="small"
@@ -77,22 +77,39 @@
                     转让拥有者
                   </v-btn>
                   <v-btn
-                    v-else-if="m.role === SpaceRoleEnum.ADMIN"
+                    v-else-if="m.role === SpaceRoleEnum.ADMIN && canManageAdmins"
                     color="primary"
                     variant="tonal"
                     size="small"
                     @click="demoteAdmin(m)"
                   >
-                    移出管理者
+                    移除管理员
+                  </v-btn>
+                  <v-btn
+                    v-else-if="
+                      canManageAdmins && (m.role ?? SpaceRoleEnum.MEMBER) === SpaceRoleEnum.MEMBER
+                    "
+                    color="primary"
+                    variant="tonal"
+                    size="small"
+                    @click="promoteAdmin(m)"
+                  >
+                    设为管理员
                   </v-btn>
                   <ConfirmPopover
                     title="移出空间"
                     :message="`确认将「${m.nickname || m.account || m.userUid}」移出该空间吗？`"
                     confirm-text="移出"
+                    :disabled="!canRemoveMember(m)"
                     @confirm="removeMember(m)"
                   >
                     <template #activator>
-                      <v-btn color="error" variant="flat" size="small" :disabled="isSoleOwner(m)">
+                      <v-btn
+                        color="error"
+                        variant="flat"
+                        size="small"
+                        :disabled="!canRemoveMember(m)"
+                      >
                         移出空间
                       </v-btn>
                     </template>
@@ -108,7 +125,9 @@
       </template>
     </div>
 
+    <!-- 添加成员：后台走全局候选搜索；前台直接输入账号/邮箱，由后端精确匹配后添加 -->
     <UserSelectDialog
+      v-if="isSystemMode"
       v-model="showAddDialog"
       :users="candidateUsers"
       :remote="true"
@@ -116,6 +135,16 @@
       title="添加成员"
       @search="searchCandidates"
       @confirm="handleAddMembers"
+    />
+    <InputDialog
+      v-else
+      v-model="showAddDialog"
+      title="添加成员"
+      label="账号或邮箱"
+      placeholder="请输入对方的账号或邮箱"
+      confirm-text="添加"
+      :loading="addingByKeyword"
+      @confirm="handleAddByKeyword"
     />
     <UserSelectDialog
       v-model="showTransferDialog"
@@ -130,12 +159,14 @@
 <script setup lang="ts">
   import Avatar from '@/components/Avatar.vue'
   import ConfirmPopover from '@/components/ConfirmPopover.vue'
+  import InputDialog from '@/components/InputDialog.vue'
   import SearchField from '@/components/SearchField.vue'
   import UserSelectDialog from '@/components/UserSelectDialog.vue'
   import { useToast } from '@/composables/useToast'
   import { SpaceRoleEnum } from '@/enums/spaceEnum'
   import { UserEnum } from '@/enums/userEnum'
   import systemSpaceService from '@/services/systemSpaceService'
+  import { useLoginUserStore } from '@/stores/loginUserStore'
   import type { AdminSpaceMember } from '@/types/space'
   import type { User } from '@/types/user'
   import type BizError from '@/utils/bizErrorUtil'
@@ -143,10 +174,28 @@
 
   interface Props {
     spaceUid: string
+    /** system=后台（全局 admin）；space=前台当前空间的管理员/拥有者 */
+    mode?: 'system' | 'space'
   }
 
-  const props = defineProps<Props>()
+  const props = withDefaults(defineProps<Props>(), { mode: 'system' })
   const toast = useToast()
+  const loginUserStore = useLoginUserStore()
+
+  const isSystemMode = computed(() => props.mode === 'system')
+
+  // 当前登录人在本空间的角色：前台只有拥有者能转让，普通管理员看不到该按钮
+  const selfRole = computed(() => {
+    const spaces = loginUserStore.user?.spaces ?? []
+    return spaces.find((space) => space.spaceUid === props.spaceUid)?.role
+  })
+  const canTransferOwner = computed(
+    () => isSystemMode.value || selfRole.value === SpaceRoleEnum.OWNER
+  )
+  // 管理员任免：前台仅空间拥有者，后台仅全局 admin（后台模式已由路由守卫保证）
+  const canManageAdmins = computed(
+    () => isSystemMode.value || selfRole.value === SpaceRoleEnum.OWNER
+  )
 
   const members = ref<AdminSpaceMember[]>([])
   const memberLoading = ref(false)
@@ -156,6 +205,7 @@
   const transferFrom = ref<AdminSpaceMember | null>(null)
   const candidateUsers = ref<User[]>([])
   const candidateLoading = ref(false)
+  const addingByKeyword = ref(false)
 
   const loadMembers = async () => {
     if (!props.spaceUid) return
@@ -190,6 +240,7 @@
     type: UserEnum.USER,
   })
 
+  // 仅后台模式：全局用户候选搜索
   const searchCandidates = async (keyword: string) => {
     if (!props.spaceUid) return
     candidateLoading.value = true
@@ -208,7 +259,7 @@
     if (!props.spaceUid || users.length === 0) return
     try {
       for (const user of users) {
-        await systemSpaceService.addMember(props.spaceUid, user.uid)
+        await systemSpaceService.addMember({ spaceUid: props.spaceUid, userUid: user.uid })
       }
       toast.success('追加成功（默认成员身份）')
       await loadMembers()
@@ -216,6 +267,26 @@
       const error = err as BizError
       toast.error(error.message)
       await loadMembers()
+    }
+  }
+
+  /**
+   * 前台添加成员：直接输入账号/邮箱，由后端精确匹配后添加。
+   * 用户不存在/已是成员时后端返回错误文案，这里 toast 提示并保留弹窗，方便改输入重试。
+   */
+  const handleAddByKeyword = async (keyword: string) => {
+    if (!props.spaceUid) return
+    addingByKeyword.value = true
+    try {
+      await systemSpaceService.addMember({ spaceUid: props.spaceUid, keyword })
+      toast.success('已添加成员')
+      showAddDialog.value = false
+      await loadMembers()
+    } catch (err) {
+      const error = err as BizError
+      toast.error(error.message)
+    } finally {
+      addingByKeyword.value = false
     }
   }
 
@@ -263,6 +334,12 @@
   const isSoleOwner = (m: AdminSpaceMember) =>
     m.role === SpaceRoleEnum.OWNER && ownerCount.value <= 1
 
+  /** 移出空间的统一判断：前端与 ConfirmPopover 的禁用态共用，避免只禁用按钮却仍能点开确认气泡 */
+  const canRemoveMember = (m: AdminSpaceMember) =>
+    !isSoleOwner(m) &&
+    (isSystemMode.value || m.role !== SpaceRoleEnum.OWNER) &&
+    !(m.role === SpaceRoleEnum.ADMIN && !canManageAdmins.value)
+
   // 转让候选：空间现有成员中非拥有者
   const transferCandidates = computed(() =>
     members.value.filter((m) => m.role !== SpaceRoleEnum.OWNER).map(toUser)
@@ -300,7 +377,19 @@
         member.userUid,
         SpaceRoleEnum.MEMBER
       )
-      toast.success('已转换为普通成员')
+      toast.success('已移除管理员')
+      await loadMembers()
+    } catch (err) {
+      const error = err as BizError
+      toast.error(error.message)
+    }
+  }
+
+  const promoteAdmin = async (member: AdminSpaceMember) => {
+    if (!props.spaceUid) return
+    try {
+      await systemSpaceService.updateMemberRole(props.spaceUid, member.userUid, SpaceRoleEnum.ADMIN)
+      toast.success('已设为管理员')
       await loadMembers()
     } catch (err) {
       const error = err as BizError

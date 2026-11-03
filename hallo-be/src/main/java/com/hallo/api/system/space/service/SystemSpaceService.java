@@ -2,7 +2,9 @@ package com.hallo.api.system.space.service;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
@@ -11,7 +13,9 @@ import org.springframework.transaction.annotation.Transactional;
 import com.hallo.api.common.constants.SystemConfigDefault;
 import com.hallo.api.common.enums.SpaceRoleType;
 import com.hallo.api.common.enums.SystemConfigKey;
+import com.hallo.api.common.enums.UserEventType;
 import com.hallo.api.components.space.SpaceCache;
+import com.hallo.api.components.ws.WsMessageSender;
 import com.hallo.api.shared.mapper.model.SpaceRepositoryModel;
 import com.hallo.api.shared.mapper.model.UserRepositoryModel;
 import com.hallo.api.shared.mapper.model.UserSpaceRepositoryModel;
@@ -31,15 +35,17 @@ import com.hallo.api.system.space.dto.response.SystemSpaceResponse;
 import com.hallo.api.system.space.mapper.SystemSpaceMapper;
 import com.hallo.api.system.space.mapper.model.SystemSpaceMemberModel;
 import com.hallo.api.system.space.mapper.parameter.SystemSpaceMemberParam;
+import com.hallo.fw.config.websocket.SpaceTarget;
 import com.hallo.fw.context.SecurityContext;
 import com.hallo.fw.exception.BizException;
 import com.hallo.fw.util.FWString;
+import com.hallo.fw.util.TxUtil;
 
 import lombok.RequiredArgsConstructor;
 
 /**
- * 空间后台管理：仅全局 admin 可调用。展示全量 space（图标/uuid/名称/人数/配额/
- * 文件占用/表占用估算/描述/锁定），编辑基本信息与成员。
+ * 空间管理：全局 admin 管全量空间（列表/新建/配额/锁定/成员），空间管理员或拥有者
+ * 只能编辑自己所在空间的基本信息与成员。
  *
  * <p>
  * 只依赖 shared 仓储与 fw 基础设施，不引用其它业务层的类。
@@ -54,6 +60,7 @@ public class SystemSpaceService {
   private final SpaceCache spaceCache;
   private final SystemSpaceMapper systemSpaceMapper;
   private final SystemConfigRepository systemConfigRepository;
+  private final WsMessageSender wsMessageSender;
 
   // 空间列表（全量，按名称搜索）
   public List<SystemSpaceResponse> getSpaceList(String name) {
@@ -72,44 +79,60 @@ public class SystemSpaceService {
     Long operatorId = SecurityContext.getUserId();
     List<SystemSpaceResponse> result = new ArrayList<>(spaces.size());
     for (SpaceRepositoryModel space : spaces) {
-      int memberCount = systemSpaceMapper.countMembers(space.getId());
-      SpaceRoleType myRole = null;
-      if (operatorId != null) {
-        UserSpaceRepositoryModel mine = userSpaceRepository
-            .getList(new UserSpaceRepositoryParam()
-                .setUserId(operatorId).setSpaceId(space.getId()))
-            .stream().findFirst().orElse(null);
-        if (mine != null) {
-          myRole = mine.getRole();
-        }
-      }
-      long usedFileBytes = space.getUsedFileBytes() == null ? 0L : space.getUsedFileBytes();
-      long usedDbBytes = space.getUsedDbBytes() == null ? 0L : space.getUsedDbBytes();
-      long usedBytes = usedFileBytes + usedDbBytes;
-      // 单空间配额为空（或非正数）时按全局默认配额计算，与创建空间时的兜底口径一致
-      long quotaBytes = space.getQuotaBytes() != null && space.getQuotaBytes() > 0
-          ? space.getQuotaBytes()
-          : defaultQuotaBytes;
-      Integer usagePercent = quotaBytes > 0
-          ? (int) Math.round(usedBytes * 100.0 / quotaBytes)
-          : null;
-      result.add(new SystemSpaceResponse()
-          .setSpaceId(space.getId())
-          .setSpaceUid(space.getUid())
-          .setName(space.getName())
-          .setAvatar(space.getAvatar())
-          .setDescription(space.getDescription())
-          .setQuotaBytes(space.getQuotaBytes())
-          .setUsedFileBytes(usedFileBytes)
-          .setUsedDbBytes(usedDbBytes)
-          .setUsagePercent(usagePercent)
-          .setQuotaWarning(usagePercent != null && usagePercent >= warnPercent)
-          .setLocked(Boolean.TRUE.equals(space.getLocked()))
-          .setMemberCount(memberCount)
-          .setMyRole(myRole));
+      result.add(buildSpaceResponse(space, warnPercent, defaultQuotaBytes,
+          systemSpaceMapper.countMembers(space.getId()),
+          findRole(operatorId, space.getId())));
     }
     result.sort(Comparator.comparing(SystemSpaceResponse::getSpaceUid));
     return result;
+  }
+
+  /**
+   * 空间设置弹窗打开时拉取单个空间的完整信息：基本信息 + 配额 + 用量。
+   *
+   * <p>
+   * 全局 admin 或该空间的管理员/拥有者可读。
+   */
+  public SystemSpaceResponse getSpaceDetail(String spaceUid) {
+    SpaceRepositoryModel space = requireSystemOrSpaceAdmin(spaceUid);
+    int warnPercent = systemConfigRepository.getValue(SystemConfigKey.SPACE_QUOTA_WARN_PERCENT.getKey(),
+        SystemConfigDefault.SPACE_QUOTA_WARN_PERCENT);
+    long defaultQuotaBytes = systemConfigRepository.getValue(
+        SystemConfigKey.SPACE_DEFAULT_QUOTA_BYTES.getKey(),
+        SystemConfigDefault.SPACE_DEFAULT_QUOTA_BYTES);
+    return buildSpaceResponse(space, warnPercent, defaultQuotaBytes,
+        systemSpaceMapper.countMembers(space.getId()),
+        findRole(SecurityContext.getUserId(), space.getId()));
+  }
+
+  private SystemSpaceResponse buildSpaceResponse(SpaceRepositoryModel space, int warnPercent,
+      long defaultQuotaBytes, int memberCount, SpaceRoleType myRole) {
+    long usedFileBytes = space.getUsedFileBytes() == null ? 0L : space.getUsedFileBytes();
+    long usedDbBytes = space.getUsedDbBytes() == null ? 0L : space.getUsedDbBytes();
+    long usedBytes = usedFileBytes + usedDbBytes;
+    // 单空间配额为空（或非正数）时按全局默认配额计算，与创建空间时的兜底口径一致
+    long quotaBytes = space.getQuotaBytes() != null && space.getQuotaBytes() > 0
+        ? space.getQuotaBytes()
+        : defaultQuotaBytes;
+    Integer usagePercent = quotaBytes > 0
+        ? (int) Math.round(usedBytes * 100.0 / quotaBytes)
+        : null;
+    return new SystemSpaceResponse()
+        .setSpaceId(space.getId())
+        .setSpaceUid(space.getUid())
+        .setName(space.getName())
+        .setAvatar(space.getAvatar())
+        .setDescription(space.getDescription())
+        .setQuotaBytes(space.getQuotaBytes())
+        .setEffectiveQuotaBytes(quotaBytes)
+        .setUsedBytes(usedBytes)
+        .setUsedFileBytes(usedFileBytes)
+        .setUsedDbBytes(usedDbBytes)
+        .setUsagePercent(usagePercent)
+        .setQuotaWarning(usagePercent != null && usagePercent >= warnPercent)
+        .setLocked(Boolean.TRUE.equals(space.getLocked()))
+        .setMemberCount(memberCount)
+        .setMyRole(myRole);
   }
 
   // 后台新建空间：创建者即 owner
@@ -143,38 +166,50 @@ public class SystemSpaceService {
   // 更新基本信息（含配额、锁定）：先全量查，再全量更新
   @Transactional(rollbackFor = Exception.class)
   public void updateSpace(SystemSpaceUpdateRequest request) {
-    SecurityContext.requireAdmin();
     if (request == null || FWString.isNullOrEmpty(request.getSpaceUid())) {
       BizException.throwException("空间标识不能为空");
     }
+    Long spaceId = requireSystemOrSpaceAdmin(request.getSpaceUid()).getId();
     SpaceRepositoryModel space = spaceRepository.getSpace(request.getSpaceUid());
     if (space == null || space.getId() == null) {
       BizException.throwException("空间不存在:{}", request.getSpaceUid());
     }
+    // 配额与锁定是平台级字段，只有全局 admin 能改；空间管理员即使传了也忽略
+    boolean globalAdmin = SecurityContext.isAdmin();
+    boolean basicChanged = false;
     if (!FWString.isNullOrEmpty(request.getName())) {
       space.setName(request.getName().trim());
+      basicChanged = true;
     }
     if (request.getAvatar() != null) {
       space.setAvatar(request.getAvatar());
+      basicChanged = true;
     }
     if (request.getDescription() != null) {
       space.setDescription(request.getDescription());
+      basicChanged = true;
     }
-    if (request.getQuotaBytes() != null) {
+
+    // 只有系统管理员可以更改配额和锁定状态
+    if (globalAdmin && request.getQuotaBytes() != null) {
       space.setQuotaBytes(request.getQuotaBytes());
     }
-    if (request.getLocked() != null) {
+    if (globalAdmin && request.getLocked() != null) {
       space.setLocked(request.getLocked());
     }
+
     space.setUpdatedUserId(SecurityContext.getUserId());
     spaceRepository.update(space);
     spaceCache.evictSpace(request.getSpaceUid());
+    // 名称/图标/描述变更广播给全体成员（含当前停在其它空间的端）
+    if (basicChanged) {
+      broadcastSpaceUpdated(spaceId, space);
+    }
   }
 
   // 空间成员一览（仅当前空间）
   public List<SystemSpaceMemberResponse> listMembers(String spaceUid) {
-    SecurityContext.requireAdmin();
-    Long spaceId = requireSpaceId(spaceUid);
+    Long spaceId = requireSystemOrSpaceAdmin(spaceUid).getId();
     return systemSpaceMapper.getMembers(new SystemSpaceMemberParam().setSpaceId(spaceId)).stream()
         .map(m -> new SystemSpaceMemberResponse()
             .setUserId(m.getUserId())
@@ -189,18 +224,11 @@ public class SystemSpaceService {
   // 追加成员：默认 MEMBER，之后可用角色下拉调整
   @Transactional(rollbackFor = Exception.class)
   public void addMember(SystemSpaceMemberRequest request) {
-    SecurityContext.requireAdmin();
     if (request == null || FWString.isNullOrEmpty(request.getSpaceUid())) {
       BizException.throwException("空间标识不能为空");
     }
-    Long spaceId = requireSpaceId(request.getSpaceUid());
-    if (FWString.isNullOrEmpty(request.getUserUid())) {
-      BizException.throwException("用户标识不能为空");
-    }
-    UserRepositoryModel target = userRepository.getUserByUid(request.getUserUid().trim());
-    if (target == null || target.getId() == null) {
-      BizException.throwException("用户不存在");
-    }
+    Long spaceId = requireSystemOrSpaceAdmin(request.getSpaceUid()).getId();
+    UserRepositoryModel target = resolveTargetUser(request);
     if (userSpaceRepository.hasMember(target.getId(), spaceId)) {
       BizException.throwException("用户已是该空间成员");
     }
@@ -214,11 +242,10 @@ public class SystemSpaceService {
   // 调整成员角色（最后一位 owner 不可降级）
   @Transactional(rollbackFor = Exception.class)
   public void updateMemberRole(SystemSpaceMemberRequest request) {
-    SecurityContext.requireAdmin();
     if (request == null || FWString.isNullOrEmpty(request.getSpaceUid()) || request.getRole() == null) {
       BizException.throwException("参数不完整");
     }
-    Long spaceId = requireSpaceId(request.getSpaceUid());
+    Long spaceId = requireSystemOrSpaceAdmin(request.getSpaceUid()).getId();
     List<SystemSpaceMemberModel> members = systemSpaceMapper
         .getMembers(new SystemSpaceMemberParam().setSpaceId(spaceId));
     SystemSpaceMemberModel target = members.stream()
@@ -226,6 +253,21 @@ public class SystemSpaceService {
         .findFirst().orElse(null);
     if (target == null) {
       BizException.throwException("用户不是该空间成员");
+    }
+    // 空间管理员不能碰拥有者，也不能把成员提成拥有者（所有权变更只走转让接口）
+    if (!SecurityContext.isAdmin()) {
+      if (target.getRole() == SpaceRoleType.OWNER) {
+        BizException.throwException("无权修改空间拥有者");
+      }
+      if (request.getRole() == SpaceRoleType.OWNER) {
+        BizException.throwException("请通过转让拥有者变更空间所有者");
+      }
+      // 任命/解除管理员仅空间拥有者可操作；普通空间管理员只能管理普通成员
+      boolean touchesAdmin = target.getRole() == SpaceRoleType.ADMIN
+          || request.getRole() == SpaceRoleType.ADMIN;
+      if (touchesAdmin && findRole(SecurityContext.getUserId(), spaceId) != SpaceRoleType.OWNER) {
+        BizException.throwException("仅空间拥有者可以任命或解除管理员");
+      }
     }
     if (target.getRole() == SpaceRoleType.OWNER && request.getRole() != SpaceRoleType.OWNER
         && members.stream().filter(m -> m.getRole() == SpaceRoleType.OWNER).count() <= 1) {
@@ -240,7 +282,6 @@ public class SystemSpaceService {
   // 转让空间拥有者：目标升为 OWNER，原 owner 降为 ADMIN
   @Transactional(rollbackFor = Exception.class)
   public void transferOwner(SystemSpaceTransferRequest request) {
-    SecurityContext.requireAdmin();
     if (request == null || FWString.isNullOrEmpty(request.getSpaceUid())
         || FWString.isNullOrEmpty(request.getFromUserUid())
         || FWString.isNullOrEmpty(request.getToUserUid())) {
@@ -249,7 +290,12 @@ public class SystemSpaceService {
     if (request.getFromUserUid().equals(request.getToUserUid())) {
       BizException.throwException("不能转让给自己");
     }
-    Long spaceId = requireSpaceId(request.getSpaceUid());
+    Long spaceId = requireSystemOrSpaceAdmin(request.getSpaceUid()).getId();
+    // 空间侧只有拥有者能转让；全局 admin 不受限
+    if (!SecurityContext.isAdmin()
+        && findRole(SecurityContext.getUserId(), spaceId) != SpaceRoleType.OWNER) {
+      BizException.throwException("只有空间拥有者可以转让");
+    }
     List<SystemSpaceMemberModel> members = systemSpaceMapper
         .getMembers(new SystemSpaceMemberParam().setSpaceId(spaceId));
     SystemSpaceMemberModel from = members.stream()
@@ -286,11 +332,10 @@ public class SystemSpaceService {
   // 踢出成员（最后一位 owner 不可移除）
   @Transactional(rollbackFor = Exception.class)
   public void removeMember(SystemSpaceMemberRequest request) {
-    SecurityContext.requireAdmin();
     if (request == null || FWString.isNullOrEmpty(request.getSpaceUid())) {
       BizException.throwException("空间标识不能为空");
     }
-    Long spaceId = requireSpaceId(request.getSpaceUid());
+    Long spaceId = requireSystemOrSpaceAdmin(request.getSpaceUid()).getId();
     List<SystemSpaceMemberModel> members = systemSpaceMapper
         .getMembers(new SystemSpaceMemberParam().setSpaceId(spaceId));
     SystemSpaceMemberModel target = members.stream()
@@ -298,6 +343,16 @@ public class SystemSpaceService {
         .findFirst().orElse(null);
     if (target == null) {
       BizException.throwException("用户不是该空间成员");
+    }
+    // 空间管理员不能移除拥有者，也不能移除其他管理员（管理员任免仅空间拥有者）
+    if (!SecurityContext.isAdmin()) {
+      if (target.getRole() == SpaceRoleType.OWNER) {
+        BizException.throwException("无权移除空间拥有者");
+      }
+      if (target.getRole() == SpaceRoleType.ADMIN
+          && findRole(SecurityContext.getUserId(), spaceId) != SpaceRoleType.OWNER) {
+        BizException.throwException("仅空间拥有者可以移除管理员");
+      }
     }
     if (target.getRole() == SpaceRoleType.OWNER
         && members.stream().filter(m -> m.getRole() == SpaceRoleType.OWNER).count() <= 1) {
@@ -310,7 +365,7 @@ public class SystemSpaceService {
   // 追加成员候选：按账号/姓名搜索全局用户（排除已在该空间的）
   public List<SystemSpaceMemberResponse> searchCandidates(String spaceUid, String keyword) {
     SecurityContext.requireAdmin();
-    Long spaceId = requireSpaceId(spaceUid);
+    Long spaceId = spaceCache.requireSpace(spaceUid).getId();
     UserRepositoryParam param = new UserRepositoryParam();
     if (!FWString.isNullOrEmpty(keyword)) {
       param.setKeyword(keyword.trim());
@@ -336,9 +391,82 @@ public class SystemSpaceService {
     return result;
   }
 
-  private Long requireSpaceId(String spaceUid) {
-    // 走缓存：requireSpace  miss 时回源 DB，不存在抛错语义与直查一致
-    return spaceCache.requireSpace(spaceUid).getId();
+  /**
+   * 解析要添加的用户：后台上送 userUid；前台直接上送账号/邮箱，这里做<b>完全匹配</b>。
+   * 查无此人时抛错，错误文案直接展示给前端。
+   */
+  private UserRepositoryModel resolveTargetUser(SystemSpaceMemberRequest request) {
+    UserRepositoryModel target;
+    if (!FWString.isNullOrEmpty(request.getUserUid())) {
+      target = userRepository.getUserByUid(request.getUserUid().trim());
+    } else if (!FWString.isNullOrEmpty(request.getKeyword())) {
+      target = findUserExactly(request.getKeyword().trim());
+    } else {
+      BizException.throwException("用户标识不能为空");
+      return null;
+    }
+    if (target == null || target.getId() == null) {
+      BizException.throwException("用户不存在");
+    }
+    return target;
+  }
+
+  /** 账号优先、其次邮箱，均为等值匹配 */
+  private UserRepositoryModel findUserExactly(String keyword) {
+    List<UserRepositoryModel> byAccount = userRepository
+        .getUserList(new UserRepositoryParam().setAccount(keyword));
+    if (!byAccount.isEmpty()) {
+      return byAccount.get(0);
+    }
+    List<UserRepositoryModel> byMail = userRepository
+        .getUserList(new UserRepositoryParam().setMail(keyword));
+    return byMail.isEmpty() ? null : byMail.get(0);
+  }
+
+  /**
+   * 空间管理入口的权限校验：全局 admin 放行，否则要求操作者是该空间的管理员或拥有者。
+   *
+   * @return 该 spaceUid 对应的空间（走缓存，不存在抛错）
+   */
+  private SpaceRepositoryModel requireSystemOrSpaceAdmin(String spaceUid) {
+    SpaceRepositoryModel space = spaceCache.requireSpace(spaceUid);
+    if (SecurityContext.isAdmin()) {
+      return space;
+    }
+    SpaceRoleType role = findRole(SecurityContext.getUserId(), space.getId());
+    if (role != SpaceRoleType.ADMIN && role != SpaceRoleType.OWNER) {
+      BizException.throwException("无权操作，仅空间管理员可访问");
+    }
+    return space;
+  }
+
+  private SpaceRoleType findRole(Long userId, Long spaceId) {
+    if (userId == null || spaceId == null) {
+      return null;
+    }
+    return userSpaceRepository
+        .getList(new UserSpaceRepositoryParam().setUserId(userId).setSpaceId(spaceId))
+        .stream().map(UserSpaceRepositoryModel::getRole).findFirst().orElse(null);
+  }
+
+  /**
+   * 空间基本信息变更广播：空间名称/图标出现在切换器上，成员可能正停在别的空间，
+   * 因此发给全体成员的全部端（不按当前空间过滤）。
+   */
+  private void broadcastSpaceUpdated(Long spaceId, SpaceRepositoryModel space) {
+    Map<String, Object> payload = new HashMap<>();
+    payload.put("eventType", UserEventType.SPACE_UPDATED.name());
+    payload.put("spaceUid", space.getUid());
+    payload.put("name", space.getName());
+    payload.put("avatar", space.getAvatar());
+    payload.put("description", space.getDescription());
+    List<SystemSpaceMemberModel> members = systemSpaceMapper
+        .getMembers(new SystemSpaceMemberParam().setSpaceId(spaceId));
+    TxUtil.runAfterCommit(() -> {
+      for (SystemSpaceMemberModel member : members) {
+        wsMessageSender.sendUserEvent(member.getUserUid(), SpaceTarget.ALL, payload);
+      }
+    });
   }
 
   private static boolean matchesTarget(SystemSpaceMemberModel m, SystemSpaceMemberRequest request) {

@@ -91,7 +91,7 @@
               variant="tonal"
               @click="confirmRestoreUser(item.uid)"
             >
-              恢复
+              解锁
             </v-btn>
             <v-btn
               v-else
@@ -101,7 +101,7 @@
               variant="tonal"
               @click="confirmDeleteUser(item.uid)"
             >
-              删除
+              锁定
             </v-btn>
           </div>
         </template>
@@ -171,7 +171,7 @@
   const confirmDeleteUser = (userUId: string) => {
     dialog.showYesNo({
       title: '提示',
-      text: '确认删除该用户吗？',
+      text: '确认锁定该用户吗？',
       onConfirm: () => {
         void deleteUser(userUId)
       },
@@ -213,25 +213,25 @@
       toast.error(error.message)
     }
   }
-  // 删除用户（软删除）
+  // 锁定用户（软删除，状态置为已注销）
   const deleteUser = async (userUId: string) => {
     if (!userUId) {
       return
     }
     try {
       await userService.deleteUser(userUId)
-      toast.success('删除成功')
+      toast.success('锁定成功')
       await loadUsers()
     } catch (err) {
       const error = err as BizError
       toast.error(error.message)
     }
   }
-  // 恢复已注销用户
+  // 解锁用户（状态改回离线）
   const confirmRestoreUser = (userUId: string) => {
     dialog.showYesNo({
       title: '提示',
-      text: '确认恢复该用户吗？',
+      text: '确认解锁该用户吗？',
       onConfirm: () => {
         void restoreUser(userUId)
       },
@@ -243,7 +243,7 @@
     }
     try {
       await userService.restoreUser(userUId)
-      toast.success('恢复成功')
+      toast.success('解锁成功')
       await loadUsers()
     } catch (err) {
       const error = err as BizError

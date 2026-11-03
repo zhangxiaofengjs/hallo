@@ -96,6 +96,7 @@
       cancelText?: string
       /** 气泡弹出方向：top = 触发器正上方（默认）；left = 触发器左侧垂直居中；该方向空间不足时自动翻转为 bottom / right */
       placement?: 'top' | 'left'
+      disabled?: boolean
     }>(),
     {
       title: '提示',
@@ -103,6 +104,7 @@
       confirmText: '确定',
       cancelText: '取消',
       placement: 'top',
+      disabled: false,
     }
   )
 
@@ -246,6 +248,9 @@
   }
 
   const toggle = () => {
+    if (props.disabled) {
+      return
+    }
     if (visible.value) {
       close()
       return
@@ -255,6 +260,14 @@
     visible.value = true
     closeActive = close
   }
+
+  // 打开期间父组件把触发器置为禁用时，立即收起，避免继续确认
+  watch(
+    () => props.disabled,
+    (disabled) => {
+      if (disabled) close()
+    }
+  )
 
   const cancel = () => {
     close()

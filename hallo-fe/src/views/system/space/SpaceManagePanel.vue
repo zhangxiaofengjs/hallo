@@ -134,7 +134,7 @@
         </template>
       </v-data-table>
     </v-card>
-    <space-edit-dialog v-model="dialogVisible" :space="currentSpace" />
+    <space-setting-dialog v-model="dialogVisible" :space="currentSpace" />
     <input-dialog
       v-model="nameDialogVisible"
       title="新增空间"
@@ -157,7 +157,7 @@
   import type { AdminSpace } from '@/types/space'
   import type BizError from '@/utils/bizErrorUtil'
   import { formatFileSize } from '@/utils/fileUtil'
-  import SpaceEditDialog from '@/views/system/space/SpaceManagePanel/SpaceEditDialog.vue'
+  import SpaceSettingDialog from '@/views/space/SpaceSettingDialog.vue'
   import '@styles/common.less'
   import { computed, onMounted, ref, watch } from 'vue'
   import type { DataTableHeader } from 'vuetify'

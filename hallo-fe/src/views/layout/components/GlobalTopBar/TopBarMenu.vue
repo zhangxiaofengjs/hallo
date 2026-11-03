@@ -25,6 +25,16 @@
         <v-icon icon="mdi-theme-light-dark" size="15" class="topbar-menu-icon" />
         <span>主题</span>
       </button>
+      <div v-if="canManageSpace" class="topbar-menu-sep" />
+      <button
+        v-if="canManageSpace"
+        type="button"
+        class="topbar-menu-item"
+        @click="spaceSettingDialogStore.open()"
+      >
+        <v-icon icon="mdi-account-cog" size="15" class="topbar-menu-icon" />
+        <span>空间设置</span>
+      </button>
       <button
         v-if="loginUser?.role === UserRoleEnum.ADMIN"
         type="button"
@@ -47,12 +57,15 @@
 </template>
 
 <script setup lang="ts">
+  import { SpaceRoleEnum } from '@/enums/spaceEnum'
   import { UserRoleEnum } from '@/enums/userEnum'
   import { useLoginUserStore } from '@/stores/loginUserStore'
   import { usePasswordDialogStore } from '@/stores/passwordDialogStore'
   import { useSecondaryPanelStore } from '@/stores/secondaryPanelStore'
+  import { useSpaceSettingDialogStore } from '@/stores/spaceSettingDialogStore'
   import { useThemeStore } from '@/stores/themeStore'
   import { storeToRefs } from 'pinia'
+  import { computed } from 'vue'
   import { useRouter } from 'vue-router'
 
   const loginUserStore = useLoginUserStore()
@@ -60,7 +73,16 @@
   const secondaryPanelStore = useSecondaryPanelStore()
   const themeStore = useThemeStore()
   const passwordDialogStore = usePasswordDialogStore()
+  const spaceSettingDialogStore = useSpaceSettingDialogStore()
   const router = useRouter()
+
+  // 当前激活空间的管理权限：只有该空间的管理员/拥有者才看得到「空间设置」
+  const currentSpace = computed(() =>
+    loginUser.value?.spaces?.find((space) => space.spaceUid === loginUserStore.activeSpaceUid)
+  )
+  const canManageSpace = computed(
+    () => (currentSpace.value?.role ?? SpaceRoleEnum.MEMBER) >= SpaceRoleEnum.ADMIN
+  )
 
   /** 后台管理：新标签页打开，不打断当前会话 */
   const handleGoSystem = () => {
@@ -126,5 +148,12 @@
   .topbar-menu-icon {
     flex-shrink: 0;
     color: rgb(var(--v-theme-primary));
+  }
+
+  // 菜单内的分组分隔线
+  .topbar-menu-sep {
+    height: 1px;
+    margin: 4px 0;
+    background: rgba(var(--v-theme-on-surface), 0.1);
   }
 </style>

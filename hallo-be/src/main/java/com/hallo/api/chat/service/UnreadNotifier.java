@@ -15,6 +15,7 @@ import com.hallo.api.shared.mapper.parameter.UserGroupRepositoryParam;
 import com.hallo.api.shared.repository.GroupMessageRepository;
 import com.hallo.api.shared.repository.UserGroupRepository;
 import com.hallo.api.shared.repository.UserMessageRepository;
+import com.hallo.fw.config.websocket.SpaceTarget;
 import com.hallo.fw.config.websocket.UserSessionRegistry;
 import com.hallo.fw.context.SpaceContext;
 import com.hallo.fw.context.UserCache;
@@ -78,7 +79,7 @@ public class UnreadNotifier {
       payload.put("eventType", UserEventType.SPACE_UNREAD.name());
       payload.put("spaceUid", SpaceContext.current().spaceUid());
       payload.put("unread", unread);
-      wsMessageSender.sendUserEventOtherSpaces(recipientUid, payload);
+      wsMessageSender.sendUserEvent(recipientUid, SpaceTarget.OTHER, payload);
     } catch (Exception e) {
       FWLogUtil.warn("跨空间未读通知跳过 userUid=%s err=%s", recipientUid, e.getMessage());
     }

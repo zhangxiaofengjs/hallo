@@ -26,6 +26,7 @@ import com.hallo.api.shared.mapper.model.UserGroupRepositoryModel;
 import com.hallo.api.shared.repository.GroupMessageRepository;
 import com.hallo.api.shared.repository.UserGroupRepository;
 import com.hallo.api.shared.repository.UserMessageRepository;
+import com.hallo.fw.config.websocket.SpaceTarget;
 import com.hallo.fw.config.websocket.UserSessionRegistry;
 import com.hallo.fw.context.SpaceContext;
 import com.hallo.fw.context.SpaceScope;
@@ -75,7 +76,7 @@ class UnreadNotifierTest {
 
     notifier.notifyRecipient("U1", messageFromOther());
 
-    verify(wsMessageSender, never()).sendUserEventOtherSpaces(anyString(), any());
+    verify(wsMessageSender, never()).sendUserEvent(anyString(), any(), any());
     verify(userMessageRepository, never()).countUnread(any());
   }
 
@@ -85,7 +86,7 @@ class UnreadNotifierTest {
 
     notifier.notifyRecipient("U1", messageFromOther());
 
-    verify(wsMessageSender, never()).sendUserEventOtherSpaces(anyString(), any());
+    verify(wsMessageSender, never()).sendUserEvent(anyString(), any(), any());
     verify(userMessageRepository, never()).countUnread(any());
   }
 
@@ -103,7 +104,7 @@ class UnreadNotifierTest {
     notifier.notifyRecipient("U1", messageFromOther());
 
     ArgumentCaptor<Object> payload = ArgumentCaptor.forClass(Object.class);
-    verify(wsMessageSender).sendUserEventOtherSpaces(eq("U1"), payload.capture());
+    verify(wsMessageSender).sendUserEvent(eq("U1"), eq(SpaceTarget.OTHER), payload.capture());
     Map<String, Object> p = (Map<String, Object>) payload.getValue();
     assertEquals("SPACE_UNREAD", p.get("eventType"));
     assertEquals("SB", p.get("spaceUid"));

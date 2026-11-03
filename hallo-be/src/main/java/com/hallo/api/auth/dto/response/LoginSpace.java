@@ -15,6 +15,7 @@ public class LoginSpace {
   private String spaceUid;
   private String name;
   private String avatar;
+  private String description;
   private SpaceRoleType role;
   private Integer unread;
 }

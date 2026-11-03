@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -25,6 +26,7 @@ import com.hallo.api.common.enums.SpaceRoleType;
 import com.hallo.api.common.enums.SystemConfigKey;
 import com.hallo.api.common.enums.UserRoleType;
 import com.hallo.api.components.space.SpaceCache;
+import com.hallo.api.components.ws.WsMessageSender;
 import com.hallo.api.shared.mapper.model.SpaceRepositoryModel;
 import com.hallo.api.shared.mapper.model.UserSpaceRepositoryModel;
 import com.hallo.api.shared.repository.SpaceRepository;
@@ -32,6 +34,7 @@ import com.hallo.api.shared.repository.SystemConfigRepository;
 import com.hallo.api.shared.repository.UserRepository;
 import com.hallo.api.shared.repository.UserSpaceRepository;
 import com.hallo.api.system.space.dto.request.SystemSpaceCreateRequest;
+import com.hallo.api.system.space.dto.request.SystemSpaceMemberRequest;
 import com.hallo.api.system.space.dto.request.SystemSpaceTransferRequest;
 import com.hallo.api.system.space.dto.request.SystemSpaceUpdateRequest;
 import com.hallo.api.system.space.dto.response.SystemSpaceResponse;
@@ -48,6 +51,7 @@ class SystemSpaceServiceTest {
   private SpaceCache spaceCache;
   private SystemSpaceMapper systemSpaceMapper;
   private SystemConfigRepository systemConfigRepository;
+  private WsMessageSender wsMessageSender;
   private SystemSpaceService service;
 
   @BeforeEach
@@ -60,13 +64,14 @@ class SystemSpaceServiceTest {
     spaceCache = mock(SpaceCache.class);
     systemSpaceMapper = mock(SystemSpaceMapper.class);
     systemConfigRepository = mock(SystemConfigRepository.class);
+    wsMessageSender = mock(WsMessageSender.class);
     // 生产环境 getValue 缺失时返回默认值；mock 需显式给出，避免拆箱 NPE
     when(systemConfigRepository.getValue(SystemConfigKey.SPACE_QUOTA_WARN_PERCENT.getKey(), 90))
         .thenReturn(90);
     when(systemConfigRepository.getValue(SystemConfigKey.SPACE_DEFAULT_QUOTA_BYTES.getKey(),
         10L * 1024 * 1024 * 1024)).thenReturn(10L * 1024 * 1024 * 1024);
     service = new SystemSpaceService(spaceRepository, userSpaceRepository, userRepository,
-        spaceCache, systemSpaceMapper, systemConfigRepository);
+        spaceCache, systemSpaceMapper, systemConfigRepository, wsMessageSender);
   }
 
   @AfterEach
@@ -99,6 +104,14 @@ class SystemSpaceServiceTest {
     member.setUserUid(userUid);
     member.setRole(role);
     return member;
+  }
+
+  /** 操作者本人在空间里的角色：requireSystemOrSpaceAdmin / 管理员任命校验都从这里读 */
+  private UserSpaceRepositoryModel callerMembership(long userId, long spaceId, SpaceRoleType role) {
+    return new UserSpaceRepositoryModel()
+        .setUserId(userId)
+        .setSpaceId(spaceId)
+        .setRole(role);
   }
 
   @Test
@@ -157,6 +170,7 @@ class SystemSpaceServiceTest {
   void admin_updateSpaceWithLock_evictsLockCache() {
     loginAs(1L, "ADMIN", UserRoleType.ADMIN);
     when(spaceRepository.getSpace("S7")).thenReturn(space(7L, "S7", "空间A"));
+    when(spaceCache.requireSpace("S7")).thenReturn(space(7L, "S7", "空间A"));
     SystemSpaceUpdateRequest request = new SystemSpaceUpdateRequest();
     request.setSpaceUid("S7");
     request.setName("新名");
@@ -187,6 +201,154 @@ class SystemSpaceServiceTest {
     request.setRole(SpaceRoleType.MEMBER);
 
     assertThrows(Exception.class, () -> service.updateMemberRole(request));
+  }
+
+  @Test
+  void spaceAdmin_cannotPromoteMemberToAdmin() {
+    loginAs(2L, "U2", UserRoleType.USER);
+    when(spaceCache.requireSpace("S7")).thenReturn(space(7L, "S7", "空间A"));
+    when(userSpaceRepository.getList(any()))
+        .thenReturn(List.of(callerMembership(2L, 7L, SpaceRoleType.ADMIN)));
+    when(systemSpaceMapper.getMembers(any(SystemSpaceMemberParam.class)))
+        .thenReturn(List.of(member(10L, "U10", SpaceRoleType.MEMBER)));
+
+    SystemSpaceMemberRequest request = new SystemSpaceMemberRequest();
+    request.setSpaceUid("S7");
+    request.setUserUid("U10");
+    request.setRole(SpaceRoleType.ADMIN);
+
+    assertThrows(Exception.class, () -> service.updateMemberRole(request));
+    verify(userSpaceRepository, never()).update(any());
+  }
+
+  @Test
+  void spaceAdmin_cannotDemoteAnotherAdmin() {
+    loginAs(2L, "U2", UserRoleType.USER);
+    when(spaceCache.requireSpace("S7")).thenReturn(space(7L, "S7", "空间A"));
+    when(userSpaceRepository.getList(any()))
+        .thenReturn(List.of(callerMembership(2L, 7L, SpaceRoleType.ADMIN)));
+    when(systemSpaceMapper.getMembers(any(SystemSpaceMemberParam.class)))
+        .thenReturn(List.of(member(10L, "U10", SpaceRoleType.ADMIN)));
+
+    SystemSpaceMemberRequest request = new SystemSpaceMemberRequest();
+    request.setSpaceUid("S7");
+    request.setUserUid("U10");
+    request.setRole(SpaceRoleType.MEMBER);
+
+    assertThrows(Exception.class, () -> service.updateMemberRole(request));
+    verify(userSpaceRepository, never()).update(any());
+  }
+
+  @Test
+  void spaceOwner_canPromoteMemberToAdmin() {
+    loginAs(2L, "U2", UserRoleType.USER);
+    when(spaceCache.requireSpace("S7")).thenReturn(space(7L, "S7", "空间A"));
+    when(userSpaceRepository.getList(any()))
+        .thenReturn(List.of(callerMembership(2L, 7L, SpaceRoleType.OWNER)));
+    when(systemSpaceMapper.getMembers(any(SystemSpaceMemberParam.class)))
+        .thenReturn(List.of(member(10L, "U10", SpaceRoleType.MEMBER)));
+
+    SystemSpaceMemberRequest request = new SystemSpaceMemberRequest();
+    request.setSpaceUid("S7");
+    request.setUserUid("U10");
+    request.setRole(SpaceRoleType.ADMIN);
+
+    service.updateMemberRole(request);
+
+    ArgumentCaptor<UserSpaceRepositoryModel> captor =
+        ArgumentCaptor.forClass(UserSpaceRepositoryModel.class);
+    verify(userSpaceRepository).update(captor.capture());
+    assertEquals(SpaceRoleType.ADMIN, captor.getValue().getRole());
+    assertEquals(10L, captor.getValue().getUserId());
+  }
+
+  @Test
+  void systemAdmin_canPromoteMemberToAdmin() {
+    loginAs(1L, "ADMIN", UserRoleType.ADMIN);
+    when(spaceCache.requireSpace("S7")).thenReturn(space(7L, "S7", "空间A"));
+    when(systemSpaceMapper.getMembers(any(SystemSpaceMemberParam.class)))
+        .thenReturn(List.of(member(10L, "U10", SpaceRoleType.MEMBER)));
+
+    SystemSpaceMemberRequest request = new SystemSpaceMemberRequest();
+    request.setSpaceUid("S7");
+    request.setUserUid("U10");
+    request.setRole(SpaceRoleType.ADMIN);
+
+    service.updateMemberRole(request);
+
+    ArgumentCaptor<UserSpaceRepositoryModel> captor =
+        ArgumentCaptor.forClass(UserSpaceRepositoryModel.class);
+    verify(userSpaceRepository).update(captor.capture());
+    assertEquals(SpaceRoleType.ADMIN, captor.getValue().getRole());
+  }
+
+  @Test
+  void systemAdmin_canRemoveAdmin() {
+    loginAs(1L, "ADMIN", UserRoleType.ADMIN);
+    when(spaceCache.requireSpace("S7")).thenReturn(space(7L, "S7", "空间A"));
+    when(systemSpaceMapper.getMembers(any(SystemSpaceMemberParam.class)))
+        .thenReturn(List.of(member(10L, "U10", SpaceRoleType.ADMIN)));
+
+    SystemSpaceMemberRequest request = new SystemSpaceMemberRequest();
+    request.setSpaceUid("S7");
+    request.setUserUid("U10");
+
+    service.removeMember(request);
+
+    verify(userSpaceRepository).delete(10L, 7L);
+  }
+
+  @Test
+  void spaceAdmin_cannotRemoveAdmin() {
+    loginAs(2L, "U2", UserRoleType.USER);
+    when(spaceCache.requireSpace("S7")).thenReturn(space(7L, "S7", "空间A"));
+    when(userSpaceRepository.getList(any()))
+        .thenReturn(List.of(callerMembership(2L, 7L, SpaceRoleType.ADMIN)));
+    when(systemSpaceMapper.getMembers(any(SystemSpaceMemberParam.class)))
+        .thenReturn(List.of(member(10L, "U10", SpaceRoleType.ADMIN)));
+
+    SystemSpaceMemberRequest request = new SystemSpaceMemberRequest();
+    request.setSpaceUid("S7");
+    request.setUserUid("U10");
+
+    assertThrows(Exception.class, () -> service.removeMember(request));
+    verify(userSpaceRepository, never()).delete(10L, 7L);
+  }
+
+  @Test
+  void spaceOwner_canRemoveAdmin() {
+    loginAs(2L, "U2", UserRoleType.USER);
+    when(spaceCache.requireSpace("S7")).thenReturn(space(7L, "S7", "空间A"));
+    when(userSpaceRepository.getList(any()))
+        .thenReturn(List.of(callerMembership(2L, 7L, SpaceRoleType.OWNER)));
+    when(systemSpaceMapper.getMembers(any(SystemSpaceMemberParam.class)))
+        .thenReturn(List.of(member(10L, "U10", SpaceRoleType.ADMIN)));
+
+    SystemSpaceMemberRequest request = new SystemSpaceMemberRequest();
+    request.setSpaceUid("S7");
+    request.setUserUid("U10");
+
+    service.removeMember(request);
+
+    verify(userSpaceRepository).delete(10L, 7L);
+  }
+
+  @Test
+  void spaceAdmin_canRemoveNormalMember() {
+    loginAs(2L, "U2", UserRoleType.USER);
+    when(spaceCache.requireSpace("S7")).thenReturn(space(7L, "S7", "空间A"));
+    when(userSpaceRepository.getList(any()))
+        .thenReturn(List.of(callerMembership(2L, 7L, SpaceRoleType.ADMIN)));
+    when(systemSpaceMapper.getMembers(any(SystemSpaceMemberParam.class)))
+        .thenReturn(List.of(member(10L, "U10", SpaceRoleType.MEMBER)));
+
+    SystemSpaceMemberRequest request = new SystemSpaceMemberRequest();
+    request.setSpaceUid("S7");
+    request.setUserUid("U10");
+
+    service.removeMember(request);
+
+    verify(userSpaceRepository).delete(10L, 7L);
   }
 
   @Test
@@ -290,8 +452,7 @@ class SystemSpaceServiceTest {
   }
 
   @Test
-  void transferOwner_targetAlreadyOwner_throws() {
-    loginAs(1L, "ADMIN", UserRoleType.ADMIN);
+  void transferOwner_targetAlreadyOwner_throws() {    loginAs(1L, "ADMIN", UserRoleType.ADMIN);
     when(spaceCache.requireSpace("S7")).thenReturn(space(7L, "S7", "空间A"));
     when(systemSpaceMapper.getMembers(any(SystemSpaceMemberParam.class)))
         .thenReturn(List.of(member(9L, "U9", SpaceRoleType.OWNER), member(10L, "U10", SpaceRoleType.OWNER)));
@@ -301,5 +462,54 @@ class SystemSpaceServiceTest {
     request.setToUserUid("U10");
 
     assertThrows(Exception.class, () -> service.transferOwner(request));
+  }
+
+  @Test
+  void spaceAdmin_canReadOwnSpaceDetail() {
+    loginAs(2L, "U2", UserRoleType.USER);
+    SpaceRepositoryModel space = space(7L, "S7", "空间A");
+    space.setQuotaBytes(1000L);
+    space.setUsedFileBytes(200L);
+    space.setUsedDbBytes(300L);
+    when(spaceCache.requireSpace("S7")).thenReturn(space);
+    when(userSpaceRepository.getList(any()))
+        .thenReturn(List.of(callerMembership(2L, 7L, SpaceRoleType.ADMIN)));
+    when(systemSpaceMapper.countMembers(7L)).thenReturn(3);
+
+    SystemSpaceResponse detail = service.getSpaceDetail("S7");
+
+    assertEquals("空间A", detail.getName());
+    assertEquals(1000L, detail.getQuotaBytes());
+    assertEquals(1000L, detail.getEffectiveQuotaBytes());
+    assertEquals(500L, detail.getUsedBytes());
+    assertEquals(50, detail.getUsagePercent());
+    assertEquals(false, detail.getQuotaWarning());
+    assertEquals(3, detail.getMemberCount());
+    assertEquals(SpaceRoleType.ADMIN, detail.getMyRole());
+  }
+
+  @Test
+  void plainMember_cannotReadSpaceDetail() {
+    loginAs(3L, "U3", UserRoleType.USER);
+    when(spaceCache.requireSpace("S7")).thenReturn(space(7L, "S7", "空间A"));
+    when(userSpaceRepository.getList(any()))
+        .thenReturn(List.of(callerMembership(3L, 7L, SpaceRoleType.MEMBER)));
+
+    assertThrows(Exception.class, () -> service.getSpaceDetail("S7"));
+  }
+
+  @Test
+  void spaceDetail_withoutQuota_usesGlobalDefault() {
+    loginAs(1L, "ADMIN", UserRoleType.ADMIN);
+    SpaceRepositoryModel space = space(7L, "S7", "空间A");
+    space.setQuotaBytes(null);
+    space.setUsedFileBytes(5L * 1024 * 1024 * 1024);
+    space.setUsedDbBytes(0L);
+    when(spaceCache.requireSpace("S7")).thenReturn(space);
+
+    SystemSpaceResponse detail = service.getSpaceDetail("S7");
+
+    assertEquals(10L * 1024 * 1024 * 1024, detail.getEffectiveQuotaBytes());
+    assertEquals(50, detail.getUsagePercent());
   }
 }

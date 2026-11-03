@@ -67,6 +67,9 @@
     <!-- 修改密码 -->
     <ChangePasswordDialog v-model="passwordVisible" />
 
+    <!-- 空间设置：当前空间的管理员/拥有者维护名称、图标、描述与成员 -->
+    <SpaceSettingDialog v-model="spaceSettingVisible" mode="space" />
+
     <!-- 计划任务（机器人聊天里触发：新建 / 一览） -->
     <ScheduledTaskHost />
 
@@ -84,6 +87,7 @@
   import { usePasswordDialogStore } from '@/stores/passwordDialogStore'
   import { useSecondaryPanelStore } from '@/stores/secondaryPanelStore'
   import { useSignatureDialogStore } from '@/stores/signatureDialogStore'
+  import { useSpaceSettingDialogStore } from '@/stores/spaceSettingDialogStore'
   import { useThemeStore } from '@/stores/themeStore'
   import { useUserCardStore } from '@/stores/userCardStore'
   import type { User } from '@/types/user'
@@ -95,6 +99,7 @@
   import VoiceCallDialog from '@/views/layout/components/VoiceCallDialog.vue'
   import WebSocketStatusBanner from '@/views/layout/components/WebSocketStatusBanner.vue'
   import ScheduledTaskHost from '@/views/schedule/ScheduledTaskHost.vue'
+  import SpaceSettingDialog from '@/views/space/SpaceSettingDialog.vue'
   import ChangePasswordDialog from '@/views/user/components/ChangePasswordDialog.vue'
   import SignatureDialog from '@/views/user/components/SignatureDialog.vue'
   import UserProfileDialog from '@/views/user/components/UserProfileDialog.vue'
@@ -109,6 +114,7 @@
   const { visible: passwordVisible } = storeToRefs(usePasswordDialogStore())
   const { visible: signatureVisible } = storeToRefs(useSignatureDialogStore())
   const { dialogVisible: themeVisible } = storeToRefs(useThemeStore())
+  const { visible: spaceSettingVisible } = storeToRefs(useSpaceSettingDialogStore())
   const toast = useToast()
 
   const PANEL_MIN_WIDTH = 280

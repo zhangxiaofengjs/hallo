@@ -15,6 +15,10 @@ public class SystemSpaceResponse {
   private String description;
   /** 分配空间大小(字节)，NULL=用全局默认 */
   private Long quotaBytes;
+  /** 生效配额(字节)：quotaBytes 为空时回退全局默认 */
+  private Long effectiveQuotaBytes;
+  /** 总占用(字节) = 文件 + 表 */
+  private Long usedBytes;
   /** 占用文件空间(字节)，定时任务回填，非实时 */
   private Long usedFileBytes;
   /** 占用表空间估算(字节)，定时任务回填，非实时 */

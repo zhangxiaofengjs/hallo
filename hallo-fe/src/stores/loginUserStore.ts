@@ -1,7 +1,7 @@
-import { defineStore } from 'pinia'
-import { ref } from 'vue'
 import type { UserSpace } from '@/types/space'
 import type { User } from '@/types/user'
+import { defineStore } from 'pinia'
+import { ref } from 'vue'
 
 export const useLoginUserStore = defineStore('login-user', () => {
   const KEY_LOGIN_USER = 'login-user'
@@ -138,6 +138,24 @@ export const useLoginUserStore = defineStore('login-user', () => {
     currentChatUser.value = u
   }
 
+  /**
+   * 就地更新某个空间的基本信息（名称/图标/描述）：空间设置保存后与 SPACE_UPDATED 事件共用。
+   *
+   * <p>
+   * 刻意不走 {@link applySpaces}：那会重算并重置 sessionUids/friendUids，
+   * 用户正停在会话里时会被路由守卫弹回首页。
+   */
+  const updateSpace = (
+    spaceUid: string,
+    patch: Partial<Pick<UserSpace, 'name' | 'avatar' | 'description'>>
+  ) => {
+    const spaces = user.value?.spaces
+    const target = spaces?.find((space) => space.spaceUid === spaceUid)
+    if (!spaces || !target) return
+    Object.assign(target, patch)
+    localStorage.setItem(KEY_LOGIN_USER, JSON.stringify(user.value))
+  }
+
   const setSessionUids = (uids: string[]) => {
     sessionUids.value = new Set(uids)
     persistSessionUids()
@@ -188,5 +206,6 @@ export const useLoginUserStore = defineStore('login-user', () => {
     setSessionUids,
     setFriendUids,
     setCurrentChatUser,
+    updateSpace,
   }
 })

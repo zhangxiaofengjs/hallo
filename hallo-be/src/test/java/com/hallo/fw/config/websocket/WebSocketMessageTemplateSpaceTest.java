@@ -50,7 +50,7 @@ class WebSocketMessageTemplateSpaceTest {
     sessionRegistry.addSession("U1", "sess-b1", SPACE_B, null);
     SpaceContext.set(SPACE_A);
 
-    template.sendUser(UserEndPoint.MESSAGE, "U1", "payload");
+    template.sendUser(UserEndPoint.MESSAGE, SpaceTarget.CURRENT, "U1", "payload");
 
     ArgumentCaptor<Map<String, Object>> headers = ArgumentCaptor.forClass(Map.class);
     verify(messagingTemplate, times(1)).convertAndSendToUser(
@@ -64,7 +64,7 @@ class WebSocketMessageTemplateSpaceTest {
     sessionRegistry.addSession("U1", "sess-a2", SPACE_A, null);
     SpaceContext.set(SPACE_A);
 
-    template.sendUser(UserEndPoint.EVENTS, "U1", "payload");
+    template.sendUser(UserEndPoint.EVENTS, SpaceTarget.CURRENT, "U1", "payload");
 
     ArgumentCaptor<Map<String, Object>> headers = ArgumentCaptor.forClass(Map.class);
     verify(messagingTemplate, times(2)).convertAndSendToUser(
@@ -80,7 +80,7 @@ class WebSocketMessageTemplateSpaceTest {
   void sendUser_withoutSpaceContext_sendsNothing() {
     sessionRegistry.addSession("U1", "sess-a1", SPACE_A, null);
 
-    template.sendUser(UserEndPoint.MESSAGE, "U1", "payload");
+    template.sendUser(UserEndPoint.MESSAGE, SpaceTarget.CURRENT, "U1", "payload");
 
     verify(messagingTemplate, never()).convertAndSendToUser(anyString(), anyString(), any(), headersArg());
   }
@@ -90,7 +90,7 @@ class WebSocketMessageTemplateSpaceTest {
     sessionRegistry.addSession("U1", "sess-b1", SPACE_B, null);
     SpaceContext.set(SPACE_A);
 
-    template.sendUser(UserEndPoint.MESSAGE, "U1", "payload");
+    template.sendUser(UserEndPoint.MESSAGE, SpaceTarget.CURRENT, "U1", "payload");
 
     verify(messagingTemplate, never()).convertAndSendToUser(anyString(), anyString(), any(), headersArg());
   }
@@ -100,7 +100,7 @@ class WebSocketMessageTemplateSpaceTest {
     sessionRegistry.addSession("U1", "sess-a1", SPACE_A, null);
     SpaceContext.set(SPACE_A);
 
-    template.sendUser(UserEndPoint.VOICE, "U1", "payload");
+    template.sendUser(UserEndPoint.VOICE, SpaceTarget.CURRENT, "U1", "payload");
 
     ArgumentCaptor<Map<String, Object>> headers = ArgumentCaptor.forClass(Map.class);
     verify(messagingTemplate).convertAndSendToUser(
@@ -115,12 +115,30 @@ class WebSocketMessageTemplateSpaceTest {
     sessionRegistry.addSession("U1", "sess-b1", SPACE_B, null);
     SpaceContext.set(SPACE_B);
 
-    template.sendUserOtherSpaces(UserEndPoint.EVENTS, "U1", "payload");
+    template.sendUser(UserEndPoint.EVENTS, SpaceTarget.OTHER, "U1", "payload");
 
     ArgumentCaptor<Map<String, Object>> headers = ArgumentCaptor.forClass(Map.class);
     verify(messagingTemplate, times(1)).convertAndSendToUser(
         eq("U1"), eq(UserEndPoint.EVENTS.getName()), eq("payload"), headers.capture());
     assertEquals("sess-a1", headers.getValue().get(SimpMessageHeaderAccessor.SESSION_ID_HEADER));
+  }
+
+  @Test
+  void sendUserAllSpaces_reachesSessionsInEverySpace() {
+    sessionRegistry.addSession("U1", "sess-a1", SPACE_A, null);
+    sessionRegistry.addSession("U1", "sess-b1", SPACE_B, null);
+
+    // 不设 SpaceContext：ALL 不需要空间上下文，全部端都应收到
+    template.sendUser(UserEndPoint.EVENTS, SpaceTarget.ALL, "U1", "payload");
+
+    ArgumentCaptor<Map<String, Object>> headers = ArgumentCaptor.forClass(Map.class);
+    verify(messagingTemplate, times(2)).convertAndSendToUser(
+        eq("U1"), eq(UserEndPoint.EVENTS.getName()), eq("payload"), headers.capture());
+    List<Map<String, Object>> captured = headers.getAllValues();
+    assertTrue(captured.stream()
+        .map(h -> h.get(SimpMessageHeaderAccessor.SESSION_ID_HEADER))
+        .toList()
+        .containsAll(List.of("sess-a1", "sess-b1")));
   }
 
   private static Map<String, Object> headersArg() {

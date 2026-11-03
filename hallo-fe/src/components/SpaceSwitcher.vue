@@ -2,12 +2,7 @@
   <div class="space-strip">
     <!-- 只有一个空间：无切换意义，直接显示「头像 + 名称」 -->
     <div v-if="spaces.length === 1" class="space-single">
-      <Avatar
-        class="space-avatar"
-        size="28"
-        :text="spaces[0].name"
-        :avatar="spaces[0].avatar"
-      />
+      <Avatar class="space-avatar" size="28" :text="spaces[0].name" :avatar="spaces[0].avatar" />
       <span class="space-single__name">{{ spaces[0].name }}</span>
     </div>
     <!-- 多个空间：头像行，点击切换 -->
@@ -36,10 +31,7 @@
               :class="{ 'space-avatar--active': space.spaceUid === activeSpaceUid }"
             />
             <!-- 未读指示线：该空间有未读时画在头像下方 -->
-            <span
-              v-if="unreadOf(space.spaceUid) > 0"
-              class="space-avatar-btn__unread-line"
-            />
+            <span v-if="unreadOf(space.spaceUid) > 0" class="space-avatar-btn__unread-line" />
             <!-- 切换中的进度环：只罩在被点的那一个头像上 -->
             <v-progress-circular
               v-if="space.spaceUid === pendingSpaceUid"
@@ -58,11 +50,11 @@
 </template>
 
 <script setup lang="ts">
+  import Avatar from '@/components/Avatar.vue'
   import { UserEventTypeEnum } from '@/enums/eventTypeEnum'
   import loginService from '@/services/loginService'
   import { useLoginUserStore } from '@/stores/loginUserStore'
   import { useUnreadSpaceStore } from '@/stores/unreadSpaceStore'
-  import Avatar from '@/components/Avatar.vue'
   import { useWebSocketStore } from '@/stores/websocketStore'
   import logService from '@/utils/logUtil'
   import { storeToRefs } from 'pinia'
@@ -83,11 +75,28 @@
   // 跨空间未读实时推送：后端只把 SPACE_UNREAD 事件发给「不在消息空间」的端，
   // 故这里收到的 spaceUid 必然是非当前空间，直接覆盖即可
   // （当前空间角标恒 0，未读由会话列表负责）
+  // 空间名称/图标/描述变更（SPACE_UPDATED）也在这里落地：切换器展示的就是空间元数据
   let unsubscribeWs: (() => void) | null = null
   onMounted(() => {
     unsubscribeWs = websocketStore.subscribe((type, data) => {
       if (type !== 'event') return
-      const event = data as { eventType?: string; spaceUid?: string; unread?: number }
+      const event = data as {
+        eventType?: string
+        spaceUid?: string
+        unread?: number
+        name?: string
+        avatar?: string
+        description?: string
+      }
+      if (event?.eventType === UserEventTypeEnum.SPACE_UPDATED) {
+        if (!event.spaceUid) return
+        loginUserStore.updateSpace(event.spaceUid, {
+          name: event.name ?? undefined,
+          avatar: event.avatar ?? undefined,
+          description: event.description ?? undefined,
+        })
+        return
+      }
       if (event?.eventType !== UserEventTypeEnum.SPACE_UNREAD) return
       const spaceUid = event.spaceUid
       const unread = Number(event.unread)

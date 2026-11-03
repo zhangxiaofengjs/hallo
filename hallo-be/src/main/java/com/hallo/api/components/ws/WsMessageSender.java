@@ -6,6 +6,7 @@ import java.util.List;
 import org.springframework.stereotype.Component;
 
 import com.hallo.api.common.dto.Message;
+import com.hallo.fw.config.websocket.SpaceTarget;
 import com.hallo.fw.config.websocket.UserEndPoint;
 import com.hallo.fw.config.websocket.WebSocketMessageTemplate;
 
@@ -28,7 +29,7 @@ public class WsMessageSender {
     if (userUid == null) {
       return;
     }
-    webSocketMessageTemplate.sendUser(UserEndPoint.MESSAGE, userUid, message);
+    webSocketMessageTemplate.sendUser(UserEndPoint.MESSAGE, SpaceTarget.CURRENT, userUid, message);
   }
 
   /** 推送个人消息给多个用户；集合为空时忽略。 */
@@ -41,12 +42,20 @@ public class WsMessageSender {
     }
   }
 
-  /** 推送事件给单个用户；userUid 为空时忽略。 */
+  /** 推送事件给单个用户（当前空间）；userUid 为空时忽略。 */
   public void sendUserEvent(String userUid, Object payload) {
+    sendUserEvent(userUid, SpaceTarget.CURRENT, payload);
+  }
+
+  /**
+   * 推送事件给单个用户，由 {@code target} 决定发到哪些空间的端：
+   * CURRENT=当前空间、OTHER=其它空间（跨空间未读角标）、ALL=全部端（空间元数据变更）。
+   */
+  public void sendUserEvent(String userUid, SpaceTarget target, Object payload) {
     if (userUid == null) {
       return;
     }
-    webSocketMessageTemplate.sendUser(UserEndPoint.EVENTS, userUid, payload);
+    webSocketMessageTemplate.sendUser(UserEndPoint.EVENTS, target, userUid, payload);
   }
 
   /** 推送事件给多个用户；集合为空时忽略。 */
@@ -59,25 +68,12 @@ public class WsMessageSender {
     }
   }
 
-  /**
-   * 推事件给该用户不在当前空间的那些端（跨空间旁路传输原语）。
-   *
-   * <p>
-   * 何时调用、payload 装什么由调用方决定，这里只做反向空间过滤。
-   */
-  public void sendUserEventOtherSpaces(String userUid, Object payload) {
-    if (userUid == null) {
-      return;
-    }
-    webSocketMessageTemplate.sendUserOtherSpaces(UserEndPoint.EVENTS, userUid, payload);
-  }
-
   /** 推送语音通话信令给单个用户；userUid 为空时忽略。 */
   public void sendVoiceEvent(String userUid, Object payload) {
     if (userUid == null) {
       return;
     }
-    webSocketMessageTemplate.sendUser(UserEndPoint.VOICE, userUid, payload);
+    webSocketMessageTemplate.sendUser(UserEndPoint.VOICE, SpaceTarget.CURRENT, userUid, payload);
   }
 
   /** 推送屏幕分享信令给单个用户；userUid 为空时忽略。 */
@@ -85,6 +81,6 @@ public class WsMessageSender {
     if (userUid == null) {
       return;
     }
-    webSocketMessageTemplate.sendUser(UserEndPoint.SCREEN_SHARE, userUid, payload);
+    webSocketMessageTemplate.sendUser(UserEndPoint.SCREEN_SHARE, SpaceTarget.CURRENT, userUid, payload);
   }
 }

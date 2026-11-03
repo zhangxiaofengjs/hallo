@@ -54,6 +54,18 @@ class SystemSpaceService {
     }
   }
 
+  /** 空间详情：基本信息 + 配额 + 用量（打开设置弹窗时拉取） */
+  getSpaceDetail = async (spaceUid: string): Promise<AdminSpace> => {
+    const response = await httpService.get<HttpResponse<AdminSpace>>(`/system/space/detail`, {
+      params: { spaceUid },
+      headers: AxiosHeaders.from({}),
+    })
+    if (!response.success) {
+      return BizError.error(response.message)
+    }
+    return response.data
+  }
+
   /** 空间成员一览 */
   listMembers = async (spaceUid: string): Promise<AdminSpaceMember[]> => {
     const response = await httpService.get<AdminSpaceMemberListResponse>(`/system/space/members`, {
@@ -78,12 +90,13 @@ class SystemSpaceService {
     return response.data
   }
 
-  /** 追加成员（默认成员身份） */
-  addMember = async (spaceUid: string, userUid: string): Promise<void> => {
-    const response = await httpService.post<HttpResponse<null>>(`/system/space/member/add`, {
-      spaceUid,
-      userUid,
-    })
+  /** 追加成员（默认成员身份）：后台上送 userUid，前台直接上送账号/邮箱 */
+  addMember = async (params: {
+    spaceUid: string
+    userUid?: string
+    keyword?: string
+  }): Promise<void> => {
+    const response = await httpService.post<HttpResponse<null>>(`/system/space/member/add`, params)
     if (!response.success) {
       return BizError.error(response.message)
     }
