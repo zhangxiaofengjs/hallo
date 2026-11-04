@@ -53,6 +53,17 @@ const SYSTEM_FILE_URL_PREFIX = '/file/'
 /** url 是否为系统文件链接 */
 export const isFileUrl = (url: string): boolean => url.startsWith(SYSTEM_FILE_URL_PREFIX)
 
+/** 从系统文件链接中提取文件 UID */
+export function fileUidFromUrl(url: string): string {
+  const path = url.split(/[?#]/)[0]
+  if (!path.startsWith(SYSTEM_FILE_URL_PREFIX)) return ''
+  try {
+    return decodeURIComponent(path.slice(SYSTEM_FILE_URL_PREFIX.length))
+  } catch {
+    return path.slice(SYSTEM_FILE_URL_PREFIX.length)
+  }
+}
+
 /** 按扩展名粗分的文件图标映射（markdown 文件链接只有文件名/url，无 mime，按扩展名近似归类） */
 const EXT_FILE_ICONS: Record<string, string> = {
   pdf: 'mdi-file-pdf-box',

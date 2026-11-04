@@ -17,11 +17,19 @@ export interface DownloadOptions {
 }
 
 /**
- * 通过 URL 下载文件
- * @param url - 文件地址
+ * 通过文件 UID 下载系统文件
+ * @param fileUid - 文件 UID
  * @param options - 下载选项
  */
 export async function downloadFile(
+  fileUid: string,
+  options: DownloadOptions
+): Promise<void> {
+  return downloadFileByUrl(`/file/${encodeURIComponent(fileUid)}`, options)
+}
+
+/** 通过完整 URL 下载外部文件 */
+export async function downloadFileByUrl(
   url: string,
   options: DownloadOptions
 ): Promise<void> {

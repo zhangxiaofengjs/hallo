@@ -13,6 +13,7 @@ import org.springframework.stereotype.Service;
 import com.hallo.api.common.dto.User;
 import com.hallo.api.common.enums.SpaceRoleType;
 import com.hallo.api.common.enums.UserRoleType;
+import com.hallo.api.message.mapper.MessageFileAccessMapper;
 import com.hallo.api.shared.mapper.model.DocumentNodeRepositoryModel;
 import com.hallo.api.shared.mapper.model.FileRepositoryModel;
 import com.hallo.api.shared.mapper.model.UserSpaceRepositoryModel;
@@ -40,6 +41,7 @@ public class FileAccessService {
   private final UserSpaceRepository userSpaceRepository;
   private final DocumentNodeRepository documentNodeRepository;
   private final FileRepository fileRepository;
+  private final MessageFileAccessMapper messageFileAccessMapper;
 
   // ---------- 登录身份 ----------
 
@@ -82,8 +84,8 @@ public class FileAccessService {
   // ---------- 物理文件下载 ----------
 
   /**
-   * 物理文件是否可下载：记录存在、请求者是文件所在空间的成员；
-   * 若文件被文件库节点引用，还需至少一个节点可见（回收站节点不算）。
+   * 物理文件是否可下载：上传者、可见文档节点、或当前用户可访问的聊天消息三者任一满足。
+   * 聊天文件必须由当前用户能够访问的消息引用。
    */
   public boolean canView(String fileUid) {
     FileRepositoryModel file = fileRepository.getFile(fileUid);
@@ -99,9 +101,15 @@ public class FileAccessService {
     if (ctx == null) {
       return false;
     }
+    if (ctx.userId().equals(file.getUserId())) {
+      return true;
+    }
     List<DocumentNodeRepositoryModel> nodes = documentNodeRepository.getList(
         new DocumentNodeRepositoryParam().setSpaceId(file.getSpaceId()).setFileId(file.getId()));
-    return nodes.isEmpty() || !canViewNodes(ctx, nodes).isEmpty();
+    if (!nodes.isEmpty() && !canViewNodes(ctx, nodes).isEmpty()) {
+      return true;
+    }
+    return messageFileAccessMapper.existsAccessibleFile(fileUid, ctx.userId(), file.getSpaceId());
   }
 
   // ---------- 文件库节点 ----------

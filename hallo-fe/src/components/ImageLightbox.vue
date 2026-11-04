@@ -149,6 +149,7 @@ import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import type { Message } from '@/types/message'
 import type { ImageSegment } from '@/types/message'
 import { downloadFile } from '@/utils/downloadUtil'
+import { fileUidFromUrl } from '@/utils/fileUtil'
 
 export interface LightboxImage {
   message: Message
@@ -313,9 +314,11 @@ const handleEditImage = () => {
 
 const handleDownload = () => {
   const seg = currentEntry.value?.segment
-  if (seg?.url) {
-    downloadFile(seg.url, { fileName: seg.fileName || '图片' })
-  }
+  if (!seg?.url) return
+  const fileUid = fileUidFromUrl(seg.url)
+  const fileName = seg.fileName || '图片'
+  if (fileUid) downloadFile(fileUid, { fileName })
+  else downloadFileByUrl(seg.url, { fileName })
 }
 
 const handleWheel = (event: WheelEvent) => {

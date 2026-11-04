@@ -6,7 +6,7 @@
  */
 import { MessageSegmentType } from '@/enums/messageEnum'
 import type { FileSegment, ImageSegment, MarkdownSegment, MessageSegment } from '@/types/message'
-import { isFileUrl } from '@/utils/fileUtil'
+import { fileUidFromUrl, isFileUrl } from '@/utils/fileUtil'
 
 export interface MarkdownMediaRef {
   image: boolean
@@ -96,7 +96,7 @@ export function markdownImageSegments(seg: MarkdownSegment): ImageSegment[] {
     .filter((r) => r.image)
     .map((ref) => ({
       type: MessageSegmentType.IMAGE,
-      fileUid: `md:${ref.url}`,
+      fileUid: fileUidFromUrl(ref.url) || `md:${ref.url}`,
       url: ref.url,
       fileName: ref.fileName,
     }))
@@ -123,7 +123,7 @@ export function expandDisplaySegments(segments: MessageSegment[]): MessageSegmen
           }
           out.push({
             type: MessageSegmentType.FILE,
-            fileUid: `md:${f.url}`,
+            fileUid: fileUidFromUrl(f.url),
             url: f.url,
             fileName: f.fileName,
           } satisfies FileSegment)

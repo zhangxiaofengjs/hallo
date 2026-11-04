@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hallo.api.message.mapper.MessageFileAccessMapper">
+  <select id="existsAccessibleFile" resultType="boolean">
+    SELECT EXISTS (
+      SELECT 1
+      FROM t_user_message um
+      WHERE um.c_space_id = #{spaceId}
+        AND (um.c_from_id = #{userId} OR um.c_to_id = #{userId})
+        AND um.c_status != 1
+        AND POSITION('/file/' || #{fileUid} IN um.c_content::text) > 0
+
+      UNION ALL
+
+      SELECT 1
+      FROM t_group_message gm
+      WHERE gm.c_space_id = #{spaceId}
+        AND gm.c_to_id IN (
+          SELECT ug.c_group_id
+          FROM t_user_group ug
+          WHERE ug.c_user_id = #{userId}
+            AND ug.c_space_id = #{spaceId}
+        )
+        AND gm.c_status != 1
+        AND POSITION('/file/' || #{fileUid} IN gm.c_content::text) > 0
+    )
+  </select>
+</mapper>

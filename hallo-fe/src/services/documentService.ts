@@ -92,9 +92,6 @@ class DocumentService {
     this.unwrap(response, '彻底删除失败')
   }
 
-  /** 下载地址：物理文件 uid，权限按空间成员 +（被文件库节点引用时）节点可见性判定 */
-  downloadUrl = (fileUid: string): string => `/file/${fileUid}`
-
   private unwrap<T>(response: HttpResponse<T>, fallback: string): T {
     if (!response?.success) {
       throw new BizError('', response?.message || fallback)

@@ -1,5 +1,4 @@
 import { useToast } from '@/composables/useToast'
-import documentService from '@/services/documentService'
 import type { DocumentNode } from '@/types/document'
 import { downloadFile } from '@/utils/downloadUtil'
 
@@ -13,7 +12,7 @@ export function useDocumentDownload() {
       return
     }
     try {
-      await downloadFile(documentService.downloadUrl(node.fileUid), {
+      await downloadFile(node.fileUid, {
         fileName: node.name,
         onError: (error) => toast.error(error.message),
       })

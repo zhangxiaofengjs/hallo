@@ -43,12 +43,12 @@
   const fileIcon = computed(() => fileIconFromName(props.attachment?.fileName || props.attachment?.url || ''))
 
   const handleDownload = async () => {
-    if (!props.attachment?.url) {
+    if (!props.attachment?.fileUid) {
       toast.error('文件暂不可下载')
       return
     }
     try {
-      await downloadFile(props.attachment.url, {
+      await downloadFile(props.attachment.fileUid, {
         fileName: displayName.value,
       })
     } catch {

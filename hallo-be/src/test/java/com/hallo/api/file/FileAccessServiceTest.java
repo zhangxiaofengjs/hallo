@@ -26,6 +26,7 @@ import com.hallo.api.common.enums.SpaceRoleType;
 import com.hallo.api.common.enums.UserRoleType;
 import com.hallo.api.file.service.FileAccessContext;
 import com.hallo.api.file.service.FileAccessService;
+import com.hallo.api.message.mapper.MessageFileAccessMapper;
 import com.hallo.api.shared.mapper.model.DocumentNodeRepositoryModel;
 import com.hallo.api.shared.mapper.model.FileRepositoryModel;
 import com.hallo.api.shared.mapper.model.UserSpaceRepositoryModel;
@@ -47,6 +48,7 @@ class FileAccessServiceTest {
   private UserSpaceRepository userSpaceRepository;
   private DocumentNodeRepository documentNodeRepository;
   private FileRepository fileRepository;
+  private MessageFileAccessMapper messageFileAccessMapper;
   private FileAccessService service;
 
   /** 当前用例可见的节点集合：充当库里的「祖先链」 */
@@ -59,12 +61,14 @@ class FileAccessServiceTest {
     userSpaceRepository = mock(UserSpaceRepository.class);
     documentNodeRepository = mock(DocumentNodeRepository.class);
     fileRepository = mock(FileRepository.class);
+    messageFileAccessMapper = mock(MessageFileAccessMapper.class);
     chain.clear();
     nodesByFile.clear();
     when(documentNodeRepository.getList(anyList())).thenAnswer(invocation -> chain);
     when(documentNodeRepository.getList(any(DocumentNodeRepositoryParam.class)))
         .thenAnswer(invocation -> nodesByFile);
-    service = new FileAccessService(userSpaceRepository, documentNodeRepository, fileRepository);
+    service = new FileAccessService(userSpaceRepository, documentNodeRepository, fileRepository,
+        messageFileAccessMapper);
   }
 
   @AfterEach
@@ -278,10 +282,29 @@ class FileAccessServiceTest {
   // ---------- 物理文件下载 ----------
 
   @Test
-  void canViewAllowsSpaceMemberWhenFileHasNoNode() {
+  void canViewRejectsSpaceMemberWhenFileHasNoAccessibleMessage() {
     loginAs(OWNER_ID, UserRoleType.USER);
     membershipOf(SpaceRoleType.MEMBER);
     when(fileRepository.getFile("F1")).thenReturn(fileRecord("F1", 1L));
+
+    assertFalse(service.canView("F1"));
+  }
+
+  @Test
+  void canViewAllowsSpaceMemberWhenAccessibleMessageReferencesFile() {
+    loginAs(OWNER_ID, UserRoleType.USER);
+    membershipOf(SpaceRoleType.MEMBER);
+    when(fileRepository.getFile("F1")).thenReturn(fileRecord("F1", 1L));
+    when(messageFileAccessMapper.existsAccessibleFile("F1", OWNER_ID, SPACE_ID)).thenReturn(true);
+
+    assertTrue(service.canView("F1"));
+  }
+
+  @Test
+  void canViewAllowsUploaderWithoutDocumentNode() {
+    loginAs(OWNER_ID, UserRoleType.USER);
+    membershipOf(SpaceRoleType.MEMBER);
+    when(fileRepository.getFile("F1")).thenReturn(fileRecord("F1", 1L).setUserId(OWNER_ID));
 
     assertTrue(service.canView("F1"));
   }
