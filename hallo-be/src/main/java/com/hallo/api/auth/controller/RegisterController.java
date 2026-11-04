@@ -11,6 +11,7 @@ import com.hallo.api.auth.service.RegisterService;
 import com.hallo.api.common.dto.response.HttpResponse;
 import com.hallo.fw.annotation.SafeResponse;
 
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
 @RestController
@@ -27,7 +28,7 @@ public class RegisterController {
    * @return
    */
   @PostMapping("register")
-  public HttpResponse register(@RequestBody RegisterRequest request) {
+  public HttpResponse register(@Valid @RequestBody RegisterRequest request) {
     registerService.register(request);
     return HttpResponse.success(null);
   }

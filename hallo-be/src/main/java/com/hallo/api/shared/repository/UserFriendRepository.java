@@ -21,7 +21,18 @@ public class UserFriendRepository {
    * @param friendId
    */
   public void add(Long userId, Long friendId) {
-    userFriendRepositoryMapper.add(userId, friendId, SpaceContext.requireSpaceId());
+    add(userId, friendId, SpaceContext.requireSpaceId());
+  }
+
+  /**
+   * 添加好友关系（显式指定空间）：供注册等没有请求空间上下文的场景使用。
+   *
+   * @param userId   用户ID
+   * @param friendId 好友ID
+   * @param spaceId  所属空间ID
+   */
+  public void add(Long userId, Long friendId, Long spaceId) {
+    userFriendRepositoryMapper.add(userId, friendId, spaceId);
   }
 
   /**

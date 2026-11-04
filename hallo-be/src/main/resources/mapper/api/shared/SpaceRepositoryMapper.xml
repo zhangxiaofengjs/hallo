@@ -10,7 +10,9 @@
       c_quota_bytes AS quotaBytes,
       c_used_file_bytes AS usedFileBytes,
       c_used_db_bytes AS usedDbBytes,
-      c_locked AS locked
+      c_locked AS locked,
+      c_invite_code AS inviteCode,
+      c_invite_expires_time AS inviteExpiresTime
     FROM t_space
     <where>
       <if test="id != null">
@@ -21,6 +23,9 @@
       </if>
       <if test="nameLike != null and nameLike != ''">
         AND c_name LIKE '%' || #{nameLike} || '%'
+      </if>
+      <if test="inviteCode != null and inviteCode != ''">
+        AND c_invite_code = #{inviteCode}
       </if>
     </where>
     ORDER BY c_id
@@ -51,6 +56,8 @@
       c_description = #{description},
       c_quota_bytes = #{quotaBytes},
       c_locked = #{locked},
+      c_invite_code = #{inviteCode},
+      c_invite_expires_time = #{inviteExpiresTime},
       c_updated_user_id = #{updatedUserId}
     WHERE c_id = #{id}
   </update>

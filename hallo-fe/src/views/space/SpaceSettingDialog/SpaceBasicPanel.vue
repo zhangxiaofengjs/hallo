@@ -29,6 +29,52 @@
       class="mb-3"
       :on-save="saveDesc"
     />
+
+    <!-- 邀请码：前后台空间管理员/拥有者都可生成 -->
+    <label>空间邀请码</label>
+    <v-text-field
+      :model-value="props.space?.inviteCode ?? ''"
+      placeholder="尚未生成"
+      prepend-inner-icon="mdi-ticket-confirmation-outline"
+      variant="outlined"
+      density="compact"
+      readonly
+      hide-details
+      class="invite-code-field mb-1"
+    >
+      <template #append-inner>
+        <div class="invite-code-actions">
+          <v-icon
+            v-if="props.space?.inviteCode"
+            class="invite-code-action"
+            icon="mdi-content-copy"
+            size="18"
+            title="复制邀请码"
+            @click="copyInviteCode"
+          />
+          <v-progress-circular
+            v-if="generatingInvite"
+            indeterminate
+            size="16"
+            width="2"
+            color="primary"
+          />
+          <v-icon
+            v-else
+            class="invite-code-action"
+            icon="mdi-autorenew"
+            size="18"
+            :title="props.space?.inviteCode ? '重新生成邀请码' : '生成邀请码'"
+            @click="generateInvite"
+          />
+        </div>
+      </template>
+    </v-text-field>
+    <div class="text-caption text-medium-emphasis mb-3">
+      <template v-if="inviteExpiresText">有效期至 {{ inviteExpiresText }}</template>
+      <template v-else>生成后，注册时填写邀请码即可自动加入本空间</template>
+    </div>
+
     <!-- 配额是平台级字段，只有后台模式展示 -->
     <template v-if="props.showQuota">
       <label>分配空间</label>
@@ -68,8 +114,10 @@
   import systemSpaceService from '@/services/systemSpaceService'
   import type { SpaceEditableInfo } from '@/types/space'
   import type BizError from '@/utils/bizErrorUtil'
+  import { writeClipboardText } from '@/utils/copyUtil'
+  import { formatDate } from '@/utils/dateUtil'
   import { formatFileSize } from '@/utils/fileUtil'
-  import { computed } from 'vue'
+  import { computed, ref } from 'vue'
 
   interface Props {
     space?: SpaceEditableInfo | null
@@ -85,6 +133,13 @@
 
   const spaceUid = computed(() => props.space?.spaceUid ?? '')
   const toast = useToast()
+  const generatingInvite = ref(false)
+
+  const inviteExpiresText = computed(() =>
+    props.space?.inviteExpiresTime
+      ? formatDate(props.space.inviteExpiresTime, 'yyyy-MM-dd HH:mm')
+      : ''
+  )
 
   // 用量已随基本信息一并返回；配额被编辑后就地重算百分比，避免额外请求
   const usage = computed(() => {
@@ -163,6 +218,34 @@
     }
   }
 
+  const generateInvite = async () => {
+    if (!spaceUid.value) return
+    generatingInvite.value = true
+    try {
+      const detail = await systemSpaceService.generateInviteCode(spaceUid.value)
+      patchSpace({
+        inviteCode: detail.inviteCode,
+        inviteExpiresTime: detail.inviteExpiresTime,
+      })
+      toast.success('空间邀请码已生成')
+    } catch (err) {
+      toast.error((err as BizError).message)
+    } finally {
+      generatingInvite.value = false
+    }
+  }
+
+  const copyInviteCode = async () => {
+    const code = props.space?.inviteCode
+    if (!code) return
+    const copied = await writeClipboardText(code)
+    if (copied) {
+      toast.success('邀请码已复制')
+    } else {
+      toast.error('复制失败，请手动复制')
+    }
+  }
+
   const handleAvatarSelect = (selection: string) => {
     patchSpace({ avatar: selection })
     systemSpaceService
@@ -178,5 +261,25 @@
 <style scoped>
   .space-name-field {
     min-width: 0;
+  }
+
+  .invite-code-field :deep(input) {
+    font-size: 14px;
+  }
+
+  .invite-code-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .invite-code-action {
+    cursor: pointer;
+    opacity: 0.55;
+    transition: opacity 0.2s;
+
+    &:hover {
+      opacity: 1;
+    }
   }
 </style>

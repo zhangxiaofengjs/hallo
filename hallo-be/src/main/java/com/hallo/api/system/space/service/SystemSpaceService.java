@@ -1,5 +1,7 @@
 package com.hallo.api.system.space.service;
 
+import java.security.SecureRandom;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -10,6 +12,7 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.hallo.api.common.constants.HalloConstants;
 import com.hallo.api.common.constants.SystemConfigDefault;
 import com.hallo.api.common.enums.SpaceRoleType;
 import com.hallo.api.common.enums.SystemConfigKey;
@@ -27,6 +30,7 @@ import com.hallo.api.shared.repository.SystemConfigRepository;
 import com.hallo.api.shared.repository.UserRepository;
 import com.hallo.api.shared.repository.UserSpaceRepository;
 import com.hallo.api.system.space.dto.request.SystemSpaceCreateRequest;
+import com.hallo.api.system.space.dto.request.SystemSpaceInviteCodeRequest;
 import com.hallo.api.system.space.dto.request.SystemSpaceMemberRequest;
 import com.hallo.api.system.space.dto.request.SystemSpaceTransferRequest;
 import com.hallo.api.system.space.dto.request.SystemSpaceUpdateRequest;
@@ -53,6 +57,12 @@ import lombok.RequiredArgsConstructor;
 @Service
 @RequiredArgsConstructor
 public class SystemSpaceService {
+
+  /** 邀请码字符集：去掉 0/O、1/I 等易混淆字符，便于口头/手工输入 */
+  private static final char[] INVITE_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+      .toCharArray();
+  private static final int INVITE_CODE_LENGTH = 6;
+  private static final SecureRandom INVITE_CODE_RANDOM = new SecureRandom();
 
   private final SpaceRepository spaceRepository;
   private final UserSpaceRepository userSpaceRepository;
@@ -131,6 +141,8 @@ public class SystemSpaceService {
         .setUsagePercent(usagePercent)
         .setQuotaWarning(usagePercent != null && usagePercent >= warnPercent)
         .setLocked(Boolean.TRUE.equals(space.getLocked()))
+        .setInviteCode(space.getInviteCode())
+        .setInviteExpiresTime(space.getInviteExpiresTime())
         .setMemberCount(memberCount)
         .setMyRole(myRole);
   }
@@ -158,6 +170,13 @@ public class SystemSpaceService {
     userSpaceRepository.insert(new UserSpaceRepositoryModel()
         .setUserId(operatorId).setSpaceId(spaceId).setRole(SpaceRoleType.OWNER)
         .setCreatedUserId(operatorId).setUpdatedUserId(operatorId));
+    // 系统机器人默认加入每个空间（普通成员）：否则成员搜索/加好友列表里看不到它，无法手动添加
+    UserRepositoryModel bot = userRepository.getUserByAccount(HalloConstants.SYSTEM_BOT_ACCOUNT);
+    if (bot != null && bot.getId() != null && !bot.getId().equals(operatorId)) {
+      userSpaceRepository.insert(new UserSpaceRepositoryModel()
+          .setUserId(bot.getId()).setSpaceId(spaceId).setRole(SpaceRoleType.MEMBER)
+          .setCreatedUserId(operatorId).setUpdatedUserId(operatorId));
+    }
     return getSpaceList("").stream()
         .filter(s -> s.getSpaceId().equals(spaceId))
         .findFirst().orElse(null);
@@ -205,6 +224,45 @@ public class SystemSpaceService {
     if (basicChanged) {
       broadcastSpaceUpdated(spaceId, space);
     }
+  }
+
+  /**
+   * 生成（或重新生成）空间邀请码：注册时填写该邀请码即可自动加入本空间并成为普通成员。
+   *
+   * <p>
+   * 全局 admin、空间管理员/拥有者都可生成，前后台共用。
+   *
+   * @param request 空间标识与可选有效期天数（默认 7 天，限制在 1~365 天）
+   * @return 更新后的空间详情（含邀请码与有效期）
+   */
+  @Transactional(rollbackFor = Exception.class)
+  public SystemSpaceResponse generateInviteCode(SystemSpaceInviteCodeRequest request) {
+    if (request == null || FWString.isNullOrEmpty(request.getSpaceUid())) {
+      BizException.throwException("空间标识不能为空");
+    }
+    SpaceRepositoryModel space = requireSystemOrSpaceAdmin(request.getSpaceUid());
+    int expiresInDays = request.getExpiresInDays() == null ? 7 : request.getExpiresInDays();
+    expiresInDays = Math.max(1, Math.min(365, expiresInDays));
+    space.setInviteCode(generateUniqueInviteCode());
+    space.setInviteExpiresTime(LocalDateTime.now().plusDays(expiresInDays));
+    space.setUpdatedUserId(SecurityContext.getUserId());
+    spaceRepository.update(space);
+    spaceCache.evictSpace(request.getSpaceUid());
+    return getSpaceDetail(request.getSpaceUid());
+  }
+
+  /** 生成一个未被占用的邀请码；极小概率碰撞时重试。 */
+  private String generateUniqueInviteCode() {
+    for (int attempt = 0; attempt < 5; attempt++) {
+      StringBuilder code = new StringBuilder(INVITE_CODE_LENGTH);
+      for (int i = 0; i < INVITE_CODE_LENGTH; i++) {
+        code.append(INVITE_CODE_ALPHABET[INVITE_CODE_RANDOM.nextInt(INVITE_CODE_ALPHABET.length)]);
+      }
+      if (spaceRepository.getSpaceByInviteCode(code.toString()) == null) {
+        return code.toString();
+      }
+    }
+    return BizException.throwException("邀请码生成失败，请重试");
   }
 
   // 空间成员一览（仅当前空间）

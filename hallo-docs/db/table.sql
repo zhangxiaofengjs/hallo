@@ -596,11 +596,14 @@ CREATE TABLE IF NOT EXISTS t_space (
     c_used_file_bytes BIGINT NOT NULL DEFAULT 0,
     c_used_db_bytes BIGINT NOT NULL DEFAULT 0,
     c_locked BOOLEAN NOT NULL DEFAULT FALSE,
+    c_invite_code VARCHAR(6),
+    c_invite_expires_time timestamp without time zone,
     c_created_user_id INTEGER,
     c_updated_user_id INTEGER,
     c_created_time timestamp without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     c_updated_time timestamp without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    CONSTRAINT uq_space_uid UNIQUE (c_uid)
+    CONSTRAINT uq_space_uid UNIQUE (c_uid),
+    CONSTRAINT uq_space_invite_code UNIQUE (c_invite_code)
 );
 
 COMMENT ON TABLE t_space IS '空间（工作区）';
@@ -613,6 +616,8 @@ COMMENT ON COLUMN t_space.c_quota_bytes IS '分配空间大小(字节)，NULL=�
 COMMENT ON COLUMN t_space.c_used_file_bytes IS '占用文件空间(字节)，定时任务回填，非实时';
 COMMENT ON COLUMN t_space.c_used_db_bytes IS '占用表空间估算(字节)，定时任务回填，非实时';
 COMMENT ON COLUMN t_space.c_locked IS '是否锁定：锁定后空间无法使用，存量数据保留';
+COMMENT ON COLUMN t_space.c_invite_code IS '空间邀请码：注册时填写后自动加入该空间';
+COMMENT ON COLUMN t_space.c_invite_expires_time IS '空间邀请码有效期截止时间';
 COMMENT ON COLUMN t_space.c_created_user_id IS '创建者ID';
 COMMENT ON COLUMN t_space.c_updated_user_id IS '更新者ID';
 COMMENT ON COLUMN t_space.c_created_time IS '创建时间';

@@ -1,5 +1,7 @@
 package com.hallo.api.system.space.dto.response;
 
+import java.time.LocalDateTime;
+
 import com.hallo.api.common.enums.SpaceRoleType;
 
 import lombok.Data;
@@ -28,6 +30,10 @@ public class SystemSpaceResponse {
   /** 是否达到空间用量告警阈值 */
   private Boolean quotaWarning;
   private Boolean locked;
+  /** 空间邀请码：注册时填写后自动加入该空间 */
+  private String inviteCode;
+  /** 邀请码有效期截止时间 */
+  private LocalDateTime inviteExpiresTime;
   /** 关联人员数目 */
   private Integer memberCount;
   /** 当前登录人在该空间的角色（可为空） */

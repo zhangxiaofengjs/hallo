@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.hallo.api.common.dto.response.HttpResponse;
 import com.hallo.api.system.space.dto.request.SystemSpaceCreateRequest;
+import com.hallo.api.system.space.dto.request.SystemSpaceInviteCodeRequest;
 import com.hallo.api.system.space.dto.request.SystemSpaceMemberRequest;
 import com.hallo.api.system.space.dto.request.SystemSpaceTransferRequest;
 import com.hallo.api.system.space.dto.request.SystemSpaceUpdateRequest;
@@ -62,6 +63,19 @@ public class SystemSpaceController {
   public HttpResponse getSpaceDetail(@RequestParam String spaceUid) {
     try {
       SystemSpaceResponse space = systemSpaceService.getSpaceDetail(spaceUid);
+      return HttpResponse.success(space);
+    } catch (Exception e) {
+      return HttpResponse.error(e.getMessage());
+    }
+  }
+
+  /**
+   * 生成（或重新生成）空间邀请码：前后台空间设置弹窗共用。
+   */
+  @PostMapping("/invite-code")
+  public HttpResponse generateInviteCode(@RequestBody SystemSpaceInviteCodeRequest request) {
+    try {
+      SystemSpaceResponse space = systemSpaceService.generateInviteCode(request);
       return HttpResponse.success(space);
     } catch (Exception e) {
       return HttpResponse.error(e.getMessage());

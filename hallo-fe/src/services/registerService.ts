@@ -11,13 +11,15 @@ class RegisterService {
     account: string,
     password: string,
     nickname: string,
-    mail?: string
+    mail: string,
+    spaceInviteCode: string
   ): Promise<void> => {
     const response = await httpService.post<HttpResponse<null>>('/register', {
       account,
       password,
       nickname,
       mail,
+      spaceInviteCode,
     })
     if (!response.success) return BizError.error(response.message)
   }

@@ -97,11 +97,21 @@
 
             <v-text-field
               v-model="mail"
-              placeholder="邮箱（选填）"
+              placeholder="请输入邮箱"
               prepend-inner-icon="mdi-email-outline"
               variant="outlined"
               density="comfortable"
               :rules="mailRules"
+              :disabled="submitting || registerClosed"
+            />
+
+            <v-text-field
+              v-model="spaceInviteCode"
+              placeholder="请输入6位空间邀请码"
+              prepend-inner-icon="mdi-ticket-confirmation-outline"
+              variant="outlined"
+              density="comfortable"
+              :rules="spaceInviteCodeRules"
               :disabled="submitting || registerClosed"
             />
 
@@ -143,6 +153,7 @@
   const password = ref<string>('')
   const confirmPassword = ref<string>('')
   const mail = ref<string>('')
+  const spaceInviteCode = ref<string>('')
   const errorMessage = ref<string>('')
   const submitting = ref<boolean>(false)
   const showPassword = ref<boolean>(false)
@@ -202,7 +213,14 @@
   ]
 
   const mailRules = [
-    (v: string) => !v || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) || '请输入有效的邮箱地址',
+    (v: string) => !!v || '邮箱必须输入',
+    (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) || '请输入有效的邮箱地址',
+  ]
+
+  // 邀请码必填：注册成功后自动加入对应空间
+  const spaceInviteCodeRules = [
+    (v: string) => !!v || '空间邀请码必须输入',
+    (v: string) => !v || /^[A-Za-z0-9]{6}$/.test(v) || '空间邀请码必须为6位字母或数字',
   ]
 
   // 注册按钮点击事件处理函数
@@ -232,14 +250,13 @@
         account.value,
         password.value,
         nickname.value,
-        mail.value || undefined
+        mail.value,
+        spaceInviteCode.value.trim()
       )
 
-      // 注册成功，提示联系管理员开通空间后跳转到登录页
-      toast.success('注册成功，请联系管理员开通空间后登录')
-      setTimeout(() => {
-        router.push('/login')
-      }, 30000)
+      // 邀请码注册后会自动加入对应空间，直接回到登录页
+      toast.success('注册成功，请登录')
+      await router.push('/login')
     } catch (error: any) {
       errorMessage.value = error.message || '注册失败，请重试'
     } finally {

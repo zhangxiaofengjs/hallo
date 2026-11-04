@@ -66,6 +66,18 @@ class SystemSpaceService {
     return response.data
   }
 
+  /** 生成（或重新生成）空间邀请码，返回更新后的空间详情 */
+  generateInviteCode = async (spaceUid: string, expiresInDays?: number): Promise<AdminSpace> => {
+    const response = await httpService.post<HttpResponse<AdminSpace>>(`/system/space/invite-code`, {
+      spaceUid,
+      expiresInDays,
+    })
+    if (!response.success) {
+      return BizError.error(response.message)
+    }
+    return response.data
+  }
+
   /** 空间成员一览 */
   listMembers = async (spaceUid: string): Promise<AdminSpaceMember[]> => {
     const response = await httpService.get<AdminSpaceMemberListResponse>(`/system/space/members`, {

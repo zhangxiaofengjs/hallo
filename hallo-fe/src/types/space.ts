@@ -33,6 +33,10 @@ export interface SpaceEditableInfo {
   usagePercent?: number | null
   /** 是否达到空间用量告警阈值 */
   quotaWarning?: boolean
+  /** 空间邀请码：注册时填写后自动加入该空间 */
+  inviteCode?: string | null
+  /** 邀请码有效期截止时间 */
+  inviteExpiresTime?: string | null
 }
 
 // 后台空间管理（对应后端 SystemSpaceResponse）
@@ -57,6 +61,10 @@ export interface AdminSpace {
   /** 是否达到空间用量告警阈值 */
   quotaWarning?: boolean
   locked: boolean
+  /** 空间邀请码：注册时填写后自动加入该空间 */
+  inviteCode?: string | null
+  /** 邀请码有效期截止时间 */
+  inviteExpiresTime?: string | null
   /** 关联人员数目 */
   memberCount: number
 }

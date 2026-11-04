@@ -28,6 +28,20 @@ public class SpaceRepository {
     return getList(new SpaceRepositoryParam().setId(id)).stream().findFirst().orElse(null);
   }
 
+  /**
+   * 按邀请码查空间：注册时校验邀请码并确定要加入的空间。
+   *
+   * @param inviteCode 空间邀请码
+   * @return 空间，不存在时返回 null
+   */
+  public SpaceRepositoryModel getSpaceByInviteCode(String inviteCode) {
+    if (inviteCode == null || inviteCode.isBlank()) {
+      return null;
+    }
+    return getList(new SpaceRepositoryParam().setInviteCode(inviteCode.trim())).stream()
+        .findFirst().orElse(null);
+  }
+
   public Long requireSpaceId(String spaceUid) {
     SpaceRepositoryModel space = getSpace(spaceUid);
     if (space == null || space.getId() == null) {

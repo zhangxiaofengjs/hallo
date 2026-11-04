@@ -1,6 +1,7 @@
 package com.hallo.api.system.space;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -10,6 +11,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -21,6 +23,7 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
+import com.hallo.api.common.constants.HalloConstants;
 import com.hallo.api.common.dto.User;
 import com.hallo.api.common.enums.SpaceRoleType;
 import com.hallo.api.common.enums.SystemConfigKey;
@@ -34,6 +37,7 @@ import com.hallo.api.shared.repository.SystemConfigRepository;
 import com.hallo.api.shared.repository.UserRepository;
 import com.hallo.api.shared.repository.UserSpaceRepository;
 import com.hallo.api.system.space.dto.request.SystemSpaceCreateRequest;
+import com.hallo.api.system.space.dto.request.SystemSpaceInviteCodeRequest;
 import com.hallo.api.system.space.dto.request.SystemSpaceMemberRequest;
 import com.hallo.api.system.space.dto.request.SystemSpaceTransferRequest;
 import com.hallo.api.system.space.dto.request.SystemSpaceUpdateRequest;
@@ -371,6 +375,29 @@ class SystemSpaceServiceTest {
   }
 
   @Test
+  void createSpace_addsHallobotAsMember() {
+    loginAs(1L, "ADMIN", UserRoleType.ADMIN);
+    com.hallo.api.shared.mapper.model.UserRepositoryModel bot =
+        new com.hallo.api.shared.mapper.model.UserRepositoryModel();
+    bot.setId(5L);
+    bot.setAccount(HalloConstants.SYSTEM_BOT_ACCOUNT);
+    when(userRepository.getUserByAccount(HalloConstants.SYSTEM_BOT_ACCOUNT)).thenReturn(bot);
+    when(spaceRepository.insert(any())).thenReturn(7L);
+    when(spaceRepository.getList(any())).thenReturn(List.of(space(7L, "S7", "新空间")));
+    when(systemSpaceMapper.countMembers(7L)).thenReturn(2);
+    SystemSpaceCreateRequest request = new SystemSpaceCreateRequest();
+    request.setName("新空间");
+
+    service.createSpace(request);
+
+    ArgumentCaptor<UserSpaceRepositoryModel> captor =
+        ArgumentCaptor.forClass(UserSpaceRepositoryModel.class);
+    verify(userSpaceRepository, times(2)).insert(captor.capture());
+    assertTrue(captor.getAllValues().stream()
+        .anyMatch(m -> m.getUserId().equals(5L) && m.getRole() == SpaceRoleType.MEMBER));
+  }
+
+  @Test
   void createSpace_withExplicitQuota_keepsIt() {
     loginAs(1L, "ADMIN", UserRoleType.ADMIN);
     when(spaceRepository.insert(any())).thenReturn(7L);
@@ -511,5 +538,62 @@ class SystemSpaceServiceTest {
 
     assertEquals(10L * 1024 * 1024 * 1024, detail.getEffectiveQuotaBytes());
     assertEquals(50, detail.getUsagePercent());
+  }
+
+  @Test
+  void admin_canGenerateInviteCode_withDefaultSevenDays() {
+    loginAs(1L, "ADMIN", UserRoleType.ADMIN);
+    SpaceRepositoryModel space = space(7L, "S7", "空间A");
+    when(spaceCache.requireSpace("S7")).thenReturn(space);
+    when(spaceRepository.getSpaceByInviteCode(any())).thenReturn(null);
+    when(systemSpaceMapper.countMembers(7L)).thenReturn(1);
+
+    SystemSpaceInviteCodeRequest request = new SystemSpaceInviteCodeRequest();
+    request.setSpaceUid("S7");
+
+    SystemSpaceResponse detail = service.generateInviteCode(request);
+
+    assertNotNull(detail.getInviteCode());
+    assertEquals(6, detail.getInviteCode().length());
+    // 默认 7 天有效期
+    assertNotNull(detail.getInviteExpiresTime());
+    assertTrue(detail.getInviteExpiresTime().isAfter(LocalDateTime.now().plusDays(6)));
+    verify(spaceRepository).update(any());
+    verify(spaceCache).evictSpace("S7");
+  }
+
+  @Test
+  void spaceAdmin_canGenerateInviteCode() {
+    loginAs(2L, "U2", UserRoleType.USER);
+    SpaceRepositoryModel space = space(7L, "S7", "空间A");
+    when(spaceCache.requireSpace("S7")).thenReturn(space);
+    when(userSpaceRepository.getList(any()))
+        .thenReturn(List.of(callerMembership(2L, 7L, SpaceRoleType.ADMIN)));
+    when(spaceRepository.getSpaceByInviteCode(any())).thenReturn(null);
+    when(systemSpaceMapper.countMembers(7L)).thenReturn(1);
+
+    SystemSpaceInviteCodeRequest request = new SystemSpaceInviteCodeRequest();
+    request.setSpaceUid("S7");
+    request.setExpiresInDays(30);
+
+    SystemSpaceResponse detail = service.generateInviteCode(request);
+
+    assertNotNull(detail.getInviteCode());
+    // 30 天有效期（允许调用期间的时间误差）
+    assertTrue(detail.getInviteExpiresTime().isAfter(LocalDateTime.now().plusDays(29)));
+  }
+
+  @Test
+  void plainMember_cannotGenerateInviteCode() {
+    loginAs(3L, "U3", UserRoleType.USER);
+    when(spaceCache.requireSpace("S7")).thenReturn(space(7L, "S7", "空间A"));
+    when(userSpaceRepository.getList(any()))
+        .thenReturn(List.of(callerMembership(3L, 7L, SpaceRoleType.MEMBER)));
+
+    SystemSpaceInviteCodeRequest request = new SystemSpaceInviteCodeRequest();
+    request.setSpaceUid("S7");
+
+    assertThrows(Exception.class, () -> service.generateInviteCode(request));
+    verify(spaceRepository, never()).update(any());
   }
 }

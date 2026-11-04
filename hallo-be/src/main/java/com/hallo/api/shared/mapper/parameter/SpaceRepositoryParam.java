@@ -9,4 +9,5 @@ public class SpaceRepositoryParam {
   private Long id;
   private String uid;
   private String nameLike;
+  private String inviteCode;
 }
