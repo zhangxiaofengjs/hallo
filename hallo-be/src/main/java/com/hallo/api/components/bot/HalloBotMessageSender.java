@@ -61,7 +61,7 @@ public class HalloBotMessageSender {
    * @param markdown 消息正文（按 Markdown 渲染）
    */
   public void send(UserType chatType, Long targetId, String markdown) {
-    send(chatType, targetId, segmentsOf(markdown));
+    send(chatType, targetId, segmentsOf(markdown), null);
   }
 
   /**
@@ -76,24 +76,25 @@ public class HalloBotMessageSender {
    * @param message 内容来源，为空或其内容为空时跳过
    */
   public void send(UserType chatType, Long targetId, Message message) {
-    send(chatType, targetId, message == null ? null : message.getContent());
+    send(chatType, targetId, message == null ? null : message.getContent(),
+        message == null ? null : message.getThreadId());
   }
 
-  private void send(UserType chatType, Long targetId, List<MessageSegment> segments) {
+  private void send(UserType chatType, Long targetId, List<MessageSegment> segments, Long threadId) {
     if (targetId == null || segments == null || segments.isEmpty()) {
       log.warn("hallobot 消息缺少目标或内容，跳过发送: chatType={}, targetId={}", chatType, targetId);
       return;
     }
     if (UserType.GROUP.equals(chatType)) {
-      sendToGroup(targetId, segments);
+      sendToGroup(targetId, segments, threadId);
     } else if (UserType.USER.equals(chatType)) {
-      sendToUser(targetId, segments);
+      sendToUser(targetId, segments, threadId);
     } else {
       log.warn("hallobot 消息会话类型不支持，跳过发送: chatType={}, targetId={}", chatType, targetId);
     }
   }
 
-  private void sendToUser(Long userId, List<MessageSegment> segments) {
+  private void sendToUser(Long userId, List<MessageSegment> segments, Long threadId) {
     User bot = userCache.requireHalloBot();
     User target = userCache.getUser(userId);
     if (target == null) {
@@ -101,14 +102,14 @@ public class HalloBotMessageSender {
       return;
     }
 
-    MessageRepositoryModel messageModel = newMessageModel(segments, bot, target.getId());
+    MessageRepositoryModel messageModel = newMessageModel(segments, bot, target.getId(), threadId);
     userMessageRepository.add(messageModel);
-    Message message = toMessage(messageModel, segments, bot, MessageUserRef.of(target));
+    Message message = toMessage(messageModel, segments, bot, MessageUserRef.of(target), threadId);
     wsMessageSender.sendMessageEvent(target.getUid(), message);
     log.info("hallobot 私聊消息已发送: toUid={}, messageId={}", target.getUid(), messageModel.getId());
   }
 
-  private void sendToGroup(Long groupId, List<MessageSegment> segments) {
+  private void sendToGroup(Long groupId, List<MessageSegment> segments, Long threadId) {
     GroupRepositoryModel group = groupRepository.getGroup(groupId);
     if (group == null) {
       log.warn("hallobot 消息所属群不存在，跳过发送: groupId={}", groupId);
@@ -116,12 +117,12 @@ public class HalloBotMessageSender {
     }
     User bot = userCache.requireHalloBot();
 
-    MessageRepositoryModel messageModel = newMessageModel(segments, bot, group.getId());
+    MessageRepositoryModel messageModel = newMessageModel(segments, bot, group.getId(), threadId);
     groupMessageRepository.add(messageModel);
     // 机器人自己的已读位置跟着前进，避免它自己算未读
     groupMessageRepository.addLastRead(group.getId(), bot.getId(), messageModel.getId());
 
-    Message message = toMessage(messageModel, segments, bot, MessageUserRef.of(group));
+    Message message = toMessage(messageModel, segments, bot, MessageUserRef.of(group), threadId);
     List<String> memberUids = userGroupRepository.getGroupUserUids(group.getUid());
     for (String memberUid : memberUids) {
       if (!bot.getUid().equals(memberUid)) {
@@ -138,12 +139,13 @@ public class HalloBotMessageSender {
     return segments;
   }
 
-  private MessageRepositoryModel newMessageModel(List<MessageSegment> segments, User bot, Long toId) {
+  private MessageRepositoryModel newMessageModel(List<MessageSegment> segments, User bot, Long toId,
+      Long threadId) {
     return new MessageRepositoryModel()
         .setFromId(bot.getId())
         .setToId(toId)
         .setContent(segments)
-        .setThreadId(null)
+        .setThreadId(threadId)
         .setStatus(MessageStatus.NORMAL.getValue())
         .setRead(MessageReadStatus.UNREAD.getValue())
         .setTimestamp(LocalDateTime.now())
@@ -152,13 +154,13 @@ public class HalloBotMessageSender {
   }
 
   private Message toMessage(MessageRepositoryModel messageModel, List<MessageSegment> segments, User bot,
-      MessageUserRef to) {
+      MessageUserRef to, Long threadId) {
     Message message = new Message();
     message.setId(messageModel.getId());
     message.setFrom(MessageUserRef.of(bot));
     message.setTo(to);
     message.setContent(segments);
-    message.setThreadId(null);
+    message.setThreadId(threadId);
     message.setStatus(MessageStatus.NORMAL.getValue());
     message.setRead(MessageReadStatus.UNREAD.getValue());
     message.setTimestamp(FWDate.toEpochMs(messageModel.getTimestamp()));

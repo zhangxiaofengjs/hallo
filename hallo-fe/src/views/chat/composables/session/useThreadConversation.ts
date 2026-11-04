@@ -103,6 +103,8 @@ export function useThreadConversation(deps: ThreadDeps): ThreadSessionCtx {
     prependMessages,
     updateMessage,
     notifyChange,
+    handleAiStream,
+    resetAiStream,
   } = useMessageDisplay()
 
   // ============ 表情反应 ============
@@ -413,6 +415,20 @@ export function useThreadConversation(deps: ThreadDeps): ThreadSessionCtx {
   }
 
   // ============ WebSocket（只处理本消息列的回复） ============
+  const handleAiStreamEvent = (event: any) => {
+    if (!tab.value) return
+    if (event.eventType === UserEventTypeEnum.AI_STREAM_START) {
+      if (event.threadId !== tab.value.threadId) return
+      handleAiStream(event.streamId, 'start', event.from, event.to)
+      scrollIfNearBottom(false)
+    } else if (event.eventType === UserEventTypeEnum.AI_STREAM_PART) {
+      handleAiStream(event.streamId, 'part', undefined, undefined, event.content)
+      scrollIfNearBottom(false)
+    } else if (event.eventType === UserEventTypeEnum.AI_STREAM_END) {
+      handleAiStream(event.streamId, 'end')
+    }
+  }
+
   const handleThreadMessage = (type: string, message: Message) => {
     if (type !== 'message') return
     if (!tab.value) return
@@ -444,7 +460,9 @@ export function useThreadConversation(deps: ThreadDeps): ThreadSessionCtx {
     if (message.follow) {
       followed.value = true
     }
-    const existing = list.value.find((m) => m.uid === message.uid)
+    const existing =
+      (message.uid ? list.value.find((m) => m.uid === message.uid) : undefined) ??
+      (message.id > 0 ? list.value.find((m) => m.id === message.id) : undefined)
     if (existing) {
       existing.id = message.id
       existing.timestamp = message.timestamp
@@ -526,7 +544,13 @@ export function useThreadConversation(deps: ThreadDeps): ThreadSessionCtx {
       if (type === 'message') {
         handleThreadMessage(type, data as Message)
       } else if (type === 'event') {
-        if (data.eventType === UserEventTypeEnum.MESSAGE_REACTION) {
+        if (
+          data.eventType === UserEventTypeEnum.AI_STREAM_START ||
+          data.eventType === UserEventTypeEnum.AI_STREAM_PART ||
+          data.eventType === UserEventTypeEnum.AI_STREAM_END
+        ) {
+          handleAiStreamEvent(data)
+        } else if (data.eventType === UserEventTypeEnum.MESSAGE_REACTION) {
           /** WS 事件：表情反应（消息列回复/根消息的反应变更） */
           applyReactionEvent(data)
         } else if (data.eventType === UserEventTypeEnum.RECALL_FAILED) {
@@ -557,6 +581,7 @@ export function useThreadConversation(deps: ThreadDeps): ThreadSessionCtx {
     consumeFocusIfTargeted()
   })
   onUnmounted(() => {
+    resetAiStream()
     if (unsubscribeWs) {
       unsubscribeWs()
       unsubscribeWs = null

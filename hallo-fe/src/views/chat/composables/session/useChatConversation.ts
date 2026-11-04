@@ -373,7 +373,7 @@ export function useChatConversation(deps: ChatDeps): ChatSessionCtx {
   const handleAiStreamEvent = (event: any) => {
     if (!props.user) return
     if (event.eventType === UserEventTypeEnum.AI_STREAM_START) {
-      if (event.to?.uid !== props.user.uid) return
+      if (event.to?.uid !== props.user.uid || event.threadId != null) return
       handleAiStream(event.streamId, 'start', event.from, props.user)
       scrollIfNearBottom(false)
     } else if (event.eventType === UserEventTypeEnum.AI_STREAM_PART) {

@@ -78,6 +78,12 @@
         AND ((c_from_id = #{peerId1} AND c_to_id = #{peerId2})
           OR (c_from_id = #{peerId2} AND c_to_id = #{peerId1}))
       </if>
+      <if test="threadId != null">
+        AND c_thread_id = #{threadId}
+      </if>
+      <if test="id == null and threadId == null">
+        AND c_thread_id IS NULL
+      </if>
       <if test="status != null">
         AND c_status = #{status}
       </if>

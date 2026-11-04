@@ -38,5 +38,7 @@ public class GroupMessageRepositoryParam {
    */
   private String mentionUserUid;
 
+  private Long threadId;
+
   private Long spaceId;
 }

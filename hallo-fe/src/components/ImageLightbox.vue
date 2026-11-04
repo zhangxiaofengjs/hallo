@@ -148,7 +148,7 @@
 import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import type { Message } from '@/types/message'
 import type { ImageSegment } from '@/types/message'
-import { downloadFile } from '@/utils/downloadUtil'
+import { downloadFile, downloadFileByUrl } from '@/utils/downloadUtil'
 import { fileUidFromUrl } from '@/utils/fileUtil'
 
 export interface LightboxImage {

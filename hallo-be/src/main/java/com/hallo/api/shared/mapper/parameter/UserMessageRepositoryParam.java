@@ -26,5 +26,7 @@ public class UserMessageRepositoryParam {
    */
   private Integer status;
 
+  private Long threadId;
+
   private Long spaceId;
 }

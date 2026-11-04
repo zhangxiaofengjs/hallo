@@ -47,7 +47,7 @@ public class AiContextBuilder {
    * 构建上下文消息列表
    *
    * <p>
-   * 过滤：撤回（status=1）与消息列回复（threadId != null）不参与。
+   * 过滤：主会话忽略消息列回复；消息列仅携带根消息与同列回复。
    * 内容抽取：文本段取文本，图片/文件段用 {@code [图片]}/{@code [文件]} 占位，
    * mention 等其余段忽略；抽空文本的消息整条跳过。
    *
@@ -56,20 +56,25 @@ public class AiContextBuilder {
    * @param botId        机器人用户ID
    * @param speakerId    待归因的说话人ID（群聊=触发人ID，单聊=null）
    * @param speakerUid   说话人UID（单聊=null）
+   * @param threadId     消息列根消息ID，null 表示主会话
    * @param maxMessages  最多携带的历史消息条数（用户与机器人消息都计入）
    * @param systemPrompt 系统提示词，空白则只带时间行
    * @return Spring AI 消息列表（升序）
    */
   public List<Message> build(UserType chatType, Long peerId, Long botId, Long speakerId, String speakerUid,
-      int maxMessages, String systemPrompt, String timeZone) {
-    List<MessageRepositoryModel> models = loadRecent(chatType, peerId, botId, speakerId, speakerUid, maxMessages);
+      Long threadId, int maxMessages, String systemPrompt, String timeZone) {
+    List<MessageRepositoryModel> models = loadRecent(chatType, peerId, botId, speakerId, speakerUid,
+        threadId, maxMessages);
     List<Message> messages = new ArrayList<>();
     messages.add(new SystemMessage(buildSystemPrompt(systemPrompt, timeZone)));
     for (MessageRepositoryModel model : models) {
       if (model.getStatus() == null || model.getStatus().intValue() != MessageStatus.NORMAL.getValue()) {
         continue;
       }
-      if (model.getThreadId() != null) {
+      if (threadId == null && model.getThreadId() != null) {
+        continue;
+      }
+      if (threadId != null && !threadId.equals(model.getId()) && !threadId.equals(model.getThreadId())) {
         continue;
       }
       String text = extractText(model.getContent());
@@ -114,7 +119,10 @@ public class AiContextBuilder {
    * 避免多人在群 @ 机器人时上下文互相污染。
    */
   private List<MessageRepositoryModel> loadRecent(UserType chatType, Long peerId, Long botId, Long speakerId,
-      String speakerUid, int maxMessages) {
+      String speakerUid, Long threadId, int maxMessages) {
+    if (threadId != null) {
+      return loadThreadRecent(chatType, peerId, botId, threadId, maxMessages);
+    }
     List<MessageRepositoryModel> models;
     if (chatType == UserType.GROUP) {
       GroupMessageRepositoryParam parameter = new GroupMessageRepositoryParam();
@@ -134,6 +142,41 @@ public class AiContextBuilder {
       models = userMessageRepository.getMessageList(parameter);
     }
     Collections.reverse(models);
+    return models;
+  }
+
+  private List<MessageRepositoryModel> loadThreadRecent(UserType chatType, Long peerId, Long botId,
+      Long threadId, int maxMessages) {
+    int limit = Math.max(maxMessages, 1);
+    List<MessageRepositoryModel> replies;
+    MessageRepositoryModel root;
+    if (chatType == UserType.GROUP) {
+      GroupMessageRepositoryParam parameter = new GroupMessageRepositoryParam();
+      parameter.setLimit(limit);
+      parameter.setStatus(MessageStatus.NORMAL.getValue());
+      parameter.setToId(peerId);
+      parameter.setThreadId(threadId);
+      replies = new ArrayList<>(groupMessageRepository.getMessageList(parameter));
+      root = groupMessageRepository.getMessageById(threadId);
+    } else {
+      UserMessageRepositoryParam parameter = new UserMessageRepositoryParam();
+      parameter.setLimit(limit);
+      parameter.setStatus(MessageStatus.NORMAL.getValue());
+      parameter.setPeerId1(peerId);
+      parameter.setPeerId2(botId);
+      parameter.setThreadId(threadId);
+      replies = new ArrayList<>(userMessageRepository.getMessageList(parameter));
+      root = userMessageRepository.getMessageById(threadId);
+    }
+    Collections.reverse(replies);
+    List<MessageRepositoryModel> models = new ArrayList<>();
+    if (root != null && limit > 1) {
+      models.add(root);
+      int replySlots = limit - 1;
+      models.addAll(replies.subList(Math.max(0, replies.size() - replySlots), replies.size()));
+    } else {
+      models.addAll(replies);
+    }
     return models;
   }
 

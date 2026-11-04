@@ -133,7 +133,7 @@ public class AiBot {
     }
     List<org.springframework.ai.chat.messages.Message> context = aiContextBuilder.build(chatType, peerId,
         bot.getId(), trigger.getFrom().getId(), trigger.getFrom().getUid(),
-        aiConfig.getMaxContextMessages(), aiConfig.getSystemPrompt(), timeZone);
+        trigger.getThreadId(), aiConfig.getMaxContextMessages(), aiConfig.getSystemPrompt(), timeZone);
     if (context == null || context.isEmpty()) {
       return;
     }
@@ -149,6 +149,7 @@ public class AiBot {
     // 投递复用 hallobot 共通层：落库与推送统一由它处理（from/to/id/timestamp 由它生成）
     Message reply = new Message();
     reply.setContent(segments);
+    reply.setThreadId(trigger.getThreadId());
     halloBotMessageSender.send(chatType, peerId, reply);
   }
 
@@ -231,6 +232,9 @@ public class AiBot {
         "nickname", bot.getNickname(),
         "id", bot.getId(),
         "avatar", bot.getAvatar() == null ? "" : bot.getAvatar()));
+    if (trigger.getThreadId() != null) {
+      payload.put("threadId", trigger.getThreadId());
+    }
     return payload;
   }
 
