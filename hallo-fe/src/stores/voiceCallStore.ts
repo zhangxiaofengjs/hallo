@@ -174,9 +174,18 @@ export const useVoiceCallStore = defineStore('voiceCall', () => {
     // 待 ICE 连接建立后（onConnected）再转 CONNECTED。
     state.value = VoiceCallState.CONNECTING
     try {
-      await webRTC.acquireMicrophone()
-      const sdp = await webRTC.handleIncomingOffer(incomingSdp)
-      if (callUid.value !== acceptingCallUid) return
+      const stream = await webRTC.acquireMicrophone()
+      // 取麦克风期间对方可能已挂断/取消：停掉刚拿到的流（不影响随后新通话的流），避免麦克风长开
+      if (callUid.value !== acceptingCallUid) {
+        webRTC.releaseLocalStream(stream)
+        return
+      }
+      const sdp = await webRTC.handleIncomingOffer(
+        incomingSdp,
+        () => callUid.value !== acceptingCallUid
+      )
+      // 等待期间通话已结束/被替换：handleIncomingOffer 已自行清理，丢弃本次结果
+      if (!sdp) return
       watchConnection()
       sendSignal('answer', { sdp })
     } catch (error) {

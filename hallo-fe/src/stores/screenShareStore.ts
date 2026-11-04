@@ -180,8 +180,12 @@ export const useScreenShareStore = defineStore('screenShare', () => {
     const acceptingShareUid = shareUid.value
     accepting = true
     try {
-      const sdp = await webRTC.handleIncomingOffer(incomingSdp)
-      if (shareUid.value !== acceptingShareUid) return
+      const sdp = await webRTC.handleIncomingOffer(
+        incomingSdp,
+        () => shareUid.value !== acceptingShareUid
+      )
+      // 等待期间分享已结束/被替换：handleIncomingOffer 已自行清理，丢弃本次结果
+      if (!sdp) return
       watchConnection()
       sendSignal('answer', { sdp })
       state.value = ScreenShareState.CONNECTING
