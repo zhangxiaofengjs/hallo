@@ -1,9 +1,7 @@
 <template>
   <!-- 单根节点包裹：父组件 v-show 作用于多根组件（Fragment）时不生效，单根后 v-show 才能正确隐藏非激活 Tab -->
   <div class="h-100 search-panel-root">
-    <v-card
-      flat
-      class="d-flex flex-column h-100 search-panel">
+    <v-card flat class="d-flex flex-column h-100 search-panel">
       <!-- 头部：搜索词 + 结果条数 + 锁定开关 -->
       <v-card-title class="pa-2 flex-grow-0 min-w-0 d-flex align-center">
         <div class="search-summary text-truncate">
@@ -26,25 +24,15 @@
       <v-divider></v-divider>
       <!-- 结果列表：点击跳转到对应聊天记录 -->
       <v-card-text class="pa-0 overflow-y-auto flex-1-1-0 h-scrollbar">
-        <div
-          v-if="loading"
-          class="search-hint">搜索中...</div>
-        <div
-          v-else-if="results.length === 0"
-          class="search-hint">无匹配消息</div>
+        <div v-if="loading" class="search-hint">搜索中...</div>
+        <div v-else-if="results.length === 0" class="search-hint">无匹配消息</div>
         <template v-else>
-          <div
-            v-for="group in messageGroups"
-            :key="group.key"
-            class="search-group"
-          >
-            <div
-              class="search-group-header"
-              @click="toggleGroup(group.key)"
-            >
+          <div v-for="group in messageGroups" :key="group.key" class="search-group">
+            <div class="search-group-header" @click="toggleGroup(group.key)">
               <v-icon
                 :icon="collapsed[group.key] ? 'mdi-chevron-right' : 'mdi-chevron-down'"
-                size="16" />
+                size="16"
+              />
               <span>{{ group.title }}</span>
               <span class="search-group-count">{{ group.items.length }}</span>
             </div>
@@ -65,7 +53,10 @@
                   </div>
                   <div
                     class="search-snippet"
-                    v-html="highlightKeyword(segmentToPlainText(m.content, m.searchText), keyword)" />
+                    v-html="
+                      highlightKeyword(getSearchSummaryText(m.content, m.searchText), keyword)
+                    "
+                  />
                 </div>
                 <div class="search-time">{{ formatMessageTime(m.timestamp) }}</div>
               </div>
@@ -88,7 +79,7 @@
   import Avatar from '@/components/Avatar.vue'
   import SearchTimeRangeDialog from './SearchTimeRangeDialog.vue'
   import { formatMessageTime } from '@/utils/chatTimeUtil'
-  import { highlightKeyword, segmentToPlainText } from '@/utils/messageTextUtil'
+  import { getSearchSummaryText, highlightKeyword } from '@/utils/messageTextUtil'
 
   // 全部结果上限（与后端 search 的 limit 上限一致）
   const ALL_LIMIT = 100
@@ -168,11 +159,7 @@
   }
 
   // 初次挂载（新建搜索 Tab）、关键词变化、以及同关键词再次回车（refreshToken 自增）都重新拉取
-  watch(
-    () => [keyword.value, props.tab.searchRefreshToken] as const,
-    doSearch,
-    { immediate: true }
-  )
+  watch(() => [keyword.value, props.tab.searchRefreshToken] as const, doSearch, { immediate: true })
 
   /** 主会话搜索结果会通过 ?messageId= 定位；进入消息列后清理旧参数，避免刷新时再次闪烁 */
   const clearMessageTargetQuery = async () => {

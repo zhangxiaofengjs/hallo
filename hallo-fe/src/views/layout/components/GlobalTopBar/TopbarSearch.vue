@@ -20,11 +20,7 @@
     />
 
     <!-- 下拉联想：absolute 定位在搜索框下方 -->
-    <div
-      v-if="showDropdown"
-      ref="dropdownRef"
-      class="topbar-search-dropdown"
-    >
+    <div v-if="showDropdown" ref="dropdownRef" class="topbar-search-dropdown">
       <!-- 空关键词：显示搜索历史 -->
       <template v-if="isKeywordEmpty">
         <div class="dropdown-section-title">搜索历史</div>
@@ -38,11 +34,7 @@
           <v-icon icon="mdi-history" size="18" class="dropdown-history-icon" />
           <span class="dropdown-history-text">{{ h }}</span>
         </div>
-        <div
-          v-if="searchHistory.length > 0"
-          class="dropdown-history-clear"
-          @click="clearHistory"
-        >
+        <div v-if="searchHistory.length > 0" class="dropdown-history-clear" @click="clearHistory">
           清除历史
         </div>
       </template>
@@ -63,13 +55,12 @@
             <div class="dropdown-main">
               <div class="dropdown-title-line">
                 <span class="dropdown-conv">{{ c.type === UserEnum.GROUP ? '#' : '@' }}</span>
-                <span
-                  class="dropdown-title"
-                  v-html="highlightKeyword(c.nickname || '', keyword)"
-                />
+                <span class="dropdown-title" v-html="highlightKeyword(c.nickname || '', keyword)" />
               </div>
             </div>
-            <span class="dropdown-contact-type">{{ c.type === UserEnum.GROUP ? '群组' : '好友' }}</span>
+            <span class="dropdown-contact-type">
+              {{ c.type === UserEnum.GROUP ? '群组' : '好友' }}
+            </span>
           </div>
         </template>
 
@@ -79,10 +70,7 @@
           <div class="dropdown-hint">搜索消息中...</div>
         </template>
         <template v-else-if="messages.length > 0">
-          <template
-            v-for="group in messageGroups"
-            :key="group.title"
-          >
+          <template v-for="group in messageGroups" :key="group.title">
             <div class="dropdown-section-title">{{ group.title }}</div>
             <div
               v-for="m in group.items"
@@ -101,7 +89,7 @@
                 </div>
                 <div
                   class="dropdown-snippet"
-                  v-html="highlightKeyword(segmentToPlainText(m.content, m.searchText), keyword)"
+                  v-html="highlightKeyword(getSearchSummaryText(m.content, m.searchText), keyword)"
                 />
               </div>
               <div class="dropdown-time">{{ formatMessageTime(m.timestamp) }}</div>
@@ -133,7 +121,7 @@
   import type { User } from '@/types/user'
   import Avatar from '@/components/Avatar.vue'
   import { formatMessageTime } from '@/utils/chatTimeUtil'
-  import { highlightKeyword, segmentToPlainText } from '@/utils/messageTextUtil'
+  import { getSearchSummaryText, highlightKeyword } from '@/utils/messageTextUtil'
 
   // 输入时联想：少量预览；回车：打开右侧搜索面板展示全部结果
   const LIVE_LIMIT = 20
@@ -176,7 +164,10 @@
   const addSearchHistory = (kw: string) => {
     const trimmed = kw.trim()
     if (!trimmed) return
-    searchHistory.value = [trimmed, ...searchHistory.value.filter((h) => h !== trimmed)].slice(0, 10)
+    searchHistory.value = [trimmed, ...searchHistory.value.filter((h) => h !== trimmed)].slice(
+      0,
+      10
+    )
     localStorage.setItem(SEARCH_HISTORY_KEY, JSON.stringify(searchHistory.value))
   }
 

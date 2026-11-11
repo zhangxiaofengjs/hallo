@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import com.hallo.api.common.vo.MarkdownSegment;
 import com.hallo.api.common.vo.MentionSegment;
 import com.hallo.api.common.vo.NoticeSegment;
+import com.hallo.api.common.vo.QuoteSegment;
 
 class MessageSearchTextTest {
   @Test
@@ -84,5 +85,16 @@ class MessageSearchTextTest {
         List.of(new MarkdownSegment("> 引用内容\n\n- 列表内容\n\n---\n"))
     );
     assertEquals("引用内容\u001F列表内容", text);
+  }
+
+  @Test
+  void indexesQuoteSnapshotText() {
+    String text = MessageSearchText.build(List.of(new QuoteSegment(
+        1L, "u-1", "张三", null, 1700000000000L,
+        List.of(
+            new MarkdownSegment("**引用内容**"),
+            new MarkdownSegment("> 内层引用")))));
+    assertTrue(text.contains("引用内容"));
+    assertTrue(text.contains("内层引用"));
   }
 }

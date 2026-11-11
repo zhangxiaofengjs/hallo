@@ -1,5 +1,7 @@
 package com.hallo.api.common.vo;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
 import com.fasterxml.jackson.annotation.JsonTypeName;
 import com.hallo.api.common.enums.MessageSegmentType;
 
@@ -19,6 +21,13 @@ import lombok.NoArgsConstructor;
 @JsonTypeName("mention-all")
 public class MentionAllSegment extends MessageSegment {
 
+    @JsonIgnore
+    @Override
+    public String getAsText() {
+        return "@所有人";
+    }
+
+    @JsonIgnore
     @Override
     public MessageSegmentType getType() {
         return MessageSegmentType.MENTION_ALL;

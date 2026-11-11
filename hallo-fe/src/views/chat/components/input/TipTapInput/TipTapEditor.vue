@@ -27,12 +27,13 @@
   import ImageEditorDialog from '@/components/ImageEditorDialog.vue'
   import { globalToast } from '@/composables/useToast'
   import { type EditResult } from '@/composables/useImageEditor'
-  import type { MentionListItem } from '@/editor/chatInputExtensions'
+  import type { MentionListItem, MentionSuggestionProps } from '@/editor/chatInputExtensions'
   import { buildInlineFileNodeData } from '@/editor/extensions/inlineFileExtension'
   import {
     buildInlineImageNodeData,
     type InlineImageStorage,
   } from '@/editor/extensions/inlineImageExtension'
+  import { messageQuoteNodeToSegment } from '@/editor/extensions/messageQuoteExtension'
   import { MessageSegmentType } from '@/enums/messageEnum'
   import { UserEnum } from '@/enums/userEnum'
   import { MAX_FILES_PER_SEND } from '@/types/file'
@@ -53,6 +54,7 @@
   import { isImage } from '@/utils/fileUtil'
   import { MENTION_ALL_ID, MENTION_ALL_TEXT, TEXT_MARKS } from '@/utils/mentionUtil'
   import { useChatInputEditor } from '@/views/chat/composables/input/useChatInputEditor'
+  import type { JSONContent } from '@tiptap/core'
   import type { Editor } from '@tiptap/vue-3'
   import { EditorContent } from '@tiptap/vue-3'
   import { computed, nextTick, onMounted, ref, watch } from 'vue'
@@ -149,7 +151,7 @@
     }
   }
 
-  const updateMention = (value: any, resetIndex = false) => {
+  const updateMention = (value: MentionSuggestionProps, resetIndex = false) => {
     mentionCommand.value = value.command
     mentionRange.value = value.range
     mentionFilter.value = value.query
@@ -158,8 +160,8 @@
     nextTick(positionMentionPanel)
   }
 
-  const handleMentionStart = (value: any) => updateMention(value, true)
-  const handleMentionUpdate = (value: any) => updateMention(value)
+  const handleMentionStart = (value: MentionSuggestionProps) => updateMention(value, true)
+  const handleMentionUpdate = (value: MentionSuggestionProps) => updateMention(value)
 
   const selectItem = (item: MentionListItem) => {
     mentionCommand.value?.(item)
@@ -283,6 +285,12 @@
         }
         previousTopLevelType = node.type
 
+        if (node.type === 'messageQuote') {
+          flushText()
+          segments.push(messageQuoteNodeToSegment(node.attrs ?? {}))
+          continue
+        }
+
         if (node.type === 'codeBlock') {
           flushText()
           const codeSeg: CodeSegment = {
@@ -312,58 +320,85 @@
         }
 
         if (node.type === 'paragraph' && node.content) {
-          for (const item of node.content) {
-            if (item.type === 'text') {
-              const linkMark = (item.marks ?? []).find((m: { type?: string }) => m.type === 'link')
-              const linkHref = linkMark?.attrs?.href as string | undefined
-              if (linkHref && item.text) {
+          // 以 hardBreak 为界把段落拆成若干“行内 run”：
+          // run 里只要还有可见文字/ @，图片就是行内图（block=false）；
+          // 只有图片（可带空白）的 run 视为独占一行的图片组（block=true，组内连续图片仍同行）。
+          const processRun = (items: JSONContent[]) => {
+            if (items.length === 0) return
+            const hasVisibleText = items.some(
+              (item) =>
+                (item.type === 'text' && String(item.text ?? '').trim().length > 0) ||
+                item.type === 'mention'
+            )
+            let mediaIndex = 0
+            for (const item of items) {
+              if (item.type === 'text') {
+                const linkMark = (item.marks ?? []).find(
+                  (m: { type?: string }) => m.type === 'link'
+                )
+                const linkHref = linkMark?.attrs?.href as string | undefined
+                if (linkHref && item.text) {
+                  flushText()
+                  segments.push({
+                    type: MessageSegmentType.LINK,
+                    content: item.text,
+                    href: linkHref,
+                  } as LinkSegment)
+                  continue
+                }
+                const marks = (item.marks ?? [])
+                  .map((m: { type?: string }) => m.type ?? '')
+                  .filter((t: string) => TEXT_MARKS.has(t))
+                if (currentMarks === undefined) {
+                  currentMarks = marks
+                } else if (marks.join(',') !== currentMarks.join(',')) {
+                  flushText()
+                  currentMarks = marks
+                }
+                textParts.push(item.text || '')
+              } else if (item.type === 'inlineImage' || item.type === 'inlineFile') {
                 flushText()
+                const attrs = item.attrs ?? {}
+                const image = item.type === 'inlineImage'
                 segments.push({
-                  type: MessageSegmentType.LINK,
-                  content: item.text,
-                  href: linkHref,
-                } as LinkSegment)
-                continue
-              }
-              const marks = (item.marks ?? [])
-                .map((m: { type?: string }) => m.type ?? '')
-                .filter((t: string) => TEXT_MARKS.has(t))
-              if (currentMarks === undefined) {
-                currentMarks = marks
-              } else if (marks.join(',') !== currentMarks.join(',')) {
+                  type: image ? MessageSegmentType.IMAGE : MessageSegmentType.FILE,
+                  fileUid: attrs.tempId || '',
+                  url: attrs.src || undefined,
+                  fileName: attrs.fileName || undefined,
+                  fileSize: attrs.fileSize,
+                  mimeType: attrs.mimeType || undefined,
+                  // 图片组第一张独占一行，组内后续图片 block=false 保持同行
+                  block: image ? !hasVisibleText && mediaIndex === 0 : true,
+                } as ImageSegment | FileSegment)
+                if (image) mediaIndex += 1
+              } else if (item.type === 'mention') {
                 flushText()
-                currentMarks = marks
-              }
-              textParts.push(item.text || '')
-            } else if (item.type === 'hardBreak') {
-              textParts.push('\n')
-            } else if (item.type === 'inlineImage' || item.type === 'inlineFile') {
-              flushText()
-              const attrs = item.attrs ?? {}
-              const image = item.type === 'inlineImage'
-              segments.push({
-                type: image ? MessageSegmentType.IMAGE : MessageSegmentType.FILE,
-                fileUid: attrs.tempId || '',
-                url: attrs.src || undefined,
-                fileName: attrs.fileName || undefined,
-                fileSize: attrs.fileSize,
-                mimeType: attrs.mimeType || undefined,
-              } as ImageSegment | FileSegment)
-            } else if (item.type === 'mention') {
-              flushText()
-              const uid = item.attrs?.id || ''
-              if (uid === MENTION_ALL_ID) {
-                segments.push({ type: MessageSegmentType.MENTION_ALL } as MentionAllSegment)
-              } else {
-                const member = props.mentionUsers.find((user) => user.uid === uid)
-                segments.push({
-                  type: MessageSegmentType.MENTION,
-                  userUid: uid,
-                  nickname: member?.nickname,
-                } as MentionSegment)
+                const uid = item.attrs?.id || ''
+                if (uid === MENTION_ALL_ID) {
+                  segments.push({ type: MessageSegmentType.MENTION_ALL } as MentionAllSegment)
+                } else {
+                  const member = props.mentionUsers.find((user) => user.uid === uid)
+                  segments.push({
+                    type: MessageSegmentType.MENTION,
+                    userUid: uid,
+                    nickname: member?.nickname,
+                  } as MentionSegment)
+                }
               }
             }
           }
+
+          let run: JSONContent[] = []
+          for (const item of node.content) {
+            if (item.type === 'hardBreak') {
+              processRun(run)
+              run = []
+              textParts.push('\n')
+            } else {
+              run.push(item)
+            }
+          }
+          processRun(run)
           flushText()
         }
       }

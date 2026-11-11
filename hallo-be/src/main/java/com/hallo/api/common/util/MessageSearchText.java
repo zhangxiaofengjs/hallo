@@ -5,9 +5,6 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import com.hallo.api.common.vo.AnnouncementSegment;
-import com.hallo.api.common.vo.MarkdownSegment;
-import com.hallo.api.common.vo.MentionAllSegment;
-import com.hallo.api.common.vo.MentionSegment;
 import com.hallo.api.common.vo.MessageSegment;
 import com.hallo.api.common.vo.NoticeSegment;
 
@@ -36,26 +33,26 @@ public final class MessageSearchText {
   }
 
   public static String build(List<MessageSegment> segments) {
+    StringBuilder text = new StringBuilder();
+    appendSegments(text, segments);
+    return text.toString();
+  }
+
+  private static void appendSegments(StringBuilder text, List<MessageSegment> segments) {
     if (segments == null || segments.isEmpty()) {
-      return "";
+      return;
     }
 
-    StringBuilder text = new StringBuilder();
     for (MessageSegment segment : segments) {
-      if (segment instanceof MarkdownSegment markdown) {
-        appendMarkdown(text, markdown.getContent());
-      } else if (segment instanceof MentionSegment mention) {
-        appendPart(text, mention.getNickname());
-      } else if (segment instanceof MentionAllSegment) {
-        appendPart(text, "@所有人");
-      } else if (segment instanceof AnnouncementSegment announcement
-          && !Integer.valueOf(1).equals(announcement.getDeleted())) {
-        appendPart(text, announcement.getContent());
-      } else if (segment instanceof NoticeSegment notice && !isVoiceCallNotice(notice.getContent())) {
-        appendPart(text, notice.getContent());
+      if (segment instanceof AnnouncementSegment announcement
+          && Integer.valueOf(1).equals(announcement.getDeleted())) {
+        continue;
       }
+      if (segment instanceof NoticeSegment notice && isVoiceCallNotice(notice.getContent())) {
+        continue;
+      }
+      appendMarkdown(text, segment.getAsText());
     }
-    return text.toString();
   }
 
   private static void appendMarkdown(StringBuilder text, String source) {

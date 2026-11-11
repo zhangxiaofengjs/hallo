@@ -4,7 +4,7 @@ import messageService from '@/services/messageService'
 import threadService from '@/services/threadService'
 import userOpeningThreadService from '@/services/userOpeningThreadService'
 import { useLoginUserStore } from '@/stores/loginUserStore'
-import { useWebSocketStore } from '@/stores/websocketStore'
+import { useWebSocketStore, type WsPayload } from '@/stores/websocketStore'
 import type { Message } from '@/types/message'
 import { buildThreadTitleSuffix, truncateThreadTitleName } from '@/utils/threadUtil'
 import { defineStore } from 'pinia'
@@ -295,8 +295,9 @@ export const useSecondaryPanelStore = defineStore('secondary-panel', () => {
     }
   }
 
-  const handleThreadReplyUnread = (type: string, message: Message) => {
-    if (type != 'message') return
+  const handleThreadReplyUnread = (type: string, data?: WsPayload) => {
+    if (type !== 'message' || !data) return
+    const message = data as Message
 
     if (message.threadId == null || message.broadcast) return
     if (message.status === MessageStatus.RECALLED) return

@@ -3,6 +3,7 @@ import {
   createChatInputExtensions,
   MAX_TEXT_LENGTH,
   type MentionListItem,
+  type MentionSuggestionProps,
 } from '@/editor/chatInputExtensions'
 import { buildLineCodeBlockTr } from '@/editor/lineCodeBlock'
 import {
@@ -32,8 +33,8 @@ export interface UseChatInputEditorOptions {
   onPasteFile: (file: File) => void
   getMentionItems: (query: string) => MentionListItem[]
   onMentionQuery: (query: string) => void
-  onMentionStart: (props: any) => void
-  onMentionUpdate: (props: any) => void
+  onMentionStart: (props: MentionSuggestionProps) => void
+  onMentionUpdate: (props: MentionSuggestionProps) => void
   onMentionExit: () => void
   onMentionKeyDown: (event: KeyboardEvent) => boolean
   onMarkdownPasteDetected?: () => void

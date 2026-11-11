@@ -1,4 +1,3 @@
-import { extractMarkdownMedia } from '@/utils/markdownMediaUtil'
 import DOMPurify from 'dompurify'
 import hljs from 'highlight.js'
 import { marked, type RendererObject, type Tokens } from 'marked'
@@ -146,7 +145,7 @@ function sanitizeHtml(html: string): string {
     ADD_TAGS: ['u'],
     ADD_ATTR: ['target', 'tabindex'],
     ALLOWED_URI_REGEXP:
-      /^(?:(?:(?:f|ht)tps?|mailto|tel|callto|cid|xmpp|hallo):|[^a-z]|[a-z+.\-]+(?:[^a-z+.\-:]|$))/i,
+      /^(?:(?:(?:f|ht)tps?|mailto|tel|callto|cid|xmpp|hallo):|[^a-z]|[a-z+.-]+(?:[^a-z+.\-:]|$))/i,
   })
 }
 
@@ -160,24 +159,6 @@ function wrapTables(html: string): string {
     wrapper.appendChild(table)
   })
   return template.innerHTML
-}
-
-/**
- * 把源码里“会渲染成文件卡”的 /file/ 链接折叠为占位文本（跳过代码围栏与行内代码）。
- * 文件卡片渲染不再经 markdown 输出（气泡在显示层拆段渲染 MessageFileCard，见
- * markdownMediaUtil），通知正文/纯文本等仍需在渲染前把文件链接折叠/剥掉，与图片的 DOM 级折叠等效。
- */
-function foldSystemFileLinks(source: string, replacement: string): string {
-  const refs = extractMarkdownMedia(source).filter((r) => r.file)
-  if (refs.length === 0) return source
-  let out = ''
-  let cursor = 0
-  for (const r of refs) {
-    out += source.slice(cursor, r.start) + replacement
-    cursor = r.end
-  }
-  out += source.slice(cursor)
-  return out
 }
 
 /**
@@ -230,20 +211,70 @@ export function renderMarkdownInfo(source: string): MarkdownRenderInfo {
 export function renderMarkdownToPlainText(source: string): string {
   const el = document.createElement('div')
   // 系统文件链接整个剥掉：文件名不是正文语义（纯文件 md 消息由此判为无文本，供标题识别 [文件]）
-  el.innerHTML = renderMarkdown(foldSystemFileLinks(source, ''))
+  el.innerHTML = renderMarkdown(source)
   // 代码块顶栏的「复制」等交互文案不属于消息内容，先剥离再取纯文本
   el.querySelectorAll('.markdown-code-header').forEach((n) => n.remove())
   return (el.textContent || '').trim()
 }
 
+/** 纯文本化时按块级处理的标签：元素前后需要断行 */
+const BLOCK_TAGS = new Set([
+  'ADDRESS',
+  'ARTICLE',
+  'ASIDE',
+  'BLOCKQUOTE',
+  'DD',
+  'DIV',
+  'DL',
+  'DT',
+  'FIELDSET',
+  'FIGCAPTION',
+  'FIGURE',
+  'FOOTER',
+  'FORM',
+  'H1',
+  'H2',
+  'H3',
+  'H4',
+  'H5',
+  'H6',
+  'HEADER',
+  'HR',
+  'LI',
+  'MAIN',
+  'NAV',
+  'OL',
+  'P',
+  'PRE',
+  'SECTION',
+  'TABLE',
+  'TBODY',
+  'TD',
+  'TFOOT',
+  'TH',
+  'THEAD',
+  'TR',
+  'UL',
+])
+
+/** DOM 节点 → 纯文本：`<br>` 与块级元素边界都转成换行（对应渲染时的 breaks:true） */
+function htmlToPlainText(node: Node): string {
+  if (node.nodeType === Node.TEXT_NODE) return node.textContent ?? ''
+  if (node.nodeName === 'BR') return '\n'
+  const text = Array.from(node.childNodes, htmlToPlainText).join('')
+  return BLOCK_TAGS.has(node.nodeName) ? `\n${text}\n` : text
+}
+
 /**
- * 渲染成单行摘要（通知正文用）：图片折叠为 [图片]、文件链接折叠为 [文件] 占位
- * （保留其在内容中的位置），代码块保留正文但剥离「复制」等顶栏交互文案，空白压成单个空格。
+ * 渲染成保留换行的纯文本（引用摘要用）：软换行（单个 \n → <br>）与块级边界都保留为换行，
+ * 连续空行压成一个，图片不产出文本。
  */
-export function renderMarkdownSummary(source: string): string {
+export function renderMarkdownToPlainTextWithBreaks(source: string): string {
   const el = document.createElement('div')
-  el.innerHTML = renderMarkdown(foldSystemFileLinks(source, ' [文件] '))
+  el.innerHTML = renderMarkdown(source)
   el.querySelectorAll('.markdown-code-header').forEach((n) => n.remove())
-  el.querySelectorAll('img').forEach((n) => n.replaceWith(document.createTextNode(' [图片] ')))
-  return (el.textContent || '').replace(/\s+/g, ' ').trim()
+  return htmlToPlainText(el)
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{2,}/g, '\n')
+    .trim()
 }

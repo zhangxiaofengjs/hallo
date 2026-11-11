@@ -86,6 +86,7 @@
     <MessageContextMenu
       ref="contextMenuRef"
       @reply="messageActions.handleItemReply"
+      @quote="messageActions.handleItemQuote"
       @forward="messageActions.handleForward"
       @recall="messageActions.recallMessage"
     />

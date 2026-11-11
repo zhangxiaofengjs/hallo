@@ -1,6 +1,7 @@
 import { InlineFile } from '@/editor/extensions/inlineFileExtension'
 import { InlineImage } from '@/editor/extensions/inlineImageExtension'
 import { LinkWithPasteRespect } from '@/editor/extensions/linkWithPasteRespect'
+import { MessageQuote } from '@/editor/extensions/messageQuoteExtension'
 import type { User } from '@/types/user'
 import { MENTION_ALL_ID, MENTION_ALL_TEXT } from '@/utils/mentionUtil'
 import { Extension, markInputRule } from '@tiptap/core'
@@ -26,14 +27,21 @@ export interface MentionListItem {
   mentionAll?: boolean
 }
 
+/** TipTap mention suggestion 回调里本组件实际使用的字段 */
+export interface MentionSuggestionProps {
+  command: (item: MentionListItem) => void
+  range: { from: number; to: number }
+  query: string
+}
+
 interface CreateChatInputExtensionsOptions {
   mentionUsers: Ref<User[]>
   loginUser: Ref<User | undefined>
   placeholder?: string
   getMentionItems: (query: string) => MentionListItem[]
   onMentionQuery: (query: string) => void
-  onMentionStart: (props: any) => void
-  onMentionUpdate: (props: any) => void
+  onMentionStart: (props: MentionSuggestionProps) => void
+  onMentionUpdate: (props: MentionSuggestionProps) => void
   onMentionExit: () => void
 }
 
@@ -85,6 +93,7 @@ export function createChatInputExtensions(options: CreateChatInputExtensionsOpti
     }),
     InlineMarkInputRules,
     InlineFile,
+    MessageQuote,
     LinkWithPasteRespect.configure({
       linkOnPaste: false,
       autolink: false,

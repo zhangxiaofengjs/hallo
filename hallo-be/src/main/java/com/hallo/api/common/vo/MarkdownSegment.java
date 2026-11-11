@@ -1,5 +1,7 @@
 package com.hallo.api.common.vo;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
 import com.fasterxml.jackson.annotation.JsonTypeName;
 import com.hallo.api.common.enums.MessageSegmentType;
 
@@ -27,6 +29,13 @@ public class MarkdownSegment extends MessageSegment {
     /** Markdown 源码文本 */
     private String content;
 
+    @JsonIgnore
+    @Override
+    public String getAsText() {
+        return content == null ? "" : content;
+    }
+
+    @JsonIgnore
     @Override
     public MessageSegmentType getType() {
         return MessageSegmentType.MARKDOWN;

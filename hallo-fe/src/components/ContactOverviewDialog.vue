@@ -187,10 +187,10 @@
     unsubscribeStatusEvent?.()
     unsubscribeStatusEvent = websocketStore.subscribe((type, data) => {
       if (type !== 'event') return
-      const event = data
+      const event = data as { eventType?: string; userUid?: string } | undefined
       if (
-        event.eventType !== UserEventTypeEnum.USER_ONLINE &&
-        event.eventType !== UserEventTypeEnum.USER_OFFLINE
+        event?.eventType !== UserEventTypeEnum.USER_ONLINE &&
+        event?.eventType !== UserEventTypeEnum.USER_OFFLINE
       ) {
         return
       }

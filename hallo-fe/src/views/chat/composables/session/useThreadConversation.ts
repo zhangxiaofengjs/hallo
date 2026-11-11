@@ -5,10 +5,12 @@ import { MessageStatus, SendStatus } from '@/enums/messageEnum'
 import { UserEnum } from '@/enums/userEnum'
 import messageService from '@/services/messageService'
 import threadService from '@/services/threadService'
+import type { WsEvent } from '@/services/webSocketClient'
 import { useLoginUserStore } from '@/stores/loginUserStore'
 import { useSecondaryPanelStore } from '@/stores/secondaryPanelStore'
 import { useWebSocketStore } from '@/stores/websocketStore'
-import type { Message } from '@/types/message'
+import type { Message, MessageReaction } from '@/types/message'
+import type { User } from '@/types/user'
 import { buildThreadTitleSuffix, truncateThreadTitleName } from '@/utils/threadUtil'
 import { useUsers as useGroupUsers } from '@/views/chat/composables/group/useUsers'
 import { useMessageDisplay } from '@/views/chat/composables/message/useMessageDisplay'
@@ -16,6 +18,7 @@ import { useMessageForward } from '@/views/chat/composables/message/useMessageFo
 import { useMessageReaction } from '@/views/chat/composables/message/useMessageReaction'
 import { useMessageRecall } from '@/views/chat/composables/message/useMessageRecall'
 import { useSessionComposer } from '@/views/chat/composables/session/useSessionComposer'
+import { insertMessageQuote } from '@/views/chat/domain/messageQuote'
 import type {
   ChatInputAreaLike,
   MessageListLike,
@@ -27,6 +30,24 @@ import type { Ref } from 'vue'
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 
 const PAGE_SIZE = 20
+
+/** AI 流式 WS 事件载荷（后端 AiBot 推送：start 带 from/to/threadId，part 带增量内容） */
+interface ThreadWsEvent extends WsEvent {
+  message?: string
+  uid?: string
+  userUid?: string
+  avatar?: string
+  streamId?: string
+  content?: string
+  threadId?: number
+  from?: User
+  to?: User
+  messageId?: number
+  reaction?: string
+  reactions?: MessageReaction[]
+  actorUid?: string
+  added?: boolean
+}
 
 interface ThreadDeps {
   props: SessionPanelProps
@@ -315,8 +336,14 @@ export function useThreadConversation(deps: ThreadDeps): ThreadSessionCtx {
     doRecall(message)
   }
   /** 回复：聚焦本面板输入框 */
-  const handleItemReply = (_message: Message) => {
+  const handleItemReply = () => {
     focusInput()
+  }
+  /** 引用：把消息以引用块插到本面板输入框最上方（已有草稿顺延，光标落到草稿末尾） */
+  const handleItemQuote = (message: Message) => {
+    if (!insertMessageQuote(chatInputAreaRef.value?.editor, message)) {
+      toast.info('该消息暂无可引用内容')
+    }
   }
 
   // ============ 转发 / 灯箱 ============
@@ -362,8 +389,8 @@ export function useThreadConversation(deps: ThreadDeps): ThreadSessionCtx {
         prependMessages(ascending)
         restoreScroll?.()
       }
-    } catch (error: any) {
-      toast.error(error?.message || '加载更早消息失败')
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : '加载更早消息失败')
     } finally {
       isLoadingOlder.value = false
     }
@@ -392,8 +419,8 @@ export function useThreadConversation(deps: ThreadDeps): ThreadSessionCtx {
         appendMessages(uniqueMessages)
         await nextTick()
       }
-    } catch (error: any) {
-      toast.error(error?.message || '加载更新消息失败')
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : '加载更新消息失败')
     } finally {
       isLoadingNewer.value = false
     }
@@ -415,8 +442,8 @@ export function useThreadConversation(deps: ThreadDeps): ThreadSessionCtx {
   }
 
   // ============ WebSocket（只处理本消息列的回复） ============
-  const handleAiStreamEvent = (event: any) => {
-    if (!tab.value) return
+  const handleAiStreamEvent = (event: ThreadWsEvent) => {
+    if (!tab.value || !event.streamId) return
     if (event.eventType === UserEventTypeEnum.AI_STREAM_START) {
       if (event.threadId !== tab.value.threadId) return
       handleAiStream(event.streamId, 'start', event.from, event.to)
@@ -543,28 +570,31 @@ export function useThreadConversation(deps: ThreadDeps): ThreadSessionCtx {
     unsubscribeWs = websocketStore.subscribe((type, data) => {
       if (type === 'message') {
         handleThreadMessage(type, data as Message)
-      } else if (type === 'event') {
+      } else if (type === 'event' && data) {
+        const event = data as ThreadWsEvent
         if (
-          data.eventType === UserEventTypeEnum.AI_STREAM_START ||
-          data.eventType === UserEventTypeEnum.AI_STREAM_PART ||
-          data.eventType === UserEventTypeEnum.AI_STREAM_END
+          event.eventType === UserEventTypeEnum.AI_STREAM_START ||
+          event.eventType === UserEventTypeEnum.AI_STREAM_PART ||
+          event.eventType === UserEventTypeEnum.AI_STREAM_END
         ) {
-          handleAiStreamEvent(data)
-        } else if (data.eventType === UserEventTypeEnum.MESSAGE_REACTION) {
+          handleAiStreamEvent(event)
+        } else if (event.eventType === UserEventTypeEnum.MESSAGE_REACTION) {
           /** WS 事件：表情反应（消息列回复/根消息的反应变更） */
-          applyReactionEvent(data)
-        } else if (data.eventType === UserEventTypeEnum.RECALL_FAILED) {
-          toast.error(data.message || '撤回失败')
-        } else if (data.eventType === UserEventTypeEnum.USER_AVATAR_UPDATED) {
-          applyUserAvatarUpdate(data.userUid, data.avatar)
-        } else if (data.eventType === UserEventTypeEnum.SEND_FAILED) {
+          applyReactionEvent(event)
+        } else if (event.eventType === UserEventTypeEnum.RECALL_FAILED) {
+          toast.error(event.message || '撤回失败')
+        } else if (event.eventType === UserEventTypeEnum.USER_AVATAR_UPDATED) {
+          if (event.userUid && event.avatar != null) {
+            applyUserAvatarUpdate(event.userUid, event.avatar)
+          }
+        } else if (event.eventType === UserEventTypeEnum.SEND_FAILED) {
           const pending = list.value.find(
-            (message) => message.uid === data.uid && message.sendStatus === SendStatus.SENDING
+            (message) => message.uid === event.uid && message.sendStatus === SendStatus.SENDING
           )
           if (pending) {
             pending.sendStatus = SendStatus.SEND_FAIL
             updateMessage(pending)
-            toast.error(data.message || '消息发送失败')
+            toast.error(event.message || '消息发送失败')
           }
         }
       }
@@ -645,6 +675,7 @@ export function useThreadConversation(deps: ThreadDeps): ThreadSessionCtx {
     recallMessage,
     reEditMessage,
     handleItemReply,
+    handleItemQuote,
     handleForward,
     openLightboxBySegment,
     handleAnnouncementClick: () => {},

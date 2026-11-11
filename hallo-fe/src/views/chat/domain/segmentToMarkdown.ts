@@ -17,7 +17,7 @@ import type {
 /**
  * 行内语义字符（任意位置都会触发 markdown 语法）：反斜杠/代码/强调/删除线/HTML/链接图片。
  */
-const MD_INLINE_ESCAPE_RE = /([\\`*_~<\[\]])/g
+const MD_INLINE_ESCAPE_RE = /([\\`*_~<])/g
 
 /**
  * URL/邮箱片段：marked 的 GFM 自动链接会把整段（含 `_` `*` `~` 等）作为一个 link token 消费，
@@ -26,13 +26,15 @@ const MD_INLINE_ESCAPE_RE = /([\\`*_~<\[\]])/g
 const URL_SPAN_RE =
   /(?:https?:\/\/|www\.)[^\s<]+|[A-Za-z0-9._+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/gi
 
-/** 行内对象段类型：md 文本段与它们紧邻时，边界空格需要保护（图已并入 md，不再是节点边界） */
+/** 行内对象段类型：md 文本段与它们紧邻时，边界空格需要保护 */
 const INLINE_OBJECT_TYPES = new Set<MessageSegmentType>([
   MessageSegmentType.MENTION,
   MessageSegmentType.MENTION_ALL,
+  MessageSegmentType.IMAGE,
+  MessageSegmentType.FILE,
 ])
 
-/** 可并入 markdown 的段类型（IMAGE/FILE/MARKDOWN 单独分支处理：IMAGE/FILE 需已含真实 url 才并入，MARKDOWN 原样并入，见 toMarkdownSegments） */
+/** 可并入 markdown 的段类型（IMAGE/FILE 保持独立段，MARKDOWN 原样并入，见 toMarkdownSegments） */
 const MD_MERGE_TYPES = new Set<MessageSegmentType>([
   MessageSegmentType.TEXT,
   MessageSegmentType.LINK,
@@ -43,7 +45,10 @@ const NBSP = ' '
 
 /** 转义普通文本（非 URL 片段）：行内字符任意位置转义；行首块级字符仅行首转义 */
 function escapePlainLine(text: string): string {
-  let escaped = text.replace(MD_INLINE_ESCAPE_RE, '\\$1')
+  let escaped = text
+    .replace(MD_INLINE_ESCAPE_RE, '\\$1')
+    .replace(/\[/g, '\\[')
+    .replace(/\]/g, '\\]')
   escaped = escaped.replace(/^(\s{0,3})([#>]|[-|:=]|\+(?!\+))/, '$1\\$2')
   // 有序列表行首 `1. `：数字后紧跟的点若不转义会被当列表
   return escaped.replace(/^(\s*\d+)(\.)/, '$1\\.')
@@ -112,9 +117,10 @@ function linkToMarkdown(link: LinkSegment): string {
 }
 
 /**
- * 把已上传（含真实 url）的图片/文件段序列化为 markdown 行内链接
+ * 把已上传（含真实 url）的图片/文件段序列化为 markdown 行内链接（仅撤回重编辑等
+ * 需要还原成编辑器 markdown 的场景使用；发送路径保持独立段）。
  */
-function mediaToMarkdown(media: ImageSegment | FileSegment, image: boolean): string {
+export function mediaToMarkdown(media: ImageSegment | FileSegment, image: boolean): string {
   const label = (media.fileName || '').replace(/([\\[\]])/g, '\\$1')
   const url = (media.url || '').replace(/([\\()])/g, '\\$1')
   return `${image ? '!' : ''}[${label}](${url})`
@@ -201,7 +207,11 @@ export function toMarkdownSegments(segments: MessageSegment[]): MessageSegment[]
     }
     if (seg.type === MessageSegmentType.IMAGE || seg.type === MessageSegmentType.FILE) {
       const media = seg as ImageSegment | FileSegment
-      if (media.url) buffer.push(mediaToMarkdown(media, seg.type === MessageSegmentType.IMAGE))
+      if (media.url) {
+        flush(seg.type)
+        result.push(media)
+        prevIsInlineObject = media.block !== true
+      }
       continue
     }
     if (seg.type === MessageSegmentType.MARKDOWN) {

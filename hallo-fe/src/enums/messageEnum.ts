@@ -23,4 +23,5 @@ export enum MessageSegmentType {
   CHECKIN = 'checkin',
   NOTICE = 'notice',
   MARKDOWN = 'markdown',
+  QUOTE = 'quote',
 }

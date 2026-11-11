@@ -10,12 +10,15 @@ import com.fasterxml.jackson.annotation.JsonValue;
  */
 public enum MessageSegmentType {
 
+  IMAGE("image"),
+  FILE("file"),
+  MARKDOWN("markdown"),
   MENTION("mention"),
   MENTION_ALL("mention-all"),
+  QUOTE("quote"),
   ANNOUNCEMENT("announcement"),
   CHECKIN("checkin"),
-  NOTICE("notice"),
-  MARKDOWN("markdown");
+  NOTICE("notice");
 
   private final String value;
 

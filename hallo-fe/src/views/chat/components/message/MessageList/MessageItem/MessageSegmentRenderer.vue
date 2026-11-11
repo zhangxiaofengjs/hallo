@@ -5,6 +5,36 @@
       <div v-if="seg.type === MessageSegmentType.FILE" class="segment-block">
         <MessageFileCard :attachment="asFile(seg)" />
       </div>
+      <!-- 图片：block=true 的图片组另起一行，组内连续图片仍同行；行内图片随文字流排布 -->
+      <template v-else-if="seg.type === MessageSegmentType.IMAGE">
+        <br v-if="isBlockImageStart(seg) && si > 0" />
+        <img
+          v-if="asImage(seg).url"
+          class="message-media-image"
+          :src="asImage(seg).url"
+          :alt="asImage(seg).fileName || '图片'"
+          @click="onImageClick(asImage(seg))"
+          @load="emit('imageLoaded')"
+          @error="onMarkdownImgError"
+        />
+        <br v-if="isBlockImageGroupEnd(si) && si < displaySegments.length - 1" />
+      </template>
+      <!-- 引用卡片（快照渲染，不再查询原消息；独占一行） -->
+      <div v-else-if="seg.type === MessageSegmentType.QUOTE" class="segment-block message-quote">
+        <div class="message-quote-header">
+          <span class="message-quote-name">
+            {{ asQuote(seg).fromNickname || asQuote(seg).fromUid }}
+          </span>
+          <span v-if="quoteTime(asQuote(seg))" class="message-quote-time">
+            {{ quoteTime(asQuote(seg)) }}
+          </span>
+        </div>
+        <MessageQuoteContent
+          class="message-quote-body"
+          :segments="asQuote(seg).content"
+          @image-loaded="emit('imageLoaded')"
+        />
+      </div>
       <!-- @提醒（与文本同为行内内容，流式排布） -->
       <span
         v-else-if="seg.type === MessageSegmentType.MENTION"
@@ -62,15 +92,18 @@
   import { useLoginUserStore } from '@/stores/loginUserStore'
   import type {
     FileSegment,
+    ImageSegment,
     MarkdownSegment,
     MentionSegment,
     MessageSegment,
+    QuoteSegment,
   } from '@/types/message'
+  import { formatMessageTime } from '@/utils/chatTimeUtil'
   import { CHECKIN_LINK_PREFIX } from '@/utils/checkinUtil'
   import { writeClipboardText } from '@/utils/copyUtil'
-  import { expandDisplaySegments } from '@/utils/markdownMediaUtil'
   import { renderMarkdownInfo } from '@/utils/markdownRenderer'
   import MessageFileCard from '@/views/chat/components/message/MessageList/MessageItem/MessageSegmentRenderer/MessageFileCard.vue'
+  import MessageQuoteContent from '@/views/chat/components/message/MessageList/MessageItem/MessageSegmentRenderer/MessageQuoteContent.vue'
   import { storeToRefs } from 'pinia'
   import { computed } from 'vue'
 
@@ -91,11 +124,41 @@
 
   // 类型守卫
   const asFile = (s: MessageSegment) => s as FileSegment
+  const asImage = (s: MessageSegment) => s as ImageSegment
   const asMention = (s: MessageSegment) => s as MentionSegment
   const asMarkdown = (s: MessageSegment) => s as MarkdownSegment
+  const asQuote = (s: MessageSegment) => s as QuoteSegment
+  const quoteTime = (seg: QuoteSegment) => formatMessageTime(seg.timestamp)
   /** Markdown 段渲染信息（renderMarkdownInfo 内部按 content 缓存解析结果） */
   const markdownInfo = (seg: MarkdownSegment) => renderMarkdownInfo(seg.content)
-  const displaySegments = computed(() => expandDisplaySegments(props.segments))
+  const displaySegments = computed(() => props.segments)
+
+  /** 图片组是否另起一行（组首 block=true；组内后续图片 block=false 保持同行） */
+  const imageGroupStart = (index: number) => {
+    if ((displaySegments.value[index] as ImageSegment).block) return index
+    let start = index
+    while (start > 0 && displaySegments.value[start - 1].type === MessageSegmentType.IMAGE) {
+      start -= 1
+      if ((displaySegments.value[start] as ImageSegment).block) break
+    }
+    return start
+  }
+  const isBlockImageStart = (seg: MessageSegment) =>
+    seg.type === MessageSegmentType.IMAGE && Boolean((seg as ImageSegment).block)
+  const isBlockImageGroup = (index: number) =>
+    Boolean((displaySegments.value[imageGroupStart(index)] as ImageSegment).block)
+  const isBlockImageGroupEnd = (index: number) => {
+    const seg = displaySegments.value[index]
+    if (seg.type !== MessageSegmentType.IMAGE) return false
+    const next = displaySegments.value[index + 1]
+    if (next?.type === MessageSegmentType.IMAGE) return false
+    return isBlockImageGroup(index)
+  }
+
+  /** 点击图片：交给父级打开灯箱（useLightbox 会收集结构化 IMAGE 段） */
+  const onImageClick = (image: ImageSegment) => {
+    if (image.url) emit('lightbox', image.url)
+  }
 
   /** markdown 内嵌图加载成功：高度变化时转发 imageLoaded 供父级重钉底部 */
   const onMarkdownMedia = () => {
@@ -184,6 +247,9 @@
     if (!last) return false
     if (last.type === MessageSegmentType.MENTION || last.type === MessageSegmentType.MENTION_ALL) {
       return true
+    }
+    if (last.type === MessageSegmentType.IMAGE) {
+      return !isBlockImageGroup(displaySegments.value.length - 1)
     }
     // Markdown 段：单段文本视为行内（图标紧跟文本）；块级富文本落到下方右对齐
     if (last.type === MessageSegmentType.MARKDOWN) {
@@ -297,7 +363,7 @@
   /* markdown 内嵌行内图：随气泡限宽、高封顶、圆角可点。
      点击由容器事件委托到灯箱（见 onMarkdownClick）。同时覆盖行内单段与块级富文本里的图。
      vertical-align: bottom：文字与图同排时，图的底边与文字行底边齐平
-     （与输入框编辑器的行内图 .inline-image-node 一致，见 ChatInputArea）；不用 middle，
+     （与输入框编辑器的行内图 .inline-image-node 一致，见 InlineImageNodeView.vue）；不用 middle，
      否则同行文字会浮在图高中央。 */
   .message-md-inline :deep(img),
   .message-markdown :deep(img) {
@@ -307,6 +373,16 @@
     cursor: pointer;
     display: inline-block;
     vertical-align: bottom;
+  }
+  /* 结构化 IMAGE 段：与 markdown 内嵌图同规格；连续图片由 block 分组控制换行 */
+  .message-media-image {
+    max-width: 100%;
+    max-height: 160px;
+    border-radius: 6px;
+    cursor: pointer;
+    display: inline-block;
+    vertical-align: bottom;
+    margin: 0 2px;
   }
 
   /* ── Markdown 渲染样式 ─────────────────────────────── */
@@ -474,6 +550,34 @@
   }
   .message-markdown :deep(a:hover) {
     text-decoration: underline;
+  }
+
+  /* ── 引用卡片 ─────────────────────────────────────── */
+  .message-quote {
+    border-left: 3px solid rgba(var(--v-theme-primary), 0.45);
+    background: rgba(var(--v-theme-primary), 0.04);
+    border-radius: 6px;
+    padding: 6px 10px;
+    max-width: 100%;
+  }
+  .message-quote-header {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    margin-bottom: 2px;
+  }
+  .message-quote-name {
+    font-size: 12px;
+    font-weight: 600;
+    color: rgba(var(--v-theme-on-surface), 0.78);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .message-quote-time {
+    flex-shrink: 0;
+    font-size: 12px;
+    color: rgba(var(--v-theme-on-surface), 0.45);
   }
 </style>
 

@@ -303,7 +303,7 @@ export const useVoiceCallStore = defineStore('voiceCall', () => {
 
   // ===== 订阅（store 创建即生效；登出/disconnect 时由 websocketStore.disconnect 清空） =====
   websocketStore.subscribe((type, data) => {
-    if (type === 'voiceCall') handleSignal(data)
+    if (type === 'voiceCall' && data) handleSignal(data as VoiceCallEvent)
     if (type === 'connect') reconcile()
   })
 

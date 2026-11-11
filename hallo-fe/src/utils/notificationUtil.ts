@@ -8,7 +8,16 @@ import type { User } from '@/types/user'
 import logService from '@/utils/logUtil'
 import toolService from '@/utils/toolUtil'
 import { resolveAvatarUrl } from './avatarUtil'
-import { renderMarkdownSummary } from '@/utils/markdownRenderer'
+import { getSegmentAsText, type SegmentTextOptions } from '@/utils/messageTextUtil'
+
+/** 通知正文形态：单行、媒体保留占位、内层引用带发送者头 */
+const NOTIFICATION_TEXT_OPTIONS: SegmentTextOptions = {
+  image: 'placeholder',
+  file: 'placeholder',
+  preserveLineBreaks: false,
+  linkHref: false,
+  quoteHeader: true,
+}
 
 const ICON_SIZE = 128
 const RADIUS = 20 // 圆角半径，正方形头像四角微圆
@@ -346,22 +355,11 @@ class NotificationUtil {
     // 从 segments 生成摘要
     const parts: string[] = []
     for (const seg of segments) {
-      if (seg.type === MessageSegmentType.ANNOUNCEMENT) {
-        parts.push(seg.content || '')
-      } else if (seg.type === MessageSegmentType.CHECKIN) {
-        parts.push(seg.title || '')
-      } else if (seg.type === MessageSegmentType.FILE) {
-        parts.push('[文件]')
-      } else if (seg.type === MessageSegmentType.MENTION) {
-        parts.push(`@${seg.nickname || seg.userUid}`)
-      } else if (seg.type === MessageSegmentType.MENTION_ALL) {
-        parts.push('@所有人')
-      } else if (seg.type === MessageSegmentType.MARKDOWN) {
-        // markdown 段：压成单行摘要（图片折叠为 [图片] 占位、保留位置，通知正文单行展示）
-        parts.push(renderMarkdownSummary(seg.content))
-      } else if (seg.type === MessageSegmentType.NOTICE) {
-        parts.push(seg.content || '')
+      let text = getSegmentAsText(seg, NOTIFICATION_TEXT_OPTIONS)
+      if (seg.type === MessageSegmentType.QUOTE && text) {
+        text = `[引用] ${text}`
       }
+      if (text) parts.push(text)
     }
 
     const body = parts.join('')

@@ -1,7 +1,8 @@
 import { isFileUrl } from '@/utils/fileUtil'
-import { fileNameFromUrl, unescapeMarkdown } from '@/utils/markdownMediaUtil'
 import toolService from '@/utils/toolUtil'
+import InlineFileNodeView from '@/editor/extensions/InlineFileNodeView.vue'
 import { mergeAttributes, Node } from '@tiptap/core'
+import { VueNodeViewRenderer } from '@tiptap/vue-3'
 
 /**
  * 行内文件节点：把待发送/还原的普通文件（非图片）作为行内文字混排在消息流中（与行内图片同构）。
@@ -63,7 +64,7 @@ export const InlineFile = Node.create({
     if (isFileUrl(href)) {
       return h.createNode('inlineFile', {
         src: href,
-        fileName: unescapeMarkdown(token.text || '') || fileNameFromUrl(href),
+        fileName: (token.text || '').replace(/\\([[\]()\\])/g, '$1') || '文件',
         tempId: toolService.getUuid(),
       })
     }
@@ -76,64 +77,14 @@ export const InlineFile = Node.create({
   },
   renderMarkdown(node) {
     const src = node.attrs?.src ? String(node.attrs.src) : ''
-    const label = (
-      node.attrs?.fileName ? String(node.attrs.fileName) : fileNameFromUrl(src)
-    ).replace(/([\\[\]])/g, '\\$1')
+    const label = (node.attrs?.fileName ? String(node.attrs.fileName) : '文件').replace(
+      /([\\[\]])/g,
+      '\\$1'
+    )
     return `[${label}](${src.replace(/([\\()])/g, '\\$1')})`
   },
 
   addNodeView() {
-    return ({ node, editor, getPos }) => {
-      const dom = document.createElement('span')
-      dom.className = 'inline-file-node'
-      dom.dataset.type = 'inline-file'
-
-      // 文件名文字：contenteditable=false 防止光标落入、逐字编辑文件 chip；
-      // wrapper 本身保持可编辑（与行内图片一致，保证插入后光标可见，见 inlineImageExtension 注释）。
-      const label = document.createElement('span')
-      label.className = 'inline-file-label'
-      label.setAttribute('contenteditable', 'false')
-      const fileName = node.attrs.fileName || fileNameFromUrl(node.attrs.src || '')
-      label.textContent = fileName
-      // 文件名超长会被省略号截断，title 保证悬停可看全名
-      label.title = fileName
-      dom.appendChild(label)
-
-      // ✕ 删除按钮：常显（非 hover 才出现）、与文件名同一行，落在 chip 背景色内部 —— 样式见 ChatInputArea.vue
-      const delBtn = document.createElement('button')
-      delBtn.type = 'button'
-      delBtn.className = 'inline-file-btn'
-      delBtn.title = '删除'
-      delBtn.setAttribute('aria-label', '删除文件')
-      delBtn.setAttribute('contenteditable', 'false')
-      delBtn.textContent = '✕'
-      delBtn.addEventListener('mousedown', (e) => e.preventDefault())
-      delBtn.addEventListener('click', () => {
-        const pos = getPos()
-        if (typeof pos === 'number' && pos >= 0) {
-          editor.view.dispatch(editor.state.tr.delete(pos, pos + node.nodeSize))
-        }
-        const src = node.attrs.src
-        if (typeof src === 'string' && src.startsWith('blob:')) {
-          URL.revokeObjectURL(src)
-        }
-      })
-      dom.appendChild(delBtn)
-
-      return {
-        dom,
-        update(nextNode) {
-          if (nextNode.type.name !== 'inlineFile') return false
-          if (nextNode.attrs.fileName !== node.attrs.fileName) {
-            const nextName = nextNode.attrs.fileName || fileNameFromUrl(nextNode.attrs.src || '')
-            label.textContent = nextName
-            label.title = nextName
-          }
-          node = nextNode
-          return true
-        },
-        ignoreMutation: () => true,
-      }
-    }
+    return VueNodeViewRenderer(InlineFileNodeView)
   },
 })

@@ -1,5 +1,6 @@
 package com.hallo.api.common.vo;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonTypeName;
 import com.hallo.api.common.enums.MessageSegmentType;
 
@@ -27,6 +28,13 @@ public class NoticeSegment extends MessageSegment {
   /** 展示文案（由发布方按场景生成） */
   private String content;
 
+  @JsonIgnore
+  @Override
+  public String getAsText() {
+    return content == null ? "" : content;
+  }
+
+  @JsonIgnore
   @Override
   public MessageSegmentType getType() {
     return MessageSegmentType.NOTICE;

@@ -1,7 +1,6 @@
 import type { LightboxImage } from '@/components/ImageLightbox.vue'
 import { MessageSegmentType } from '@/enums/messageEnum'
-import type { ImageSegment, MarkdownSegment, Message } from '@/types/message'
-import { markdownImageSegments } from '@/utils/markdownMediaUtil'
+import type { ImageSegment, Message } from '@/types/message'
 import { ref } from 'vue'
 
 interface UseLightboxOptions {
@@ -23,9 +22,9 @@ export function useLightbox(options: UseLightboxOptions) {
     for (const m of getMessages()) {
       if (!m) continue
       for (const seg of m.content ?? []) {
-        if (seg.type === MessageSegmentType.MARKDOWN) {
-          for (const synthetic of markdownImageSegments(seg as MarkdownSegment)) {
-            entries.push({ message: m, segment: synthetic })
+        if (seg.type === MessageSegmentType.IMAGE) {
+          if ((seg as ImageSegment).url) {
+            entries.push({ message: m, segment: seg as ImageSegment })
           }
         }
       }
@@ -43,7 +42,8 @@ export function useLightbox(options: UseLightboxOptions) {
     let idx = -1
     if (imageKey) {
       idx = allEntries.findIndex(
-        (e) => e.message === message && (e.segment.fileUid === imageKey || e.segment.url === imageKey)
+        (e) =>
+          e.message === message && (e.segment.fileUid === imageKey || e.segment.url === imageKey)
       )
       if (idx < 0) {
         idx = allEntries.findIndex(

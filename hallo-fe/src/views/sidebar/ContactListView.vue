@@ -456,7 +456,7 @@
     window.addEventListener('refresh-contacts', loadContacts)
     window.addEventListener('user-status-changed', onUserStatusChanged)
     unsubscribeWs = websocketStore.subscribe((type, data) => {
-      if (type === 'message') handleIncomingMessage(data)
+      if (type === 'message' && data) handleIncomingMessage(data as Message)
       if (type === 'event') handleEventMessage(data)
     })
   })

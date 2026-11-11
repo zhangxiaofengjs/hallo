@@ -1,5 +1,6 @@
 import type { LightboxImage } from '@/components/ImageLightbox.vue'
 import type { UserEnum } from '@/enums/userEnum'
+import type { WsEvent } from '@/services/webSocketClient'
 import type { PanelTab } from '@/stores/secondaryPanelStore'
 import type { ImageSegment, Message, MessageSegment } from '@/types/message'
 import type { User } from '@/types/user'
@@ -61,7 +62,7 @@ export interface ChatHeaderLike {
 
 /** CheckinCenter（群签到中心）最小结构契约：横幅/弹窗自持，会话侧只驱动事件与开弹窗 */
 export interface CheckinCenterLike {
-  handleEvent: (event: any) => void
+  handleEvent: (event: WsEvent) => void
   openDetail: (checkinId: number) => void
   openCreate: () => void
   openHistory: () => void
@@ -110,6 +111,8 @@ export interface MessageActions {
   recallMessage: (message: Message) => Promise<void>
   reEditMessage: (message: Message) => Promise<void>
   handleItemReply: (message: Message) => void
+  /** 引用：把消息以引用块插到当前会话输入框最上方 */
+  handleItemQuote: (message: Message) => void
   /** 转发：打开选择目标弹窗（chat 本地插入自己；thread 仅转发） */
   handleForward: (message: Message) => void
   /** 点击消息内图片 → 灯箱定位打开 */

@@ -2,7 +2,11 @@ import { globalToast } from '@/composables/useToast'
 import { UserEventTypeEnum } from '@/enums/eventTypeEnum'
 import { MessageSegmentType } from '@/enums/messageEnum'
 import { ConnectionStatus } from '@/enums/websocketEnum'
-import webSocketClient, { PUBLIC_TOPICS, type PublicTopicEvent } from '@/services/webSocketClient'
+import webSocketClient, {
+  PUBLIC_TOPICS,
+  type PublicTopicEvent,
+  type WsEvent,
+} from '@/services/webSocketClient'
 import { useLoginUserStore } from '@/stores/loginUserStore'
 import type { Message, MessageRecallRequest } from '@/types/message'
 import type { ShareSignalEvent, ShareSignalRequest } from '@/types/screenShare'
@@ -17,7 +21,9 @@ import { useSecondaryPanelStore } from './secondaryPanelStore'
 
 // 事件类型
 type WsEventType = 'message' | 'event' | 'voiceCall' | 'screenshare' | 'connect'
-type WsSubscriber = (type: WsEventType, data?: any) => void
+/** 订阅回调载荷：随通道类型不同（message=消息、event=业务事件、voiceCall/screenshare=信令） */
+export type WsPayload = Message | WsEvent | VoiceCallEvent | ShareSignalEvent
+type WsSubscriber = (type: WsEventType, data?: WsPayload) => void
 
 // 断线后的重连状态
 type ReconnectState = 'idle' | 'reconnecting' | 'failed'
@@ -61,11 +67,11 @@ export const useWebSocketStore = defineStore('websocket', () => {
   let serverShutdown = false
 
   // 分发事件给订阅者
-  const notifySubscribers = (type: WsEventType, data?: any) => {
+  const notifySubscribers = (type: WsEventType, data?: WsPayload) => {
     subscribers.value.forEach((subscriber) => {
       try {
         subscriber(type, data)
-      } catch (error: any) {
+      } catch (error) {
         logService.error(error, false, `${type} 订阅回调失败`)
       }
     })
@@ -115,11 +121,11 @@ export const useWebSocketStore = defineStore('websocket', () => {
     notifySubscribers('message', message)
   }
 
-  const eventHandler = (event: any) => {
+  const eventHandler = (event: WsEvent) => {
     logService.log('收到 WebSocket 事件:', event)
     // 语音/屏幕分享等 WS 操作的通用失败提示（聊天页 SEND_FAILED/RECALL_FAILED 仍由各页面处理）
-    if (event?.eventType === UserEventTypeEnum.WS_ERROR) {
-      globalToast.error(event.message || '操作失败')
+    if (event.eventType === UserEventTypeEnum.WS_ERROR) {
+      globalToast.error(typeof event.message === 'string' ? event.message : '操作失败')
     }
     notifySubscribers('event', event)
   }
@@ -266,7 +272,7 @@ export const useWebSocketStore = defineStore('websocket', () => {
     serverShutdown = true
     try {
       webSocketClient.disconnect()
-    } catch (error: any) {
+    } catch (error) {
       logService.error(error, false, '服务器停机断开 WebSocket 失败')
     }
     connectionStatus.value = ConnectionStatus.DISCONNECTED
@@ -375,7 +381,7 @@ export const useWebSocketStore = defineStore('websocket', () => {
       reconnectState.value = 'idle'
       logService.log('WebSocket 连接成功')
       return true
-    } catch (error: any) {
+    } catch (error) {
       const attempt = reconnectAttempts.value
       const attemptText = attempt > 0 ? `（已尝试 ${attempt}/${MAX_RECONNECT_ATTEMPTS} 次）` : ''
       logService.error(error, true, `WebSocket 连接失败${attemptText}`)
@@ -399,7 +405,7 @@ export const useWebSocketStore = defineStore('websocket', () => {
     serverShutdown = false
     try {
       webSocketClient.disconnect()
-    } catch (error: any) {
+    } catch (error) {
       logService.error(error, false, '断开 WebSocket 连接失败')
     } finally {
       connectionStatus.value = ConnectionStatus.DISCONNECTED

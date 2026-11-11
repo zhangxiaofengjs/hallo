@@ -10,7 +10,7 @@ import toolService from '@/utils/toolUtil'
 import { useFileUpload } from '@/views/chat/composables/file/useFileUpload'
 import { composeSendContent } from '@/views/chat/composables/message/composeSendContent'
 import { sendTextAsFile } from '@/views/chat/composables/message/sendTextFile'
-import { segmentsToEditableMarkdown } from '@/views/chat/domain/segmentsToEditableMarkdown'
+import { segmentsToEditableDoc } from '@/views/chat/domain/segmentsToEditableMarkdown'
 import type { ChatInputAreaLike, SessionComposer } from '@/views/chat/types/session'
 import { storeToRefs } from 'pinia'
 import type { ComputedRef, Ref, WritableComputedRef } from 'vue'
@@ -177,13 +177,10 @@ export function useSessionComposer(options: UseSessionComposerOptions): UseSessi
     const input = options.chatInputAreaRef.value
     const editor = input?.editor
     if (editor) {
-      const markdown = segmentsToEditableMarkdown(
-        message.content ?? [],
-        options.memberNameMap.value
-      )
-      if (markdown) {
+      const doc = segmentsToEditableDoc(message.content ?? [], editor, options.memberNameMap.value)
+      if (doc) {
         editor.commands.clearContent()
-        editor.commands.setContent(markdown, { contentType: 'markdown' })
+        editor.commands.setContent(doc)
       }
     }
     await nextTick()

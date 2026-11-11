@@ -19,8 +19,8 @@ export interface MarkdownSegment {
   content: string
 }
 
-export interface ImageSegment {
-  type: MessageSegmentType.IMAGE
+/** 图片/文件段共有的媒体字段 */
+interface MediaSegmentBase {
   fileUid: string
   /** 文件访问URL（由服务端补充） */
   url?: string
@@ -30,19 +30,16 @@ export interface ImageSegment {
   fileSize?: number
   /** MIME 类型 */
   mimeType?: string
+  /** 是否独占一行（true=前面另起一行；连续同组图片仍在同一行） */
+  block?: boolean
 }
 
-export interface FileSegment {
+export interface ImageSegment extends MediaSegmentBase {
+  type: MessageSegmentType.IMAGE
+}
+
+export interface FileSegment extends MediaSegmentBase {
   type: MessageSegmentType.FILE
-  fileUid: string
-  /** 文件访问URL（由服务端补充） */
-  url?: string
-  /** 文件名 */
-  fileName?: string
-  /** 文件大小（字节） */
-  fileSize?: number
-  /** MIME 类型 */
-  mimeType?: string
 }
 
 export interface MentionSegment {
@@ -109,6 +106,26 @@ export interface NoticeSegment {
   content: string
 }
 
+/**
+ * 引用消息片段：被引用消息内容的快照，渲染时不再查询原消息。
+ * `messageId` 仅用于定位/跳转，原消息删除/撤回后引用仍可显示。
+ */
+export interface QuoteSegment {
+  type: MessageSegmentType.QUOTE
+  /** 被引用消息 id（仅用于定位/跳转；缺省表示原消息未入库） */
+  messageId?: number
+  /** 被引用消息发送者 uid */
+  fromUid: string
+  /** 被引用消息发送者昵称（发送时快照） */
+  fromNickname: string
+  /** 被引用消息发送者头像（发送时快照，可空） */
+  fromAvatar?: string
+  /** 被引用消息时间（epoch 毫秒） */
+  timestamp: number
+  /** 引用内容快照（结构化消息段：TEXT/IMAGE/QUOTE；旧版 markdown 字符串由后端/归一化兼容） */
+  content: MessageSegment[]
+}
+
 export type MessageSegment =
   | TextSegment
   | MarkdownSegment
@@ -121,6 +138,7 @@ export type MessageSegment =
   | AnnouncementSegment
   | CheckinSegment
   | NoticeSegment
+  | QuoteSegment
 
 // ── 后端交互返回值定义 ──────────────────────────────────
 

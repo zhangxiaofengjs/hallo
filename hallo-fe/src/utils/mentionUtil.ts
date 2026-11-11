@@ -16,7 +16,7 @@ export function isMentioningMe(segments: MessageSegment[] | undefined, myUid?: s
   return segments.some(
     (s) =>
       s.type === MessageSegmentType.MENTION_ALL ||
-      (s.type === MessageSegmentType.MENTION && s.userUid === myUid),
+      (s.type === MessageSegmentType.MENTION && s.userUid === myUid)
   )
 }
 
@@ -28,7 +28,7 @@ export function isMentioningMe(segments: MessageSegment[] | undefined, myUid?: s
  */
 export function convertMentionsToText(
   segments: MessageSegment[],
-  memberNameMap?: Record<string, string>,
+  memberNameMap?: Record<string, string>
 ): MessageSegment[] {
   return segments.map((s) => {
     if (s.type === MessageSegmentType.MENTION) {

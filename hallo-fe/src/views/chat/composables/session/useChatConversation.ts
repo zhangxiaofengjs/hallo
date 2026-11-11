@@ -4,10 +4,11 @@ import { UserEventTypeEnum } from '@/enums/eventTypeEnum'
 import { MessageStatus, SendStatus } from '@/enums/messageEnum'
 import { UserEnum } from '@/enums/userEnum'
 import messageService from '@/services/messageService'
+import type { WsEvent } from '@/services/webSocketClient'
 import { useLoginUserStore } from '@/stores/loginUserStore'
 import { useSecondaryPanelStore } from '@/stores/secondaryPanelStore'
-import { useWebSocketStore } from '@/stores/websocketStore'
-import type { Message } from '@/types/message'
+import { useWebSocketStore, type WsPayload } from '@/stores/websocketStore'
+import type { Message, MessageReaction } from '@/types/message'
 import type { User } from '@/types/user'
 import { getAnnouncementSystemSegment } from '@/utils/announcementUtil'
 import { useCheckin } from '@/views/chat/composables/group/useCheckin'
@@ -16,6 +17,7 @@ import { useMessageForward } from '@/views/chat/composables/message/useMessageFo
 import { useMessageReaction } from '@/views/chat/composables/message/useMessageReaction'
 import { useMessageRecall } from '@/views/chat/composables/message/useMessageRecall'
 import { useSessionComposer } from '@/views/chat/composables/session/useSessionComposer'
+import { insertMessageQuote } from '@/views/chat/domain/messageQuote'
 import type {
   ChatHeaderLike,
   ChatInputAreaLike,
@@ -29,6 +31,32 @@ import type { Ref } from 'vue'
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref, triggerRef, watch } from 'vue'
 
 const PAGE_SIZE = 20
+
+/** WebSocket 领域事件载荷：字段随 eventType 变化（对应后端 UserEventType 的推送结构） */
+interface ChatWsEvent extends WsEvent {
+  /** 错误/提示文案（撤回失败、发送失败） */
+  message?: string
+  /** 发送失败的消息 uid */
+  uid?: string
+  /** 头像变更 */
+  userUid?: string
+  avatar?: string
+  /** AI 流式 */
+  streamId?: string
+  content?: string
+  from?: User
+  to?: User
+  threadId?: number
+  /** 表情反应 */
+  messageId?: number
+  reaction?: string
+  reactions?: MessageReaction[]
+  actorUid?: string
+  added?: boolean
+  /** 群签到 */
+  groupUid?: string
+  checkinId?: number
+}
 
 interface ChatDeps {
   props: SessionPanelProps
@@ -161,6 +189,12 @@ export function useChatConversation(deps: ChatDeps): ChatSessionCtx {
   const handleItemReply = (message: Message) => {
     secondaryPanelStore.openThread(message, { focus: true })
   }
+  /** 引用：把消息以引用块插到主输入框最上方（已有草稿顺延，光标落到草稿末尾） */
+  const handleItemQuote = (message: Message) => {
+    if (!insertMessageQuote(chatInputAreaRef.value?.editor, message)) {
+      toast.info('该消息暂无可引用内容')
+    }
+  }
 
   // ============ 转发 / 灯箱 ============
   const { showForwardDialog, handleForward, handleForwardConfirm } = useMessageForward({
@@ -273,8 +307,8 @@ export function useChatConversation(deps: ChatDeps): ChatSessionCtx {
         prependMessages(ascending)
         restoreScroll?.()
       }
-    } catch (error: any) {
-      toast.error(error?.message || '加载更早消息失败')
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : '加载更早消息失败')
     } finally {
       isLoadingOlder.value = false
     }
@@ -301,8 +335,8 @@ export function useChatConversation(deps: ChatDeps): ChatSessionCtx {
         appendMessages(newerMessages)
         await nextTick()
       }
-    } catch (error: any) {
-      toast.error(error?.message || '加载更新消息失败')
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : '加载更新消息失败')
     } finally {
       isLoadingNewer.value = false
     }
@@ -370,8 +404,8 @@ export function useChatConversation(deps: ChatDeps): ChatSessionCtx {
     }
   }
   /** AI 流式预览 */
-  const handleAiStreamEvent = (event: any) => {
-    if (!props.user) return
+  const handleAiStreamEvent = (event: ChatWsEvent) => {
+    if (!props.user || !event.streamId) return
     if (event.eventType === UserEventTypeEnum.AI_STREAM_START) {
       if (event.to?.uid !== props.user.uid || event.threadId != null) return
       handleAiStream(event.streamId, 'start', event.from, props.user)
@@ -395,7 +429,7 @@ export function useChatConversation(deps: ChatDeps): ChatSessionCtx {
     if (changed) notifyChange(changed)
   }
   /** WS 事件：撤回失败 / AI 流式 / 表情反应 */
-  const handleEventMessage = (event: any) => {
+  const handleEventMessage = (event: ChatWsEvent) => {
     if (event.eventType === UserEventTypeEnum.RECALL_FAILED) {
       toast.error(event.message || '撤回失败')
     } else if (event.eventType === UserEventTypeEnum.SEND_FAILED) {
@@ -410,7 +444,7 @@ export function useChatConversation(deps: ChatDeps): ChatSessionCtx {
     } else if (event.eventType === UserEventTypeEnum.MESSAGE_REACTION) {
       applyReactionEvent(event)
     } else if (event.eventType === UserEventTypeEnum.USER_AVATAR_UPDATED) {
-      applyUserAvatarUpdate(event.userUid, event.avatar)
+      if (event.userUid && event.avatar != null) applyUserAvatarUpdate(event.userUid, event.avatar)
     } else if (
       event.eventType === UserEventTypeEnum.AI_STREAM_START ||
       event.eventType === UserEventTypeEnum.AI_STREAM_PART ||
@@ -422,9 +456,9 @@ export function useChatConversation(deps: ChatDeps): ChatSessionCtx {
     // 群签到领域事件：横幅/弹窗由 CheckinCenter 自持，此处补丁主会话流中的签到消息卡片
     routeCheckinEvent(event)
   }
-  const handleWsPayload = (type: string, data?: any) => {
-    if (type === 'message') handleReceivedMessage(data as Message)
-    if (type === 'event') handleEventMessage(data)
+  const handleWsPayload = (type: string, data?: WsPayload) => {
+    if (type === 'message' && data) handleReceivedMessage(data as Message)
+    if (type === 'event' && data) handleEventMessage(data as ChatWsEvent)
   }
 
   // ============ 会话级 watch（chat） ============
@@ -528,9 +562,9 @@ export function useChatConversation(deps: ChatDeps): ChatSessionCtx {
           if (loginUser.value && hasUnread) {
             sendReadReceiptDebounced(getNewestPersistedId() ?? undefined)
           }
-        } catch (error: any) {
+        } catch (error) {
           if (sessionSeq !== loadSessionSeq) return
-          toast.error(error?.message || '加载消息失败')
+          toast.error(error instanceof Error ? error.message : '加载消息失败')
           isLoadingMessage.value = false
         }
       }
@@ -620,6 +654,7 @@ export function useChatConversation(deps: ChatDeps): ChatSessionCtx {
     recallMessage,
     reEditMessage,
     handleItemReply,
+    handleItemQuote,
     handleForward,
     openLightboxBySegment,
     handleAnnouncementClick,

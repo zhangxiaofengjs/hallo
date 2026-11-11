@@ -13,13 +13,9 @@
       min-width="120"
     >
       <div class="recall-context-menu">
-        <div
-          v-if="canCopyMessage(current?.message ?? null)"
-          class="recall-menu-item"
-          @click="handleContextCopy"
-        >
-          <v-icon icon="mdi-content-copy" size="15" class="recall-menu-icon" />
-          <span class="recall-menu-label">复制</span>
+        <div class="recall-menu-item" @click="handleContextQuote">
+          <v-icon icon="mdi-format-quote-close" size="15" class="recall-menu-icon" />
+          <span class="recall-menu-label">引用</span>
         </div>
         <div
           v-if="canReplyMessage(current?.message ?? null)"
@@ -27,7 +23,7 @@
           @click="handleContextReply"
         >
           <v-icon icon="mdi-message-reply-text-outline" size="15" class="recall-menu-icon" />
-          <span class="recall-menu-label">回复</span>
+          <span class="recall-menu-label">新话题</span>
         </div>
         <div
           v-if="canForwardMessage(current?.message ?? null)"
@@ -37,14 +33,14 @@
           <v-icon icon="mdi-share" size="15" class="recall-menu-icon" />
           <span class="recall-menu-label">转发</span>
         </div>
-        <div
-          v-if="current?.recallCapable"
-          class="recall-menu-item"
-          @click="handleContextRecall"
-        >
+        <div v-if="current?.recallCapable" class="recall-menu-item" @click="handleContextRecall">
           <v-icon icon="mdi-arrow-u-left-top-bold" size="15" class="recall-menu-icon" />
           <span class="recall-menu-label">撤回</span>
-          <span class="recall-menu-shortcut">Ctrl+Z</span>
+        </div>
+        <v-divider class="my-1" />
+        <div class="recall-menu-item" @click="handleContextCopy">
+          <v-icon icon="mdi-content-copy" size="15" class="recall-menu-icon" />
+          <span class="recall-menu-label">复制</span>
         </div>
       </div>
     </v-menu>
@@ -55,11 +51,12 @@
   import { useToast } from '@/composables/useToast'
   import { MessageStatus, SendStatus } from '@/enums/messageEnum'
   import type { Message } from '@/types/message'
-  import { canCopyMessage, copyMessageToClipboard } from '@/utils/copyUtil'
+  import { copyMessageToClipboard } from '@/views/chat/components/message/MessageList/MessageItem/messageCopy'
   import { nextTick, onUnmounted, ref, watch } from 'vue'
 
   const emit = defineEmits<{
     reply: [message: Message]
+    quote: [message: Message]
     forward: [message: Message]
     recall: [message: Message]
   }>()
@@ -90,8 +87,7 @@
   /** 父级气泡 @contextmenu 触发：发送中/失败时不弹空菜单，其余情况定位并打开 */
   const open = (message: Message, event: MouseEvent, recallCapable: boolean) => {
     // 发送中/失败未落库等：三项操作都不可用时不弹出空菜单（否则只剩一条白框）
-    const hasAnyAction =
-      canCopyMessage(message) || canReplyMessage(message) || canForwardMessage(message) || recallCapable
+    const hasAnyAction = canReplyMessage(message) || canForwardMessage(message) || recallCapable
     if (!hasAnyAction) {
       if (message.sendStatus === SendStatus.SENDING) {
         toast.info('消息发送中，请稍后再试')
@@ -113,15 +109,11 @@
   const handleContextCopy = async () => {
     contextMenu.value.show = false
     const message = current.value?.message
-    if (!message || !canCopyMessage(message)) {
-      toast.info('暂无可复制内容')
-      return
-    }
-    const result = await copyMessageToClipboard(message)
-    if (result.copied) {
-      toast.success(result.hasUnsupportedFile ? '已复制，文件暂不支持复制' : '已复制')
-    } else if (result.hasUnsupportedFile) {
-      toast.info('文件暂不支持复制')
+    if (!message) return
+    const copied = await copyMessageToClipboard(message)
+    if (copied === null) return
+    if (copied) {
+      toast.success('已复制')
     } else {
       toast.error('复制失败，请手动复制')
     }
@@ -131,6 +123,11 @@
     contextMenu.value.show = false
     if (!canReplyMessage(current.value?.message ?? null)) return
     if (current.value) emit('reply', current.value.message)
+  }
+
+  const handleContextQuote = () => {
+    contextMenu.value.show = false
+    if (current.value) emit('quote', current.value.message)
   }
 
   const handleContextForward = () => {
@@ -156,15 +153,8 @@
 
   const handleMenuKeydown = (e: KeyboardEvent) => {
     if (!contextMenu.value.show) return
-    if (e.key === 'Escape') {
-      contextMenu.value.show = false
-      return
-    }
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
-      if (!current.value?.recallCapable) return
-      e.preventDefault()
-      handleContextRecall()
-    }
+    if (e.key !== 'Escape') return
+    contextMenu.value.show = false
   }
 
   // 文档监听懒注册：仅菜单打开期间挂载（N 行消息 = 至多一个活动监听），卸载时兜底清理
@@ -240,12 +230,5 @@
     font-size: 13px;
     color: rgba(var(--v-theme-on-surface), 0.85);
     flex: 1;
-  }
-
-  .recall-menu-shortcut {
-    font-size: 12px;
-    color: rgba(var(--v-theme-on-surface), 0.5);
-    margin-left: 24px;
-    flex-shrink: 0;
   }
 </style>

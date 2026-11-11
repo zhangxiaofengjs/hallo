@@ -1,5 +1,6 @@
 package com.hallo.api.common.vo;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonTypeName;
 import com.hallo.api.common.enums.MessageSegmentType;
 
@@ -40,6 +41,13 @@ public class CheckinSegment extends MessageSegment {
   /** 群成员总数 */
   private Integer totalCount;
 
+  @JsonIgnore
+  @Override
+  public String getAsText() {
+    return title == null || title.isBlank() ? "[签到]" : "[签到] " + title;
+  }
+
+  @JsonIgnore
   @Override
   public MessageSegmentType getType() {
     return MessageSegmentType.CHECKIN;
