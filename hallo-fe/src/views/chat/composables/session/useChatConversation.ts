@@ -29,6 +29,7 @@ import type {
 import { storeToRefs } from 'pinia'
 import type { Ref } from 'vue'
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref, triggerRef, watch } from 'vue'
+import { useRouter } from 'vue-router'
 
 const PAGE_SIZE = 20
 
@@ -78,6 +79,7 @@ export function useChatConversation(deps: ChatDeps): ChatSessionCtx {
   const websocketStore = useWebSocketStore()
   const secondaryPanelStore = useSecondaryPanelStore()
   const toast = useToast()
+  const router = useRouter()
 
   // 滚动 / 输入聚焦（MessageList、ChatInputArea 经 ref 传入）
   const scrollBottom = (animate = true) => messageListRef.value?.scrollToBottom(animate)
@@ -85,6 +87,19 @@ export function useChatConversation(deps: ChatDeps): ChatSessionCtx {
   /** 搜索结果跳转：委托 MessageList 滚动到目标消息并临时高亮 */
   const scrollToMessage = (messageId: number) => {
     messageListRef.value?.scrollToMessage?.(messageId)
+  }
+
+  /** 引用跳转：复用搜索结果定位（路由 query → ChatView targetMessageId watch） */
+  const jumpToMessage = (messageId: number) => {
+    const user = props.user
+    if (!user?.uid) return
+    router.push({
+      path: `/chat/${user.type}/${user.uid}`,
+      query: {
+        messageId: String(messageId),
+        messageFocus: String(Date.now()),
+      },
+    })
   }
   /** 用户贴底时把列表钉回底部（消息/回复数/布局变化后补滚） */
   const scrollIfNearBottom = (animate = true) => {
@@ -656,6 +671,7 @@ export function useChatConversation(deps: ChatDeps): ChatSessionCtx {
     handleItemReply,
     handleItemQuote,
     handleForward,
+    jumpToMessage,
     openLightboxBySegment,
     handleAnnouncementClick,
     handleCheckinDetail: (checkinId: number) => checkinCenterRef.value?.openDetail(checkinId),

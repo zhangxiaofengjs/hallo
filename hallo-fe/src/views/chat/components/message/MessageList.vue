@@ -17,7 +17,11 @@
       </div>
       <v-list class="pa-0">
         <!-- 置顶根消息（消息列面板）：hasMoreOlder 翻尽后才展示在回复上方；chat 恒 null 则不渲染 -->
-        <v-list-item v-if="paging.rootMessage && !paging.hasMoreOlder" class="pl-2 pr-2 pt-2 pb-1">
+        <v-list-item
+          v-if="paging.rootMessage && !paging.hasMoreOlder"
+          :data-message-id="paging.rootMessage.id"
+          class="pl-2 pr-2 pt-2 pb-1"
+        >
           <MessageItem
             :message="paging.rootMessage"
             :is-group="feed.isGroup"
@@ -27,6 +31,7 @@
             @lightbox="messageActions.openLightboxBySegment"
             @announcement-click="messageActions.handleAnnouncementClick"
             @checkin-detail="messageActions.handleCheckinDetail"
+            @jump-to-message="messageActions.jumpToMessage"
             @toggle-reaction="handleToggleReaction"
             @open-reaction-picker="openReactionPicker"
             @open-context-menu="openContextMenu"
@@ -63,6 +68,7 @@
               @lightbox="messageActions.openLightboxBySegment"
               @announcement-click="messageActions.handleAnnouncementClick"
               @checkin-detail="messageActions.handleCheckinDetail"
+              @jump-to-message="messageActions.jumpToMessage"
               @toggle-reaction="handleToggleReaction"
               @open-reaction-picker="openReactionPicker"
               @open-context-menu="openContextMenu"
@@ -108,11 +114,7 @@
   import MessageItem from '@/views/chat/components/message/MessageList/MessageItem.vue'
   import MessageContextMenu from '@/views/chat/components/message/MessageList/MessageItem/MessageContextMenu.vue'
   import MessageReactionPicker from '@/views/chat/components/message/MessageList/MessageItem/MessageReactionPicker.vue'
-  import type {
-    MessageActions,
-    MessageFeed,
-    MessagePaging,
-  } from '@/views/chat/types/session'
+  import type { MessageActions, MessageFeed, MessagePaging } from '@/views/chat/types/session'
   import type { DisplayItem } from '@/views/chat/composables/message/useMessageDisplay'
   import '@styles/common.less'
   import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'

@@ -28,6 +28,16 @@
           <span v-if="quoteTime(asQuote(seg))" class="message-quote-time">
             {{ quoteTime(asQuote(seg)) }}
           </span>
+          <button
+            v-if="asQuote(seg).messageId"
+            type="button"
+            class="message-quote-jump"
+            title="跳转到原消息"
+            aria-label="跳转到原消息"
+            @click.stop="onQuoteJump(asQuote(seg))"
+          >
+            <v-icon icon="mdi-crosshairs-gps" size="13" />
+          </button>
         </div>
         <MessageQuoteContent
           class="message-quote-body"
@@ -120,6 +130,8 @@
     lightbox: [imageKey: string]
     imageLoaded: []
     checkinDetail: [checkinId: number]
+    /** 点击引用卡片 → 跳转到原消息 */
+    jumpToMessage: [messageId: number]
   }>()
 
   // 类型守卫
@@ -129,6 +141,11 @@
   const asMarkdown = (s: MessageSegment) => s as MarkdownSegment
   const asQuote = (s: MessageSegment) => s as QuoteSegment
   const quoteTime = (seg: QuoteSegment) => formatMessageTime(seg.timestamp)
+
+  /** 点击引用头部跳转图标 → 跳转到原消息 */
+  const onQuoteJump = (quote: QuoteSegment) => {
+    if (quote.messageId) emit('jumpToMessage', quote.messageId)
+  }
   /** Markdown 段渲染信息（renderMarkdownInfo 内部按 content 缓存解析结果） */
   const markdownInfo = (seg: MarkdownSegment) => renderMarkdownInfo(seg.content)
   const displaySegments = computed(() => props.segments)
@@ -559,6 +576,25 @@
     border-radius: 6px;
     padding: 6px 10px;
     max-width: 100%;
+  }
+  .message-quote-jump {
+    flex-shrink: 0;
+    width: 18px;
+    height: 18px;
+    margin-left: auto;
+    border: none;
+    border-radius: 3px;
+    background: transparent;
+    color: rgba(var(--v-theme-on-surface), 0.45);
+    cursor: pointer;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .message-quote-jump:hover {
+    background: rgba(var(--v-theme-primary), 0.1);
+    color: rgb(var(--v-theme-primary));
   }
   .message-quote-header {
     display: flex;

@@ -121,6 +121,8 @@ export interface MessageActions {
   handleAnnouncementClick: (announcementId: number) => void
   /** 签到卡片/催办「去签到」点击 → 打开签到详情（thread 无签到，走空操作） */
   handleCheckinDetail: (checkinId: number) => void
+  /** 点击引用卡片 → 跳转到原消息（必要时加载上下文窗口） */
+  jumpToMessage: (messageId: number) => void
   /** 切换表情反应（已点→取消，未点→添加） */
   toggleReaction: (message: Message, reaction: string) => Promise<void>
 }

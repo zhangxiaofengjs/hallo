@@ -257,6 +257,22 @@ export function useThreadConversation(deps: ThreadDeps): ThreadSessionCtx {
     }
   }
 
+  /** 引用跳转：根消息/已加载回复直接滚动；否则按目标回复加载上下文 */
+  const jumpToMessage = async (messageId: number) => {
+    if (!tab.value) return
+    if (!root.value) await loadRootMessage()
+    if (root.value?.id === messageId) {
+      messageListRef.value?.scrollToMessage?.(messageId)
+      return
+    }
+    if (list.value.some((message) => message.id === messageId)) {
+      messageListRef.value?.scrollToMessage?.(messageId)
+      return
+    }
+    tab.value.targetMessageId = messageId
+    await loadTargetReplies()
+  }
+
   /** 初次加载：最新一批回复（uid 后端忽略，会话上下文按根消息推导，无需先加载根消息） */
   const loadReplies = async () => {
     if (!tab.value) return
@@ -677,6 +693,7 @@ export function useThreadConversation(deps: ThreadDeps): ThreadSessionCtx {
     handleItemReply,
     handleItemQuote,
     handleForward,
+    jumpToMessage,
     openLightboxBySegment,
     handleAnnouncementClick: () => {},
     handleCheckinDetail: () => {},

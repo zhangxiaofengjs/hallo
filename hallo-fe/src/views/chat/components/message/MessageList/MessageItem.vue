@@ -48,6 +48,7 @@
                 @lightbox="(imageKey: string) => emit('lightbox', message, imageKey)"
                 @image-loaded="() => emit('image-loaded')"
                 @checkin-detail="(checkinId: number) => emit('checkin-detail', checkinId)"
+                @jump-to-message="(messageId: number) => emit('jump-to-message', messageId)"
               >
                 <template v-if="message.sendStatus !== undefined" #trailing>
                   <v-icon
@@ -164,6 +165,7 @@
                 @lightbox="(imageKey: string) => emit('lightbox', message, imageKey)"
                 @image-loaded="() => emit('image-loaded')"
                 @checkin-detail="(checkinId: number) => emit('checkin-detail', checkinId)"
+                @jump-to-message="(messageId: number) => emit('jump-to-message', messageId)"
               />
             </v-card-text>
           </v-card>
@@ -256,6 +258,8 @@
     /** 点击签到卡片标题/详情 → 打开签到详情 */
     'checkin-detail': [checkinId: number]
     'image-loaded': []
+    /** 点击引用卡片 → 跳转到原消息 */
+    'jump-to-message': [messageId: number]
     /** 切换表情反应（已点→取消，未点→添加） */
     'toggle-reaction': [message: Message, reaction: string]
     /** 表情添加按钮被点击：把消息 + 按钮元素交给 MessageList 上的共享表情选择器定位打开 */
@@ -437,7 +441,6 @@
   .checkin-count-text {
     white-space: nowrap;
   }
-
 
   .announcement-bubble--deleted {
     opacity: 0.55;
