@@ -5,6 +5,9 @@ import { normalizeQuoteContent } from '@/utils/messageTextUtil'
 import { Node } from '@tiptap/core'
 import { VueNodeViewRenderer } from '@tiptap/vue-3'
 
+/** Chrome Windows 在引用块后的空白段落会漏掉 IME 提交，用零宽字符稳定输入上下文 */
+export const IME_INPUT_GUARD = '\u200b'
+
 /**
  * 输入框内的只读引用卡片节点。
  *

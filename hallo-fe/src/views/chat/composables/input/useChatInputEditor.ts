@@ -6,6 +6,7 @@ import {
   type MentionSuggestionProps,
 } from '@/editor/chatInputExtensions'
 import { buildLineCodeBlockTr } from '@/editor/lineCodeBlock'
+import { IME_INPUT_GUARD } from '@/editor/extensions/messageQuoteExtension'
 import {
   buildMarkdownPasteSlice,
   createPlainTextSlice,
@@ -63,7 +64,9 @@ export function useChatInputEditor(options: UseChatInputEditorOptions) {
 
   const readCharacterCount = (ed = editor.value): number => {
     const storage = ed?.storage as { characterCount?: { characters?: () => number } } | undefined
-    return storage?.characterCount?.characters?.() ?? ed?.getText().length ?? 0
+    const raw = storage?.characterCount?.characters?.() ?? ed?.getText().length ?? 0
+    const guards = ed?.getText().split(IME_INPUT_GUARD).length ?? 1
+    return Math.max(0, raw - (guards - 1))
   }
 
   const clearPendingMarkdownPaste = () => {

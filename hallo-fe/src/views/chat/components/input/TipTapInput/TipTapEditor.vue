@@ -33,7 +33,10 @@
     buildInlineImageNodeData,
     type InlineImageStorage,
   } from '@/editor/extensions/inlineImageExtension'
-  import { messageQuoteNodeToSegment } from '@/editor/extensions/messageQuoteExtension'
+  import {
+    IME_INPUT_GUARD,
+    messageQuoteNodeToSegment,
+  } from '@/editor/extensions/messageQuoteExtension'
   import { MessageSegmentType } from '@/enums/messageEnum'
   import { UserEnum } from '@/enums/userEnum'
   import { MAX_FILES_PER_SEND } from '@/types/file'
@@ -325,23 +328,29 @@
           // 只有图片（可带空白）的 run 视为独占一行的图片组（block=true，组内连续图片仍同行）。
           const processRun = (items: JSONContent[]) => {
             if (items.length === 0) return
+            const textValue = (value: unknown) =>
+              String(value ?? '')
+                .split(IME_INPUT_GUARD)
+                .join('')
             const hasVisibleText = items.some(
               (item) =>
-                (item.type === 'text' && String(item.text ?? '').trim().length > 0) ||
+                (item.type === 'text' && textValue(item.text).trim().length > 0) ||
                 item.type === 'mention'
             )
             let mediaIndex = 0
             for (const item of items) {
               if (item.type === 'text') {
+                const text = textValue(item.text)
+                if (!text) continue
                 const linkMark = (item.marks ?? []).find(
                   (m: { type?: string }) => m.type === 'link'
                 )
                 const linkHref = linkMark?.attrs?.href as string | undefined
-                if (linkHref && item.text) {
+                if (linkHref) {
                   flushText()
                   segments.push({
                     type: MessageSegmentType.LINK,
-                    content: item.text,
+                    content: text,
                     href: linkHref,
                   } as LinkSegment)
                   continue
@@ -355,7 +364,7 @@
                   flushText()
                   currentMarks = marks
                 }
-                textParts.push(item.text || '')
+                textParts.push(text)
               } else if (item.type === 'inlineImage' || item.type === 'inlineFile') {
                 flushText()
                 const attrs = item.attrs ?? {}
@@ -410,7 +419,7 @@
     return segments
   }
 
-  const getText = () => editor.value?.getText() ?? ''
+  const getText = () => (editor.value?.getText() ?? '').split(IME_INPUT_GUARD).join('')
   const clearContent = () => {
     const ed = editor.value
     if (!ed) return

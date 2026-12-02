@@ -1,4 +1,4 @@
-import { quoteSegmentToNode } from '@/editor/extensions/messageQuoteExtension'
+import { IME_INPUT_GUARD, quoteSegmentToNode } from '@/editor/extensions/messageQuoteExtension'
 import { MessageSegmentType, MessageStatus } from '@/enums/messageEnum'
 import { MAX_FILES_PER_SEND } from '@/types/file'
 import type {
@@ -17,6 +17,7 @@ import {
 } from '@/utils/messageTextUtil'
 import { renderMarkdownToPlainText } from '@/utils/markdownRenderer'
 import type { Editor } from '@tiptap/core'
+import { TextSelection } from '@tiptap/pm/state'
 
 /** 引用块内消息摘要最大字数（超出按行截断加省略号；图片/文件占位不计入） */
 const QUOTE_EXCERPT_MAX_LENGTH = 100
@@ -296,5 +297,76 @@ export function insertMessageQuote(editor: Editor | null | undefined, message: M
   editor.commands.focus('end')
   // 文档只有引用卡片时末尾没有可输入位置，补一个空段落承接光标
   editor.commands.createParagraphNear()
+  window.setTimeout(() => {
+    if (!editor.isDestroyed) armImeInputGuard(editor)
+  }, 0)
   return true
+}
+
+function armImeInputGuard(editor: Editor) {
+  const { selection } = editor.state
+  const $from = selection.$from
+  if (!selection.empty || !$from.parent.isTextblock || $from.parent.content.size > 0) return
+  const index = $from.index($from.depth - 1)
+  if (index === 0 || $from.node($from.depth - 1).child(index - 1).type.name !== 'messageQuote') {
+    return
+  }
+
+  const position = selection.from
+  const tr = editor.state.tr.insertText(IME_INPUT_GUARD, position)
+  tr.setSelection(TextSelection.create(tr.doc, position))
+  editor.view.dispatch(tr)
+
+  const initialText = editor.state.doc.textContent.split(IME_INPUT_GUARD).join('')
+  const dom = editor.view.dom
+  let disposed = false
+  let waitingCompositionEnd = false
+  function stop() {
+    if (disposed) return
+    disposed = true
+    editor.off('transaction', handleTransaction)
+    editor.off('destroy', stop)
+    dom.removeEventListener('compositionend', handleCompositionEnd)
+  }
+  function cleanupGuard() {
+    if (disposed || editor.isDestroyed) return
+    if (editor.view.composing) {
+      if (!waitingCompositionEnd) {
+        waitingCompositionEnd = true
+        dom.addEventListener('compositionend', handleCompositionEnd, { once: true })
+      }
+      return
+    }
+    let guardPos = -1
+    editor.state.doc.descendants((node, pos) => {
+      const offset = node.isText ? (node.text?.indexOf(IME_INPUT_GUARD) ?? -1) : -1
+      if (offset >= 0) {
+        guardPos = pos + offset
+        return false
+      }
+      return guardPos < 0
+    })
+    if (guardPos < 0) {
+      stop()
+      return
+    }
+    const currentText = editor.state.doc.textContent.split(IME_INPUT_GUARD).join('')
+    if (currentText === initialText) return
+
+    stop()
+    const removeTr = editor.state.tr.delete(guardPos, guardPos + IME_INPUT_GUARD.length)
+    const cursor = removeTr.mapping.map(editor.state.selection.from)
+    removeTr.setSelection(TextSelection.near(removeTr.doc.resolve(cursor)))
+    editor.view.dispatch(removeTr)
+  }
+  function handleCompositionEnd() {
+    waitingCompositionEnd = false
+    window.setTimeout(cleanupGuard, 20)
+  }
+  function handleTransaction({ transaction }: { transaction: { docChanged: boolean } }) {
+    if (!transaction.docChanged) return
+    queueMicrotask(cleanupGuard)
+  }
+  editor.on('transaction', handleTransaction)
+  editor.on('destroy', stop)
 }
