@@ -15,6 +15,7 @@
 
 <script lang="ts" setup>
   import { UserEnum } from '@/enums/userEnum'
+  import { armImeInputGuard } from '@/editor/extensions/messageQuoteExtension'
   import type { MessageSegment } from '@/types/message'
   import type { User } from '@/types/user'
   import TipTapEditor from '@/views/chat/components/input/TipTapInput/TipTapEditor.vue'
@@ -52,6 +53,10 @@
       editor.commands.focus('end')
       // 文档以卡片结尾时末尾没有可输入位置，补一个空段落承接光标
       editor.commands.createParagraphNear()
+      // 光标落在引用块后的空白段落时垫零宽守卫，规避 Chrome Windows 的 IME 提交丢失
+      window.setTimeout(() => {
+        if (!editor.isDestroyed) armImeInputGuard(editor)
+      }, 0)
       return
     }
     editor.commands.focus()
