@@ -9,7 +9,7 @@
       <MessageList ref="messageListRef" :loader="messageLoader" />
       <!-- 输入区（根消息撤回时的只读提示由输入区自行处理） -->
       <ChatInputView
-        ref="chatInputAreaRef"
+        ref="chatInputRef"
         :composer="chatInputComposer"
         :input-actions="inputActions"
         :mention-users="members"
