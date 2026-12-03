@@ -9,27 +9,10 @@
     <result column="c_last_read_reply_id" property="lastReadReplyId" />
   </resultMap>
 
-  <insert id="add" parameterType="com.hallo.api.thread.mapper.model.ThreadFollowModel">
-    INSERT INTO t_thread_follow (
-      c_space_id, c_user_id, c_chat_type, c_thread_id, c_last_read_reply_id,
-      c_created_user_id, c_updated_user_id
-    ) VALUES (
-      #{spaceId}, #{userId}, #{chatType}, #{threadId}, #{lastReadReplyId},
-      #{createdUserId}, #{updatedUserId}
-    )
-    -- 已存在的关注行不更新（避免重复写库；关注是布尔状态，无需刷新 updated_user_id/time）
-    ON CONFLICT (c_space_id, c_user_id, c_chat_type, c_thread_id) DO NOTHING
-  </insert>
-
   <delete id="deleteByUserAndThread">
     DELETE FROM t_thread_follow
     WHERE c_user_id = #{userId} AND c_chat_type = #{chatType} AND c_thread_id = #{threadId}
       AND c_space_id = #{spaceId}
-  </delete>
-
-  <delete id="deleteByThread">
-    DELETE FROM t_thread_follow
-    WHERE c_chat_type = #{chatType} AND c_thread_id = #{threadId}
   </delete>
 
   <!-- 未读判定与 c_unread 同语义；content 取根消息；chatType 转小写 -->
@@ -111,13 +94,6 @@
         ))
       )
     ORDER BY tf.c_thread_id DESC
-  </select>
-
-  <select id="getFollowedUserIds" resultType="java.lang.Long">
-    SELECT c_user_id
-    FROM t_thread_follow
-    WHERE c_chat_type = #{chatType} AND c_thread_id = #{threadId}
-      AND c_space_id = #{spaceId}
   </select>
 
   <select id="getByUserAndThread" resultMap="threadFollowResultMap">

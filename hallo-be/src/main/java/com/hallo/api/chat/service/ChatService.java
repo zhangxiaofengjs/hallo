@@ -36,9 +36,9 @@ import com.hallo.api.shared.mapper.parameter.UserGroupRepositoryParam;
 import com.hallo.api.shared.repository.GroupMessageRepository;
 import com.hallo.api.shared.repository.GroupRepository;
 import com.hallo.api.shared.repository.UserGroupRepository;
+import com.hallo.api.shared.repository.ThreadFollowRepository;
 import com.hallo.api.shared.repository.UserMessageRepository;
 import com.hallo.api.shared.repository.UserRepository;
-import com.hallo.api.thread.service.ThreadFollowService;
 import com.hallo.fw.context.SpaceContext;
 import com.hallo.fw.context.UserCache;
 import com.hallo.fw.exception.BizException;
@@ -68,7 +68,7 @@ public class ChatService {
   private final UserGroupRepository userGroupRepository;
   private final UserRepository userRepository;
 
-  private final ThreadFollowService threadFollowService;
+  private final ThreadFollowRepository threadFollowRepository;
 
   private final UnreadNotifier unreadNotifier;
 
@@ -173,9 +173,9 @@ public class ChatService {
    * 关注者集合只用于给各接收者的消息副本打 follow 标记（关注才弹桌面通知），不参与受众筛选。
    */
   private void pushThreadReply(Message message) {
-    String chatType = message.getTo().getType().name();
+    UserType chatType = message.getTo().getType();
     Set<Long> followerIds = new HashSet<>(
-        threadFollowService.getFollowerUserIds(chatType, message.getThreadId()));
+        threadFollowRepository.getFollowedUserIds(chatType, message.getThreadId()));
     List<UserRepositoryModel> recipients = collectConversationMembers(message);
     for (UserRepositoryModel user : recipients) {
       if (user.getId().equals(message.getFrom().getId())) {
@@ -288,7 +288,7 @@ public class ChatService {
     // 回复者与根作者相同，不能因 Set 去重把当前会话另一端漏掉。
     if (message.getThreadId() != null) {
       Long threadId = message.getThreadId();
-      String chatType = message.getTo().getType().name();
+      UserType chatType = message.getTo().getType();
       Set<Long> followTargets = new HashSet<>();
       followTargets.add(m.getFromId()); // 回复者
       if (message.getTo().getType() == UserType.USER) {
@@ -323,7 +323,7 @@ public class ChatService {
         }
       }
       for (Long userId : followTargets) {
-        threadFollowService.autoFollowOnSend(userId, chatType, threadId);
+        threadFollowRepository.add(userId, chatType, threadId);
       }
     }
     // 更新消息ID，并用服务器时间覆盖前端时间戳
@@ -460,7 +460,7 @@ public class ChatService {
       }
 
       if (origin.getThreadId() == null) {
-        threadFollowService.deleteByThread(request.getType().name(), origin.getId());
+        threadFollowRepository.delete(request.getType(), origin.getId());
       }
 
       // 反查对方（单聊为对方用户，群聊为群）

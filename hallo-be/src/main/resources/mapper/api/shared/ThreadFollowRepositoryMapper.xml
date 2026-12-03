@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hallo.api.shared.mapper.ThreadFollowRepositoryMapper">
+  <insert id="add" parameterType="com.hallo.api.shared.mapper.model.ThreadFollowModel">
+    INSERT INTO t_thread_follow (
+      c_space_id, c_user_id, c_chat_type, c_thread_id, c_last_read_reply_id,
+      c_created_user_id, c_updated_user_id
+    ) VALUES (
+      #{spaceId}, #{userId}, #{chatType}, #{threadId}, #{lastReadReplyId},
+      #{createdUserId}, #{updatedUserId}
+    )
+    -- 已存在的关注行不更新（关注是布尔状态，无需刷新 updated_user_id/time）
+    ON CONFLICT (c_space_id, c_user_id, c_chat_type, c_thread_id) DO NOTHING
+  </insert>
+
+  <delete id="delete">
+    DELETE FROM t_thread_follow
+    WHERE c_chat_type = #{chatType} AND c_thread_id = #{threadId}
+  </delete>
+
+  <select id="getFollowedUserIds" resultType="java.lang.Long">
+    SELECT c_user_id
+    FROM t_thread_follow
+    WHERE c_chat_type = #{chatType} AND c_thread_id = #{threadId}
+      AND c_space_id = #{spaceId}
+  </select>
+</mapper>
