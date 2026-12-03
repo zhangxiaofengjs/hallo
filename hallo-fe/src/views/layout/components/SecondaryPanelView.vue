@@ -144,7 +144,7 @@
           v-show="panelStore.isTabActive(tab.key)"
           class="tab-pane"
         >
-          <ConversationPanel
+          <SessionPanel
             v-if="tab.kind === 'thread'"
             mode="thread"
             :tab="tab"
@@ -168,7 +168,7 @@
   type PanelTab,
   type UnreadMenuItem,
 } from '@/stores/secondaryPanelStore'
-import ConversationPanel from '@/views/chat/ConversationPanel.vue'
+import SessionPanel from '@/views/chat/SessionPanel.vue'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import FileLibraryPanel from '@/views/files/FileLibraryPanel.vue'
 import SearchPanelView from '@/views/layout/components/SecondaryPanelView/SearchPanelView.vue'

@@ -25,20 +25,18 @@ function toMentionToken(userUid: string, label: string): string {
 }
 
 /**
- * 把已撤回消息的存储段还原成编辑器文档（供撤回重编辑回填）。
+ * 把消息存储段还原成编辑器块（撤回重编辑回填、文首插入引用等复用）。
  *
  * <p>正文按与展示层同一套 markdown 方言解析回编辑器节点（保留样式/代码块/行内图位置），
  * 引用段还原成只读引用卡片节点；发送时再重新序列化为 QUOTE 段。
  *
  * @param segments 消息存储段
  * @param editor 目标编辑器（用于 markdown → 编辑器节点解析）
- * @param memberNameMap 群成员 uid → 昵称（历史消息无昵称时把 uid 解析回昵称）
  */
-export function segmentsToEditableDoc(
+export function segmentsToEditableBlocks(
   segments: MessageSegment[],
-  editor: Editor,
-  memberNameMap?: Record<string, string>
-): JSONContent | null {
+  editor: Editor
+): JSONContent[] {
   // 先把存储段归一为「文本 markdown、对象留节点」：历史旧格式（TEXT/LINK/CODE/含真实 url 的
   // IMAGE/FILE 节点段）会被折进 markdown（文件折成 `[文件名](/file/…)`，还原时由行内文件节点
   // 按 /file/ 链接识别成 chip），已规范化的消息原样通过。
@@ -73,8 +71,8 @@ export function segmentsToEditableDoc(
     }
     if (seg.type === MessageSegmentType.MENTION) {
       const mention = seg as MentionSegment
-      // 先用段内昵称（新消息已随消息持久化），历史消息无昵称时用群成员表把 uid 解析回昵称
-      const nickname = mention.nickname || memberNameMap?.[mention.userUid] || mention.userUid
+      // 昵称随消息持久化，缺失时兜底 uid
+      const nickname = mention.nickname || mention.userUid
       mdBuffer.push(toMentionToken(mention.userUid, nickname))
     } else if (seg.type === MessageSegmentType.MENTION_ALL) {
       mdBuffer.push(toMentionToken(MENTION_ALL_ID, '所有人'))
@@ -85,10 +83,17 @@ export function segmentsToEditableDoc(
   }
   flushMarkdown()
 
-  // 文档以引用卡片结尾时补一个空段落，保证重编辑后仍有可输入位置
+  return blocks
+}
+
+/** 整篇文档：块 + 以引用卡片结尾时补空段落，保证重编辑后有可输入位置 */
+export function segmentsToEditableDoc(
+  segments: MessageSegment[],
+  editor: Editor
+): JSONContent | null {
+  const blocks = segmentsToEditableBlocks(segments, editor)
   if (blocks.length > 0 && blocks[blocks.length - 1].type === 'messageQuote') {
     blocks.push({ type: 'paragraph' })
   }
-
   return blocks.length > 0 ? { type: 'doc', content: blocks } : null
 }

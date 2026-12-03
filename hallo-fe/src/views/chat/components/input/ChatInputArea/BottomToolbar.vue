@@ -51,51 +51,12 @@
       @click="insertMentionChar"
     />
 
-    <!-- 发起群签到（仅群聊主输入区；消息列回复输入区不提供） -->
-    <v-btn
-      v-if="chatType === UserEnum.GROUP && !isThread"
-      icon="mdi-clipboard-text-outline"
-      density="comfortable"
-      variant="text"
-      color="grey-darken-1"
-      class="toolbar-btn ml-1 icon-hover-primary"
-      title="发起群签到"
-      @click="$emit('create-checkin')"
-    />
-
-    <!-- 语音通话按钮（仅单聊） -->
-    <v-btn
-      v-if="chatType !== UserEnum.GROUP && !peerIsBot"
-      icon="mdi-phone"
-      density="comfortable"
-      variant="text"
-      color="grey-darken-1"
-      class="toolbar-btn ml-1 icon-hover-primary"
-      @click="$emit('start-voice-call')"
-    />
-
-    <!-- 屏幕分享按钮（仅单聊） -->
-    <v-btn
-      v-if="chatType !== UserEnum.GROUP && !peerIsBot"
-      icon="mdi-monitor-share"
-      density="comfortable"
-      variant="text"
-      color="grey-darken-1"
-      class="toolbar-btn ml-1 icon-hover-primary"
-      title="分享屏幕"
-      @click="$emit('start-screen-share')"
-    />
-
-    <!-- 计划任务列表按钮（机器人单聊 / 群聊）：打开「我的计划任务」一览画面 -->
-    <v-btn
-      v-if="chatType === UserEnum.GROUP || peerIsBot"
-      icon="mdi-calendar-clock"
-      density="comfortable"
-      variant="text"
-      color="grey-darken-1"
-      class="toolbar-btn ml-1 icon-hover-primary"
-      title="任务提醒"
-      @click="openScheduledTaskList"
+    <!-- 特性提供的输入区按钮（如发起群签到） -->
+    <component
+      :is="action.component"
+      v-for="action in inputActions"
+      :key="action.id"
+      :disabled="isActionDisabled(action)"
     />
 
     <!-- 同时发送到主会话（仅消息列回复输入区显示） -->
@@ -135,8 +96,8 @@
 <script lang="ts" setup>
   import EmojiPicker from '@/components/EmojiPickerDialog.vue'
   import { UserEnum } from '@/enums/userEnum'
-  import { useScheduledTaskStore } from '@/stores/scheduledTaskStore'
-  import type { User } from '@/types/user'
+  import type { InputAction } from '@/views/chat/features/types'
+  import { useSessionContext } from '@/views/chat/composables/session/sessionContext'
   import type { Editor } from '@tiptap/vue-3'
   import { computed, ref } from 'vue'
 
@@ -144,14 +105,12 @@
     defineProps<{
       editor: Editor | undefined
       chatType: UserEnum
-      /** 会话对方（群聊为群、单聊为人）：判断是否机器人、建计划任务时取会话 uid 都用它 */
-      peer?: User
       /** @ 按钮禁用：光标位于代码块内 */
       isCodeBlockActive: boolean
       /** @ 按钮激活态：@ 选择面板打开 */
       mentionPanelActive: boolean
-      /** 是否消息列（thread）回复输入区：发起群签到等主会话专属入口在此隐藏 */
-      isThread?: boolean
+      /** 特性提供的输入区按钮（由面板从注册表解析） */
+      inputActions?: InputAction[]
       /** 是否显示「同时发送到主会话」勾选框（消息列回复输入区专用） */
       showBroadcastToggle?: boolean
       /** 广播勾选状态（v-model:broadcast） */
@@ -161,7 +120,7 @@
     }>(),
     {
       chatType: UserEnum.USER,
-      isThread: false,
+      inputActions: () => [],
       showBroadcastToggle: false,
       broadcast: false,
     }
@@ -170,33 +129,19 @@
   const emit = defineEmits<{
     'file-add': [files: FileList | File[]]
     send: []
-    'create-checkin': []
-    'start-voice-call': []
-    'start-screen-share': []
     'update:broadcast': [value: boolean]
     'toggle-format': []
   }>()
+
+  // 输入区特性的上下文：用于求值动作的 disabledWhen
+  const ctx = useSessionContext()
+  const isActionDisabled = (action: InputAction) => action.disabledWhen?.(ctx) ?? false
 
   // 广播勾选（双向绑定：本地状态变更即通知父组件）
   const broadcastChecked = computed({
     get: () => props.broadcast,
     set: (value: boolean) => emit('update:broadcast', value),
   })
-
-  // 会话对方是不是机器人（机器人单聊隐藏语音/屏幕分享、显示计划任务入口）
-  const peerIsBot = computed(() => props.peer?.type === UserEnum.USER && props.peer?.isBot === true)
-
-  // 计划任务一览：弹窗挂在 MainLayoutView 的 ScheduledTaskHost，这里只按开关（见 scheduledTaskStore）
-  const scheduledTaskStore = useScheduledTaskStore()
-
-  // 打开一览时带上当前会话：一览只显示提醒到这个会话的任务（群聊按群 c_target_id 过滤）
-  const openScheduledTaskList = () => {
-    const inGroup = props.chatType === UserEnum.GROUP
-    scheduledTaskStore.openList(
-      inGroup ? 'GROUP' : 'USER',
-      inGroup ? (props.peer?.uid ?? '') : null
-    )
-  }
 
   // ========== 文件选择器 ==========
   const fileInputRef = ref<HTMLInputElement>()

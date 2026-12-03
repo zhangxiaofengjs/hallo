@@ -126,6 +126,11 @@ export interface QuoteSegment {
   content: MessageSegment[]
 }
 
+/** 已撤回消息的占位段：渲染时按 status 合成，不来自 message.content */
+export interface RecalledSegment {
+  type: MessageSegmentType.RECALLED
+}
+
 export type MessageSegment =
   | TextSegment
   | MarkdownSegment

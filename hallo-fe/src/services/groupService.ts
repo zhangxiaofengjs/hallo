@@ -1,5 +1,5 @@
 import type { HttpResponse } from '@/types'
-import type { User } from '@/types/user'
+import type { GroupMember } from '@/types/user'
 import BizError from '@/utils/bizErrorUtil'
 import httpService from '@/utils/httpUtil'
 
@@ -31,8 +31,8 @@ class GroupService {
   /**
    * 查询群组成员
    */
-  getGroupUsers = async (groupUid: string): Promise<User[]> => {
-    const response = await httpService.get<HttpResponse<User[]>>(`/group/${groupUid}/users`)
+  getGroupUsers = async (groupUid: string): Promise<GroupMember[]> => {
+    const response = await httpService.get<HttpResponse<GroupMember[]>>(`/group/${groupUid}/users`)
     if (!response.success) {
       return BizError.error(response.message)
     }
@@ -91,7 +91,6 @@ class GroupService {
       return BizError.error(response.message)
     }
   }
-
 }
 
 export default new GroupService()

@@ -44,7 +44,7 @@ const escapeHtml = (value: string) =>
 /**
  * 围栏代码块 → 圆角容器 + 顶栏（语言标签 + 复制触发器）+ 高亮正文。
  * 复制按钮为 span（避开 button 等表单元素，DOMpurify 白名单更稳），交互靠消息组件
- * 在容器上做事件委托（见 MessageSegmentRenderer.onMarkdownClick）。
+ * 在容器上做事件委托（见 MarkdownSegmentView.onMarkdownClick）。
  */
 function renderCodeBlockHtml(lang: string | undefined, bodyHtml: string): string {
   const langLabel = lang ? `<span class="markdown-code-lang">${escapeHtml(lang)}</span>` : ''

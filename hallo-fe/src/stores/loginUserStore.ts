@@ -1,7 +1,7 @@
-import type { UserSpace } from '@/types/space'
-import type { User } from '@/types/user'
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
+import type { UserSpace } from '@/types/space'
+import type { UserDetail } from '@/types/user'
 
 export const useLoginUserStore = defineStore('login-user', () => {
   const KEY_LOGIN_USER = 'login-user'
@@ -10,7 +10,7 @@ export const useLoginUserStore = defineStore('login-user', () => {
   const KEY_SESSION_UIDS_PREFIX = 'session-uids:'
 
   // 状态
-  const user = ref<User>()
+  const user = ref<UserDetail>()
   const loginToken = ref<string>()
   // 当前激活空间的 uid：请求头 X-Space-Uid 与 WS 握手都取它（token 只承载身份）
   const activeSpaceUid = ref<string>()
@@ -21,8 +21,6 @@ export const useLoginUserStore = defineStore('login-user', () => {
   const isLoggingOut = ref(false)
   // 好友 uid 集合（仅好友，不含群组），用于个人档案判断群成员是否已是好友
   const friendUids = ref<Set<string>>(new Set())
-  // 从联系人列表点击进入聊天时缓存的 User 对象，ChatView 优先使用以避免多余的 getUser API 调用
-  const currentChatUser = ref<User | null>(null)
 
   // 会话列表按空间分键存储：各空间的好友/群组互不相同，串在一起会让路由守卫误判
   const sessionUidsKey = (spaceUid?: string) =>
@@ -42,7 +40,7 @@ export const useLoginUserStore = defineStore('login-user', () => {
   }
 
   // 操作方法
-  const setUser = (u: User) => {
+  const setUser = (u: UserDetail) => {
     user.value = u
     localStorage.setItem(KEY_LOGIN_USER, JSON.stringify(u))
   }
@@ -134,10 +132,6 @@ export const useLoginUserStore = defineStore('login-user', () => {
     isLoggingOut.value = false
   }
 
-  const setCurrentChatUser = (u: User | null) => {
-    currentChatUser.value = u
-  }
-
   /**
    * 就地更新某个空间的基本信息（名称/图标/描述）：空间设置保存后与 SPACE_UPDATED 事件共用。
    *
@@ -196,7 +190,6 @@ export const useLoginUserStore = defineStore('login-user', () => {
     sessionUids,
     isLoggingOut,
     friendUids,
-    currentChatUser,
     // 方法
     setUser,
     setLoginToken,
@@ -205,7 +198,6 @@ export const useLoginUserStore = defineStore('login-user', () => {
     finishLogout,
     setSessionUids,
     setFriendUids,
-    setCurrentChatUser,
     updateSpace,
   }
 })

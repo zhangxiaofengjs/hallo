@@ -13,7 +13,7 @@
         </div>
       </div>
 
-      <template v-for="userGroup in userGroups" :key="userGroup.type">
+      <template v-for="userGroup in contactGroups" :key="userGroup.type">
         <!-- 分组标题：收藏 / 群组 / 好友 -->
         <div class="side-subheader" @click="toggleGroupCollapse(userGroup.type)">
           <v-icon
@@ -36,7 +36,7 @@
               v-if="userGroup.type === 'friend'"
               class="icon-hover-primary"
               title="添加好友"
-              @click.stop="showContactOverviewDialog = true"
+              @click.stop="handleAddFriend"
             >
               mdi-account-plus
             </v-icon>
@@ -137,6 +137,7 @@
                 title="草稿"
                 class="draft-indicator"
               />
+              <!-- TODO 重构 移动-->
               <v-menu
                 v-if="userGroup.type === 'friend'"
                 location="end"
@@ -170,12 +171,6 @@
       </template>
     </div>
 
-    <contact-overview-dialog
-      v-model="showContactOverviewDialog"
-      mode="addFriend"
-      @confirm="handleAddFriends"
-    ></contact-overview-dialog>
-
     <input-dialog
       v-model="showAddGroupDialog"
       title="添加群组"
@@ -187,45 +182,36 @@
 
 <script lang="ts" setup>
   import Avatar from '@/components/Avatar.vue'
-  import ContactOverviewDialog from '@/components/ContactOverviewDialog.vue'
   import InputDialog from '@/components/InputDialog.vue'
   import { useComDialog } from '@/composables/useComDialog'
+  import { useContactSelectDialog } from '@/composables/useContactSelectDialog'
   import { useToast } from '@/composables/useToast'
   import { USER_GROUP_TYPE_MAP } from '@/constants/userConstant'
-  import { UserEventTypeEnum } from '@/enums/eventTypeEnum'
-  import { MessageStatus } from '@/enums/messageEnum'
-  import { UserEnum, UserGroupEnum, UserStatusEnum } from '@/enums/userEnum'
+  import { UserEnum } from '@/enums/userEnum'
   import groupService from '@/services/groupService'
   import userService from '@/services/userService'
   import { useChatDraftStore } from '@/stores/chatDraftStore'
   import { useLoginUserStore } from '@/stores/loginUserStore'
-  import { useNotificationStore } from '@/stores/notificationStore'
   import { useUserCardStore } from '@/stores/userCardStore'
-  import { useWebSocketStore } from '@/stores/websocketStore'
-  import type { Message } from '@/types/message'
-  import type { User, UserGroup } from '@/types/user'
-  import { isMentioningMe } from '@/utils/mentionUtil'
+  import { useUsersStore, type ContactEntry } from '@/stores/usersStore'
   import colorService from '@/utils/toolUtil'
   import '@styles/common.less'
   import { storeToRefs } from 'pinia'
-  import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+  import { computed, onUnmounted, ref, watch } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
 
   const router = useRouter()
   const route = useRoute()
   const loginUserStore = useLoginUserStore()
   const chatDraftStore = useChatDraftStore()
-  const notificationStore = useNotificationStore()
-  const { user: loginUser } = storeToRefs(loginUserStore)
-  const websocketStore = useWebSocketStore()
   const userCardStore = useUserCardStore()
+  const usersStore = useUsersStore()
+  const { contactGroups } = storeToRefs(usersStore)
 
   // 当前正在聊天的联系人
   const activeChatUid = computed(() => route.params.uid as string | undefined)
   const showAddGroupDialog = ref(false)
-  const showContactOverviewDialog = ref(false)
 
-  const userGroups = ref<UserGroup[]>([])
   // 切空间期间锁住列表交互：新数据到达前旧空间联系人还留在屏上，不能让人点进去
   const spaceSwitching = ref(false)
   // 是否切到骨架屏：只有这次重拉确实慢才会为 true（见 watcher 里的延迟门控）
@@ -237,239 +223,7 @@
     collapsedGroups.value[type] = !collapsedGroups.value[type]
   }
 
-  const loadContacts = async () => {
-    try {
-      userGroups.value = await userService.getLoginUserGroups()
-      // 同步有效会话 uid 到 store（用于导航守卫）
-      const uids = userGroups.value.flatMap((g) => g.users.map((u) => u.uid))
-      loginUserStore.setSessionUids(uids)
-      // 同步好友 uid 集合（仅好友，供个人档案判断群成员是否已是好友）
-      const friendGroup = userGroups.value.find((g) => g.type === UserGroupEnum.FRIEND)
-      loginUserStore.setFriendUids(friendGroup?.users.map((u) => u.uid) ?? [])
-      // 刷新后守卫因 sessionUids=null 放行的场景：当前活跃聊天已失效则跳回首页
-      if (activeChatUid.value && !loginUserStore.sessionUids?.has(activeChatUid.value)) {
-        router.push({ path: '/', replace: true })
-      }
-    } catch (error: any) {
-      toast.error(error.message || '加载联系人失败')
-    }
-  }
-
-  // 接收到 WebSocket 事件时更新联系人列表（好友增删、群成员变动、上下线等）
-  const handleEventMessage = (message: any) => {
-    if (
-      message.eventType === UserEventTypeEnum.FRIEND_REMOVED ||
-      message.eventType === UserEventTypeEnum.FRIEND_ADDED
-    ) {
-      loadContacts()
-      // 如果正在与被删联系人聊天，关闭右侧聊天界面
-      if (
-        message.eventType === UserEventTypeEnum.FRIEND_REMOVED &&
-        activeChatUid.value === message.friendUid
-      ) {
-        router.push('/')
-      }
-      return
-    }
-
-    if (message.eventType === UserEventTypeEnum.GROUP_MEMBER_ADDED) {
-      const myUid = loginUser.value?.uid
-      const memberUids: string[] = Array.isArray(message.memberUids) ? message.memberUids : []
-      if (myUid && memberUids.includes(myUid) && message.operatorUid !== myUid) {
-        notificationStore.add({
-          type: 'group-added',
-          icon: 'mdi-account-multiple-plus-outline',
-          content: `${message.operatorNickname || '有人'} 将你加入了「${message.groupName || '群聊'}」`,
-        })
-      }
-      loadContacts()
-      return
-    }
-
-    if (message.eventType === UserEventTypeEnum.GROUP_MEMBER_REMOVED) {
-      const myUid = loginUser.value?.uid
-      if (myUid && message.memberUid === myUid) {
-        if (activeChatUid.value === message.groupUid) {
-          router.push('/')
-        }
-        if (message.operatorUid !== myUid) {
-          notificationStore.add({
-            type: 'group-removed',
-            icon: 'mdi-account-remove-outline',
-            content: `你已被移出群组「${message.groupName || '群聊'}」`,
-          })
-        }
-      }
-      loadContacts()
-    }
-    // 好友在线状态变更
-    if (
-      message.eventType === UserEventTypeEnum.USER_ONLINE ||
-      message.eventType === UserEventTypeEnum.USER_OFFLINE
-    ) {
-      const status =
-        message.eventType === UserEventTypeEnum.USER_ONLINE
-          ? UserStatusEnum.ONLINE
-          : UserStatusEnum.OFFLINE
-      for (const group of userGroups.value) {
-        const contact = group.users.find((u) => u.uid === message.userUid)
-        if (contact) {
-          contact.status = status
-          break
-        }
-      }
-    }
-    // 群信息变更（名称/头像）
-    if (message.eventType === UserEventTypeEnum.GROUP_UPDATED) {
-      for (const group of userGroups.value) {
-        if (group.type === UserGroupEnum.GROUP) {
-          const g = group.users.find((u) => u.uid === message.groupUid)
-          if (g) {
-            g.nickname = message.name
-            g.avatar = message.avatar ?? undefined
-            break
-          }
-        }
-      }
-    }
-    // 用户头像变更（如机器人头像）：就地更新联系人列表，无需重新拉取
-    if (message.eventType === UserEventTypeEnum.USER_AVATAR_UPDATED) {
-      for (const group of userGroups.value) {
-        const contact = group.users.find((u) => u.uid === message.userUid)
-        if (contact) {
-          contact.avatar = message.avatar
-          break
-        }
-      }
-    }
-    // 群公告创建/编辑/删除
-    if (
-      message.eventType === UserEventTypeEnum.ANNOUNCEMENT_CREATED ||
-      message.eventType === UserEventTypeEnum.ANNOUNCEMENT_UPDATED ||
-      message.eventType === UserEventTypeEnum.ANNOUNCEMENT_DELETED
-    ) {
-      for (const group of userGroups.value) {
-        if (group.type === UserGroupEnum.GROUP) {
-          const g = group.users.find((u) => u.uid === message.groupUid)
-          if (g) {
-            if (g.uid === activeChatUid.value) {
-              g.unread = 0
-              g.announcementUnread = 0
-            } else {
-              g.unread = message.unread
-              g.announcementUnread = message.announcementUnread
-            }
-            break
-          }
-        }
-      }
-    }
-    // 群签到发起
-    if (message.eventType === UserEventTypeEnum.CHECKIN_CREATED) {
-      for (const group of userGroups.value) {
-        if (group.type === UserGroupEnum.GROUP) {
-          const g = group.users.find((u) => u.uid === message.groupUid)
-          if (g) {
-            g.checkinUnread = g.uid === activeChatUid.value ? 0 : message.checkinUnread
-            break
-          }
-        }
-      }
-    }
-  }
-
-  // 接收到消息时更新未读数和排序
-  const handleIncomingMessage = (message: Message) => {
-    const isSelfSent = message.from.uid === loginUser.value?.uid
-    // 撤回不增加未读；若撤回的是他人消息，重新取后端未读数以回退原消息贡献
-    if (message.status === MessageStatus.RECALLED) {
-      if (!isSelfSent) loadContacts()
-      return
-    }
-    // 消息列回复（非广播）不进入主会话流：不动未读数/最后消息时间/置顶排序
-    // （回复数 +1 由消息气泡维护，红点由副面板 Tab 维护）
-    if (message.threadId != null && !message.broadcast) return
-
-    // 单聊
-    if (message.to.type === UserEnum.USER) {
-      const contactUid = isSelfSent ? message.to.uid : message.from.uid
-      const isActiveChat = contactUid === activeChatUid.value
-
-      for (const group of userGroups.value) {
-        if (group.type === UserGroupEnum.FRIEND) {
-          const contact = group.users.find((u) => u.uid === contactUid)
-          if (contact) {
-            if (!isSelfSent && !isActiveChat) {
-              contact.unread = (contact.unread || 0) + 1
-            }
-            contact.lastMessageTime = message.timestamp
-            group.users.sort((a, b) => (b.lastMessageTime || 0) - (a.lastMessageTime || 0))
-            break
-          }
-        }
-      }
-    }
-    // 群聊
-    else if (message.to.type === UserEnum.GROUP) {
-      const isActiveChat = message.to.uid === activeChatUid.value
-
-      for (const group of userGroups.value) {
-        if (group.type === UserGroupEnum.GROUP) {
-          const g = group.users.find((u) => u.uid === message.to.uid)
-          if (g) {
-            if (!isSelfSent && !isActiveChat) {
-              const isAnnouncement = message.content?.some((s) => s.type === 'announcement')
-              const isNotice = message.content?.some((s) => s.type === 'notice')
-              if (!isAnnouncement && !isNotice) {
-                g.unread = (g.unread || 0) + 1
-              }
-              if (isMentioningMe(message.content, loginUser.value?.uid)) {
-                g.mentionUnread = (g.mentionUnread || 0) + 1
-              }
-            }
-            g.lastMessageTime = message.timestamp
-            group.users.sort((a, b) => (b.lastMessageTime || 0) - (a.lastMessageTime || 0))
-            break
-          }
-        }
-      }
-    }
-  }
-
-  function onUserStatusChanged(e: Event) {
-    const detail = (e as CustomEvent<{ userUid: string; isOnline: boolean }>).detail
-    if (!detail?.userUid) return
-    const status = detail.isOnline ? UserStatusEnum.ONLINE : UserStatusEnum.OFFLINE
-    for (const group of userGroups.value) {
-      const contact = group.users.find((u) => u.uid === detail.userUid)
-      if (contact) {
-        contact.status = status
-        break
-      }
-    }
-  }
-
-  let unsubscribeWs: (() => void) | null = null
-
-  onMounted(() => {
-    loadContacts()
-    window.addEventListener('refresh-contacts', loadContacts)
-    window.addEventListener('user-status-changed', onUserStatusChanged)
-    unsubscribeWs = websocketStore.subscribe((type, data) => {
-      if (type === 'message' && data) handleIncomingMessage(data as Message)
-      if (type === 'event') handleEventMessage(data)
-    })
-  })
-
-  onUnmounted(() => {
-    cancelSkeletonTimer()
-    window.removeEventListener('refresh-contacts', loadContacts)
-    window.removeEventListener('user-status-changed', onUserStatusChanged)
-    if (unsubscribeWs) {
-      unsubscribeWs()
-      unsubscribeWs = null
-    }
-  })
+  // 联系人加载由 usersStore 在首次进入/切空间时自行触发，这里只负责过渡动画
 
   // 骨架屏延迟门控：接口常在 1~2 帧内返回，一上来就切骨架等于把"空列一闪"
   // 换成"骨架一闪"——换哪种中间态都一样难看。只有确实要等超过这个时长，
@@ -483,30 +237,36 @@
     }
   }
 
-  // 切换空间：联系人、群组、未读数全部是空间维度数据，必须整份重拉，
-  // 否则会把上个空间的会话留在列表里
+  onUnmounted(() => {
+    cancelSkeletonTimer()
+  })
+
+  // 切换空间：列表数据由 store 重拉，视图只锁交互并按延迟展示骨架屏
   watch(
     () => loginUserStore.activeSpaceUid,
-    async (spaceUid, previous) => {
-      if (spaceUid === previous) return
+    (spaceUid, previous) => {
+      if (!spaceUid || spaceUid === previous) return
       // 旧空间联系人先原地留在屏上（只锁交互、不换内容），等新数据到达一次性换掉。
       // 中途不渲染任何中间态：锚点稳定，观感上就是"列表直接换了一批人"
       spaceSwitching.value = true
-      loginUserStore.setCurrentChatUser(null)
       cancelSkeletonTimer()
       skeletonTimer = setTimeout(() => {
         skeletonTimer = null
         // 拉取偏慢：这时才收走旧空间联系人，由骨架屏顶住剩下的等待
-        userGroups.value = []
+        usersStore.clear()
         showSpaceSkeleton.value = true
       }, SKELETON_DELAY_MS)
-      try {
-        await loadContacts()
-      } finally {
-        cancelSkeletonTimer()
-        showSpaceSkeleton.value = false
-        spaceSwitching.value = false
-      }
+    }
+  )
+
+  // store 加载完成（成功或失败）→ 收尾骨架屏并解锁
+  watch(
+    () => usersStore.loading,
+    (loading) => {
+      if (loading) return
+      cancelSkeletonTimer()
+      showSpaceSkeleton.value = false
+      spaceSwitching.value = false
     }
   )
 
@@ -514,29 +274,17 @@
   watch(
     () => route.params.uid,
     (uid) => {
-      if (uid) {
-        for (const group of userGroups.value) {
-          // 单聊
-          if (group.type === UserGroupEnum.FRIEND) {
-            const contact = group.users.find((u) => u.uid === uid)
-            if (contact) {
-              contact.unread = 0
-              break
-            }
-          }
-          // 群聊
-          else if (group.type === UserGroupEnum.GROUP) {
-            const g = group.users.find((u) => u.uid === uid)
-            if (g) {
-              g.unread = 0
-              g.mentionUnread = 0
-              g.announcementUnread = 0
-              g.checkinUnread = 0
-              break
-            }
-          }
-        }
-      }
+      if (uid) usersStore.clearUnread(uid as string)
+    }
+  )
+
+  // 会话被移除（好友删除/被移出群）或切空间后，当前聊天若已失效则回首页
+  watch(
+    () => loginUserStore.sessionUids,
+    (uids) => {
+      const uid = activeChatUid.value
+      if (!uid || !uids) return
+      if (!uids.has(uid)) router.push({ path: '/', replace: true })
     }
   )
 
@@ -544,9 +292,7 @@
    * 选择联系人时的动作
    * @param user
    */
-  const handleContactClick = (user: User) => {
-    // 将用户对象存入 store， 优先使用，避免多余的 getUser API 调用
-    loginUserStore.setCurrentChatUser(user)
+  const handleContactClick = (user: ContactEntry) => {
     //跳转到聊天页面
     router.push({
       path: `/chat/${user.type}/${user.uid}`,
@@ -556,7 +302,7 @@
   /**
    * 点击联系人头像：好友 → 弹出只读名片；群组 → 不拦截，继续冒泡进入群聊
    */
-  const handleAvatarClick = (user: User, event: MouseEvent) => {
+  const handleAvatarClick = (user: ContactEntry, event: MouseEvent) => {
     if (user.type !== UserEnum.USER) return
     event.stopPropagation()
     userCardStore.open(user, 'contact')
@@ -568,20 +314,23 @@
   const handleAddGroup = async (name: string) => {
     try {
       await groupService.addGroup(name)
-      userGroups.value = await userService.getLoginUserGroups()
-      window.dispatchEvent(new CustomEvent('refresh-contacts'))
+      await usersStore.refreshContacts()
       showAddGroupDialog.value = false
     } catch (error: any) {
       toast.error(error.message || '添加群组失败')
     }
   }
 
-  const handleAddFriends = async (users: User[]) => {
+  const selectContacts = useContactSelectDialog()
+
+  /** 添加好友：先选联系人，再把选中用户加为好友 */
+  const handleAddFriend = async () => {
+    const users = await selectContacts({ mode: 'addFriend' })
+    if (!users?.length) return
     try {
       const uids = users.map((u) => u.uid)
       await userService.addFriends(uids)
-      userGroups.value = await userService.getLoginUserGroups()
-      window.dispatchEvent(new CustomEvent('refresh-contacts'))
+      await usersStore.refreshContacts()
     } catch (error: any) {
       toast.error(error.message || '添加好友失败')
     }
@@ -589,15 +338,14 @@
 
   const dialog = useComDialog()
 
-  const handleDeleteContact = (user: User) => {
+  const handleDeleteContact = (user: ContactEntry) => {
     dialog.showYesNo({
       title: '删除联系人',
       text: `确定要删除联系人"${user.nickname}"吗？（聊天记录仍会保留。）`,
       onConfirm: async () => {
         try {
           await userService.removeFriend(user.uid)
-          userGroups.value = await userService.getLoginUserGroups()
-          window.dispatchEvent(new CustomEvent('refresh-contacts'))
+          await usersStore.refreshContacts()
           // 如果正在与该联系人聊天，关闭右侧聊天界面
           if (activeChatUid.value === user.uid) {
             router.push('/')

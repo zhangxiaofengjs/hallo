@@ -70,8 +70,13 @@
     <!-- 空间设置：当前空间的管理员/拥有者维护名称、图标、描述与成员 -->
     <SpaceSettingDialog v-model="spaceSettingVisible" mode="space" />
 
-    <!-- 计划任务（机器人聊天里触发：新建 / 一览） -->
-    <ScheduledTaskHost />
+    <!-- 图片灯箱（全局唯一；「编辑」回调归属打开它的会话面板） -->
+    <ImageLightbox
+      v-model="lightboxVisible"
+      :images="lightboxImages"
+      :initial-index="lightboxIndex"
+      @edit="lightboxStore.edit"
+    />
 
     <!-- 语音通话（来电 / 呼叫中 / 通话中小窗） -->
     <VoiceCallDialog />
@@ -82,7 +87,9 @@
 </template>
 
 <script lang="ts" setup>
+  import ImageLightbox from '@/components/ImageLightbox.vue'
   import { useToast } from '@/composables/useToast'
+  import { useLightboxStore } from '@/stores/lightboxStore'
   import { useLoginUserStore } from '@/stores/loginUserStore'
   import { usePasswordDialogStore } from '@/stores/passwordDialogStore'
   import { useSecondaryPanelStore } from '@/stores/secondaryPanelStore'
@@ -91,14 +98,13 @@
   import { useThemeStore } from '@/stores/themeStore'
   import { useUserCardStore } from '@/stores/userCardStore'
   import type { User } from '@/types/user'
+  import ScreenShareDialog from '@/views/chat/features/screen-share/ScreenShareDialog.vue'
+  import VoiceCallDialog from '@/views/chat/features/voice-call/VoiceCallDialog.vue'
   import GlobalTopBar from '@/views/layout/components/GlobalTopBar.vue'
   import NotificationBanner from '@/views/layout/components/NotificationBanner.vue'
-  import ScreenShareDialog from '@/views/layout/components/ScreenShareDialog.vue'
   import SecondaryPanelView from '@/views/layout/components/SecondaryPanelView.vue'
   import ThemeDialog from '@/views/layout/components/ThemeDialog.vue'
-  import VoiceCallDialog from '@/views/layout/components/VoiceCallDialog.vue'
   import WebSocketStatusBanner from '@/views/layout/components/WebSocketStatusBanner.vue'
-  import ScheduledTaskHost from '@/views/schedule/ScheduledTaskHost.vue'
   import SpaceSettingDialog from '@/views/space/SpaceSettingDialog.vue'
   import ChangePasswordDialog from '@/views/user/components/ChangePasswordDialog.vue'
   import SignatureDialog from '@/views/user/components/SignatureDialog.vue'
@@ -115,6 +121,15 @@
   const { visible: signatureVisible } = storeToRefs(useSignatureDialogStore())
   const { dialogVisible: themeVisible } = storeToRefs(useThemeStore())
   const { visible: spaceSettingVisible } = storeToRefs(useSpaceSettingDialogStore())
+
+  // 图片灯箱：弹窗实例只有这一份，打开它的会话面板传入图片快照
+  const lightboxStore = useLightboxStore()
+  const {
+    dialogVisible: lightboxVisible,
+    images: lightboxImages,
+    index: lightboxIndex,
+  } = storeToRefs(lightboxStore)
+
   const toast = useToast()
 
   const PANEL_MIN_WIDTH = 280

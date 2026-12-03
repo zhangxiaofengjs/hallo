@@ -492,7 +492,8 @@
         window.removeEventListener('keydown', onGlobalKeydown)
         destroy()
       }
-    }
+    },
+    { immediate: true }
   )
 
   // ---- 操作方法 ----

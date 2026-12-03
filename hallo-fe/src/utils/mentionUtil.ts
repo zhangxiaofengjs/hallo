@@ -24,15 +24,12 @@ export function isMentioningMe(segments: MessageSegment[] | undefined, myUid?: s
  * 把消息内容里的 @成员/@所有人 段转成普通文本段（转发时使用）。
  * 转发目标可能是私聊或其他群，原成员不一定存在，且转发不应携带 @ 提醒语义，
  * 所以把 MENTION → TEXT("@昵称")、MENTION_ALL → TEXT("@所有人")，其余段原样保留。
- * 昵称优先用段内持久化的 nickname，回退到 memberNameMap 解析，再兜底 userUid。
+ * 昵称取段内持久化的 nickname，缺失时兜底 userUid。
  */
-export function convertMentionsToText(
-  segments: MessageSegment[],
-  memberNameMap?: Record<string, string>
-): MessageSegment[] {
+export function convertMentionsToText(segments: MessageSegment[]): MessageSegment[] {
   return segments.map((s) => {
     if (s.type === MessageSegmentType.MENTION) {
-      const nickname = s.nickname || memberNameMap?.[s.userUid] || s.userUid
+      const nickname = s.nickname || s.userUid
       return { type: MessageSegmentType.TEXT, content: `@${nickname}` } as TextSegment
     }
     if (s.type === MessageSegmentType.MENTION_ALL) {

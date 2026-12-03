@@ -101,6 +101,7 @@ export const useWebSocketStore = defineStore('websocket', () => {
     const isViewingChat = currentViewingUid.value === chatUid
     const isNoticeMessage = message.content?.some((s) => s.type === MessageSegmentType.NOTICE)
 
+    // TODO 消息通知要优化一下 消除这个类的currentViewingUid，现在比较奇怪在这个类里面
     if (!isSelf && !isNoticeMessage) {
       // 消息列回复：仅关注者且不在看该消息列时弹通知
       if (message.threadId != null && !message.broadcast) {
@@ -517,6 +518,7 @@ export const useWebSocketStore = defineStore('websocket', () => {
     connectionStatus,
     reconnectState,
     reconnectAttempts,
+    currentViewingUid,
     connect,
     reconnect,
     clientSessionId: () => webSocketClient.clientSessionId,

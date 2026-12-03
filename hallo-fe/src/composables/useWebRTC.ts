@@ -135,7 +135,7 @@ const attachDiagnostics = (pc: RTCPeerConnection) => {
   })
 }
 
-// 选中候选对诊断：接通后打印媒体实际走的候选（host/srflx/relay），
+// 选中候选对诊断：接通后打印媒体实际走的候选（ctx/srflx/relay），
 // 出现 relay 即证明媒体经过 TURN 中继（coturn）。fire-and-forget，不影响业务回调。
 const logSelectedCandidatePair = (pc: RTCPeerConnection) => {
   pc.getStats()
@@ -149,7 +149,7 @@ const logSelectedCandidatePair = (pc: RTCPeerConnection) => {
       const fmt = (c?: PeerStat) => (c ? `${c.candidateType}:${c.ip}:${c.port}` : '?')
       logService.log(
         `[ICE ${diagNow()}] 选中候选对: local=${fmt(local)} remote=${fmt(remote)}` +
-          `（relay=走 coturn 中继，srflx=公网直连，host=内网直连）`
+          `（relay=走 coturn 中继，srflx=公网直连，ctx=内网直连）`
       )
     })
     .catch(() => {})

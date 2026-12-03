@@ -24,4 +24,6 @@ export enum MessageSegmentType {
   NOTICE = 'notice',
   MARKDOWN = 'markdown',
   QUOTE = 'quote',
+  /** 前端合成：已撤回消息的占位段，后端不会下发 */
+  RECALLED = 'recalled',
 }

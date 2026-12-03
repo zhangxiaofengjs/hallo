@@ -115,17 +115,17 @@
 </template>
 
 <script setup lang="ts">
-  import { computed, ref, watch } from 'vue'
-  import type { User, UserForm } from '@/types/user'
-  import type { AdminSpace } from '@/types/space'
-  import { UserRoleEnum } from '@/enums/userEnum'
-  import { USER_ROLE_LIST } from '@/constants/userConstant'
-  import userService from '@/services/userService'
-  import systemSpaceService from '@/services/systemSpaceService'
-  import type BizError from '@/utils/bizErrorUtil'
-  import { useToast } from '@/composables/useToast'
-  import { useComDialog } from '@/composables/useComDialog'
   import Dialog from '@/components/Dialog.vue'
+  import { useComDialog } from '@/composables/useComDialog'
+  import { useToast } from '@/composables/useToast'
+  import { USER_ROLE_LIST } from '@/constants/userConstant'
+  import { UserRoleEnum } from '@/enums/userEnum'
+  import systemSpaceService from '@/services/systemSpaceService'
+  import userService from '@/services/userService'
+  import type { AdminSpace } from '@/types/space'
+  import type { AddUserForm, User } from '@/types/user'
+  import type BizError from '@/utils/bizErrorUtil'
+  import { computed, ref, watch } from 'vue'
 
   //定义
   const formRef = ref()
@@ -160,7 +160,7 @@
     email: (v: string) => !v || /.+@.+\..+/.test(v) || '请输入有效的邮箱地址',
   }
   // 设定默认值
-  const createDefaultFormData = (): UserForm => ({
+  const createDefaultFormData = (): AddUserForm => ({
     uid: '',
     account: '',
     nickname: '',
@@ -170,7 +170,7 @@
     password: '',
   })
 
-  const formData = ref<UserForm>(createDefaultFormData())
+  const formData = ref<AddUserForm>(createDefaultFormData())
 
   const syncFormData = (user?: User | null) => {
     //编辑时显示用户信息

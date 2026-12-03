@@ -58,7 +58,7 @@
                     "
                   />
                 </div>
-                <div class="search-time">{{ formatMessageTime(m.timestamp) }}</div>
+                <div class="search-time">{{ toHumanTime(m.timestamp) }}</div>
               </div>
             </template>
           </div>
@@ -78,7 +78,7 @@
   import type { Message } from '@/types/message'
   import Avatar from '@/components/Avatar.vue'
   import SearchTimeRangeDialog from './SearchTimeRangeDialog.vue'
-  import { formatMessageTime } from '@/utils/chatTimeUtil'
+  import { toHumanTime } from '@/utils/dateUtil'
   import { getSearchSummaryText, highlightKeyword } from '@/utils/messageTextUtil'
 
   // 全部结果上限（与后端 search 的 limit 上限一致）
@@ -161,26 +161,16 @@
   // 初次挂载（新建搜索 Tab）、关键词变化、以及同关键词再次回车（refreshToken 自增）都重新拉取
   watch(() => [keyword.value, props.tab.searchRefreshToken] as const, doSearch, { immediate: true })
 
-  /** 主会话搜索结果会通过 ?messageId= 定位；进入消息列后清理旧参数，避免刷新时再次闪烁 */
-  const clearMessageTargetQuery = async () => {
-    if (route.query.messageId === undefined && route.query.messageFocus === undefined) return
-    const query = { ...route.query }
-    delete query.messageId
-    delete query.messageFocus
-    await router.replace({ path: route.path, query })
-  }
-
   const openMessage = async (m: Message) => {
     if (!m.to?.uid || !m.to?.type) return
-    // 回复命中：打开对应消息列并定位该回复；根消息命中：继续用主会话上下文定位。
+    // 回复命中：打开对应消息列并定位该回复；根消息命中：交给主会话面板定位
     if (m.threadId) {
-      await clearMessageTargetQuery()
       await secondaryPanelStore.openThread(m, { focus: true, targetMessageId: m.id })
       return
     }
     router.push({
       path: `/chat/${m.to.type}/${m.to.uid}`,
-      query: { messageId: m.id, messageFocus: String(Date.now()) },
+      query: { messageId: String(m.id) },
     })
   }
 </script>

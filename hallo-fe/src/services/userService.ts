@@ -1,7 +1,9 @@
 import type { HttpResponse } from '@/types'
 import type {
+  AddUserForm,
   User,
-  UserForm,
+  UserDetail,
+  UserDetailResponse,
   UserGroup,
   UserGroupResponse,
   UserListResponse,
@@ -16,8 +18,8 @@ class UserService {
   /**
    * 获取当前用户信息
    */
-  getLoginUser = async (): Promise<User> => {
-    const response = await httpService.get<UserResponse>(`/user/login-user`)
+  getLoginUser = async (): Promise<UserDetail> => {
+    const response = await httpService.get<UserDetailResponse>(`/user/login-user`)
     if (!response.success) {
       return BizError.error(response.message)
     }
@@ -28,8 +30,8 @@ class UserService {
   /**
    * 获取当前用户联系人列表
    */
-  getLoginUserGroups = async (): Promise<UserGroup[]> => {
-    const response = await httpService.get<UserGroupResponse>(`/user/login-user-groups`)
+  getContacts = async (): Promise<UserGroup[]> => {
+    const response = await httpService.get<UserGroupResponse>(`/user/contacts`)
     if (!response.success) {
       return BizError.error(response.message)
     }
@@ -72,7 +74,7 @@ class UserService {
   /**
    * 新增用户
    */
-  addUser = async (params: UserForm): Promise<string> => {
+  addUser = async (params: AddUserForm): Promise<string> => {
     const response = await httpService.post<HttpResponse<string>>(`/system/user/add`, params)
     if (!response.success) {
       return BizError.error(response.message)
@@ -83,7 +85,7 @@ class UserService {
   /**
    * 更新用户
    */
-  updateUser = async (params: UserForm): Promise<void> => {
+  updateUser = async (params: AddUserForm): Promise<void> => {
     const response = await httpService.post<HttpResponse<null>>(`/system/user/update`, params)
     if (!response.success) {
       return BizError.error(response.message)
@@ -93,8 +95,8 @@ class UserService {
   /**
    * 设置头像：自定义头像已由 {@code /file/upload-avatar} 上传，这里只提交头像地址落库。
    */
-  updateAvatar = async (avatar: string): Promise<User> => {
-    const response = await httpService.post<UserResponse>(`/user/avatar`, { avatar })
+  updateAvatar = async (avatar: string): Promise<UserDetail> => {
+    const response = await httpService.post<UserDetailResponse>(`/user/avatar`, { avatar })
     if (!response.success) {
       return BizError.error(response.message)
     }
@@ -104,8 +106,11 @@ class UserService {
   /**
    * 更新个性签名
    */
-  updateSignature = async (personalSignature: string, personalStatus?: string): Promise<User> => {
-    const response = await httpService.post<UserResponse>(`/user/signature`, {
+  updateSignature = async (
+    personalSignature: string,
+    personalStatus?: string
+  ): Promise<UserDetail> => {
+    const response = await httpService.post<UserDetailResponse>(`/user/signature`, {
       personalSignature,
       personalStatus,
     })
@@ -118,8 +123,8 @@ class UserService {
   /**
    * 更新当前用户昵称
    */
-  updateNickname = async (nickname: string): Promise<User> => {
-    const response = await httpService.post<UserResponse>(`/user/nickname`, { nickname })
+  updateNickname = async (nickname: string): Promise<UserDetail> => {
+    const response = await httpService.post<UserDetailResponse>(`/user/nickname`, { nickname })
     if (!response.success) {
       return BizError.error(response.message)
     }
@@ -129,8 +134,8 @@ class UserService {
   /**
    * 更新当前用户账号
    */
-  updateAccount = async (account: string): Promise<User> => {
-    const response = await httpService.post<UserResponse>(`/user/account`, { account })
+  updateAccount = async (account: string): Promise<UserDetail> => {
+    const response = await httpService.post<UserDetailResponse>(`/user/account`, { account })
     if (!response.success) {
       return BizError.error(response.message)
     }

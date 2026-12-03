@@ -13,15 +13,15 @@
       </button>
     </div>
     <div class="message-quote-node-body">
-      <MessageQuoteContent :segments="content" />
+      <QuoteSegmentContent :segments="content" />
     </div>
   </NodeViewWrapper>
 </template>
 
 <script setup lang="ts">
-  import { formatMessageTime } from '@/utils/chatTimeUtil'
+  import { toHumanTime } from '@/utils/dateUtil'
   import { normalizeQuoteContent } from '@/utils/messageTextUtil'
-  import MessageQuoteContent from '@/views/chat/components/message/MessageList/MessageItem/MessageSegmentRenderer/MessageQuoteContent.vue'
+  import QuoteSegmentContent from '@/views/chat/components/message/MessageList/MessageItem/MessageSegments/QuoteSegmentContent.vue'
   import { NodeViewWrapper, nodeViewProps } from '@tiptap/vue-3'
   import { computed } from 'vue'
 
@@ -31,7 +31,7 @@
   const fromNickname = computed(
     () => props.node.attrs.fromNickname || props.node.attrs.fromUid || ''
   )
-  const timeText = computed(() => formatMessageTime(Number(props.node.attrs.timestamp) || 0))
+  const timeText = computed(() => toHumanTime(Number(props.node.attrs.timestamp) || 0))
 
   function handleDelete() {
     if (props.deleteNode) {

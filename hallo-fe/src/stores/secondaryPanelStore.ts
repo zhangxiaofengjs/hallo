@@ -1,5 +1,6 @@
 import { globalToast } from '@/composables/useToast'
 import { MessageStatus } from '@/enums/messageEnum'
+import { UserEnum } from '@/enums/userEnum'
 import messageService from '@/services/messageService'
 import threadService from '@/services/threadService'
 import userOpeningThreadService from '@/services/userOpeningThreadService'
@@ -19,7 +20,7 @@ export interface PanelTab {
   key: string
   kind: PanelTabKind
   id: number // t_user_opening_thread.c_id；乐观新建时为 0，落库后回填（仅 thread 使用）
-  chatType: 'user' | 'group' // 消息列须用 类型+根消息id 唯一标识（两消息表 id 独立自增会碰撞）
+  chatType: UserEnum // 消息列须用 类型+根消息id 唯一标识（两消息表 id 独立自增会碰撞）
   threadId: number // 消息列根消息 id
   title: string // 会话名（根消息 to.nickname；Tab 上可收缩，后缀永不被截）
   /** 内容前缀（如「- 你好」），空串表示无后缀；渲染时后缀不参与收缩 */
@@ -47,7 +48,7 @@ export interface UnreadMenuItem {
 
 /** 未打开但关注且有未读的消息列（key = threadKey(chatType, threadId)） */
 interface FollowedUnreadEntry {
-  chatType: 'user' | 'group'
+  chatType: UserEnum
   threadId: number
   /** 会话名（群聊=群名；单聊=会话对方昵称） */
   title: string
@@ -100,6 +101,9 @@ export const useSecondaryPanelStore = defineStore('secondary-panel', () => {
   const followedUnread = ref<Record<string, FollowedUnreadEntry>>({})
 
   // ── 工具 ────────────────────────────────────────────────
+  /** 后端 chatType 写法不统一（USER/user/GROUP…）：统一归一为枚举 */
+  const toChatType = (chatType: string): UserEnum =>
+    chatType.toLowerCase() === 'group' ? UserEnum.GROUP : UserEnum.USER
   const threadKey = (chatType: string, threadId: number) => `thread:${chatType}:${threadId}`
   const isTabActive = (key: string) => activeKey.value === key
 
@@ -216,7 +220,7 @@ export const useSecondaryPanelStore = defineStore('secondary-panel', () => {
       const next: Record<string, FollowedUnreadEntry> = {}
       for (const row of rows) {
         // chatType 兜底转小写（与 Tab key 同域；后端已按小写返回）
-        const chatType = row.chatType.toLowerCase() as 'user' | 'group'
+        const chatType = toChatType(row.chatType)
         const key = threadKey(chatType, row.threadId)
         if (!findTab(key)) {
           next[key] = {
@@ -303,7 +307,7 @@ export const useSecondaryPanelStore = defineStore('secondary-panel', () => {
     if (message.status === MessageStatus.RECALLED) return
     const loginUserStore = useLoginUserStore()
     if (message.from.uid === loginUserStore.user?.uid) return
-    const chatType = (message.to.type as 'user' | 'group') ?? 'user'
+    const chatType = message.to.type
     const key = threadKey(chatType, message.threadId)
     if (findTab(key)) {
       markUnread(key)
@@ -343,10 +347,10 @@ export const useSecondaryPanelStore = defineStore('secondary-panel', () => {
   const syncFromServer = async () => {
     const list = await userOpeningThreadService.list()
     tabs.value = list.map((item) => ({
-      key: threadKey(item.chatType.toLowerCase(), item.threadId),
+      key: threadKey(toChatType(item.chatType), item.threadId),
       kind: 'thread' as PanelTabKind,
       id: item.id,
-      chatType: item.chatType.toLowerCase() as 'user' | 'group',
+      chatType: toChatType(item.chatType),
       threadId: item.threadId,
       title: `消息列 ${item.threadId}`,
       titleSuffix: '',
@@ -402,7 +406,7 @@ export const useSecondaryPanelStore = defineStore('secondary-panel', () => {
    * 打开即从「新回复」悬停列表的未打开条目中移除。
    */
   const openTab = async (
-    chatType: 'user' | 'group',
+    chatType: UserEnum,
     threadId: number,
     base: string,
     suffix: string,
@@ -461,7 +465,7 @@ export const useSecondaryPanelStore = defineStore('secondary-panel', () => {
     message: Message,
     opts?: { focus?: boolean; targetMessageId?: number | null }
   ) => {
-    const chatType = (message.to.type as 'user' | 'group') ?? 'user'
+    const chatType = message.to.type
     // 广播回复自身也是消息列回复：threadId 指向根消息列
     const threadId = message.threadId ?? message.id
     // 标题 = 会话名（超 5 字截断加省略号）+ 内容前缀（复用点击消息上已有的 content，零额外请求；
@@ -513,7 +517,7 @@ export const useSecondaryPanelStore = defineStore('secondary-panel', () => {
       key: `${SEARCH_TAB_PREFIX}:${++searchTabSeq}`,
       kind: 'search',
       id: 0,
-      chatType: 'user',
+      chatType: UserEnum.USER,
       threadId: 0,
       title,
       titleSuffix: '',
@@ -547,7 +551,7 @@ export const useSecondaryPanelStore = defineStore('secondary-panel', () => {
       key: FILES_TAB_KEY,
       kind: 'files',
       id: 0,
-      chatType: 'user',
+      chatType: UserEnum.USER,
       threadId: 0,
       title: '文件库',
       titleSuffix: '',
@@ -716,6 +720,7 @@ export const useSecondaryPanelStore = defineStore('secondary-panel', () => {
     }
   )
 
+  //TODO  导出了这么多，看起来就不合理啊
   return {
     tabs,
     activeKey,

@@ -7,10 +7,10 @@ import { MAX_FILES_PER_SEND, type FileUploadResult } from '@/types/file'
 import type { Ref } from 'vue'
 
 export interface ComposeSendContentParams {
-  /** 从编辑器取出当前文档段（文档顺序：文本/@/行内 图片/文件 交错），发送前快照避免上传期间内容变化 */
-  getSegments: () => MessageSegment[]
-  /** 读取编辑器纯文本（TipTap JSON 草稿下判断是否有内容需直接读文本） */
-  getText: () => string
+  /** 编辑器当前文档段快照（文档顺序：文本/@/行内 图片/文件 交错），发送前取，避免上传期间内容变化 */
+  segments: MessageSegment[]
+  /** 编辑器纯文本快照（TipTap JSON 草稿下判断是否有内容需直接读文本） */
+  text: string
   uploading: Ref<boolean>
   uploadProgress: Ref<number>
   uploadSingleFile: (pendingFile: PendingFile) => Promise<FileUploadResult>
@@ -20,11 +20,8 @@ export interface ComposeSendContentParams {
 export async function composeSendContent(
   params: ComposeSendContentParams
 ): Promise<MessageSegment[]> {
-  const { getSegments, getText, error } = params
-  // 发送前先从编辑器取出段（文档顺序：文本/@/行内 图片/文件 交错），避免上传期间编辑内容变化
-  const inputSegments = getSegments()
-  // modelValue 现在是 TipTap JSON 草稿，判断是否有内容需直接读编辑器文本
-  const rawText = getText()
+  const { segments: inputSegments, text: rawText, error } = params
+  // 编辑器内容在调用前已快照，后续上传期间用户继续编辑不影响本条消息
   const hasText =
     rawText.trim().length > 0 ||
     inputSegments.some(

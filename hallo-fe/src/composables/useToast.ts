@@ -1,11 +1,11 @@
 import Toast from '@/components/ToastComponent.vue'
 import { useLoginUserStore } from '@/stores/loginUserStore'
-import { createVNode, getCurrentInstance, render, type AppContext } from 'vue'
+import { getAppContext } from '@/utils/appContext'
+import { createVNode, render } from 'vue'
 
 // 轻量级消息提示（非阻断，顶部 snackbar）
 let seed = 0
 const instances = new Map<string, { el: HTMLElement; type: ToastType }>()
-let cachedAppContext: AppContext | null = null
 
 export type ToastType = 'success' | 'error' | 'info' | 'warning' | 'loading'
 
@@ -28,12 +28,7 @@ function clearAllToasts() {
   }
 }
 
-function createToast(
-  appContext: AppContext,
-  message: string = '',
-  type: ToastType,
-  duration?: number
-): ToastHandle | void {
+function createToast(message: string = '', type: ToastType, duration?: number): ToastHandle | void {
   if (type === 'error' && useLoginUserStore().isLoggingOut) return
   const appRoot = document.getElementById('app')
   if (!appRoot) {
@@ -56,7 +51,7 @@ function createToast(
     duration,
     onClose: (toastId: string) => destroyToast(toastId),
   })
-  vnode.appContext = appContext
+  vnode.appContext = getAppContext()
   render(vnode, container)
   instances.set(id, { el: container, type })
 
@@ -67,7 +62,7 @@ function createToast(
   }
 }
 
-function toastApi(appContext: AppContext) {
+function toastApi() {
   const extractMessage = (error: any): string => {
     if (error instanceof Error) return error.message
     if (typeof error === 'string') return error
@@ -75,52 +70,20 @@ function toastApi(appContext: AppContext) {
   }
 
   return {
-    success: (msg: string, duration?: number) => createToast(appContext, msg, 'success', duration),
-    error: (msg: string, duration?: number) => createToast(appContext, msg, 'error', duration),
-    info: (msg: string, duration?: number) => createToast(appContext, msg, 'info', duration),
-    warning: (msg: string, duration?: number) => createToast(appContext, msg, 'warning', duration),
-    loading: (msg: string = '加载中...') => createToast(appContext, msg, 'loading') as ToastHandle,
+    success: (msg: string, duration?: number) => createToast(msg, 'success', duration),
+    error: (msg: string, duration?: number) => createToast(msg, 'error', duration),
+    info: (msg: string, duration?: number) => createToast(msg, 'info', duration),
+    warning: (msg: string, duration?: number) => createToast(msg, 'warning', duration),
+    loading: (msg: string = '加载中...') => createToast(msg, 'loading') as ToastHandle,
     errorFn: (defaultMsg: string) => (error: any) =>
-      createToast(appContext, `${defaultMsg}: ${extractMessage(error)}`, 'error'),
+      createToast(`${defaultMsg}: ${extractMessage(error)}`, 'error'),
   }
 }
 
-/** 组件 setup 内使用 */
+/** 组件内使用（setup 内外均可，appContext 由 main.ts 统一注入） */
 export function useToast() {
-  const instance = getCurrentInstance()
-  if (!instance) {
-    throw new Error('useToast 必须在 setup 中调用')
-  }
-
-  const appContext = instance.appContext
-  if (!cachedAppContext) {
-    cachedAppContext = appContext
-  }
-
-  return toastApi(appContext)
+  return toastApi()
 }
 
-/** 在 main.ts 中调用，注入 appContext 供全局使用 */
-export function initGlobalToast(appContext: AppContext) {
-  cachedAppContext = appContext
-}
-
-/** 非组件代码（logUtil 等）可直接使用 */
-export const globalToast = {
-  success: (msg: string, duration?: number) => {
-    if (!cachedAppContext) return console.warn('globalToast: appContext 未初始化')
-    createToast(cachedAppContext, msg, 'success', duration)
-  },
-  error: (msg: string, duration?: number) => {
-    if (!cachedAppContext) return console.warn('globalToast: appContext 未初始化')
-    createToast(cachedAppContext, msg, 'error', duration)
-  },
-  info: (msg: string, duration?: number) => {
-    if (!cachedAppContext) return console.warn('globalToast: appContext 未初始化')
-    createToast(cachedAppContext, msg, 'info', duration)
-  },
-  warning: (msg: string, duration?: number) => {
-    if (!cachedAppContext) return console.warn('globalToast: appContext 未初始化')
-    createToast(cachedAppContext, msg, 'warning', duration)
-  },
-}
+/** 非组件代码（store / logUtil 等）可直接使用 */
+export const globalToast = toastApi()

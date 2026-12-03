@@ -12,91 +12,50 @@
       :close-on-content-click="true"
       min-width="120"
     >
-      <div class="recall-context-menu">
-        <div class="recall-menu-item" @click="handleContextQuote">
-          <v-icon icon="mdi-format-quote-close" size="15" class="recall-menu-icon" />
-          <span class="recall-menu-label">引用</span>
-        </div>
-        <div
-          v-if="canReplyMessage(current?.message ?? null)"
-          class="recall-menu-item"
-          @click="handleContextReply"
-        >
-          <v-icon icon="mdi-message-reply-text-outline" size="15" class="recall-menu-icon" />
-          <span class="recall-menu-label">新话题</span>
-        </div>
-        <div
-          v-if="canForwardMessage(current?.message ?? null)"
-          class="recall-menu-item"
-          @click="handleContextForward"
-        >
-          <v-icon icon="mdi-share" size="15" class="recall-menu-icon" />
-          <span class="recall-menu-label">转发</span>
-        </div>
-        <div v-if="current?.recallCapable" class="recall-menu-item" @click="handleContextRecall">
-          <v-icon icon="mdi-arrow-u-left-top-bold" size="15" class="recall-menu-icon" />
-          <span class="recall-menu-label">撤回</span>
-        </div>
-        <v-divider class="my-1" />
-        <div class="recall-menu-item" @click="handleContextCopy">
-          <v-icon icon="mdi-content-copy" size="15" class="recall-menu-icon" />
-          <span class="recall-menu-label">复制</span>
-        </div>
+      <div class="message-menu">
+        <template v-for="item in current?.items ?? []" :key="item.id">
+          <v-divider v-if="isDivider(item)" class="my-1" />
+          <div v-else class="message-menu-item" @click="runItem(item)">
+            <v-icon :icon="actionOf(item).icon" size="15" class="message-menu-icon" />
+            <span class="message-menu-label">{{ actionOf(item).title }}</span>
+          </div>
+        </template>
       </div>
     </v-menu>
   </div>
 </template>
 
 <script lang="ts" setup>
-  import { useToast } from '@/composables/useToast'
-  import { MessageStatus, SendStatus } from '@/enums/messageEnum'
+  import { MessageStatus } from '@/enums/messageEnum'
   import type { Message } from '@/types/message'
-  import { copyMessageToClipboard } from '@/views/chat/components/message/MessageList/MessageItem/messageCopy'
+  import type { MessageActionMenuItem, MessageMenuItem } from '@/views/chat/types/messageActionMenu'
+  import { isDivider } from '@/views/chat/types/messageActionMenu'
   import { nextTick, onUnmounted, ref, watch } from 'vue'
-
-  const emit = defineEmits<{
-    reply: [message: Message]
-    quote: [message: Message]
-    forward: [message: Message]
-    recall: [message: Message]
-  }>()
-
-  const toast = useToast()
 
   // ========== 右键菜单 ==========
   const contextMenu = ref<{ show: boolean; x: number; y: number }>({ show: false, x: 0, y: 0 })
 
-  /** 当前菜单绑定的消息 + 撤回可用性（open() 时写入；菜单为列表级别单实例） */
-  const current = ref<{ message: Message; recallCapable: boolean } | null>(null)
+  /** 当前菜单绑定的消息与菜单项（open() 时写入；菜单为列表级别单实例） */
+  const current = ref<{ message: Message; items: MessageMenuItem[] } | null>(null)
 
-  /** 未落库或已撤回不可转发 */
-  const canForwardMessage = (message: Message | null) => {
-    if (!message) return false
-    if (!message.id || message.id <= 0) return false
-    if (message.status === MessageStatus.RECALLED) return false
-    return true
+  /** 模板按条目渲染时无需判空：分隔线取默认值，v-else 分支只会拿到动作项 */
+  const EMPTY_ACTION: MessageActionMenuItem = {
+    id: '',
+    icon: '',
+    title: '',
+    when: () => false,
+    run: () => {},
   }
+  const actionOf = (item: MessageMenuItem): MessageActionMenuItem =>
+    isDivider(item) ? EMPTY_ACTION : item
 
-  /** 是否可回复：已落库（id > 0）即可，根消息已撤回仍可回复（消息列保留） */
-  const canReplyMessage = (message: Message | null) => {
-    if (!message) return false
-    if (!message.id || message.id <= 0 || message.threadId) return false
-    return true
-  }
-
-  /** 父级气泡 @contextmenu 触发：发送中/失败时不弹空菜单，其余情况定位并打开 */
-  const open = (message: Message, event: MouseEvent, recallCapable: boolean) => {
-    // 发送中/失败未落库等：三项操作都不可用时不弹出空菜单（否则只剩一条白框）
-    const hasAnyAction = canReplyMessage(message) || canForwardMessage(message) || recallCapable
-    if (!hasAnyAction) {
-      if (message.sendStatus === SendStatus.SENDING) {
-        toast.info('消息发送中，请稍后再试')
-      } else if (message.sendStatus === SendStatus.SEND_FAIL) {
-        toast.info('消息发送失败，无法操作')
-      }
-      return
-    }
-    current.value = { message, recallCapable }
+  /**
+   * 父级气泡 @contextmenu 触发：菜单项由调用方按该消息解析好，此处只负责定位与开合。
+   * 空列表由调用方拦下（他会给出原因提示），这里只做兜底，避免渲染出空浮层。
+   */
+  const open = (message: Message, event: MouseEvent, items: MessageMenuItem[]) => {
+    if (items.length === 0) return
+    current.value = { message, items }
     contextMenu.value = { show: false, x: event.clientX, y: event.clientY }
     // 先关掉再打开，确保菜单锚点坐标更新后重新定位
     nextTick(() => {
@@ -106,44 +65,17 @@
 
   defineExpose({ open })
 
-  const handleContextCopy = async () => {
-    contextMenu.value.show = false
+  function runItem(item: MessageMenuItem) {
+    if (isDivider(item)) return
     const message = current.value?.message
     if (!message) return
-    const copied = await copyMessageToClipboard(message)
-    if (copied === null) return
-    if (copied) {
-      toast.success('已复制')
-    } else {
-      toast.error('复制失败，请手动复制')
-    }
-  }
-
-  const handleContextReply = () => {
     contextMenu.value.show = false
-    if (!canReplyMessage(current.value?.message ?? null)) return
-    if (current.value) emit('reply', current.value.message)
-  }
-
-  const handleContextQuote = () => {
-    contextMenu.value.show = false
-    if (current.value) emit('quote', current.value.message)
-  }
-
-  const handleContextForward = () => {
-    contextMenu.value.show = false
-    if (!canForwardMessage(current.value?.message ?? null)) {
-      toast.info('该消息暂不可转发')
-      return
-    }
-    if (current.value) emit('forward', current.value.message)
-  }
-
-  const handleContextRecall = () => {
-    contextMenu.value.show = false
-    if (current.value?.recallCapable) {
-      emit('recall', current.value.message)
-    }
+    // 动作可能是异步的：统一兜住 rejection，避免未处理的 Promise
+    Promise.resolve()
+      .then(() => item.run(message))
+      .catch((error) => {
+        console.error('消息菜单动作失败', error)
+      })
   }
 
   // 鼠标滚轮滚动时关闭右键菜单
@@ -199,7 +131,7 @@
     pointer-events: auto;
   }
 
-  .recall-context-menu {
+  .message-menu {
     background: rgb(var(--v-theme-surface));
     border: 1px solid rgba(var(--v-theme-on-surface), 0.12);
     border-radius: 6px;
@@ -208,7 +140,7 @@
     min-width: 160px;
   }
 
-  .recall-menu-item {
+  .message-menu-item {
     display: flex;
     align-items: center;
     gap: 8px;
@@ -217,16 +149,16 @@
     user-select: none;
   }
 
-  .recall-menu-item:hover {
+  .message-menu-item:hover {
     background: rgba(var(--v-theme-on-surface), 0.06);
   }
 
-  .recall-menu-icon {
+  .message-menu-icon {
     color: rgba(var(--v-theme-on-surface), 0.6);
     flex-shrink: 0;
   }
 
-  .recall-menu-label {
+  .message-menu-label {
     font-size: 13px;
     color: rgba(var(--v-theme-on-surface), 0.85);
     flex: 1;

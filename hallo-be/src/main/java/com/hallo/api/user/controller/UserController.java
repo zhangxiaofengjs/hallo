@@ -1,6 +1,7 @@
 package com.hallo.api.user.controller;
 
 import java.util.List;
+
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -22,6 +23,7 @@ import com.hallo.api.user.dto.request.UpdateSignatureRequest;
 import com.hallo.api.user.models.UserGroup;
 import com.hallo.api.user.service.UserService;
 import com.hallo.fw.annotation.SafeResponse;
+
 import lombok.RequiredArgsConstructor;
 
 /**
@@ -52,7 +54,7 @@ public class UserController {
    * 
    * @return
    */
-  @GetMapping("login-user-groups")
+  @GetMapping("contacts")
   public HttpResponse loginUserGroups() {
     List<UserGroup> userGroups = userService.getLoginUserGroups();
     return HttpResponse.success(userGroups);

@@ -233,7 +233,6 @@
   const toUser = (m: AdminSpaceMember): User => ({
     id: m.userId,
     uid: m.userUid,
-    token: '',
     account: m.account,
     nickname: m.nickname,
     avatar: m.avatar,

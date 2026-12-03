@@ -92,7 +92,7 @@
                   v-html="highlightKeyword(getSearchSummaryText(m.content, m.searchText), keyword)"
                 />
               </div>
-              <div class="dropdown-time">{{ formatMessageTime(m.timestamp) }}</div>
+              <div class="dropdown-time">{{ toHumanTime(m.timestamp) }}</div>
             </div>
           </template>
         </template>
@@ -114,13 +114,11 @@
   import { useRoute, useRouter } from 'vue-router'
   import { UserEnum } from '@/enums/userEnum'
   import messageService from '@/services/messageService'
-  import userService from '@/services/userService'
-  import { useLoginUserStore } from '@/stores/loginUserStore'
   import { useSecondaryPanelStore } from '@/stores/secondaryPanelStore'
+  import { useUsersStore, type ContactEntry } from '@/stores/usersStore'
   import type { Message } from '@/types/message'
-  import type { User } from '@/types/user'
   import Avatar from '@/components/Avatar.vue'
-  import { formatMessageTime } from '@/utils/chatTimeUtil'
+  import { toHumanTime } from '@/utils/dateUtil'
   import { getSearchSummaryText, highlightKeyword } from '@/utils/messageTextUtil'
 
   // 输入时联想：少量预览；回车：打开右侧搜索面板展示全部结果
@@ -129,7 +127,7 @@
   const router = useRouter()
   const route = useRoute()
   const panelStore = useSecondaryPanelStore()
-  const loginUserStore = useLoginUserStore()
+  const usersStore = useUsersStore()
 
   const rootRef = ref<HTMLElement>()
   const dropdownRef = ref<HTMLElement>()
@@ -140,8 +138,8 @@
   const loading = ref(false)
   const open = ref(false)
 
-  // 联系人：登录后拉取一次，本地按昵称即时过滤（不防抖）
-  const allContacts = ref<User[]>([])
+  // 联系人：名录已按空间维护，这里只做本地过滤（不防抖）
+  const allContacts = computed(() => usersStore.contactUsers)
 
   let searchTimer: ReturnType<typeof setTimeout> | null = null
   // 递增序号：丢弃过期请求结果，避免快速输入时旧关键词结果覆盖新结果
@@ -217,15 +215,6 @@
     return groups
   })
 
-  const loadContacts = async () => {
-    try {
-      const groups = await userService.getLoginUserGroups()
-      allContacts.value = groups.flatMap((g) => g.users)
-    } catch {
-      allContacts.value = []
-    }
-  }
-
   const onFocus = () => {
     open.value = true
   }
@@ -285,43 +274,32 @@
     panelStore.openSearch(kw)
   }
 
-  /** 主会话搜索结果会通过 ?messageId= 定位；进入消息列后清理旧参数，避免刷新时再次闪烁 */
-  const clearMessageTargetQuery = async () => {
-    if (route.query.messageId === undefined && route.query.messageFocus === undefined) return
-    const query = { ...route.query }
-    delete query.messageId
-    delete query.messageFocus
-    await router.replace({ path: route.path, query })
-  }
-
   const openMessage = async (m: Message) => {
     if (!m.to?.uid || !m.to?.type) return
     addSearchHistory(keyword.value.trim())
     clearKeyword()
     if (m.threadId) {
-      await clearMessageTargetQuery()
       await panelStore.openThread(m, { focus: true, targetMessageId: m.id })
       return
     }
+    // 主会话：目标消息写在 URL，由会话面板消费后清掉
     router.push({
       path: `/chat/${m.to.type}/${m.to.uid}`,
-      query: { messageId: m.id, messageFocus: String(Date.now()) },
+      query: { messageId: String(m.id) },
     })
   }
 
-  const openContact = (c: User) => {
+  const openContact = (c: ContactEntry) => {
     if (!c.uid || !c.type) return
     addSearchHistory(keyword.value.trim())
     clearKeyword()
-    // 与联系人列表点击一致：缓存 User 对象，ChatView 免去多余 getUser 调用
-    loginUserStore.setCurrentChatUser(c)
     router.push({ path: `/chat/${c.type}/${c.uid}` })
   }
 
   // ========== 键盘导航（↑/↓ 选中、Enter 打开、Esc 关闭） ==========
   type DropdownItem =
     | { kind: 'history'; keyword: string }
-    | { kind: 'contact'; user: User }
+    | { kind: 'contact'; user: ContactEntry }
     | { kind: 'message'; message: Message }
 
   // 可选中项顺序：空关键词 → 历史；非空 → 联系人（先）+ 消息分组（后）
@@ -345,7 +323,7 @@
     const item = activeItem.value
     return item?.kind === 'history' && item.keyword === kw
   }
-  const isActiveContact = (c: User) => {
+  const isActiveContact = (c: ContactEntry) => {
     const item = activeItem.value
     return item?.kind === 'contact' && item.user === c
   }
@@ -428,16 +406,13 @@
   }
 
   onMounted(() => {
-    loadContacts()
     loadSearchHistory()
     document.addEventListener('mousedown', onDocMouseDown)
-    window.addEventListener('refresh-contacts', loadContacts)
     window.addEventListener('keydown', onGlobalKeydown, true)
   })
 
   onUnmounted(() => {
     document.removeEventListener('mousedown', onDocMouseDown)
-    window.removeEventListener('refresh-contacts', loadContacts)
     window.removeEventListener('keydown', onGlobalKeydown, true)
     if (searchTimer) clearTimeout(searchTimer)
   })

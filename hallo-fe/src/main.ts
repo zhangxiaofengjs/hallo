@@ -9,7 +9,7 @@ import './styles/global.less'
 import App from './App.vue'
 import router from './router'
 import { zhHans } from 'vuetify/locale'
-import { initGlobalToast } from './composables/useToast'
+import { initAppContext } from './utils/appContext'
 
 const vuetify = createVuetify({
   components,
@@ -29,5 +29,5 @@ const app = createApp(App)
 app.use(router)
 app.use(vuetify)
 app.use(pinia)
-initGlobalToast(app._context)
+initAppContext(app._context)
 app.mount('#app')

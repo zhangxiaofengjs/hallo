@@ -146,6 +146,7 @@
   import userService from '@/services/userService'
   import { useLoginUserStore } from '@/stores/loginUserStore'
   import type { CardSource } from '@/stores/userCardStore'
+  import { useUsersStore } from '@/stores/usersStore'
   import type { User } from '@/types/user'
   import { computed, ref, watch } from 'vue'
   import { useRouter } from 'vue-router'
@@ -166,6 +167,7 @@
   }>()
 
   const loginUserStore = useLoginUserStore()
+  const usersStore = useUsersStore()
   const router = useRouter()
   const toast = useToast()
   const dialog = useComDialog()
@@ -267,7 +269,6 @@
   const handleSendMessage = () => {
     const user = displayUser.value
     if (!user) return
-    loginUserStore.setCurrentChatUser(user)
     visible.value = false
     router.push({ path: `/chat/user/${user.uid}` })
   }
@@ -282,7 +283,7 @@
         try {
           await userService.addFriends([user.uid])
           toast.success('已添加为联系人')
-          window.dispatchEvent(new CustomEvent('refresh-contacts'))
+          await usersStore.refreshContacts()
           visible.value = false
         } catch (error: any) {
           toast.error(error?.message || '添加联系人失败')

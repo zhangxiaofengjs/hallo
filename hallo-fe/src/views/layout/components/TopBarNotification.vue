@@ -30,7 +30,7 @@
       </v-badge>
     </template>
 
-    <div class="notification-panel-host">
+    <div class="notification-panel-ctx">
       <div class="notification-panel">
         <div class="notification-panel-content">
           <div
@@ -177,7 +177,7 @@
   }
 
   // 透明悬停桥：从小窗右缘延伸到铃铛区，慢速移动时不会经过视觉空隙
-  .notification-panel-host {
+  .notification-panel-ctx {
     position: relative;
     width: min(300px, calc(100vw - 20px));
     font-family: var(--font-family);

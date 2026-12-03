@@ -1,6 +1,6 @@
 import { MessageSegmentType } from '@/enums/messageEnum'
 import type { MessageSegment, QuoteSegment, TextSegment } from '@/types/message'
-import { formatMessageTime } from '@/utils/chatTimeUtil'
+import { toHumanTime } from '@/utils/dateUtil'
 import {
   renderMarkdown,
   renderMarkdownToPlainText,
@@ -110,10 +110,7 @@ function readSegmentText(
       const body = readSegmentText(segment.content, opts, depth + 1)
       const content = (() => {
         if (!opts.quoteHeader) return body
-        const header = [
-          segment.fromNickname || segment.fromUid,
-          formatMessageTime(segment.timestamp),
-        ]
+        const header = [segment.fromNickname || segment.fromUid, toHumanTime(segment.timestamp)]
           .filter(Boolean)
           .join(' ')
         if (!header) return body
@@ -156,7 +153,7 @@ export const getSegmentAsMarkDown = (segment: MessageSegment): string => {
       return segment.content
     case MessageSegmentType.QUOTE: {
       const quote = segment as QuoteSegment
-      const time = formatMessageTime(quote.timestamp)
+      const time = toHumanTime(quote.timestamp)
       const header = `**${quote.fromNickname || quote.fromUid}**${time ? ` ${time}` : ''}`
       const body = getSegmentAsText(quote.content, QUOTE_TEXT_OPTIONS)
       const quotedBody = body
@@ -206,7 +203,7 @@ export const getSegmentAsHtml = (segment: MessageSegment): string => {
     case MessageSegmentType.QUOTE: {
       const quote = segment as QuoteSegment
       const header = escapeHtml(
-        [quote.fromNickname || quote.fromUid, formatMessageTime(quote.timestamp)]
+        [quote.fromNickname || quote.fromUid, toHumanTime(quote.timestamp)]
           .filter(Boolean)
           .join(' ')
       )

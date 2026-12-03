@@ -5,7 +5,8 @@ import { toMarkdownSegments } from '@/views/chat/domain/segmentToMarkdown'
 import type { Ref } from 'vue'
 
 interface SendTextFileOptions {
-  getText: () => string
+  /** 要转成文件的文本快照（调用前从编辑器取好） */
+  text: string
   uploading: Ref<boolean>
   uploadProgress: Ref<number>
   uploadSingleFile: (file: PendingFile) => Promise<FileUploadResult>
@@ -16,16 +17,13 @@ interface SendTextFileOptions {
 }
 
 /** 将文本上传为 .txt 并发送；仅在上传、发送均成功后才清空输入区。 */
-export async function sendTextAsFile(
-  options: SendTextFileOptions,
-  textOverride?: string
-): Promise<boolean> {
+export async function sendTextAsFile(options: SendTextFileOptions): Promise<boolean> {
   if (options.uploading.value) {
     options.error('文件正在上传，请稍候')
     return false
   }
 
-  const text = (textOverride ?? options.getText()).replace(/\r\n?/g, '\n')
+  const text = options.text.replace(/\r\n?/g, '\n')
   if (!text.trim()) {
     options.error('没有可转换的文本')
     return false

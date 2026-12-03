@@ -14,19 +14,12 @@
         @hover="mentionIndex = $event"
       />
     </transition>
-    <image-editor-dialog
-      v-model="showEditor"
-      :image-url="editorImageUrl"
-      :file-name="editorFileName"
-      @save="handleEditorSave"
-    />
   </div>
 </template>
 
 <script lang="ts" setup>
-  import ImageEditorDialog from '@/components/ImageEditorDialog.vue'
+  import { openImageEditor } from '@/composables/useImageEditorDialog'
   import { globalToast } from '@/composables/useToast'
-  import { type EditResult } from '@/composables/useImageEditor'
   import type { MentionListItem, MentionSuggestionProps } from '@/editor/chatInputExtensions'
   import { buildInlineFileNodeData } from '@/editor/extensions/inlineFileExtension'
   import {
@@ -390,7 +383,7 @@
                   segments.push({
                     type: MessageSegmentType.MENTION,
                     userUid: uid,
-                    nickname: member?.nickname,
+                    nickname: member?.nickname || item.attrs?.label,
                   } as MentionSegment)
                 }
               }
@@ -515,28 +508,40 @@
     })
   })
 
-  const showEditor = ref(false)
-  const editorImageUrl = ref('')
-  const editorFileName = ref('edited-image.png')
-  const editingInlineTempId = ref<string | null>(null)
-
-  function openEditor(url: string, fileName: string) {
-    editingInlineTempId.value = null
-    editorImageUrl.value = url
-    editorFileName.value = fileName
-    showEditor.value = true
+  /** 编辑结果原地替换输入框里的内联图节点（保持位置与顺序） */
+  function replaceInlineImage(tempId: string, file: File) {
+    const ed = editor.value
+    if (!ed) return
+    let targetPos: number | null = null
+    ed.state.doc.descendants((node, pos) => {
+      if (node.type.name === 'inlineImage' && node.attrs.tempId === tempId) {
+        targetPos = pos
+        return false
+      }
+      return true
+    })
+    if (targetPos !== null) {
+      const oldAttrs = (ed.state.doc.nodeAt(targetPos)?.attrs ?? {}) as { src?: string }
+      const newSrc = URL.createObjectURL(file)
+      ed.view.dispatch(
+        ed.state.tr.setNodeMarkup(targetPos, undefined, {
+          ...oldAttrs,
+          src: newSrc,
+          fileName: file.name,
+          fileSize: file.size,
+          mimeType: file.type,
+        })
+      )
+      if (oldAttrs.src?.startsWith('blob:')) URL.revokeObjectURL(oldAttrs.src)
+    }
   }
 
-  function handleInlineImageEdit(info: {
-    tempId: string
-    src: string
-    fileName: string
-    mimeType: string
-  }) {
-    editingInlineTempId.value = info.tempId
-    editorImageUrl.value = info.src
-    editorFileName.value = info.fileName || 'image.png'
-    showEditor.value = true
+  function handleInlineImageEdit(info: { tempId: string; src: string; fileName: string }) {
+    openImageEditor({
+      imageUrl: info.src,
+      fileName: info.fileName || 'image.png',
+      onSave: (result) => replaceInlineImage(info.tempId, result.file),
+    })
   }
 
   watch(
@@ -546,40 +551,6 @@
     },
     { immediate: true }
   )
-
-  function handleEditorSave(result: EditResult) {
-    if (editingInlineTempId.value) {
-      const tempId = editingInlineTempId.value
-      editingInlineTempId.value = null
-      const ed = editor.value
-      if (ed) {
-        let targetPos: number | null = null
-        ed.state.doc.descendants((node, pos) => {
-          if (node.type.name === 'inlineImage' && node.attrs.tempId === tempId) {
-            targetPos = pos
-            return false
-          }
-          return true
-        })
-        if (targetPos !== null) {
-          const oldAttrs = (ed.state.doc.nodeAt(targetPos)?.attrs ?? {}) as { src?: string }
-          const newSrc = URL.createObjectURL(result.file)
-          ed.view.dispatch(
-            ed.state.tr.setNodeMarkup(targetPos, undefined, {
-              ...oldAttrs,
-              src: newSrc,
-              fileName: result.file.name,
-              fileSize: result.file.size,
-              mimeType: result.file.type,
-            })
-          )
-          if (oldAttrs.src?.startsWith('blob:')) URL.revokeObjectURL(oldAttrs.src)
-        }
-      }
-      return
-    }
-    insertInlineImage(result.file)
-  }
 
   defineExpose({
     get editor() {
@@ -604,7 +575,6 @@
     getText,
     clearContent,
     focus,
-    openEditor,
     insertInlineImage,
     insertInlineFile,
   })

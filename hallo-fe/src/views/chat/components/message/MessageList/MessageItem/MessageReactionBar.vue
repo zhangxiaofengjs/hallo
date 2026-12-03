@@ -1,5 +1,5 @@
 <template>
-  <!-- 表情反应徽标行：跟随父级 message-col 的左右对齐；点击徽标切换自己的反应；无反应时不渲染 -->
+  <!-- 表情反应徽标行-->
   <div v-if="(message.reactions ?? []).length > 0" class="reaction-badges">
     <v-tooltip
       v-for="r in message.reactions"
@@ -14,9 +14,10 @@
           v-bind="props"
           class="reaction-badge"
           :class="{ 'reaction-badge--mine': r.mine }"
-          @click="emit('toggle-reaction', message, r.reaction)"
+          @click="toggleReaction(message, r.reaction)"
         >
-          {{ r.reaction }}<span class="reaction-badge-count">{{ r.count }}</span>
+          {{ r.reaction }}
+          <span class="reaction-badge-count">{{ r.count }}</span>
         </span>
       </template>
     </v-tooltip>
@@ -25,15 +26,16 @@
 
 <script lang="ts" setup>
   import type { Message, MessageReaction } from '@/types/message'
+  import { useSessionContext } from '@/views/chat/composables/session/sessionContext'
 
   defineProps<{
     message: Message
   }>()
 
-  const emit = defineEmits<{
-    /** 点击徽标：切换当前登录用户的该表情反应 */
-    'toggle-reaction': [message: Message, reaction: string]
-  }>()
+  /** 切换表情反应：动作与滚动修正都在会话侧，组件只负责触发 */
+  const ctx = useSessionContext()
+  const toggleReaction = (message: Message, reaction: string) =>
+    ctx.reactionRef.toggle(message, reaction)
 
   const reactionTooltip = (reaction: MessageReaction) => {
     const names = reaction.userNames ?? []
@@ -62,7 +64,9 @@
     background-color: rgb(var(--v-theme-surface));
     cursor: pointer;
     user-select: none;
-    transition: background-color 0.12s ease, border-color 0.12s ease;
+    transition:
+      background-color 0.12s ease,
+      border-color 0.12s ease;
   }
   .reaction-badge:hover {
     background-color: rgba(var(--v-theme-on-surface), 0.06);

@@ -1,10 +1,6 @@
 <template>
-  <!-- 全局共享的表情选择器（定位锚点 + v-menu）：整条消息列表只挂一个实例，
-       各消息气泡的表情添加按钮通过 emit(open-reaction-picker) 触发 open() 定位打开 -->
-  <div
-    class="reaction-picker-anchor"
-    :style="{ left: `${picker.x}px`, top: `${picker.y}px` }"
-  >
+  <!-- 全局共享的表情选择器-->
+  <div class="reaction-picker-anchor" :style="{ left: `${picker.x}px`, top: `${picker.y}px` }">
     <v-menu
       v-model="picker.show"
       activator="parent"
@@ -22,10 +18,7 @@
           >
             {{ emoji }}
           </span>
-          <v-divider
-            vertical
-            class="mx-1 my-1"
-          />
+          <v-divider vertical class="mx-1 my-1" />
           <button
             type="button"
             class="reaction-picker-custom"
@@ -63,8 +56,8 @@
   )
 
   const emit = defineEmits<{
-    /** 切换表情反应（已点→取消，未点→添加） */
-    'toggle-reaction': [message: Message, reaction: string]
+    /** 选中一个表情（添加/取消由接收方判断） */
+    onPick: [message: Message, reaction: string]
   }>()
 
   const picker = ref<{ show: boolean; x: number; y: number; message: Message | null }>({
@@ -76,7 +69,7 @@
   const customEmojiOpen = ref(false)
   const messageAnchor = ref<HTMLElement | null>(null)
 
-  /** 消息气泡的表情添加按钮 @click 触发：以按钮位置为锚点打开选择器 */
+  /** 由 MessageList 的 openReactionPicker 调用（表情按钮经 open 事件冒泡触发）：以按钮位置为锚点打开选择器 */
   const open = (message: Message, anchorEl: HTMLElement) => {
     const rect = anchorEl.getBoundingClientRect()
     messageAnchor.value = anchorEl
@@ -95,7 +88,7 @@
   const onPickReaction = (emoji: string) => {
     const message = picker.value.message
     picker.value.show = false
-    if (message) emit('toggle-reaction', message, emoji)
+    if (message) emit('onPick', message, emoji)
   }
 
   const openCustomEmojiPicker = () => {

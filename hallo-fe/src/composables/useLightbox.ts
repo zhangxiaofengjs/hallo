@@ -1,21 +1,22 @@
 import type { LightboxImage } from '@/components/ImageLightbox.vue'
 import { MessageSegmentType } from '@/enums/messageEnum'
+import { useLightboxStore } from '@/stores/lightboxStore'
 import type { ImageSegment, Message } from '@/types/message'
-import { ref } from 'vue'
 
 interface UseLightboxOptions {
-  /** 面板侧的消息来源：灯箱图片从这些消息的 markdown 内嵌图里收集（主面板=会话消息；消息列=root+回复） */
+  /** 面板侧的消息来源 */
   getMessages: () => (Message | null)[]
-  /** 灯箱「编辑」后：打开输入区编辑器（ImageLightbox 不感知输入区，由面板接入；url 已校验非空） */
+  /** 灯箱「编辑」后：打开本面板输入区编辑器（url 已校验非空） */
   onEdit: (url: string, fileName: string) => void
 }
 
+/**
+ * 图片灯箱的面板侧入口：图片集合与定位在这里算，弹窗状态与「编辑」回调交给 lightboxStore
+ * （实例由 MainLayoutView 渲染，全局唯一）。
+ */
 export function useLightbox(options: UseLightboxOptions) {
   const { getMessages, onEdit } = options
-
-  const showLightbox = ref(false)
-  const lightboxImages = ref<LightboxImage[]>([])
-  const lightboxIndex = ref(0)
+  const store = useLightboxStore()
 
   const collectAllImageEntries = (): LightboxImage[] => {
     const entries: LightboxImage[] = []
@@ -33,10 +34,10 @@ export function useLightbox(options: UseLightboxOptions) {
   }
 
   /**
-   * 打开灯箱（由 MessageSegmentRenderer 触发）。
+   * 打开灯箱（由 MessageSegments 触发）。
    * imageKey 定位到具体图片：markdown 内嵌图传渲染后 <img> 的 src 属性值。
    */
-  const openLightboxBySegment = (message: Message, imageKey: string) => {
+  const openLightbox = (message: Message, imageKey: string) => {
     const allEntries = collectAllImageEntries()
     if (allEntries.length === 0) return
     let idx = -1
@@ -58,23 +59,12 @@ export function useLightbox(options: UseLightboxOptions) {
           (message.id > 0 && e.message.id === message.id)
       )
     }
-    lightboxImages.value = allEntries
-    lightboxIndex.value = idx >= 0 ? idx : 0
-    showLightbox.value = true
+    store.open({
+      images: allEntries,
+      index: idx >= 0 ? idx : 0,
+      onEdit,
+    })
   }
 
-  // 打开图片编辑器（从图片灯箱）—— 委托给面板接入的 onEdit（ChatInputArea 是面板的兄弟组件）
-  const openEditorFromLightbox = (_message: Message, seg: ImageSegment) => {
-    if (!seg?.url) return
-    showLightbox.value = false
-    onEdit(seg.url, seg.fileName ?? 'unknown')
-  }
-
-  return {
-    showLightbox,
-    lightboxImages,
-    lightboxIndex,
-    openLightboxBySegment,
-    openEditorFromLightbox,
-  }
+  return { openLightbox }
 }

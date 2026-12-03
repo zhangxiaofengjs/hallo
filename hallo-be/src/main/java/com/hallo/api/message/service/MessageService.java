@@ -19,6 +19,7 @@ import com.hallo.api.common.dto.Message;
 import com.hallo.api.common.dto.MessageReaction;
 import com.hallo.api.common.dto.MessageUserRef;
 import com.hallo.api.common.dto.User;
+import com.hallo.api.common.enums.MessageStatus;
 import com.hallo.api.common.enums.UserEventType;
 import com.hallo.api.common.enums.UserType;
 import com.hallo.api.components.ws.WsMessageSender;
@@ -106,6 +107,7 @@ public class MessageService {
       List<MessageModel> messageList = groupMessageMapper.getMessageList(parameter);
 
       List<Message> messages = messageList.stream().map(Message::of).collect(Collectors.toList());
+      maskRecalledContent(messages, SecurityContext.getUserId());
       enrichReactionSummary(messages, UserType.GROUP, SecurityContext.getUserId());
       enrichThreadSummary(messages, true);
       return messages;
@@ -124,6 +126,7 @@ public class MessageService {
       List<MessageModel> messageList = userMessageMapper.getMessageList(parameter);
 
       List<Message> messages = messageList.stream().map(Message::of).collect(Collectors.toList());
+      maskRecalledContent(messages, SecurityContext.getUserId());
       enrichReactionSummary(messages, UserType.USER, SecurityContext.getUserId());
       enrichThreadSummary(messages, false);
       return messages;
@@ -140,19 +143,21 @@ public class MessageService {
     if (root == null) {
       return BizException.throwException("消息列根消息不存在:{}", request.getRootId());
     }
+    int limit = request.getLimit() > 0 ? request.getLimit() : DEFAULT_LIMIT;
     if (request.getType() == UserType.GROUP) {
       GroupMessageParameter parameter = new GroupMessageParameter();
       parameter.setThreadId(request.getRootId());
       parameter.setForward(request.isForward());
       parameter.setAnchorId(request.getAnchorId());
-      parameter.setLimit(request.getLimit() > 0 ? request.getLimit() : DEFAULT_LIMIT);
+      parameter.setLimit(limit);
       parameter.setToId(root.getTo().getId());
       parameter.setSelfId(SecurityContext.getUserId());
       parameter.setSpaceId(SpaceContext.requireSpaceId());
       List<Message> messages = groupMessageMapper.getMessageList(parameter).stream().map(Message::of)
           .collect(Collectors.toList());
+      maskRecalledContent(messages, SecurityContext.getUserId());
       enrichReactionSummary(messages, UserType.GROUP, SecurityContext.getUserId());
-      return messages;
+      return appendRootIfLastPage(request, messages, root, limit);
     } else {
       Long selfId = SecurityContext.getUserId();
       Long peerId = root.getFrom().getId().equals(selfId)
@@ -162,15 +167,30 @@ public class MessageService {
       parameter.setThreadId(request.getRootId());
       parameter.setForward(request.isForward());
       parameter.setAnchorId(request.getAnchorId());
-      parameter.setLimit(request.getLimit() > 0 ? request.getLimit() : DEFAULT_LIMIT);
+      parameter.setLimit(limit);
       parameter.setSelfId(selfId);
       parameter.setPeerId(peerId);
       parameter.setSpaceId(SpaceContext.requireSpaceId());
       List<Message> messages = userMessageMapper.getMessageList(parameter).stream().map(Message::of)
           .collect(Collectors.toList());
+      maskRecalledContent(messages, selfId);
       enrichReactionSummary(messages, UserType.USER, selfId);
+      return appendRootIfLastPage(request, messages, root, limit);
+    }
+  }
+
+  /**
+   * 消息列翻到更早方向的末页时把根消息并入结果：追加在 DESC 数组末尾，客户端反转后成为首项。
+   * 更新方向（forward=true）与未到末页时不返回根消息。
+   */
+  private List<Message> appendRootIfLastPage(MessageRequest request, List<Message> messages, Message root,
+      int limit) {
+    if (request.isForward() || messages.size() >= limit) {
       return messages;
     }
+    List<Message> result = new ArrayList<>(messages);
+    result.add(root);
+    return result;
   }
 
   /**
@@ -206,6 +226,7 @@ public class MessageService {
         return BizException.throwException("无权查看该消息");
       }
       Message message = Message.of(m);
+      maskRecalledContent(message, selfId);
       enrichReactionSummary(List.of(message), type, selfId);
       return message;
     } else {
@@ -227,6 +248,7 @@ public class MessageService {
       if (selfId.equals(m.getToId())) {
         message.setTo(message.getFrom());
       }
+      maskRecalledContent(message, selfId);
       enrichReactionSummary(List.of(message), type, selfId);
       return message;
     }
@@ -395,6 +417,7 @@ public class MessageService {
             group);
         enrichThreadSummary(contextMessages, true);
       }
+      maskRecalledContent(contextMessages, loginUserId);
       enrichReactionSummary(contextMessages, type, loginUserId);
       return contextMessages;
     }
@@ -426,8 +449,34 @@ public class MessageService {
           other);
       enrichThreadSummary(contextMessages, false);
     }
+    maskRecalledContent(contextMessages, loginUserId);
     enrichReactionSummary(contextMessages, type, loginUserId);
     return contextMessages;
+  }
+
+  /**
+   * 他人撤回的消息只保留撤回状态，原内容不再下发；本人撤回保留内容，供「重新编辑」回填。
+   */
+  private void maskRecalledContent(List<Message> messages, Long viewerId) {
+    if (FWList.isEmpty(messages) || viewerId == null) {
+      return;
+    }
+    for (Message message : messages) {
+      maskRecalledContent(message, viewerId);
+    }
+  }
+
+  /** 单条版本，语义同 {@link #maskRecalledContent(List, Long)} */
+  private void maskRecalledContent(Message message, Long viewerId) {
+    if (message == null || viewerId == null
+        || !MessageStatus.RECALLED.getValue().equals(message.getStatus())) {
+      return;
+    }
+    MessageUserRef from = message.getFrom();
+    if (from == null || viewerId.equals(from.getId())) {
+      return;
+    }
+    message.setContent(FWList.create());
   }
 
   /**
