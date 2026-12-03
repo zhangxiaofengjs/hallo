@@ -136,7 +136,8 @@
   .quote-nested {
     margin: 4px 0;
     padding: 3px 8px;
-    border-left: 2px solid rgba(var(--v-theme-primary), 0.35);
+    border: 1px solid rgba(var(--v-theme-primary), 0.35);
+    border-left-width: 2px;
     background: rgba(var(--v-theme-primary), 0.05);
     border-radius: 3px;
     color: rgba(var(--v-theme-on-surface), 0.62);

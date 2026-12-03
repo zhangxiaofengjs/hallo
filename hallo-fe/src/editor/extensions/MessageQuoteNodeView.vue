@@ -51,7 +51,8 @@
     position: relative;
     margin: 2px 0 6px;
     padding: 6px 10px;
-    border-left: 3px solid rgba(var(--v-theme-primary), 0.45);
+    border: 1px solid rgba(var(--v-theme-primary), 0.45);
+    border-left-width: 3px;
     background: rgba(var(--v-theme-primary), 0.05);
     border-radius: 4px;
     font-size: 13px;

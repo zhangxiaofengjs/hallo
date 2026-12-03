@@ -43,7 +43,8 @@
 
 <style scoped>
   .message-quote {
-    border-left: 3px solid rgba(var(--v-theme-primary), 0.45);
+    border: 1px solid rgba(var(--v-theme-primary), 0.45);
+    border-left-width: 3px;
     background: rgba(var(--v-theme-primary), 0.04);
     border-radius: 6px;
     padding: 6px 10px;
