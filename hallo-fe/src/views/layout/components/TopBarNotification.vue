@@ -1,6 +1,7 @@
 <template>
   <!-- 顶栏通知入口：当前仅汇总 Thread 未读；悬停展开未读 / 全部页 -->
   <v-menu
+    v-if="hasAnyNotification"
     v-model="menuVisible"
     location="left"
     offset="0"
@@ -145,6 +146,8 @@
     tab.value === 'unread' ? unreadNotifications.value : allNotifications.value
   )
   const hasUnreadNotification = computed(() => unreadNotifications.value.length > 0)
+  // 完全没有通知（含已读历史）时不渲染铃铛；任一条通知到达即重新挂载
+  const hasAnyNotification = computed(() => allNotifications.value.length > 0)
   const showEmpty = computed(() => displayedNotifications.value.length === 0)
 
   /** 链接动作只由链接按钮触发；整行动作是其他类型通知可选的另一种行为 */
@@ -171,9 +174,9 @@
     }
   }
 
-  // 黑色主题下与顶栏其它图标按钮保持同一前景色
-  html.theme-black .global-topbar .notification-btn {
-    color: #ffffff !important;
+  // 鲜艳模式（关闭混色）：纯主题色底，图标反色保证可见
+  html.theme-vivid:not(.theme-dark) .notification-btn {
+    color: rgb(var(--theme-vivid-on-surface)) !important;
   }
 
   // 透明悬停桥：从小窗右缘延伸到铃铛区，慢速移动时不会经过视觉空隙
